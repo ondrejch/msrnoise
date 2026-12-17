@@ -1,0 +1,1099 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "benchmark.schema.json",
+  "title": "Literature benchmark definitions of one source (TASK-20261003-01; config.load_benchmark)",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "id",
+    "title",
+    "source",
+    "distribution",
+    "parameters",
+    "benchmarks"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "id": {
+      "$ref": "#/$defs/id"
+    },
+    "title": {
+      "$ref": "#/$defs/text"
+    },
+    "source": {
+      "$ref": "#/$defs/source"
+    },
+    "related_sources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/source"
+      }
+    },
+    "distribution": {
+      "type": "object",
+      "required": [
+        "authority",
+        "included",
+        "excluded",
+        "full_digitizations"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "authority": {
+          "$ref": "#/$defs/text"
+        },
+        "included": {
+          "$ref": "#/$defs/text"
+        },
+        "excluded": {
+          "$ref": "#/$defs/text"
+        },
+        "full_digitizations": {
+          "$ref": "#/$defs/text"
+        },
+        "source_terms": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "conventions": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/text"
+      }
+    },
+    "parameters": {
+      "$ref": "#/$defs/quantities"
+    },
+    "systems": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/id"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/quantities"
+      }
+    },
+    "benchmarks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/benchmark"
+      }
+    },
+    "figures": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/figure"
+      }
+    },
+    "assumptions": {
+      "$ref": "#/$defs/assumptions"
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_.+-]*$"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "phase": {
+      "enum": [
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+        "P5",
+        "P6"
+      ]
+    },
+    "locator": {
+      "description": "Where a value or equation stands in its source (`source`, default the main source): a printed `page` (with an optional `pdf_page`) of a paginated source, or the `path` of a file in a repository source (TASK-20261012-01 P2; config._benchmark_rules: it equals that source's `file`), and the `item` on it (a table row, an equation, a notebook cell, a JSON key). Exactly one of `page` and `path`.",
+      "type": "object",
+      "required": [
+        "item"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/id"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "pdf_page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "path": {
+          "$ref": "#/$defs/text"
+        },
+        "item": {
+          "$ref": "#/$defs/text"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "page"
+          ]
+        },
+        {
+          "required": [
+            "path"
+          ]
+        }
+      ],
+      "dependentRequired": {
+        "pdf_page": [
+          "page"
+        ]
+      }
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "id",
+        "citation",
+        "page_numbering"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "citation": {
+          "$ref": "#/$defs/text"
+        },
+        "doi": {
+          "$ref": "#/$defs/text"
+        },
+        "file": {
+          "$ref": "#/$defs/text"
+        },
+        "file_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "page_numbering": {
+          "$ref": "#/$defs/text"
+        },
+        "note": {
+          "$ref": "#/$defs/text"
+        },
+        "on_disk": {
+          "type": "boolean"
+        },
+        "repository": {
+          "description": "A source that is a file in a public git repository (TASK-20261012-01 P2): the repository URL; `commit` pins it, `file` is the file's path in the repository and `blob` its git blob sha (config._benchmark_rules).",
+          "type": "string",
+          "pattern": "^https://github\\.com/[^/]+/[^/]+$"
+        },
+        "commit": {
+          "$ref": "#/$defs/git_sha"
+        },
+        "blob": {
+          "$ref": "#/$defs/git_sha"
+        },
+        "isbn": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "git_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "quantity": {
+      "type": "object",
+      "required": [
+        "value",
+        "unit",
+        "locator"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "printed": {
+          "type": "string",
+          "minLength": 1
+        },
+        "locator": {
+          "$ref": "#/$defs/locator"
+        },
+        "note": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "quantities": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/id"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/quantity"
+      }
+    },
+    "equation": {
+      "type": "object",
+      "required": [
+        "id",
+        "locator",
+        "restated"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "locator": {
+          "$ref": "#/$defs/locator"
+        },
+        "restated": {
+          "$ref": "#/$defs/text"
+        },
+        "note": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "derived": {
+      "type": "object",
+      "required": [
+        "id",
+        "rule",
+        "locator"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "rule": {
+          "$ref": "#/$defs/text"
+        },
+        "locator": {
+          "$ref": "#/$defs/locator"
+        },
+        "implemented_by": {
+          "$ref": "#/$defs/text"
+        },
+        "note": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "assumption": {
+      "type": "object",
+      "required": [
+        "id",
+        "statement",
+        "evidence"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "enum": [
+            "inference",
+            "erratum",
+            "observation",
+            "settled",
+            "limit"
+          ]
+        },
+        "statement": {
+          "$ref": "#/$defs/text"
+        },
+        "evidence": {
+          "$ref": "#/$defs/text"
+        },
+        "locator": {
+          "$ref": "#/$defs/locator"
+        },
+        "computed": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        }
+      }
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/assumption"
+      }
+    },
+    "check": {
+      "type": "object",
+      "required": [
+        "id",
+        "phase",
+        "quantity",
+        "method",
+        "band"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "phase": {
+          "$ref": "#/$defs/phase"
+        },
+        "quantity": {
+          "$ref": "#/$defs/id"
+        },
+        "method": {
+          "$ref": "#/$defs/text"
+        },
+        "band": {
+          "type": "object",
+          "required": [
+            "lo",
+            "hi",
+            "rule"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "lo": {
+              "type": "number"
+            },
+            "hi": {
+              "type": "number"
+            },
+            "rule": {
+              "$ref": "#/$defs/text"
+            }
+          }
+        },
+        "note": {
+          "$ref": "#/$defs/text"
+        },
+        "system": {
+          "description": "The system (a `systems` entry of the definition and of this benchmark's model) whose transcribed values the check reproduces, e.g. one row of a published table (TASK-20261003-01 P4a: ANE 50:206 Table 2).",
+          "$ref": "#/$defs/id"
+        }
+      }
+    },
+    "benchmark": {
+      "type": "object",
+      "required": [
+        "id",
+        "title",
+        "phase",
+        "model",
+        "equations",
+        "reproducible"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "$ref": "#/$defs/text"
+        },
+        "phase": {
+          "$ref": "#/$defs/phase"
+        },
+        "model": {
+          "type": "object",
+          "required": [
+            "groups",
+            "fuel_velocity",
+            "boundary",
+            "coordinate"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "groups": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "delayed_groups": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "fuel_velocity": {
+              "enum": [
+                "zero",
+                "finite",
+                "infinite"
+              ]
+            },
+            "boundary": {
+              "$ref": "#/$defs/text"
+            },
+            "coordinate": {
+              "$ref": "#/$defs/text"
+            },
+            "precursor_boundary": {
+              "$ref": "#/$defs/text"
+            },
+            "fission_spectrum": {
+              "$ref": "#/$defs/text"
+            },
+            "systems": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/id"
+              }
+            }
+          }
+        },
+        "equations": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/equation"
+          }
+        },
+        "derived": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/derived"
+          }
+        },
+        "closed_form": {
+          "$ref": "#/$defs/text"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/check"
+          }
+        },
+        "reproducible": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/text"
+          }
+        },
+        "not_reproducible": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/text"
+          }
+        },
+        "assumptions": {
+          "$ref": "#/$defs/assumptions"
+        }
+      }
+    },
+    "axis": {
+      "type": "object",
+      "required": [
+        "scale",
+        "label"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "scale": {
+          "enum": [
+            "linear",
+            "log"
+          ]
+        },
+        "label": {
+          "$ref": "#/$defs/text"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "range": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      }
+    },
+    "curve": {
+      "type": "object",
+      "required": [
+        "id",
+        "benchmark",
+        "legend"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "benchmark": {
+          "$ref": "#/$defs/id"
+        },
+        "system": {
+          "$ref": "#/$defs/id"
+        },
+        "legend": {
+          "$ref": "#/$defs/text"
+        },
+        "settings": {
+          "$ref": "#/$defs/settings"
+        }
+      }
+    },
+    "panel": {
+      "type": "object",
+      "required": [
+        "id",
+        "x_axis",
+        "y_axis",
+        "curves"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "locator": {
+          "$ref": "#/$defs/locator"
+        },
+        "quantity": {
+          "$ref": "#/$defs/text"
+        },
+        "omega": {
+          "$ref": "#/$defs/quantity"
+        },
+        "x0": {
+          "$ref": "#/$defs/quantity"
+        },
+        "x_axis": {
+          "$ref": "#/$defs/axis"
+        },
+        "y_axis": {
+          "$ref": "#/$defs/axis"
+        },
+        "curves": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/curve"
+          }
+        },
+        "note": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "settings": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/id"
+      },
+      "additionalProperties": {
+        "type": [
+          "string",
+          "number",
+          "boolean"
+        ]
+      }
+    },
+    "interpretation": {
+      "type": "object",
+      "required": [
+        "id",
+        "description",
+        "settings",
+        "scale_class"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "description": {
+          "$ref": "#/$defs/text"
+        },
+        "settings": {
+          "$ref": "#/$defs/settings"
+        },
+        "relaxes": {
+          "description": "Interpretations of the same figure that this one relaxes: the same model with fewer constraints (e.g. one scale per curve instead of one per figure). A passing interpretation that relaxes another passing one does not count toward the nesting rule's verdict, reported beside the verdict of record, which counts scale_class (owner decisions 2026-10-06, TASK-20261003-01 P3).",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "provenance": {
+          "$ref": "#/$defs/text"
+        },
+        "scale_class": {
+          "description": "The interpretation's free scales (owner decision 2026-10-06, TASK-20261003-01 P3): fixed (none: absolute or physically normalized values), common (one scale for the whole figure, fixed at a stated reference point) or per_curve (one free scale per curve: a shape diagnostic that never counts toward the verdict).",
+          "enum": [
+            "fixed",
+            "common",
+            "per_curve"
+          ]
+        },
+        "history": {
+          "description": "A record kept as history (TASK-20261003-01 P4a): an interpretation contradicted by a later source, or superseded by successor interpretations of the same figure. It is evaluated and reported with its earlier outcome, and excluded from every verdict rule (final, nesting, original). Covered by the interpretations preregistration record.",
+          "type": "object",
+          "required": [
+            "kind",
+            "assumption"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "contradicted",
+                "superseded"
+              ]
+            },
+            "assumption": {
+              "$ref": "#/$defs/id"
+            },
+            "successors": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/id"
+              }
+            },
+            "note": {
+              "$ref": "#/$defs/text"
+            }
+          }
+        }
+      }
+    },
+    "prereg_record": {
+      "type": "object",
+      "required": [
+        "recorded",
+        "phase",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "recorded": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "phase": {
+          "$ref": "#/$defs/phase"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "note": {
+          "$ref": "#/$defs/text"
+        },
+        "extends": {
+          "description": "Earlier records of the first `count` entries of the same list (interpretations appended before digitizing, or relaxes / provenance declared later; TASK-20261003-01 P3): each sha256 must still match those entries restricted to the keys id, description and settings.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/prereg_extends"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/prereg_extends"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "prereg_extends": {
+      "type": "object",
+      "required": [
+        "recorded",
+        "phase",
+        "sha256",
+        "count"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "recorded": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "phase": {
+          "$ref": "#/$defs/phase"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "anchor": {
+      "type": "object",
+      "required": [
+        "panel",
+        "curve",
+        "x",
+        "value",
+        "sigma"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "panel": {
+          "$ref": "#/$defs/id"
+        },
+        "curve": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "enum": [
+            "value",
+            "position"
+          ]
+        },
+        "x": {
+          "type": "number"
+        },
+        "value": {
+          "type": "number"
+        },
+        "sigma": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "note": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "figure": {
+      "type": "object",
+      "required": [
+        "id",
+        "locator",
+        "phase",
+        "status",
+        "benchmarks",
+        "panels",
+        "interpretations",
+        "preregistration"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "locator": {
+          "$ref": "#/$defs/locator"
+        },
+        "phase": {
+          "$ref": "#/$defs/phase"
+        },
+        "status": {
+          "enum": [
+            "anchors",
+            "pending"
+          ]
+        },
+        "benchmarks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "quantity": {
+          "$ref": "#/$defs/text"
+        },
+        "panels": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/panel"
+          }
+        },
+        "interpretations": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/interpretation"
+          }
+        },
+        "nuisance": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "setting",
+              "fixed",
+              "alternative",
+              "max_rel_effect",
+              "basis"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "setting": {
+                "$ref": "#/$defs/id"
+              },
+              "fixed": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              },
+              "alternative": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              },
+              "max_rel_effect": {
+                "type": "number",
+                "minimum": 0
+              },
+              "basis": {
+                "$ref": "#/$defs/text"
+              }
+            }
+          }
+        },
+        "preregistration": {
+          "type": "object",
+          "required": [
+            "rule",
+            "interpretations"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "rule": {
+              "$ref": "#/$defs/text"
+            },
+            "interpretations": {
+              "$ref": "#/$defs/prereg_record"
+            },
+            "anchor_positions": {
+              "$ref": "#/$defs/prereg_record"
+            }
+          }
+        },
+        "digitization": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "boolean"
+            ]
+          }
+        },
+        "normalization": {
+          "description": "The reference point of a figure's scale interpretations (TASK-20261003-01 P3): the digitized anchors at x = reference_x on `panel` fix the model's scale, one common factor from `common_curve` (scale common) or one factor per curve (scale per_curve). Covered by the anchor_positions preregistration record.",
+          "type": "object",
+          "required": [
+            "rule",
+            "panel",
+            "reference_x"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "rule": {
+              "$ref": "#/$defs/text"
+            },
+            "panel": {
+              "$ref": "#/$defs/id"
+            },
+            "reference_x": {
+              "type": "number"
+            },
+            "common_curve": {
+              "$ref": "#/$defs/id"
+            },
+            "per_panel": {
+              "description": "One scale per panel (TASK-20261003-01 P4c: S021 Fig. 6, one system per panel): true applies the reference rule in every panel of the figure, each panel's common_curve anchor at reference_x fixing that panel's factor; `panel` then names the first such panel. Default false: one factor for the whole figure from `panel`.",
+              "type": "boolean"
+            },
+            "note": {
+              "$ref": "#/$defs/text"
+            }
+          }
+        },
+        "qualifiers": {
+          "description": "Qualifiers of a reproduction claim (TASK-20261003-01 P3; owner decision 2026-10-07, post-results): each names interpretations of this figure and a text that every claim of a reproduction by one of them carries (run_benchmark prints it on the verdict line and records it in the manifest), with the assumption that holds its evidence. Outside the preregistration records: a qualifier restricts a claim and changes no interpretation, anchor or verdict. An interpretation has at most one qualifier.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "interpretations",
+              "text",
+              "assumption"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "interpretations": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/$defs/id"
+                }
+              },
+              "text": {
+                "$ref": "#/$defs/text"
+              },
+              "assumption": {
+                "$ref": "#/$defs/id"
+              },
+              "note": {
+                "$ref": "#/$defs/text"
+              }
+            }
+          }
+        },
+        "verdict_qualifiers": {
+          "description": "Qualifiers of the figure's verdict of record (B129b, TASK-20261011-01 Q9, accept the default): each carries a text that every statement of the figure's main verdict carries, reproduced or not, with the assumption that holds its evidence (run_benchmark prints it on the verdict line and records it in the manifest). Unlike `qualifiers`, it names no interpretation and qualifies no interpretation's claim: the nesting-rule and original-rule verdicts are not qualified. Outside the preregistration records: a qualifier restricts a verdict and changes no interpretation, anchor or verdict value.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "text",
+              "assumption"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "$ref": "#/$defs/text"
+              },
+              "assumption": {
+                "$ref": "#/$defs/id"
+              },
+              "note": {
+                "$ref": "#/$defs/text"
+              }
+            }
+          }
+        },
+        "curve_maxima": {
+          "description": "Digitized stroke maxima for per_curve_maximum interpretations (the figure's shape-only normalization), with the reading rule's provenance: per panel the column-to-x calibration x = a*col + b of the native raster, per curve the maximum and the raster columns where the stroke was visible (the maximum is taken over those columns). Scalars and column ranges, not curves (OD-4).",
+          "type": "object",
+          "required": [
+            "rule",
+            "raster",
+            "x_calibration",
+            "values"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "rule": {
+              "$ref": "#/$defs/text"
+            },
+            "raster": {
+              "$ref": "#/$defs/text"
+            },
+            "note": {
+              "$ref": "#/$defs/text"
+            },
+            "x_calibration": {
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": {
+                "type": "object",
+                "required": [
+                  "a",
+                  "b"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "a": {
+                    "type": "number"
+                  },
+                  "b": {
+                    "type": "number"
+                  }
+                }
+              }
+            },
+            "values": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "panel",
+                  "curve",
+                  "value",
+                  "unit",
+                  "visible_columns"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "panel": {
+                    "$ref": "#/$defs/id"
+                  },
+                  "curve": {
+                    "$ref": "#/$defs/id"
+                  },
+                  "value": {
+                    "type": "number"
+                  },
+                  "unit": {
+                    "$ref": "#/$defs/text"
+                  },
+                  "visible_columns": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "array",
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "items": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "anchors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/anchor"
+          }
+        },
+        "assumptions": {
+          "$ref": "#/$defs/assumptions"
+        },
+        "note": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    }
+  }
+}

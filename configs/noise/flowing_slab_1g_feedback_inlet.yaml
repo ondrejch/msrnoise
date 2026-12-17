@@ -1,0 +1,107 @@
+# Noise-output example 5 (card TASK-20261027-03 P2b): example 4
+# (flowing_slab_1g_feedback.yaml: the CI windows case at power with the
+# AP-toy feedback values of card D10, one thermal node per cell, r_T = 0)
+# plus a third mode, T_inlet, the inlet-temperature noise source: dT_in, a
+# zero-mean stationary inlet salt temperature deviation (K) added at the
+# core inlet after the loop return (T_in = r_T T_out(t - tau_L) + dT_in;
+# with r_T = 0 the inlet temperature is dT_in itself). Its kernel column is
+# the closed-loop response per K; with every reactivity coefficient exactly
+# 0.0 that column would be exactly 0 (no reactivity), so the source would
+# add nothing to S_y while the temperatures still respond.
+# The source CSD is one matrix over the modes in case order (here three
+# independent levels), each entry in the unit of its modes:
+#   A_uniform:  (delta sigma_a / sigma_a)^2 per Hz, one-sided;
+#   A_advected: (delta sigma_a / sigma_a)^2 per Hz, one-sided; it stands
+#               for a composition fluctuation carried by the salt,
+#               independent of T_inlet (a temperature-driven density change
+#               is already in T_inlet's column through the temperature
+#               channels; a separate mode for it would count it twice);
+#   T_inlet:    K^2 per Hz, one-sided (1.0e-2 K^2/Hz is a toy value: no
+#               measured MSRE inlet-temperature spectrum is used).
+# The outputs add S_T_outlet and S_T_inlet, the one-sided per-Hz APSDs of
+# the outlet and inlet salt temperatures (K^2/Hz). Not a CI case. YAML
+# exponents are signed.
+name: flowing_slab_1g_feedback_inlet
+description: >-
+  1-G flowing slab at power (AP-toy temperature feedback, one thermal node
+  per cell) with an inlet-temperature noise source: upstream and downstream
+  window detectors (own), uniform and advected relative absorption modes and
+  a white inlet salt temperature deviation, white detector noise.
+base_case: ../cases/t1_flowing_slab_1g.yaml
+frequency:
+  unit: rad/s
+  min: 1.0e-2
+  max: 1.0e+3
+  n_points: 51
+  spacing: log
+modes:
+  - name: A_uniform
+    description: uniform relative absorption (delta sigma_a / sigma_a)
+    terms:
+      - kind: absorption
+        shape:
+          kind: uniform
+  - name: A_advected
+    description: relative absorption carried by the salt from the inlet x = 0
+    terms:
+      - kind: absorption
+        shape:
+          kind: advected
+  - name: T_inlet
+    description: inlet salt temperature deviation dT_in (K), white
+    kind: inlet_temperature
+detectors:
+  - name: upstream
+    kind: window
+    x_lo_cm: 0.0
+    x_hi_cm: 25.0
+    normalization: own
+  - name: downstream
+    kind: window
+    x_lo_cm: 75.0
+    x_hi_cm: 100.0
+    normalization: own
+source_csd:
+  # independent modes, one-sided per Hz: A_uniform and A_advected in
+  # (delta sigma_a / sigma_a)^2/Hz, T_inlet in K^2/Hz
+  kind: white
+  unit:
+    per: Hz
+    sides: one
+  level: [1.0e-6, 1.0e-6, 1.0e-2]
+detector_noise:
+  # (delta y / y0)^2 per Hz, one-sided
+  kind: white
+  unit:
+    per: Hz
+    sides: one
+  levels:
+    upstream: 1.0e-8
+    downstream: 1.0e-8
+band_variances:
+  - name: below_omega_res
+    band_hz: [1.6e-2, 9.0e-2]
+  - name: to_10_hz
+    band_hz: [1.6e-2, 1.0e+1]
+  - name: from_below_band
+    band_hz: [1.0e-3, 1.0e-1]
+    below_band: flag
+feedback:
+  thermal:
+    power_W: 8.0e+6
+    salt_heat_capacity_J_per_K: 1.8e+6
+    graphite_heat_capacity_J_per_K: 6.444e+6
+    conductance_W_per_K: 3.6e+4
+    salt_power_fraction: 0.934
+    loop_return_fraction_T: 0.0
+    nodes: cells
+  channels:
+    form: production
+    alpha_salt_per_K: -8.712e-5
+    alpha_graphite_per_K: -6.66e-5
+output_convention:
+  per: Hz
+  sides: one
+outputs:
+  format: npz
+  dir: 00runs/noise/flowing_slab_1g_feedback_inlet

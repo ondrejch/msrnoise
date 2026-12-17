@@ -1,0 +1,253 @@
+# TASK-20261121-03 P5c (card A1.9.14.4): paper-H TRIGA case on mesh A, derived from
+# configs/tfm/triga_p3_A.yaml key by key. Changed: name, description, outputs.dir; source.replicas =
+# the 20 P3 run exports (h-1e5, c01, cluster build of record 407ddfefc; with m = 1 each pooled
+# replica equals its run export bitwise, A1.9.14 decision 4); source.fixed_source = the P4
+# kernels FS_1..FS_4 on A (born: prompt, kernel_term: jackknife, sources: independent
+# with each run's source.h5 pinned; OQ-55); source.gate_records removed (one build; no
+# gate record links it) and source.cluster_build_record added (P4t, OQ-52);
+# verification.identity.analysis = step AR's pinned tfm_b_p3 analyze result (OQ-54; no gate
+# is judged from it); born_kernels: resolved; variant born_independent added; variant blind
+# and its systematics entry dropped (a blind grouping has no prompt-born group, so the loader
+# refuses it beside born: prompt); register registers/triga_h.yaml. Every threshold, grid,
+# region, mode, detector, reporting and wp5 block is the base file's. The FS kernels'
+# provenance chain resolves on a c01 worker only (OQ-53): run on the cluster (P5r).
+# The base file's text follows unchanged.
+#
+# TFM-C P5 (card TASK-20261002-02): TRIGA K(omega) on mesh A from the TFM-B
+# P3 reprov exports (the TRIGA input of record; seeds 1-5, no transport),
+# bound to the TFM-B P2 fixed-source check (binned kernels on mesh A) and
+# linked to it by both gates_v2 records. Solid-fuel, zero-flow workflow
+# verification (applicability solid_fuel_workflow_verification); no MSR
+# claim. Run with 12 threads (OMP_NUM_THREADS = OPENBLAS_NUM_THREADS = 12,
+# as gates_v2): python -m msrnoise.workflows.run_tfm configs/tfm/triga_p3_A.yaml
+# --output-dir 00runs/tfm_c/<date>/<fresh>. Paths are relative to this file
+# (repository root = ../..). YAML exponents are signed.
+#
+# Thresholds are the card's preregistered P5 values (V6): parameters 1e-10,
+# k 1e-12 (relative) and k/sum M - 1 1e-12 (absolute), residue delay part
+# 1e-12 and flight part 1e-10 (complex step h = 1e-8 rad/s, split by part,
+# verifier note O2), Lambda conventions 1e-6 on A, TFM against PK 2e-3 for
+# omega <= 10 rad/s, the mesh-A kernel check 1e-4 (omega <= 10) and 2e-3
+# (omega <= 100), additivity 1e-13, backward error 1e-12, no-kernel share
+# 1e-3. Absorption modes: none (OD-2 (a)).
+name: triga_h_A
+description: >-
+  TRIGA K(omega) on mesh A (8 x 8 x 4 bins, 22.5 x 22.5 x 20 cm) from the 20 paper-H
+  replicas: pooled grouping, born-group element kernels (resolved),
+  binned_moment>two_moment bound to the P4 kernel set FS_1..FS_4 on A (prompt-born, four
+  independent sources, jackknife kernel term and the KT-2 halves) with pooled shapes on
+  the fallback elements; diagnostic variants raw binned, binned_shift, two_moment and
+  exponential kernels, the family grouping and the born-type-independent kernels;
+  uniform and axial-half regional nu modes and the x0-shaped prompt-born source;
+  births, production and absorption detectors.
+source:
+  kind: exports
+  mesh: A
+  replicas:                      # the 20 P3 run exports (A1.9.14 decision 4); sha256: tfm_b_matrices.npz
+    - id: seed1
+      path: ../../00runs/TASK-20261121-03-P3t-s01-export-2026-11-23/export
+      sha256: 51efc2975f7b3d0d12610e1a44bc609301adc614ee4c3d96478dde7168709aa8
+    - id: seed2
+      path: ../../00runs/TASK-20261121-03-P3t-r2-s02-export-2026-11-24/export
+      sha256: dd249fa0fb8270cfeb7afeb301e2db850f6915e7f60cc56aaf9bf1eb9523d397
+    - id: seed3
+      path: ../../00runs/TASK-20261121-03-P3t-s03-export-2026-11-23/export
+      sha256: b62287708193faff088085f0c8f6a50f820b18c83be6ba093c3e71c59ace95f1
+    - id: seed4
+      path: ../../00runs/TASK-20261121-03-P3t-s04-export-2026-11-23/export
+      sha256: 47be6e310eb7b90c9dba2b219fe6aab24068e043c19dab327343e4af6585560a
+    - id: seed5
+      path: ../../00runs/TASK-20261121-03-P3t-s05-export-2026-11-23/export
+      sha256: b59c335fa1fd20e8762d576f6517270301c53e5e36e38779f9c657f2580ecdb1
+    - id: seed6
+      path: ../../00runs/TASK-20261121-03-P3t-s06-export-2026-11-23/export
+      sha256: a760b2da3ae16c0547f1548d3116349e3cbed96b7d999ab7c4087d34655790ee
+    - id: seed7
+      path: ../../00runs/TASK-20261121-03-P3t-s07-export-2026-11-23/export
+      sha256: 20ceb54f5e207731005122047550500504fad984f6850a66f3a41f1b6b3c4d1c
+    - id: seed8
+      path: ../../00runs/TASK-20261121-03-P3t-s08-export-2026-11-23/export
+      sha256: 1e88aaa4e4ad8acc85e3d5608a35117d10807e698a629570089ce5201ac44b9d
+    - id: seed9
+      path: ../../00runs/TASK-20261121-03-P3t-s09-export-2026-11-23/export
+      sha256: c3f0748c716938c6fb6f5321927df6c34a9ee0c25650ac5a6d1c430881b4619f
+    - id: seed10
+      path: ../../00runs/TASK-20261121-03-P3t-s10-export-2026-11-23/export
+      sha256: e88a785b7595897513a466433902cd95f29f4414a55d547833cf07b9adc08a0d
+    - id: seed11
+      path: ../../00runs/TASK-20261121-03-P3t-s11-export-2026-11-23/export
+      sha256: 589dbf3350f5f907a5535c443e893b0bec7be1967971ae5871d358441e94e2f6
+    - id: seed12
+      path: ../../00runs/TASK-20261121-03-P3t-s12-export-2026-11-23/export
+      sha256: 11795f0375e9b4052f489d58cb3abde294d533beae53ae4e59ebb3ca77cf0344
+    - id: seed13
+      path: ../../00runs/TASK-20261121-03-P3t-s13-export-2026-11-23/export
+      sha256: 71e9c9d8f93a97205625cd283891e6abc8c0edf7435478b17e1f95f51c2b036b
+    - id: seed14
+      path: ../../00runs/TASK-20261121-03-P3t-s14-export-2026-11-23/export
+      sha256: b66e0f47371b36558414825714536c349c9ea92edc13b106b7641e8399d518ec
+    - id: seed15
+      path: ../../00runs/TASK-20261121-03-P3t-s15-export-2026-11-23/export
+      sha256: a56c50e4c8b16386f1db2f74a7ce11611ad5b2ba23ab297e1a30e1ce3f7d4d74
+    - id: seed16
+      path: ../../00runs/TASK-20261121-03-P3t-r2-s16-export-2026-11-24/export
+      sha256: fefdc77c277a9becce42d49207453db1506ba9f51873a3e19e7ef05ccdb6a924
+    - id: seed17
+      path: ../../00runs/TASK-20261121-03-P3t-r2-s17-export-2026-11-24/export
+      sha256: 4acfda648a334b769e0b6912f6c27c3d3051f25fdeee14066e02f29b60ec7599
+    - id: seed18
+      path: ../../00runs/TASK-20261121-03-P3t-r2-s18-export-2026-11-24/export
+      sha256: 3b8b271504ea395ed3519e0516baa22c90d5d87e6e99ee287d3a91c466337c30
+    - id: seed19
+      path: ../../00runs/TASK-20261121-03-P3t-r2-s19-export-2026-11-24/export
+      sha256: 6e4fd70e989b58d961adfbea2b96e2468a4770edc57e13fddcd8f9aea1dda043
+    - id: seed20
+      path: ../../00runs/TASK-20261121-03-P3t-r2-s20-export-2026-11-24/export
+      sha256: f13493f44cda6acd72319c0325b068719e98398ca3eeac8bb7272f2acd3eed9d
+  fixed_source:                  # FS_1..FS_4 of P4 (sha256: each kernel's npz)
+    id: p4_fs_A
+    mesh: A
+    born: prompt
+    kernel_term: jackknife
+    sources: independent
+    source_sha256:                # source.h5 of each kernel run (P4 S_j)
+      fs1_A: e360665197689f9b6254de05afc135c569fd95b1046ac9f47735c69400f04d96
+      fs2_A: 76938d4b15a49c0f567fd0fcb1f7608fb5eae0b010c0c3a5677320e9484c9e4d
+      fs3_A: 61d02b0d4c9e9fff23a055a80180fba5658791d14e9fdb34dc17730edd244a7c
+      fs4_A: b5e61e79182dff6b97389ec95249e38264c46f450faba90718f9afadb85f5410
+    replicas:
+      - id: fs1_A
+        path: ../../00runs/TASK-20261121-03-P4-fs1-export-2026-11-24/exp_A
+        sha256: 7331df33aa530cca24af5401c2bdb8dd3643926a8d71f312597ade54d7589720
+      - id: fs2_A
+        path: ../../00runs/TASK-20261121-03-P4-fs2-export-2026-11-24/exp_A
+        sha256: 2c1d2e8cc4e0318b108194d6ee9e30369022e1d7abbf1c8a46f95fb6935085cc
+      - id: fs3_A
+        path: ../../00runs/TASK-20261121-03-P4-fs3-export-2026-11-24/exp_A
+        sha256: 202b0d26b9f28086d26ddde4d3bca6af5bca390b88dba15db4dec36268321bb3
+      - id: fs4_A
+        path: ../../00runs/TASK-20261121-03-P4-fs4-export-2026-11-24/exp_A
+        sha256: 8621293c71b90f0a6c4ab7c657353deaa2ad7da119f42304fd95bc2fbbba8997
+  cluster_build_record:          # P4t: the redacted cluster build record (T5)
+    path: ../../00runs/wp2_surrogate/2026-10-18/p3b-implementer-a2/build_record_necluster/build_record.json
+    sha256: 0474211e22f39eb3e2efd28b3e68d29a897e26de23293fd58fcfe843bf07ca84
+frequency:
+  unit: rad/s
+  min: 1.0e-2
+  max: 1.0e+4
+  n_points: 61
+  spacing: log
+threads: 12
+operator:
+  born_kernels: resolved
+  grouping: pooled
+  normalization: critical
+  kernel_policy: binned_moment>two_moment
+  delayed_kernel: element
+  shape_source: pooled
+  absorption_kernel: two_moment
+variants:
+  - id: binned
+    kernel_policy: binned>two_moment
+  - id: binned_shift
+    kernel_policy: binned_shift>two_moment
+  - id: two_moment
+    kernel_policy: two_moment
+  - id: exponential
+    kernel_policy: exponential
+    shape_source: own
+  - id: family
+    grouping: family
+  # the born-type-independent kernels of the earlier cases (BT-4: resolved minus this)
+  - id: born_independent
+    born_kernels: independent
+regions:
+  - id: lower
+    bin_range: [0, 128]          # z in [-40, 0) cm (layers iz = 0, 1)
+  - id: upper
+    bin_range: [128, 256]        # z in [0, 40) cm (layers iz = 2, 3)
+modes:
+  - id: nu
+    kind: production_scaling
+  - id: nu_lower
+    kind: production_scaling
+    region: lower
+  - id: nu_upper
+    kind: production_scaling
+    region: upper
+  - id: src
+    kind: source
+detectors:
+  - id: births
+    kind: births
+  - id: production
+    kind: production
+  - id: absorption
+    kind: absorption
+verification:
+  max_backward_error: 1.0e-12
+  identity:
+    analysis:                    # step AR (A1.9.14.4; OQ-54)
+      path: ../../00runs/TASK-20261121-03/P5/identity_analysis/analysis.json
+      sha256: 08a0c9a279b7560b19bf7d3fb765cdf55dfe80721a5cd6642c0562c3a7edaa78
+    parameters_rtol: 1.0e-10
+    k_rtol: 1.0e-12
+    k_over_sum_M_atol: 1.0e-12
+    residue:
+      h: 1.0e-8
+      delay_rtol: 1.0e-12
+      flight_rtol: 1.0e-10
+    lambda_conventions:
+      rtol: 1.0e-6
+      eigen_variant: two_moment
+    pk:
+      modes: [nu, src]
+      detectors: [births, production]
+      omega_max: 1.0e+1
+      rtol: 2.0e-3
+    kernel_check:
+      bands:
+        - {omega_max: 1.0e+1, rtol: 1.0e-4}
+        - {omega_max: 1.0e+2, rtol: 2.0e-3}
+    additivity:
+      rtol: 1.0e-13
+      partitions:
+        - {total: nu, parts: [nu_lower, nu_upper]}
+    no_kernel_share_max: 1.0e-3
+reporting:
+  statistics:
+    pooled_estimate: true
+    loo: true
+    # owner decision 2026-10-04: the replica mean stays the point estimate; the
+    # band half-width is 2 se plus |pooled - mean| (added linearly) above 100 rad/s
+    band: {k_stat: 2.0, pooled_bias_above_rad_s: 1.0e+2}
+  pk:
+    modes: [nu, src]
+    detectors: [births, production]
+    regional_modes: [nu_lower, nu_upper]
+    ifp: true
+    floor: {eps_rel: 2.0e-3}
+  systematics:
+    - id: kernel_form
+      variants: [binned, binned_shift, two_moment, exponential]
+    - id: tilt_vs_shift
+      variants: [binned_shift]
+    - id: grouping
+      variants: [family]
+  spatial:
+    modes: [nu, src]
+  static_products: true
+  # TFM-C P8 (owner 2026-10-04; card P8 addendum 2026-10-10): WP5 comparability,
+  # RAPID-comparable scalars and the RAPID-slow variant, reported only
+  wp5:
+    modes: [nu, src]
+    detectors: [births, production]
+    informative_rule: {gain_max: 2.0e-2, phase_max_rad: 2.0e-2}
+    overflow_bin_s: [1.0e-3, 1.0e+0]
+  register:
+    path: registers/triga_h.yaml
+    sha256: e6b1468211eab06759c0f15f0cce4a55ceb7c02025eef9afdfde836905cb1423
+    require_registered: true
+outputs:
+  format: npz
+  dir: 00runs/tfm_c/triga_h_A

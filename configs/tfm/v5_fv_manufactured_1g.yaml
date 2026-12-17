@@ -1,0 +1,95 @@
+# TFM-C V5 (TASK-20261002-02 P3): the manufactured deterministic TFM of the
+# stagnant 1-G FV slab (msr_1g_baseline on slab_1d_uniform: L = 100 cm,
+# 64 cells, reflecting) against operators.noise_block with the stacked
+# right-hand sides of perturbations.fission_forcing (nu mode) and
+# perturbations.absorption_source (closure B, exact in 1-G FV), plus the
+# kernel-form report. Code verification only (applicability
+# manufactured_code_verification); no MSR claim. YAML exponents are signed.
+name: v5_fv_manufactured_1g
+description: >-
+  Exact-kernel TFM of the 1-G FV reflecting slab against the FV noise block
+  (births, production and flux; nu, closure-B absorption and source modes;
+  pooled, family and blind groupings), and the kernel-form report
+  (exponential, gamma, two_moment from the exact moments; binned and
+  binned_moment from the exact histogram on the P2 time edges).
+source:
+  kind: manufactured
+  material: ../materials/msr_1g_baseline.yaml
+  geometry: ../geometries/slab_1d_uniform.yaml
+frequency:
+  unit: rad/s
+  min: 1.0e-2
+  max: 1.0e+4
+  n_points: 61
+  spacing: log
+operator:
+  grouping: pooled
+  normalization: critical
+  kernel_policy: exact
+  delayed_kernel: element
+variants:
+  - id: family
+    grouping: family
+  - id: blind
+    grouping: blind
+regions:
+  - id: left_quarter
+    x_range_cm: [0.0, 25.0]
+  - id: right_quarter
+    x_range_cm: [75.0, 100.0]
+modes:
+  - id: nu_uniform
+    kind: production_scaling
+  - id: nu_left
+    kind: production_scaling
+    region: left_quarter
+  - id: absorption_uniform
+    kind: absorption
+    closure: B
+  - id: absorption_left
+    kind: absorption
+    closure: B
+    region: left_quarter
+  - id: source
+    kind: source
+detectors:
+  - id: births
+    kind: births
+  - id: births_left
+    kind: births
+    region: left_quarter
+  - id: births_right
+    kind: births
+    region: right_quarter
+  - id: production
+    kind: production
+  - id: production_left
+    kind: production
+    region: left_quarter
+  - id: flux
+    kind: flux
+  - id: flux_left
+    kind: flux
+    region: left_quarter
+  - id: flux_right
+    kind: flux
+    region: right_quarter
+verification:
+  max_backward_error: 1.0e-12
+  fv_reference:
+    rtol: 1.0e-9
+  kernel_forms:
+    mode: nu_uniform
+    detector: births
+    forms: [exponential, gamma, two_moment, binned, binned_moment]
+    closed_loop_rule:
+      omega_T_max: 1.0e-1
+      ratio_min: 5.0e-1
+      ratio_max: 2.0
+    two_moment_gamma_below_exponential:
+      omega_T_max: 1.0
+    binned_moment_at_or_below_binned:
+      omega_T_max: 5.0e-1
+outputs:
+  format: npz
+  dir: 00runs/tfm/v5_fv_manufactured_1g

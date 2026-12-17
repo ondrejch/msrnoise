@@ -1,0 +1,99 @@
+# Noise-output example 4 (card TASK-20261027-03 P2): example 2
+# (flowing_slab_1g_windows.yaml, the CI noise case) at power. The same base
+# case (t1_flowing_slab_1g: msr_1g_flowing, u = 20 cm/s, 100 cm, 512 cells,
+# 8 s loop), grid, modes, detectors, sources, detector noise and band
+# variances, plus a feedback block (msrnoise.feedback) with the AP-toy
+# values of card D10 (from Kerlin, Ball and Steffy, Nucl. Technol. 10 (1971)
+# 118, Table I, 235U, converted to SI):
+#   P0 = 8 MW; the steady core rise dT_core = 22.222 K (40 F), so
+#   Wc = P0/dT_core = 3.6e+5 W/K and M_f = Wc L/u = 1.8e+6 J/K;
+#   M_g = 6.444e+6 J/K; hA = 3.6e+4 W/K; gamma = 0.934;
+#   alpha_salt = -8.712e-5 /K, alpha_graphite = -6.66e-5 /K (production
+#   form: dnu_sigma_f = nu_sigma_f (alpha_salt T + alpha_graphite Gamma));
+#   r_T = 0 (an ideal heat exchanger: the inlet temperature is held);
+#   one thermal node per cell (nodes: cells, the 1-D advected salt).
+# K is the closed-loop kernel; the outputs add K_open, the node temperatures,
+# the outlet temperature and the power. The upwind salt temperature rows
+# are flagged (thermal_above_omega_res) above omega_T = sqrt(2 eps u^2/(dx
+# L)) = 0.905 rad/s (eps = 2e-2, dx = 100/512 cm), a single-pass estimate;
+# the advected and verified-band flags are those of example 2. YAML
+# exponents are signed.
+name: flowing_slab_1g_feedback
+description: >-
+  1-G flowing slab at power (AP-toy temperature feedback, one thermal node
+  per cell): upstream and downstream window detectors (own), uniform and
+  advected relative absorption modes, white sources and detector noise.
+base_case: ../cases/t1_flowing_slab_1g.yaml
+frequency:
+  unit: rad/s
+  min: 1.0e-2
+  max: 1.0e+3
+  n_points: 51
+  spacing: log
+modes:
+  - name: A_uniform
+    description: uniform relative absorption (delta sigma_a / sigma_a)
+    terms:
+      - kind: absorption
+        shape:
+          kind: uniform
+  - name: A_advected
+    description: relative absorption carried by the salt from the inlet x = 0
+    terms:
+      - kind: absorption
+        shape:
+          kind: advected
+detectors:
+  - name: upstream
+    kind: window
+    x_lo_cm: 0.0
+    x_hi_cm: 25.0
+    normalization: own
+  - name: downstream
+    kind: window
+    x_lo_cm: 75.0
+    x_hi_cm: 100.0
+    normalization: own
+source_csd:
+  # independent modes: (delta sigma_a / sigma_a)^2 per Hz, one-sided
+  kind: white
+  unit:
+    per: Hz
+    sides: one
+  level: [1.0e-6, 1.0e-6]
+detector_noise:
+  # (delta y / y0)^2 per Hz, one-sided
+  kind: white
+  unit:
+    per: Hz
+    sides: one
+  levels:
+    upstream: 1.0e-8
+    downstream: 1.0e-8
+band_variances:
+  - name: below_omega_res
+    band_hz: [1.6e-2, 9.0e-2]
+  - name: to_10_hz
+    band_hz: [1.6e-2, 1.0e+1]
+  - name: from_below_band
+    band_hz: [1.0e-3, 1.0e-1]
+    below_band: flag
+feedback:
+  thermal:
+    power_W: 8.0e+6
+    salt_heat_capacity_J_per_K: 1.8e+6
+    graphite_heat_capacity_J_per_K: 6.444e+6
+    conductance_W_per_K: 3.6e+4
+    salt_power_fraction: 0.934
+    loop_return_fraction_T: 0.0
+    nodes: cells
+  channels:
+    form: production
+    alpha_salt_per_K: -8.712e-5
+    alpha_graphite_per_K: -6.66e-5
+output_convention:
+  per: Hz
+  sides: one
+outputs:
+  format: npz
+  dir: 00runs/noise/flowing_slab_1g_feedback

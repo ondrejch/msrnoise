@@ -1,0 +1,47 @@
+# Noise-output example 1 (card TASK-20261003-02 P2): the stagnant seed under
+# the card's N1 conditions. Base case t1_infinite_medium_1g (msr_1g_baseline,
+# 100 cm reflecting slab, 64 cells, u = 0): one uniform absorption mode per
+# unit delta sigma_a in 1/cm (absolute; relative is the default and primary
+# unit, OD-3, but N1's closed form APSD(f) = S0 |g_uniform_1g(2 pi f)|^2 is
+# per unit delta sigma_a), one uniform 'absolute' detector without
+# electronics, white S0 one-sided per Hz, on the seed grid [1e-4, 1e3] rad/s
+# (61 log points: the base case's grid, which is the verified band). This
+# mode and detector are run_case's: K equals its g_num bit for bit (card N4).
+# YAML exponents are signed.
+name: n1_stagnant_seed_1g
+description: >-
+  Stagnant 1-G seed, uniform absorption mode (1/cm), uniform absolute
+  detector, white source one-sided per Hz: APSD = S0 |g_uniform_1g|^2 (N1).
+base_case: ../cases/t1_infinite_medium_1g.yaml
+frequency:
+  unit: rad/s
+  min: 1.0e-4
+  max: 1.0e+3
+  n_points: 61
+  spacing: log
+modes:
+  - name: A_uniform
+    description: uniform absorption, per unit delta sigma_a (1/cm)
+    terms:
+      - kind: absorption
+        shape:
+          kind: uniform
+        unit: 1/cm
+detectors:
+  - name: core
+    description: slab volume average (run_case's uniform detector)
+    kind: uniform
+    normalization: absolute
+source_csd:
+  # S0 in (1/cm)^2 per Hz, one-sided
+  kind: white
+  unit:
+    per: Hz
+    sides: one
+  level: 1.0e-12
+output_convention:
+  per: Hz
+  sides: one
+outputs:
+  format: npz
+  dir: 00runs/noise/n1_stagnant_seed_1g

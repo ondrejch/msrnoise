@@ -1,0 +1,58 @@
+{
+  "R4": {
+    "criterion": "z = |Lambda_TFM(C2) - Lambda_IFP| / sqrt(se^2 + se^2) <= 2 (replica means)",
+    "difference_s": -1.2961458932168012e-07,
+    "lambda_IFP_s": {
+      "mean": 0.00027509490641916795,
+      "n": 60,
+      "se": 4.57489690104195e-08
+    },
+    "lambda_TFM_C2_pooled_s": {
+      "mean": 0.00027496529182984627,
+      "n": 60,
+      "se": 1.6361671974071163e-08
+    },
+    "pass": false,
+    "reading": "Lambda_TFM(C2) pooled 0.047 % below Lambda_IFP (60 replicas); z 1.578 at 20 replicas (P3-M, gate record 92b7ba7d)",
+    "relative_offset": -0.00047116317422534756,
+    "sigma_s": 4.858675205550819e-08,
+    "summary": "z = 2.6676940490609713",
+    "z": 2.6676940490609713
+  },
+  "cases": [
+    "msre_c3_h60_C2",
+    "msre_c3_h60_C1"
+  ],
+  "caveat": "every reading of msre_c3_h60_C2 and msre_c3_h60_C1 carries A60's failed R4: Lambda_TFM(C2) pooled 0.047 % below Lambda_IFP, z 2.668 > 2 at 60 replicas (z 1.578 at 20); A60's gate record stays of_record false",
+  "diagnostic": null,
+  "gate_record": {
+    "analysis": "A60",
+    "n_replicas": 60,
+    "note": "A60 stays of_record false (card G2); this waiver does not change it",
+    "of_record": false,
+    "path": "00runs/TASK-20261127-01/P5/gate_record/manifest.json"
+  },
+  "gate_record_sha256": "ca3e5ef2b47b6b62c14989a8f067438f12d88be2d04910a955bf278f8f0baa4e",
+  "kind": "msre gate waiver",
+  "phase": "P3a-M",
+  "ruling": {
+    "by": "owner (AskUserQuestion, post-results)",
+    "card": ".collab/tasks/TASK-20261127-01.md, OQ-M2 and its execution record of 2026-11-27",
+    "date": "2026-11-27",
+    "declined": [
+      "Keep 20, mention offset"
+    ],
+    "id": "OQ-M2",
+    "original": "OQ-M2 default, no waiver: A60's failed R-4 (R4 Lambda z 2.668 > 2) skips P3a-M and step 1 of P3b-M; the MSRE Table scalars, kernel statistics and claim band stay at P5r's 20 replicas",
+    "record": {
+      "path": "00runs/TASK-20261127-01/P5/p5_record.json",
+      "sha256": "0cd65ad55c5bc0c4ce6daf9c4e6c6e2f6c17bd2ab2756553705972b977482800"
+    },
+    "ruling": "Pinned waiver: the 60-replica MSRE configs and analysis (P3a-M, P3b-M) go ahead. The paper’s MSRE table uses 60 replicas and states the Λ offset as one number, 0.047 % below IFP. Later cards judge such checks against a stated tolerance, not z alone."
+  },
+  "task": "TASK-20261127-01",
+  "version": 1,
+  "waives": [
+    "R4_lambda"
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "tfm_register.schema.json",
+  "title": "TFM-C discrepancy register (msrnoise.tfm.compare.load_register)",
+  "description": "Registered discrepancy candidates of TFM-C comparisons (WP5 acceptance): every entry carries a cause hypothesis, an owner and the next discriminating experiment. A candidate (comparison, observable 'detector/mode', band) is registered when every pattern of an entry's match block matches it (fnmatch, case-sensitive; a missing key matches everything). Entry status: 'open' (the default) and 'explained' entries register the candidates they match; a 'resolved' entry registers none, and a candidate it matches is reported as a recurrence (unregistered unless a live entry matches it; msrnoise.tfm.compare.reconcile). Entry ids are unique (msrnoise.tfm.compare.register_from_dict).",
+  "type": "object",
+  "required": ["name", "entries"],
+  "additionalProperties": false,
+  "properties": {
+    "name": {"type": "string", "minLength": 1},
+    "description": {"type": "string"},
+    "entries": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/entry"}
+    }
+  },
+  "$defs": {
+    "nonempty": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "entry": {
+      "type": "object",
+      "required": ["id", "match", "cause_hypothesis", "owner", "next_experiment"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"},
+        "match": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "properties": {
+            "comparison": {"$ref": "#/$defs/nonempty"},
+            "observable": {"$ref": "#/$defs/nonempty"},
+            "band": {"$ref": "#/$defs/nonempty"}
+          }
+        },
+        "cause_hypothesis": {"$ref": "#/$defs/nonempty"},
+        "owner": {"$ref": "#/$defs/nonempty"},
+        "next_experiment": {"$ref": "#/$defs/nonempty"},
+        "status": {"enum": ["open", "explained", "resolved"], "description": "default open; a resolved entry no longer registers a candidate (a match is a recurrence)"},
+        "notes": {"type": "string"}
+      }
+    }
+  }
+}

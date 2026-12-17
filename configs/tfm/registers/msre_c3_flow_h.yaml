@@ -1,0 +1,146 @@
+# TASK-20261121-03 P5c (card A1.9.14.4; OQ-47) discrepancy register of the paper-H flowing
+# MSRE cases configs/tfm/msre_c3_flow_h_C2.yaml and msre_c3_flow_h_C1.yaml (deck c3, the 20 P3-M production-h exports of
+# record, born-group element kernels; schema src/msrnoise/schemas/tfm_register.schema.json; pinned
+# by sha256 in both cases). Preregistered: written and committed before any P5r run. Entry ids,
+# match patterns and order are those of registers/msre_c3_flow.yaml (sha256
+# eea62c4dadb0f64618766d6d24cc73170e1dcc7df2cc2b166f95276842587c12); the texts cite the P3-M gate record
+# 00runs/TASK-20261121-03/P3-M/gate_record/ (manifest sha256 92b7ba7d...; 20 replicas): R4 z = 1.578
+# for Lambda_TFM(C2) against Lambda_IFP, refinement Lambda_TFM(C2)/Lambda_TFM(C1) - 1 = 0.146 %,
+# and beta/Lambda = 0.0068887/2.7516e-4 s = 25.0 rad/s (IFP replica means, 20 replicas), which
+# lies in 1e1..1e2 as before, so no band pattern changes. The born-type-independence entry is
+# restated: the primary resolves the born type (born_kernels resolved), the variant
+# born_independent keeps the assumption, and BT-4 reports their difference. Reading (card P5r):
+# a candidate no entry registers stops the phase for the owner. The text of registers/msre_c3_flow.yaml
+# describes its own (five-replica) cases; below it is restated for the h cases.
+name: msre_c3_flow_h
+description: >-
+  Known discrepancy hypotheses of the paper-H flowing MSRE K(omega) cases (deck c3, the 20
+  P3-M exports of record; the P12b delayed-column set; meshes C2 and C1, born-group element
+  kernels, two_moment kernels with pooled shapes; flow network N0 with tau_core 9.4 s and a
+  25.2 s circuit).
+entries:
+  - id: born-type-independence
+    match: {comparison: none}
+    cause_hypothesis: >-
+      The primary takes born-group element kernels F_i^(h)[d, b] from the full-bt born-type
+      moment tallies (born_kernels resolved), so the born type of the birth is resolved in its
+      production kernel; the variant born_independent keeps the earlier assumption (F_i[d, b]
+      independent of the born type; TFM-C orientation 12.6, card approximation 4), whose
+      delayed-born share of the flight-time structure is approximate at high omega.
+    owner: Ondrej Chvala
+    next_experiment: BT-4m (resolved minus born_independent, paired over the 20 replicas; reported).
+    notes: >-
+      Static entry. With the P12b delayed-column set the replaced delayed-born columns carry
+      their own kernels (owner Q34), so the assumption holds for the prompt-born columns only.
+  - id: flow-pk-tfm-own-circulation
+    match: {comparison: '*:pk_tfm_own', band: '1e[-0]*'}
+    cause_hypothesis: >-
+      The TFM-own PK of a flowing operator is one-point kinetics with the flowing beta_f^op
+      (card D8) and the static delay lambda_f/(lambda_f + s), while the flowing K carries
+      E_f(s): precursors made in the core leave it with the salt, emit in the heads and the
+      downcomer or in the external loop (no in-model emission), and return after the circuit
+      time (25.2 s). K and its PK therefore differ below beta/Lambda, most near
+      omega = 2 pi n / 25.2 s.
+    owner: Ondrej Chvala
+    next_experiment: >-
+      a circulating-fuel PK reference with the core, head, downcomer and loop transit delays
+      (a delayed-holdup model) built on the same TFM parameters.
+  - id: kernel-form
+    match: {comparison: '*:pk_tfm_own', band: '1e[123]..1e[234]'}
+    cause_hypothesis: >-
+      Kernel form above beta/Lambda: the TFM element kernels are two_moment (c2 per element
+      from the eigenvalue moments, element mean times spread over the mesh), while the matched
+      TFM-own PK carries one generation time Lambda_c (the exponential form), so K departs from
+      its own PK as omega Lambda_c grows.
+    owner: Ondrej Chvala
+    next_experiment: the continuous-energy time-binned kernels of P10 on C1 and C2 (binned element kernels).
+    notes: >-
+      Static entry (registers/msre_c3.yaml). The flowing cases carry no exponential and gamma
+      variants (card P8's variant list), so no kernel_form systematic bounds it here.
+  - id: flow-pk-ifp-static
+    match: {comparison: '*:pk_ifp', band: '1e*'}
+    cause_hypothesis: >-
+      The IFP PK carries the static IFP beta_eff, Lambda_c,IFP and delay lambda_f/(lambda_f + s)
+      (no flow); the flowing K carries the circulation-reduced delayed fraction and the transit
+      and loop delays of E_f(s) below beta/Lambda, and above it the LAMBDA component of
+      C2-lambda-vs-ifp and C1-lambda-vs-ifp (Lambda_c^op against Lambda_c,IFP).
+    owner: Ondrej Chvala
+    next_experiment: >-
+      a circulating-fuel PK reference (see flow-pk-tfm-own-circulation) with IFP parameters;
+      R = 10 replicas and the P10 time-binned kernels for the LAMBDA component.
+  - id: flow-beta-vs-ifp-scalar
+    match: {comparison: '*:pk_ifp', observable: 'beta', band: 'scalar'}
+    cause_hypothesis: >-
+      beta^op of the flowing operator (card D8: psi^T E_f(0) G_f x0 / k_flow) against the static
+      IFP beta_eff: the delayed neutrons emitted outside the model or in low-importance bins
+      (heads, downcomer) lower the flowing value (ORNL-TM-728 Table 5.4: 0.0036 circulating
+      against 0.0067 static).
+    owner: Ondrej Chvala
+    next_experiment: none needed for the flow loss itself; the flowing beta is reported (F4).
+  - id: flow-lambda-vs-ifp-scalar
+    match: {comparison: '*:pk_ifp', observable: 'Lambda_c', band: 'scalar'}
+    cause_hypothesis: >-
+      Lambda_c^op of the flowing operator against Lambda_c,IFP: the static C2-lambda-vs-ifp and
+      C1-lambda-vs-ifp difference (the IFP adjoint weighting), with the flowing operator's own
+      Perron pair (psi, x0 of K_flow(0)) in the weighting.
+    owner: Ondrej Chvala
+    next_experiment: R = 40 replicas; the P10 time-binned kernels on C1 and C2.
+  - id: C2-lambda-vs-ifp
+    match: {comparison: 'C2:pk_ifp', band: '1e[123]..1e[234]'}
+    cause_hypothesis: >-
+      Lambda_c^op of the C2 TFM (importance from the TFM's own adjoint psi) and Lambda_c,IFP
+      (the IFP adjoint weighting) differ within the replica statistics (P3-M R4: z = 1.578 for
+      Lambda_TFM(C2) against Lambda_IFP), so PK with IFP parameters rolls off at another
+      prompt break frequency (beta/Lambda about 25 rad/s): the LAMBDA component of K - PK(IFP)
+      above beta/Lambda.
+    owner: Ondrej Chvala
+    next_experiment: >-
+      R = 40 replicas (about 2.2 sigma if the offset holds); the continuous-energy
+      time-binned kernels of P10 on C2.
+    notes: Static entry (registers/msre_c3.yaml).
+  - id: C1-lambda-vs-ifp
+    match: {comparison: 'C1:pk_ifp', band: '1e[123]..1e[234]'}
+    cause_hypothesis: >-
+      Lambda_c^op of the C1 TFM (importance from the TFM's own adjoint psi) and Lambda_c,IFP
+      (the IFP adjoint weighting) differ within the replica statistics (P3-M R4 gates the C2
+      value, z = 1.578 for Lambda_TFM(C2) against Lambda_IFP; Lambda_TFM(C2)/Lambda_TFM(C1) - 1
+      = 0.146 %), so PK with IFP parameters rolls off at another prompt break frequency
+      (beta/Lambda about 25 rad/s): the LAMBDA component of K - PK(IFP) above beta/Lambda.
+    owner: Ondrej Chvala
+    next_experiment: >-
+      R = 40 replicas (about 2.2 sigma if the offset holds); the continuous-energy
+      time-binned kernels of P10 on C1.
+    notes: Static entry (registers/msre_c3.yaml).
+  - id: flow-cross-mesh-C1
+    match: {comparison: 'C2:cross_mesh_C1', band: '1e[-0]*'}
+    cause_hypothesis: >-
+      On C1 the flow network has 5 core rings of 14 cm and 17.0 cm layers against C2's 10 rings
+      of 7 cm and 8.5 cm layers, so the in-bin precursor creation (uniform in residence time
+      within a plug bin) and the static in-bin birth shape of the columns (card approximations
+      1 and 2) differ between the meshes; the precursor emission per bin, the circulation loss
+      and K below beta/Lambda move with the mesh (card P8 F3 bounds the loss).
+    owner: Ondrej Chvala
+    next_experiment: >-
+      the optional sensitivity mesh C3 of P3 R4 (20 core rings, 4 + 40 + 4 layers) with its
+      own network; the P10 time-binned kernels on C1 and C2.
+  - id: flow-cross-mesh-C1-scalar
+    match: {comparison: 'C2:cross_mesh_C1', band: 'scalar'}
+    cause_hypothesis: >-
+      k_flow, beta^op and Lambda_c^op of the flowing operators on C1 against C2: the mesh
+      dependence of the flow network's in-bin creation and of the columns' in-bin birth shape
+      (see flow-cross-mesh-C1), beside the static element-time refinement of cross-mesh-C1.
+    owner: Ondrej Chvala
+    next_experiment: the optional mesh C3 of P3 R4 with its own network.
+  - id: cross-mesh-C1
+    match: {comparison: 'C2:cross_mesh_C1', band: '1e[123]..1e[234]'}
+    cause_hypothesis: >-
+      C1 (5 core rings of 14 cm, 17.0 cm layers) and C2 (10 rings of 7 cm, 8.5 cm layers)
+      represent the element flight times differently (the C1 bins lengthen the element mean
+      times; P3-M R4 refinement Lambda_TFM(C2)/Lambda_TFM(C1) - 1 = 0.146 %), so the two meshes'
+      K(omega) separate above beta/Lambda (about 25 rad/s), where K depends on Lambda_c and on
+      the spread of the element mean times.
+    owner: Ondrej Chvala
+    next_experiment: >-
+      the optional sensitivity mesh C3 of P3 R4 (20 core rings, 4 + 40 + 4 layers); the P10
+      time-binned kernels on C1 and C2.
+    notes: Static entry (registers/msre_c3.yaml).

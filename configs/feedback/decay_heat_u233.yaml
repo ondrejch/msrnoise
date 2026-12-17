@@ -1,0 +1,62 @@
+# Decay-heat families of one thermal (0.0253 eV) fission of U233
+# (card TASK-20261111-01 P3), written by tools/decay_heat.py lump; do not edit:
+# regenerate with tools/decay_heat.py exact and lump. Numbers computed from
+# the ENDF/B-VII.1 depletion chain and neutron data pinned below.
+# energy_amplitude_ev_per_s: decay power per fission at t = 0 (eV/s);
+# power_fraction: (amplitude/decay_per_s)/recoverable_energy_ev.
+format: msrnoise-decay-heat/1
+parent: U233
+energy_ev: 2.5300000000000000e-02
+chain:
+  file: chain_endfb71_pwr.xml
+  sha256: d3981ad9d8f51136d81492ac71fbd9fc719e9502480986f73c340a8852dfbd92
+neutron_data:
+  file: U233.h5
+  sha256: 6f0f13c83916f3dddef9ffa3c51ba9c0aa84daf6311eb3b88b12e30e33a129d0
+recoverable_energy_ev: 1.9104100002927208e+08
+decay_energy_per_fission_ev: 1.0545192063604020e+07
+lumped_energy_per_fission_ev: 1.0545192063604021e+07
+power_fraction_total: 5.5198580733917028e-02
+lumping:
+  q_per_decade: 6
+  families: 37
+  exact_json_sha256: bb7da0f90c646508893eab238c43563d8ec1123661acc09bd175ca8d9bf137c8
+  tool_sha256: a10595bd0e72793d1dba60fdbc1d86c3f9da2ca3b3e90b0851ab102438519e5f
+families:
+  - {name: dh01, decay_per_s: 6.9314718055994522e+00, half_life_s: 1.0000000000000001e-01, energy_amplitude_ev_per_s: 5.5841058652068423e+03, power_fraction: 4.2169805634908153e-06}
+  - {name: dh02, decay_per_s: 4.7223567680537748e+00, half_life_s: 1.4677992676220694e-01, energy_amplitude_ev_per_s: 8.6770623919577793e+03, power_fraction: 9.6180569225182703e-06}
+  - {name: dh03, decay_per_s: 3.2173042133372225e+00, half_life_s: 2.1544346900318839e-01, energy_amplitude_ev_per_s: 3.2012998632610379e+03, power_fraction: 5.2084397599000613e-06}
+  - {name: dh04, decay_per_s: 2.1919238442934130e+00, half_life_s: 3.1622776601683794e-01, energy_amplitude_ev_per_s: 3.3594329739211971e+04, power_fraction: 8.0225777880425504e-05}
+  - {name: dh05, decay_per_s: 1.4933403310961397e+00, half_life_s: 4.6415888336127792e-01, energy_amplitude_ev_per_s: 3.0516222914624617e+04, power_fraction: 1.0696591276618135e-04}
+  - {name: dh06, decay_per_s: 1.0174009239801902e+00, half_life_s: 6.8129206905796125e-01, energy_amplitude_ev_per_s: 7.3403239200779586e+04, power_fraction: 3.7765610938281555e-04}
+  - {name: dh07, decay_per_s: 6.9314718055994529e-01, half_life_s: 1.0000000000000000e+00, energy_amplitude_ev_per_s: 6.4089000462399083e+04, power_fraction: 4.8398450138172647e-04}
+  - {name: dh08, decay_per_s: 4.7223567680537742e-01, half_life_s: 1.4677992676220695e+00, energy_amplitude_ev_per_s: 7.3798624649298086e+04, power_fraction: 8.1801805797590804e-04}
+  - {name: dh09, decay_per_s: 3.2173042133372226e-01, half_life_s: 2.1544346900318838e+00, energy_amplitude_ev_per_s: 7.9473938645986156e+04, power_fraction: 1.2930223334278747e-03}
+  - {name: dh10, decay_per_s: 2.1919238442934127e-01, half_life_s: 3.1622776601683795e+00, energy_amplitude_ev_per_s: 6.6347418175619969e+03, power_fraction: 1.5844260846449178e-04}
+  - {name: dh11, decay_per_s: 1.4933403310961399e-01, half_life_s: 4.6415888336127784e+00, energy_amplitude_ev_per_s: 9.0825727083915030e+04, power_fraction: 3.1836367257387882e-03}
+  - {name: dh12, decay_per_s: 1.0174009239801901e-01, half_life_s: 6.8129206905796131e+00, energy_amplitude_ev_per_s: 4.1410536710520144e+04, power_fraction: 2.1305520508123842e-03}
+  - {name: dh13, decay_per_s: 6.9314718055994526e-02, half_life_s: 1.0000000000000000e+01, energy_amplitude_ev_per_s: 2.2079892825646537e+04, power_fraction: 1.6674196574577803e-03}
+  - {name: dh14, decay_per_s: 4.7223567680537731e-02, half_life_s: 1.4677992676220699e+01, energy_amplitude_ev_per_s: 7.0839088877793556e+03, power_fraction: 7.8521319588232457e-04}
+  - {name: dh15, decay_per_s: 3.2173042133372236e-02, half_life_s: 2.1544346900318832e+01, energy_amplitude_ev_per_s: 1.4916885756818599e+04, power_fraction: 2.4269423105699752e-03}
+  - {name: dh16, decay_per_s: 2.1919238442934131e-02, half_life_s: 3.1622776601683793e+01, energy_amplitude_ev_per_s: 1.0367997997158041e+04, power_fraction: 2.4759556474014915e-03}
+  - {name: dh17, decay_per_s: 1.4933403310961395e-02, half_life_s: 4.6415888336127800e+01, energy_amplitude_ev_per_s: 8.6181239306789575e+03, power_fraction: 3.0208374580176483e-03}
+  - {name: dh18, decay_per_s: 1.0174009239801904e-02, half_life_s: 6.8129206905796110e+01, energy_amplitude_ev_per_s: 7.0616245169926724e+03, power_fraction: 3.6331716012083458e-03}
+  - {name: dh19, decay_per_s: 4.7223567680537756e-03, half_life_s: 1.4677992676220691e+02, energy_amplitude_ev_per_s: 2.2783272152314871e+03, power_fraction: 2.5254031669207340e-03}
+  - {name: dh20, decay_per_s: 3.2173042133372214e-03, half_life_s: 2.1544346900318845e+02, energy_amplitude_ev_per_s: 1.2227436853168263e+03, power_fraction: 1.9893752846643553e-03}
+  - {name: dh21, decay_per_s: 2.1919238442934127e-03, half_life_s: 3.1622776601683796e+02, energy_amplitude_ev_per_s: 2.3744269715545204e+02, power_fraction: 5.6703096115318650e-04}
+  - {name: dh22, decay_per_s: 1.4933403310961404e-03, half_life_s: 4.6415888336127773e+02, energy_amplitude_ev_per_s: 4.5331212380429855e+02, power_fraction: 1.5889563143630433e-03}
+  - {name: dh23, decay_per_s: 1.0174009239801898e-03, half_life_s: 6.8129206905796150e+02, energy_amplitude_ev_per_s: 4.4475467213047921e+02, power_fraction: 2.2882412402427423e-03}
+  - {name: dh24, decay_per_s: 6.9314718055994533e-04, half_life_s: 1.0000000000000000e+03, energy_amplitude_ev_per_s: 3.2167193449634806e+02, power_fraction: 2.4291879995390173e-03}
+  - {name: dh25, decay_per_s: 4.7223567680537758e-04, half_life_s: 1.4677992676220690e+03, energy_amplitude_ev_per_s: 2.6456551719584917e+02, power_fraction: 2.9325664483911031e-03}
+  - {name: dh26, decay_per_s: 2.1919238442934128e-04, half_life_s: 3.1622776601683795e+03, energy_amplitude_ev_per_s: 1.1218144242951180e+02, power_fraction: 2.6789769441808390e-03}
+  - {name: dh27, decay_per_s: 1.4933403310961403e-04, half_life_s: 4.6415888336127773e+03, energy_amplitude_ev_per_s: 6.4038385871807336e+01, power_fraction: 2.2446829071916495e-03}
+  - {name: dh28, decay_per_s: 6.9314718055994527e-05, half_life_s: 1.0000000000000000e+04, energy_amplitude_ev_per_s: 1.7322200969593137e+01, power_fraction: 1.3081303716105362e-03}
+  - {name: dh29, decay_per_s: 4.7223567680537708e-05, half_life_s: 1.4677992676220705e+04, energy_amplitude_ev_per_s: 2.2115539898525778e+01, power_fraction: 2.4513886383183223e-03}
+  - {name: dh30, decay_per_s: 2.1919238442934130e-05, half_life_s: 3.1622776601683792e+04, energy_amplitude_ev_per_s: 4.6493089255331368e+00, power_fraction: 1.1102898258509820e-03}
+  - {name: dh31, decay_per_s: 1.4933403310961389e-05, half_life_s: 4.6415888336127820e+04, energy_amplitude_ev_per_s: 3.4370753969589174e+00, power_fraction: 1.2047687163331839e-03}
+  - {name: dh32, decay_per_s: 1.0174009239801909e-05, half_life_s: 6.8129206905796076e+04, energy_amplitude_ev_per_s: 3.3168132840142939e-01, power_fraction: 1.7064843650343612e-04}
+  - {name: dh33, decay_per_s: 6.9314718055994526e-06, half_life_s: 1.0000000000000000e+05, energy_amplitude_ev_per_s: 8.9785372570102007e-01, power_fraction: 6.7803723667383747e-04}
+  - {name: dh34, decay_per_s: 2.1919238442934133e-06, half_life_s: 3.1622776601683791e+05, energy_amplitude_ev_per_s: 2.5313389189287666e-01, power_fraction: 6.0450271050658361e-04}
+  - {name: dh35, decay_per_s: 1.4933403310961387e-06, half_life_s: 4.6415888336127822e+05, energy_amplitude_ev_per_s: 3.0045586296379334e-01, power_fraction: 1.0531623037945100e-03}
+  - {name: dh36, decay_per_s: 1.0174009239801907e-07, half_life_s: 6.8129206905796081e+06, energy_amplitude_ev_per_s: 4.3900195848502042e-02, power_fraction: 2.2586438072494247e-03}
+  - {name: dh37, decay_per_s: 6.9314718055994534e-08, half_life_s: 1.0000000000000000e+07, energy_amplitude_ev_per_s: 3.2489131749738713e-02, power_fraction: 2.4534999948154744e-03}

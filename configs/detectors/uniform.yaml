@@ -1,0 +1,3 @@
+name: uniform
+type: uniform
+normalization: volume_average

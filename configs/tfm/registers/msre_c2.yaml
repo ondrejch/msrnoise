@@ -1,0 +1,108 @@
+# TASK-20261012-04 P4 (card "P4 -- Static MSRE kernels", S2) discrepancy register of the
+# static MSRE cases configs/tfm/msre_c2_C2.yaml and msre_c2_C1.yaml (deck c2, the P3
+# exports of record; schema src/msrnoise/schemas/tfm_register.schema.json; pinned by
+# sha256 in both cases). A candidate is (comparison, observable 'detector/mode', band); the
+# comparisons are '<mesh>:pk_tfm_own', '<mesh>:pk_ifp' and 'C2:cross_mesh_C1' (fields:
+# the paired Hotelling T2 of the per-replica differences beyond the declared floor, exact
+# floor-disk rule), plus the scalars beta, Lambda_c and k (band 'scalar': |d| > floor +
+# 2 sigma, unpaired). An entry registers every candidate whose comparison, observable and
+# band all match its patterns (fnmatch; a missing key matches everything); no attribution
+# rule is stated here. Every entry carries a cause hypothesis, an owner and the next
+# discriminating experiment. Static fuel, zero flow, workflow verification only
+# (msr_static_fuel_workflow_verification); no flowing-fuel claim.
+#
+# Preregistered: written before the P4 run of record from the card's S2 entries
+# (born-type-independence, C2-lambda-vs-ifp, cross-mesh-C1, kernel-form). prompt-k is not
+# entered: P3 R6 read "consistent" (TFM k_p - OpenMC k_p = -8.05e-4 against the bound
+# 9.96e-4; 00runs/tfm_msre/2026-10-20/p3-r1/gate_record/). C2-lambda-vs-ifp-scalar is the
+# scalar half of C2-lambda-vs-ifp (one hypothesis over the field and the scalar candidates;
+# the TRIGA register's '-scalar' convention). The bands "above beta/Lambda" are
+# 1e1..1e2, 1e2..1e3 and 1e3..1e4: beta/Lambda = 0.00688/3.22e-4 s = 21 rad/s (P1 I5 IFP
+# values, 00runs/tfm_msre/2026-10-14/p1-r1/baseline/) lies in 1e1..1e2. Reading (card S2):
+# a candidate no entry registers stops the phase for the owner.
+#
+# Added after the run of record p4-r1 (00runs/tfm_msre/2026-10-21/p4-r1/; owner, 2026-10-21,
+# "Add a C1 entry, rerun C1"): C1-lambda-vs-ifp and its scalar half C1-lambda-vs-ifp-scalar,
+# the C2 entries' mirror on mesh C1 (same component, comparison and reading; pattern
+# 'C1:pk_ifp'). Pre-change state: the register as committed in 2408112 (sha256
+# 4e6b1ac5b4ac4e41a01fb7a1c4e00478f64847fb27b7470e4d09ded75767a21c), with which the C1 case
+# left 8 candidates unregistered (C1:pk_ifp, births and production x nu and src, bands
+# 1e2..1e3 and 1e3..1e4) and the C2 case none. C2's p4-r1 run stays of record; C1 is rerun.
+name: msre_c2
+description: >-
+  Known discrepancy hypotheses of the static MSRE K(omega) cases (deck c2, P3 exports of
+  record, seeds 1-5; meshes C2 and C1, two_moment kernels with pooled shapes).
+entries:
+  - id: born-type-independence
+    match: {comparison: none}
+    cause_hypothesis: >-
+      The production kernel F_i[d, b] is taken independent of the born type of the birth
+      (no born-type-resolved production moments; TFM-C orientation 12.6, card approximation
+      4): the delayed-born share of the flight-time structure is approximate at high omega.
+    owner: Ondrej Chvala
+    next_experiment: born-type-resolved production moments (a tally change, out of this card's scope).
+  - id: C2-lambda-vs-ifp
+    match: {comparison: 'C2:pk_ifp', band: '1e[123]..1e[234]'}
+    cause_hypothesis: >-
+      Lambda_c^op of the C2 TFM (importance from the TFM's own adjoint psi) and Lambda_c,IFP
+      (the IFP adjoint weighting) differ within the replica statistics (P3 R4: z = 0.682 for
+      Lambda_TFM(C2) against Lambda_IFP), so PK with IFP parameters rolls off at another
+      prompt break frequency (beta/Lambda about 21 rad/s): the LAMBDA component of K - PK(IFP)
+      above beta/Lambda.
+    owner: Ondrej Chvala
+    next_experiment: >-
+      R = 10 replicas (resolves the Lambda difference at about 3 sigma); the continuous-energy
+      time-binned kernels of P10 on C2.
+  - id: C2-lambda-vs-ifp-scalar
+    match: {comparison: 'C2:pk_ifp', observable: 'Lambda_c', band: 'scalar'}
+    cause_hypothesis: >-
+      Lambda_c^op of the C2 TFM against Lambda_c,IFP (see C2-lambda-vs-ifp): the scalar
+      comparison of the same LAMBDA difference.
+    owner: Ondrej Chvala
+    next_experiment: R = 10 replicas; the P10 time-binned kernels on C2.
+  - id: C1-lambda-vs-ifp
+    match: {comparison: 'C1:pk_ifp', band: '1e[123]..1e[234]'}
+    cause_hypothesis: >-
+      Lambda_c^op of the C1 TFM (importance from the TFM's own adjoint psi) and Lambda_c,IFP
+      (the IFP adjoint weighting) differ within the replica statistics (P3 R4 gates the C2
+      value, z = 0.682 for Lambda_TFM(C2) against Lambda_IFP; Lambda_TFM(C2)/Lambda_TFM(C1) - 1
+      = 0.143 %), so PK with IFP parameters rolls off at another prompt break frequency
+      (beta/Lambda about 21 rad/s): the LAMBDA component of K - PK(IFP) above beta/Lambda.
+    owner: Ondrej Chvala
+    next_experiment: >-
+      R = 10 replicas (resolves the Lambda difference at about 3 sigma); the continuous-energy
+      time-binned kernels of P10 on C1.
+    notes: >-
+      Added after run p4-r1 (owner, 2026-10-21): the mirror of C2-lambda-vs-ifp on mesh C1; it
+      registers the 8 C1:pk_ifp candidates that p4-r1/C1 left unregistered.
+  - id: C1-lambda-vs-ifp-scalar
+    match: {comparison: 'C1:pk_ifp', observable: 'Lambda_c', band: 'scalar'}
+    cause_hypothesis: >-
+      Lambda_c^op of the C1 TFM against Lambda_c,IFP (see C1-lambda-vs-ifp): the scalar
+      comparison of the same LAMBDA difference.
+    owner: Ondrej Chvala
+    next_experiment: R = 10 replicas; the P10 time-binned kernels on C1.
+    notes: >-
+      Added after run p4-r1 (owner, 2026-10-21): the mirror of C2-lambda-vs-ifp-scalar on mesh C1.
+  - id: cross-mesh-C1
+    match: {comparison: 'C2:cross_mesh_C1', band: '1e[123]..1e[234]'}
+    cause_hypothesis: >-
+      C1 (5 core rings of 14 cm, 17.0 cm layers) and C2 (10 rings of 7 cm, 8.5 cm layers)
+      represent the element flight times differently (the C1 bins lengthen the element mean
+      times; P3 R4 refinement Lambda_TFM(C2)/Lambda_TFM(C1) - 1 = 0.143 %), so the two meshes'
+      K(omega) separate above beta/Lambda (about 21 rad/s), where K depends on Lambda_c and on
+      the spread of the element mean times.
+    owner: Ondrej Chvala
+    next_experiment: >-
+      the optional sensitivity mesh C3 of P3 R4 (20 core rings, 4 + 40 + 4 layers); the P10
+      time-binned kernels on C1 and C2.
+  - id: kernel-form
+    match: {comparison: '*:pk_tfm_own', band: '1e[123]..1e[234]'}
+    cause_hypothesis: >-
+      Kernel form above beta/Lambda: the TFM element kernels are two_moment (c2 per element
+      from the eigenvalue moments, element mean times spread over the mesh), while the matched
+      TFM-own PK carries one generation time Lambda_c (the exponential form), so K departs from
+      its own PK as omega Lambda_c grows; the exponential and gamma variants (systematics
+      kernel_form) bound the two_moment-against-exponential-and-gamma spread.
+    owner: Ondrej Chvala
+    next_experiment: the continuous-energy time-binned kernels of P10 on C1 and C2 (binned element kernels).

@@ -1,0 +1,1557 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "tfm_case.schema.json",
+  "title": "TFM-C case (python -m msrnoise.workflows.run_tfm)",
+  "description": "A transient-fission-matrix kernel case: K[omega, detector, mode] of a manufactured 1-G FV TFM (source.kind = manufactured) or of pinned TFM-B eigenvalue exports (source.kind = exports); an exports case may add the TFM-C V6 identity gates (verification.identity) and the P5 reported diagnostics (reporting); operator.flow makes the fuel flow (TASK-20261012-04 P6: the manufactured flowing slab, or a flow network on a TFM-MSRE export); operator.delayed_columns replaces the delayed-born columns of a TFM-MSRE exports case by a delayed-column kernel set (TASK-20261012-04 P7b). Rules the schema cannot state are enforced by msrnoise.config.load_tfm_case.",
+  "type": "object",
+  "required": [
+    "name",
+    "source",
+    "frequency",
+    "modes",
+    "detectors",
+    "outputs"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string"
+    },
+    "source": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/manufactured_source"
+        },
+        {
+          "$ref": "#/$defs/exports_source"
+        }
+      ]
+    },
+    "frequency": {
+      "$ref": "noise_case.schema.json#/properties/frequency"
+    },
+    "operator": {
+      "$ref": "#/$defs/operator"
+    },
+    "variants": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/variant"
+      }
+    },
+    "regions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/region"
+      }
+    },
+    "modes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/mode"
+      }
+    },
+    "detectors": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/detector"
+      }
+    },
+    "threads": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Required BLAS/OpenMP thread count: when set, OMP_NUM_THREADS and OPENBLAS_NUM_THREADS (whichever are set; at least one) must equal it, else the run is refused (exit 2)."
+    },
+    "verification": {
+      "$ref": "#/$defs/verification"
+    },
+    "reporting": {
+      "$ref": "#/$defs/reporting"
+    },
+    "outputs": {
+      "$ref": "case.schema.json#/properties/outputs"
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{64}$"
+    },
+    "pinned": {
+      "type": "object",
+      "required": [
+        "id",
+        "path",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Export directory (or manifest file), relative to the case file's directory unless absolute."
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "pinned_gate_record": {
+      "type": "object",
+      "required": [
+        "id",
+        "path",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Gate record directory (or manifest file), relative to the case file's directory unless absolute."
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "waiver": {
+          "type": "object",
+          "required": [
+            "path",
+            "sha256"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "description": "An owner-ruling waiver record (JSON, kind 'msre gate waiver'), relative to the case file's directory unless absolute."
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            }
+          },
+          "description": "Opt-in (owner 2026-11-22, TASK-20261012-04 P11c): an owner-ruling record that names this gate record by its sha256 and waives the failed gate R4_lambda only; the run is then caveated. Absent: every required gate must pass."
+        }
+      }
+    },
+    "pinned_fixed_source": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/pinned_fixed_source_single"
+        },
+        {
+          "$ref": "#/$defs/pinned_fixed_source_set"
+        }
+      ],
+      "description": "A fixed-source binding: one pinned fixed-source kernel (id, path, sha256) or a kernel replica set (id, replicas: >= 2 pinned kernels of independent runs; the point kernel is the pooled kernel, msrnoise.tfm.validate.bind_fixed_source_set)."
+    },
+    "pinned_fixed_source_single": {
+      "type": "object",
+      "required": [
+        "id",
+        "path",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Fixed-source check directory, relative to the case file's directory unless absolute."
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "mesh": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Mesh of the binding (source.fixed_source: default source.mesh; the binned kernel forms are available only to operators on this mesh, the primary and variants when it is source.mesh, else reporting.cross_mesh. reporting.cross_mesh.fixed_source: default and only value cross_mesh.mesh)."
+        },
+        "born": {
+          "enum": [
+            "prompt"
+          ],
+          "description": "TASK-20261121-03 P1c: the kernel(s) apply to the prompt-born group only (fixed-source runs on prompt-born sources); the binned forms are skipped on the other born groups. Required under born_kernels resolved."
+        }
+      }
+    },
+    "pinned_fixed_source_set": {
+      "type": "object",
+      "required": [
+        "id",
+        "replicas"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "mesh": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Mesh of the binding, as for a single kernel."
+        },
+        "replicas": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/pinned"
+          },
+          "description": "The kernels of the set (fixed-source kernels of independent runs: distinct seeds and statepoints, equal histories, one source.h5, build, mesh, set of time edges and tally layout); sha256 is each kernel's npz sha256. At least two (load_tfm_case)."
+        },
+        "born": {
+          "$ref": "#/$defs/pinned_fixed_source_single/properties/born"
+        },
+        "support": {
+          "enum": [
+            "own",
+            "common"
+          ],
+          "description": "TASK-20261121-03 P1c (diagnostic SD-1): 'own' (default: each kernel, and the pooled kernel, on the elements it samples) or 'common' (every kernel of the set, the pooled one and its leave-one-out and half pools included, restricted to the elements sampled by all of them; the others take the policy's fallback)."
+        },
+        "kernel_term": {
+          "enum": [
+            "spread",
+            "jackknife"
+          ],
+          "description": "TASK-20261121-03 P1c (owner OQ-5): the kernel term of the band, 'spread' (default, TFM-C P7b3: sqrt(sum |Kbar_kappa - mean|^2 / (n (n - 1)))) or 'jackknife' (sqrt((n - 1)/n sum_j |K_(-j) - mean_j K_(-j)|^2), K_(-j) the replica mean with the pooled kernel without kernel j; at least 3 kernels), with the KT-2 halves statistic reported. source.fixed_source only."
+        },
+        "sources": {
+          "enum": [
+            "shared",
+            "independent"
+          ],
+          "description": "TASK-20261121-03 P5t (owner OQ-55): 'shared' (default when absent: the kernels share one source.h5, checked at binding) or 'independent' (each kernel on its own source: every kernel's source sha256 must equal its pin in source_sha256 and the pins be pairwise different). On source.fixed_source independent needs kernel_term jackknife and source_sha256; on reporting.cross_mesh.fixed_source it is accepted only when source.fixed_source is independent with jackknife and the same number of kernels, and cross-mesh kernel i must be primary kernel i's run (statepoint and source sha256) on the cross mesh."
+        },
+        "source_sha256": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "$ref": "#/$defs/id"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/sha256"
+          },
+          "description": "TASK-20261121-03 P5t: {kernel id: source.h5 sha256}, one pin per kernel of the set (sources independent only)."
+        }
+      }
+    },
+    "floor": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "eps_abs": {
+          "type": "number",
+          "minimum": 0
+        },
+        "eps_rel": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "description": "Declared comparison floor: a point agrees when |d| <= eps_abs + eps_rel |ref| (msrnoise.tfm.compare.Floor)."
+    },
+    "ids": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/id"
+      }
+    },
+    "positive": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "if": {
+        "not": {
+          "required": [
+            "analysis"
+          ]
+        }
+      },
+      "then": {
+        "required": [
+          "gate_record"
+        ]
+      },
+      "not": {
+        "required": [
+          "gate_record",
+          "analysis"
+        ]
+      },
+      "description": "TFM-C V6 identity gates (exports sources only; failure exits 1). Defaults are the card's preregistered values.",
+      "properties": {
+        "gate_record": {
+          "$ref": "#/$defs/id",
+          "description": "id of the pinned TFM-B gates_v2 record whose analysis/analysis.json holds each replica's resolved parameters (P3 convention) per mesh and grouping."
+        },
+        "analysis": {
+          "type": "object",
+          "required": [
+            "path",
+            "sha256"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "description": "analysis.json of a tools/tfm_b_p3.py analyze run, relative to the case file's directory unless absolute."
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            }
+          },
+          "description": "TASK-20261121-03 P5t (owner OQ-54): a pinned tools/tfm_b_p3.py analyze result (kind 'analysis', phase 'TFM-B P3') whose replicas[].resolved hold each replica's resolved parameters; the identity reference only (no gate is judged from it and it links no build). Exactly one of gate_record and analysis."
+        },
+        "parameters_rtol": {
+          "$ref": "#/$defs/positive",
+          "description": "beta_f (every family), beta and Lambda_TFM per replica and operator against the record, relative (default 1e-10)."
+        },
+        "k_rtol": {
+          "$ref": "#/$defs/positive",
+          "description": "k against the recorded Perron root, relative (default 1e-12)."
+        },
+        "k_over_sum_M_atol": {
+          "$ref": "#/$defs/positive",
+          "description": "k/sum M - 1 against the recorded k_over_sum_production_minus_1, absolute (default 1e-12)."
+        },
+        "residue": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "h": {
+              "$ref": "#/$defs/positive",
+              "description": "complex step [rad/s] (default 1e-8)"
+            },
+            "delay_rtol": {
+              "$ref": "#/$defs/positive",
+              "description": "delay part sum_f beta_f^op/lambda_f, relative (default 1e-12)"
+            },
+            "flight_rtol": {
+              "$ref": "#/$defs/positive",
+              "description": "flight part Lambda_c^op, relative (default 1e-10)"
+            }
+          }
+        },
+        "lambda_conventions": {
+          "type": "object",
+          "required": [
+            "rtol"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "rtol": {
+              "$ref": "#/$defs/positive",
+              "description": "|Lambda_c^op/(k Lambda_TFM) - 1| on every operator with eigenvalue-moment kernels (card: 1e-6 on A, 1e-4 on R1)."
+            },
+            "eigen_variant": {
+              "$ref": "#/$defs/id",
+              "description": "operator label ('primary' or a variant id) with eigenvalue-moment kernels: the primary's Lambda_c^op over its Lambda_c^op - 1 is recorded per replica (binned_moment against the eigenvalue means)."
+            }
+          }
+        },
+        "pk": {
+          "type": "object",
+          "required": [
+            "modes",
+            "detectors"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "modes": {
+              "$ref": "#/$defs/ids",
+              "description": "the uniform nu mode and/or the default source mode (no region)"
+            },
+            "detectors": {
+              "$ref": "#/$defs/ids",
+              "description": "total births and/or production detectors (no region, absolute, no electronics)"
+            },
+            "omega_max": {
+              "$ref": "#/$defs/positive",
+              "description": "[rad/s] the gated band omega <= omega_max (default 10)"
+            },
+            "rtol": {
+              "$ref": "#/$defs/positive",
+              "description": "pointwise |K/PK - 1| of the primary per replica, PK with TFM-own parameters and the matched form (default 2e-3)"
+            }
+          }
+        },
+        "kernel_check": {
+          "type": "object",
+          "required": [
+            "bands"
+          ],
+          "additionalProperties": false,
+          "description": "binned_moment primary against two_moment built from the fixed-source run's own moments, per replica, pointwise over every detector and mode (needs the binding on source.mesh).",
+          "properties": {
+            "bands": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "omega_max",
+                  "rtol"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "omega_max": {
+                    "$ref": "#/$defs/positive"
+                  },
+                  "rtol": {
+                    "$ref": "#/$defs/positive"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "additivity": {
+          "type": "object",
+          "required": [
+            "partitions"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "rtol": {
+              "$ref": "#/$defs/positive",
+              "description": "pointwise |sum of the parts - total| / |total| (default 1e-13)"
+            },
+            "partitions": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "total",
+                  "parts"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "total": {
+                    "$ref": "#/$defs/id"
+                  },
+                  "parts": {
+                    "$ref": "#/$defs/ids"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "no_kernel_share_max": {
+          "$ref": "#/$defs/positive",
+          "description": "the P1 no-kernel production share of the fixed-source binding (default 1e-3)"
+        }
+      }
+    },
+    "reporting": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "TFM-C P5 reported diagnostics of an exports case (never gated, except the discrepancy register with require_registered).",
+      "properties": {
+        "statistics": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "pooled_estimate": {
+              "type": "boolean"
+            },
+            "loo": {
+              "type": "boolean"
+            },
+            "band": {
+              "type": "object",
+              "required": [
+                "k_stat",
+                "pooled_bias_above_rad_s"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "k_stat": {
+                  "$ref": "#/$defs/positive",
+                  "description": "coverage factor of the statistical half-width k_stat x se (se: the complex standard error of the replica mean)"
+                },
+                "pooled_bias_above_rad_s": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "the systematic term |pooled - mean| enters the band at every omega strictly above this value [rad/s]"
+                }
+              },
+              "description": "Uncertainty band of the replica mean (the point estimate), per point and per detector/mode: half-width = k_stat se + |pooled - mean| (the pooled-matrix estimate's departure, added linearly as a systematic term) for omega > pooled_bias_above_rad_s, k_stat se below. Needs pooled_estimate. Reported only: no gate, candidate or claim band uses it."
+            }
+          },
+          "description": "P4 replica statistics of the primary (needs >= 2 replicas): pooled-matrix estimate with its bias flag and the leave-one-out jackknife (both default true), and optionally the uncertainty band with the pooled-vs-mean systematic term."
+        },
+        "pk": {
+          "type": "object",
+          "required": [
+            "modes",
+            "detectors"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "modes": {
+              "$ref": "#/$defs/ids"
+            },
+            "detectors": {
+              "$ref": "#/$defs/ids"
+            },
+            "regional_modes": {
+              "$ref": "#/$defs/ids",
+              "description": "regional modes reported against the worth-weighted PK (TFM-own parameters)"
+            },
+            "ifp": {
+              "type": "boolean",
+              "description": "also PK with IFP parameters (default true)"
+            },
+            "floor": {
+              "$ref": "#/$defs/floor"
+            }
+          }
+        },
+        "systematics": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "variants"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "variants": {
+                "$ref": "#/$defs/ids"
+              },
+              "reference": {
+                "$ref": "#/$defs/id",
+                "description": "default primary"
+              }
+            }
+          }
+        },
+        "cross_mesh": {
+          "type": "object",
+          "required": [
+            "id",
+            "mesh",
+            "modes",
+            "detectors"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "mesh": {
+              "type": "string",
+              "minLength": 1
+            },
+            "operator": {
+              "$ref": "#/$defs/operator"
+            },
+            "modes": {
+              "$ref": "#/$defs/ids"
+            },
+            "detectors": {
+              "$ref": "#/$defs/ids"
+            },
+            "floor": {
+              "$ref": "#/$defs/floor"
+            },
+            "fixed_source": {
+              "$ref": "#/$defs/pinned_fixed_source",
+              "description": "A fixed-source binding on the cross mesh (a single kernel or a kernel replica set), used only by the cross-mesh operator; its mesh is cross_mesh.mesh. Refused when source.fixed_source is on the cross mesh as well."
+            }
+          },
+          "description": "the same replicas on another mesh (region-free modes and detectors only), compared with the primary (paired and unpaired; candidates)."
+        },
+        "claim_rule": {
+          "type": "object",
+          "required": [
+            "gain_max",
+            "phase_max_rad"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "gain_max": {
+              "$ref": "#/$defs/positive"
+            },
+            "phase_max_rad": {
+              "$ref": "#/$defs/positive"
+            }
+          },
+          "description": "OD-3: claim K(omega) only where the cross-mesh spread is below these bounds (needs cross_mesh)."
+        },
+        "spatial": {
+          "type": "object",
+          "required": [
+            "modes"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "modes": {
+              "$ref": "#/$defs/ids"
+            }
+          },
+          "description": "per-bin births detectors of the primary for these modes, with replica bands."
+        },
+        "static_products": {
+          "type": "boolean"
+        },
+        "register": {
+          "type": "object",
+          "required": [
+            "path",
+            "sha256"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            },
+            "require_registered": {
+              "type": "boolean"
+            }
+          }
+        },
+        "wp5": {
+          "type": "object",
+          "required": [
+            "modes",
+            "detectors",
+            "informative_rule"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "modes": {
+              "$ref": "#/$defs/ids"
+            },
+            "detectors": {
+              "$ref": "#/$defs/ids"
+            },
+            "informative_rule": {
+              "type": "object",
+              "required": [
+                "gain_max",
+                "phase_max_rad"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "gain_max": {
+                  "$ref": "#/$defs/positive"
+                },
+                "phase_max_rad": {
+                  "$ref": "#/$defs/positive"
+                }
+              },
+              "description": "a grid point is informative when every wp5 observable has gain spread | |K_slow/K| - 1 | < gain_max and phase spread |angle(K_slow/K)| < phase_max_rad (strict), on the replica means of rapid_slow and the primary"
+            },
+            "overflow_bin_s": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "$ref": "#/$defs/positive"
+              },
+              "description": "[lower, upper] edges of RAPID's overflow time bin [s] (two increasing positive numbers; PNE 176:105391 Table 4: [1e-3, 1] s): the overflow-bin sensitivity of l_eff (bins located by value). Optional: without it the sensitivity is not computed."
+            }
+          },
+          "description": "TFM-C P8 WP5 comparability (reported only): RAPID-comparable scalars (k_p, k_d, the prompt-method beta, l_eff, l_eff/k_p, -beta/Lambda) per replica and on the pooled-matrix primary, and the RAPID-slow variant of the primary (prompt-born columns lagged by 1/(1 + s l_eff), delayed-born columns instantaneous) on these modes and detectors, with its informative band. Needs a pooled, critical, delayed_kernel element primary; no absorption mode or detector and no production_kinetics detector among them."
+        }
+      }
+    },
+    "manufactured_source": {
+      "type": "object",
+      "required": [
+        "kind",
+        "material",
+        "geometry"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "manufactured"
+        },
+        "material": {
+          "type": "string",
+          "pattern": "\\.yaml$"
+        },
+        "geometry": {
+          "type": "string",
+          "pattern": "\\.yaml$"
+        }
+      }
+    },
+    "exports_source": {
+      "type": "object",
+      "required": [
+        "kind",
+        "mesh",
+        "replicas"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "exports"
+        },
+        "mesh": {
+          "type": "string",
+          "minLength": 1
+        },
+        "replicas": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/pinned"
+          },
+          "description": "TFM-B eigenvalue exports; sha256 is the export's npz sha256 (the open_artifact pin)."
+        },
+        "fixed_source": {
+          "$ref": "#/$defs/pinned_fixed_source",
+          "description": "Fixed-source kernel (TFM-B fixed-source check or TFM-C fixed-source kernel) bound to the replicas (binned kernel forms), or a kernel replica set; sha256 is the npz sha256 of each kernel."
+        },
+        "gate_records": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pinned_gate_record"
+          },
+          "description": "TFM-B gates_v2 records for build linkage; sha256 is the record manifest's sha256."
+        },
+        "compare_h5": {
+          "type": "boolean"
+        },
+        "allow_typeblind": {
+          "type": "boolean"
+        },
+        "cluster_build_record": {
+          "type": "object",
+          "required": [
+            "path",
+            "sha256"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The redacted build record of the cluster build of record (JSON), relative to the case file's directory unless absolute."
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            }
+          },
+          "description": "TASK-20261121-03 P4t: the redacted cluster build record, required to bind a fixed-source kernel of the cluster build of record (a CE version-2 kernel whose manifest build_record is null); sha256 must be the package pin (msrnoise.tfm.readers.TFM_C_NECLUSTER_BUILD_RECORD_SHA256). Applied to source.fixed_source (single and set) and reporting.cross_mesh.fixed_source; refused when neither is given or no opened kernel takes the cluster path."
+        }
+      }
+    },
+    "kernel_policy": {
+      "type": "string",
+      "pattern": "^(exponential|gamma|two_moment|binned|binned_moment|binned_shift|instantaneous|exact)(>(exponential|gamma|two_moment|binned|binned_moment|binned_shift|instantaneous|exact))*$"
+    },
+    "operator": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "grouping": {
+          "enum": [
+            "pooled",
+            "family",
+            "blind"
+          ]
+        },
+        "normalization": {
+          "enum": [
+            "critical",
+            "none"
+          ]
+        },
+        "kernel_policy": {
+          "$ref": "#/$defs/kernel_policy"
+        },
+        "delayed_kernel": {
+          "enum": [
+            "element",
+            "instantaneous"
+          ]
+        },
+        "shape_source": {
+          "enum": [
+            "own",
+            "pooled"
+          ]
+        },
+        "absorption_kernel": {
+          "enum": [
+            "two_moment",
+            "gamma",
+            "exponential"
+          ]
+        },
+        "flow": {
+          "$ref": "#/$defs/flow"
+        },
+        "delayed_columns": {
+          "$ref": "#/$defs/delayed_columns"
+        },
+        "born_kernels": {
+          "enum": [
+            "independent",
+            "resolved"
+          ],
+          "description": "TASK-20261121-03 P1c: 'independent' (the default without the key: every born group's columns share the (dest, born) element kernel, the stated born-type independence assumption) or 'resolved' (born-group element kernels F_i^(h) from the born-type moment tallies of tally sets p3bt / full-bt; a fixed-source binding must declare born: prompt; grouping blind is identical to independent). Rules the schema cannot state are enforced by msrnoise.config.load_tfm_case."
+        }
+      }
+    },
+    "delayed_columns": {
+      "type": "object",
+      "required": [
+        "id",
+        "replicas"
+      ],
+      "additionalProperties": false,
+      "description": "Replaced delayed-born columns (TASK-20261012-04 P7b, W3; msrnoise.tfm.validate.bind_delayed_columns): TFM-MSRE P7 delayed-column kernels of independent uniform-in-fuel fixed-source runs (one, or a set of at least two; the pooled kernel is the point kernel) replace the delayed-born columns of the pooled grouping and their time kernels, for every production type. Exports sources (TFM-MSRE exports) only. Rules the schema cannot state are enforced by msrnoise.config.load_tfm_case.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "mesh": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The operator's mesh (default: source.mesh for the primary and the variants, reporting.cross_mesh.mesh for the cross-mesh operator); another value is refused. On a mesh other than the kernels' source mesh C2 the columns are the salt-volume-weighted aggregation of the C2 columns (owner Q33)."
+        },
+        "replicas": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/pinned"
+          },
+          "description": "The delayed-column kernels (tfm_msre.py delayed-columns export directories; sha256 is each kernel's npz sha256)."
+        }
+      }
+    },
+    "flow": {
+      "description": "Flowing fuel (TASK-20261012-04 P6; msrnoise.tfm.flow): the precursors made in a bin are carried by a prescribed flow network and emit through E_f(s) instead of H_f(s) (the prompt block unchanged). A manufactured source takes the 1-G FV slab's own network (manufactured_flow); an exports source a network on the mesh bins built from a pinned TFM-MSRE volume record (exports_flow). Rules the schema cannot state are enforced by msrnoise.config.load_tfm_case (e.g. grouping blind refused, the structure of an explicit network). A block with loop_time_s is validated as manufactured_flow, any other as exports_flow (if/then, so a refusal names the offending key).",
+      "type": "object",
+      "if": {
+        "required": [
+          "loop_time_s"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/manufactured_flow"
+      },
+      "else": {
+        "$ref": "#/$defs/exports_flow"
+      }
+    },
+    "manufactured_flow": {
+      "type": "object",
+      "required": [
+        "loop_time_s"
+      ],
+      "additionalProperties": false,
+      "description": "The flowing manufactured 1-G FV slab (msrnoise.tfm.manufactured.ManufacturedFlowTFM, transport mixed_cells: the upwind precursor scheme of msrnoise.flowing.coupled_block, so the FV reference gate is an identity): the salt moves at the material's speed u > 0 through the cells; the outlet returns through a loop that is a pure delay, or leaves the model.",
+      "properties": {
+        "loop_time_s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "description": "loop delay tau_L [s] (> 0), or null: an open inlet (the outlet leaves the model)"
+        },
+        "return_fraction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "fraction of the loop outflow returned to the inlet (default 1; only with a loop)"
+        }
+      }
+    },
+    "exports_flow": {
+      "type": "object",
+      "required": [
+        "volume_record",
+        "network"
+      ],
+      "additionalProperties": false,
+      "description": "A flow network on the bins of a TFM-MSRE export's mesh. The salt volume per bin is V_salt_eq = V_11 + phi_32 V_32 of the pinned volume record (owner Q20, 2026-10-14); a bin is fueled when V_salt_eq > 1e-9 x its geometric volume (card def. D2 as amended), and only fueled bins carry salt in the network.",
+      "properties": {
+        "volume_record": {
+          "type": "object",
+          "required": [
+            "path",
+            "sha256"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "description": "the TFM-MSRE P1 volume record (volume_record.json, or its directory), relative to the case file's directory unless absolute"
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256",
+              "description": "sha256 of volume_record.json; every replica export must record the same volume record"
+            }
+          }
+        },
+        "network": {
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "msre",
+                "stagnant",
+                "explicit"
+              ]
+            }
+          },
+          "description": "kind msre (msre_network), stagnant (stagnant_network) or explicit (explicit_network), validated by kind",
+          "allOf": [
+            {
+              "if": {
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "msre"
+                  }
+                }
+              },
+              "then": {
+                "$ref": "#/$defs/msre_network"
+              }
+            },
+            {
+              "if": {
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "stagnant"
+                  }
+                }
+              },
+              "then": {
+                "$ref": "#/$defs/stagnant_network"
+              }
+            },
+            {
+              "if": {
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "explicit"
+                  }
+                }
+              },
+              "then": {
+                "$ref": "#/$defs/explicit_network"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "msre_network": {
+      "type": "object",
+      "required": [
+        "kind",
+        "tau_circuit_s"
+      ],
+      "additionalProperties": false,
+      "description": "The default MSRE network of card def. D6 (msrnoise.tfm.flow.msre_network) on the source mesh's layout (C2 or C1): one plug channel per core ring (+z, every ring with the core transit time), a plug downcomer (-z), the two heads as one compartment each, and the loop closing the circuit (tau_L = tau_circuit - in-model times). Give the core transit time tau_core_s or the volumetric flow rate flow_rate_cm3_s (then tau_core = V_core/Q).",
+      "properties": {
+        "kind": {
+          "const": "msre"
+        },
+        "heads": {
+          "enum": [
+            "mixed",
+            "plug_compartment"
+          ],
+          "description": "mixed: well-mixed heads (N0, default); plug_compartment: residence exactly V_head/Q (N1)"
+        },
+        "tau_core_s": {
+          "$ref": "#/$defs/positive"
+        },
+        "flow_rate_cm3_s": {
+          "$ref": "#/$defs/positive"
+        },
+        "tau_circuit_s": {
+          "$ref": "#/$defs/positive"
+        },
+        "return_fraction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "tau_core_s"
+          ]
+        },
+        {
+          "required": [
+            "flow_rate_cm3_s"
+          ]
+        }
+      ]
+    },
+    "stagnant_network": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "description": "Zero flow: one stagnant region over every fueled bin (the operator then equals the static one).",
+      "properties": {
+        "kind": {
+          "const": "stagnant"
+        }
+      }
+    },
+    "explicit_network": {
+      "type": "object",
+      "required": [
+        "kind",
+        "regions"
+      ],
+      "additionalProperties": false,
+      "description": "A network given region by region (msrnoise.tfm.flow.FlowNetwork): regions on the mesh bins, connections with split fractions, an optional external loop.",
+      "properties": {
+        "kind": {
+          "const": "explicit"
+        },
+        "regions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/flow_region"
+          }
+        },
+        "connections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "from",
+              "to",
+              "fraction"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "from": {
+                "type": "string",
+                "minLength": 1,
+                "description": "a flowing region id or 'loop'"
+              },
+              "to": {
+                "type": "string",
+                "minLength": 1,
+                "description": "a flowing region id, 'loop' or 'exit' (out of the model)"
+              },
+              "fraction": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          }
+        },
+        "loop": {
+          "type": "object",
+          "required": [
+            "time_s"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "time_s": {
+              "$ref": "#/$defs/positive",
+              "description": "loop delay [s] (> 0); the loop is a pure delay with no in-model emission"
+            },
+            "return_fraction": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "default 1"
+            }
+          }
+        }
+      }
+    },
+    "flow_region": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "enum": [
+            "plug",
+            "plug_compartment",
+            "mixed",
+            "mixed_cells",
+            "stagnant"
+          ]
+        },
+        "bins": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "description": "the region's bins, along the flow (order kept)"
+        },
+        "bin_range": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "description": "[first, stop): bins first .. stop - 1, ascending along the flow"
+        },
+        "times_s": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/positive"
+          },
+          "description": "plug and mixed_cells: one transit time per bin [s], along the flow"
+        },
+        "residence_s": {
+          "$ref": "#/$defs/positive",
+          "description": "mixed and plug_compartment: the region's residence time [s]"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "bins"
+          ]
+        },
+        {
+          "required": [
+            "bin_range"
+          ]
+        }
+      ]
+    },
+    "variant": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id",
+          "description": "Unique among the variants; 'primary' is reserved (run_tfm's label of the operator block) and refused by msrnoise.config.load_tfm_case."
+        },
+        "grouping": {
+          "$ref": "#/$defs/operator/properties/grouping"
+        },
+        "normalization": {
+          "$ref": "#/$defs/operator/properties/normalization"
+        },
+        "kernel_policy": {
+          "$ref": "#/$defs/kernel_policy"
+        },
+        "delayed_kernel": {
+          "$ref": "#/$defs/operator/properties/delayed_kernel"
+        },
+        "shape_source": {
+          "$ref": "#/$defs/operator/properties/shape_source"
+        },
+        "absorption_kernel": {
+          "$ref": "#/$defs/operator/properties/absorption_kernel"
+        },
+        "flow": {
+          "$ref": "#/$defs/flow",
+          "description": "exports sources with a flowing primary only: replaces the primary's flow for this variant (msrnoise.config.load_tfm_case)"
+        },
+        "delayed_columns": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/delayed_columns"
+            }
+          ],
+          "description": "exports sources whose primary sets operator.delayed_columns only: a set replaces the primary's for this variant, null gives the variant the eigen columns (msrnoise.config.load_tfm_case)"
+        },
+        "born_kernels": {
+          "$ref": "#/$defs/operator/properties/born_kernels"
+        }
+      }
+    },
+    "region": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "bins": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "bin_range": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "description": "[first, stop): bins first .. stop - 1."
+        },
+        "x_range_cm": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number"
+          },
+          "description": "[lo, hi) in cm: the cells whose centers lie in it (manufactured sources only)."
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "bins"
+          ]
+        },
+        {
+          "required": [
+            "bin_range"
+          ]
+        },
+        {
+          "required": [
+            "x_range_cm"
+          ]
+        }
+      ]
+    },
+    "mode": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "enum": [
+            "source",
+            "production_scaling",
+            "absorption"
+          ]
+        },
+        "region": {
+          "$ref": "#/$defs/id"
+        },
+        "types": {
+          "oneOf": [
+            {
+              "enum": [
+                "all",
+                "prompt",
+                "delayed"
+              ]
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          ]
+        },
+        "closure": {
+          "const": "B"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "source"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "types": false,
+              "closure": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "production_scaling"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "closure": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "absorption"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "types": false
+            }
+          }
+        }
+      ]
+    },
+    "detector": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "enum": [
+            "births",
+            "production",
+            "absorption",
+            "flux"
+          ]
+        },
+        "region": {
+          "$ref": "#/$defs/id"
+        },
+        "normalize": {
+          "enum": [
+            "absolute",
+            "own"
+          ]
+        },
+        "delayed_production": {
+          "enum": [
+            "fission",
+            "kinetics"
+          ]
+        },
+        "electronics": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "properties": {
+            "gain": {
+              "type": "number"
+            },
+            "time_constant_s": {
+              "type": "number",
+              "minimum": 0
+            },
+            "delay_s": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "kind": {
+            "not": {
+              "const": "production"
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "delayed_production": false
+        }
+      }
+    },
+    "band": {
+      "type": "object",
+      "required": [
+        "omega_T_max"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "omega_T_max": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_backward_error": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "identity": {
+          "$ref": "#/$defs/identity"
+        },
+        "fv_reference": {
+          "type": "object",
+          "required": [
+            "rtol"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "rtol": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "kernel_forms": {
+          "type": "object",
+          "required": [
+            "mode",
+            "detector"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "$ref": "#/$defs/id"
+            },
+            "detector": {
+              "$ref": "#/$defs/id"
+            },
+            "forms": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "exponential",
+                  "gamma",
+                  "two_moment",
+                  "binned",
+                  "binned_moment",
+                  "binned_shift"
+                ]
+              }
+            },
+            "closed_loop_rule": {
+              "type": "object",
+              "required": [
+                "omega_T_max",
+                "ratio_min",
+                "ratio_max"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "omega_T_max": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "ratio_min": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "ratio_max": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              }
+            },
+            "two_moment_gamma_below_exponential": {
+              "$ref": "#/$defs/band"
+            },
+            "binned_moment_at_or_below_binned": {
+              "$ref": "#/$defs/band"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,7 @@
+name: slab_1d_flowing
+type: slab_1d
+units:
+  length_cm: cm
+length_cm: 100.0
+n_cells: 512
+bc: reflecting

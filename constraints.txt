@@ -1,0 +1,41 @@
+# Reproducible-install constraints for this repository.
+#
+# Exact versions of the direct dependencies, aligned with the analysis .venv
+# that also hosts the OpenMC python package (OpenMC develop needs numpy >= 2,
+# e.g. np.trapezoid in openmc/material.py), so local runs, CI and the TFM
+# tooling share the same numerics. Re-resolved 2026-10-02 (TASK-20261001-05):
+# fresh python3.12 venv from these pins passes the pytest suite,
+# verify_review and the four case workflows. numpy 2.5.x and scipy 1.18.x
+# require Python >= 3.12. These pins no longer match SMD-MSRR-dev (numpy
+# 1.26.4 / scipy 1.17.1 / pytest 9.0.2 there).
+#
+#   python3.12 -m pip install -e .[test] -c constraints.txt
+#
+# Full resolved install: environment.lock.txt (regenerate with `make lock`).
+#
+# The two pins after mpmath are the optional [coverage] extra (TASK-20261024-02 phase cov,
+# owner 2026-11-12 "Separate coverage env"), used only for coverage runs: they are
+# not in [test], CI or environment.lock.txt (`make lock` installs .[test] only).
+#   python3.12 -m pip install -e .[test,coverage] -c constraints.txt
+#
+# The last four pins are the optional [ml] extra (TASK-20261202-06 ML0, owner 2026-12-02,
+# OQ-1), used only by tools/noise_ml.py in the ML environments (scripts/ml_venv.py on owl,
+# scripts/necluster_requirements_ml.txt on the cluster); not in [test], CI or
+# environment.lock.txt. Versions from the PyPI JSON API, 2026-12-03: scikit-learn 1.9.1 is
+# the latest release; joblib 1.5.3 is the latest release without an install requirement
+# (joblib 1.6.0 requires cloudpickle); threadpoolctl 3.8.0 and narwhals 2.30.0 the latest.
+#   python3.12 -m pip install .[ml] -c constraints.txt
+
+numpy==2.5.3
+scipy==1.18.1
+PyYAML==6.0.1
+jsonschema==4.26.0
+referencing==0.37.0
+pytest==9.1.1
+mpmath==1.4.1
+pytest-cov==7.1.0
+coverage==7.17.3
+scikit-learn==1.9.1
+joblib==1.5.3
+threadpoolctl==3.8.0
+narwhals==2.30.0

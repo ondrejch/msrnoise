@@ -1,0 +1,99 @@
+# TFM-MSRE V9 (TASK-20261012-04 P6): the manufactured deterministic TFM of the
+# flowing 1-G FV slab (msr_1g_flowing on slab_1d_uniform: L = 100 cm, 64
+# cells, reflecting; salt speed u = 20 cm/s, the outlet returning through a
+# 40 s loop with return fraction 1) against flowing.coupled_block with the
+# stacked right-hand sides of perturbations.fission_forcing (nu modes) and
+# perturbations.absorption_source (closure B, exact in 1-G FV). The precursors
+# ride the mixed_cells network, the upwind scheme of the FV block, so the
+# exact-kernel TFM and the FV block are one discrete system (the P5 FL3
+# identity, V9a). Code verification only (applicability
+# manufactured_code_verification); no MSR claim. The open inlet is covered by
+# tests/test_tfm_flow.py (FL3). YAML exponents are signed.
+name: v9_fv_manufactured_flow_1g
+description: >-
+  Exact-kernel TFM of the flowing 1-G FV reflecting slab (40 s loop) against
+  the flowing FV block (births, production and flux; nu, closure-B absorption
+  and source modes; pooled and family groupings) over 1e-2 to 1e3 rad/s.
+source:
+  kind: manufactured
+  material: ../materials/msr_1g_flowing.yaml
+  geometry: ../geometries/slab_1d_uniform.yaml
+frequency:
+  unit: rad/s
+  min: 1.0e-2
+  max: 1.0e+3
+  n_points: 51
+  spacing: log
+operator:
+  grouping: pooled
+  normalization: critical
+  kernel_policy: exact
+  delayed_kernel: element
+  flow:
+    loop_time_s: 40.0
+    return_fraction: 1.0
+variants:
+  - id: family
+    grouping: family
+regions:
+  - id: left_quarter
+    x_range_cm: [0.0, 25.0]
+  - id: right_half
+    x_range_cm: [50.0, 100.0]
+modes:
+  - id: nu_uniform
+    kind: production_scaling
+  - id: nu_left
+    kind: production_scaling
+    region: left_quarter
+  - id: nu_delayed_right
+    kind: production_scaling
+    types: delayed
+    region: right_half
+  - id: nu_prompt
+    kind: production_scaling
+    types: prompt
+  - id: absorption_uniform
+    kind: absorption
+    closure: B
+  - id: absorption_left
+    kind: absorption
+    closure: B
+    region: left_quarter
+  - id: source
+    kind: source
+  - id: source_left
+    kind: source
+    region: left_quarter
+detectors:
+  - id: births
+    kind: births
+  - id: births_left
+    kind: births
+    region: left_quarter
+  - id: births_right_own
+    kind: births
+    region: right_half
+    normalize: own
+  - id: production
+    kind: production
+  - id: production_right_own
+    kind: production
+    region: right_half
+    normalize: own
+  - id: flux
+    kind: flux
+  - id: flux_left
+    kind: flux
+    region: left_quarter
+  - id: flux_right_own
+    kind: flux
+    region: right_half
+    normalize: own
+verification:
+  max_backward_error: 1.0e-12
+  fv_reference:
+    rtol: 1.0e-9
+outputs:
+  format: npz
+  dir: 00runs/tfm/v9_fv_manufactured_flow_1g

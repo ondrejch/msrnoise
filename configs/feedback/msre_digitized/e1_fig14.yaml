@@ -1,0 +1,1700 @@
+format: msrnoise-msre-digitized/1
+id: e1_fig14
+kind: figure
+msrnoise_values_seen: false
+source: {id: E1, file: NAT_MSREdynamicsAnalysis.pdf, sha256: 9fddba9dd713481bcd1541b1d2410ea86e7c1570a6acec90b9155bf302d7a471,
+  url: 'https://media.githubusercontent.com/media/openmsr/msr-archive/master/docs/NAT_MSREdynamicsAnalysis.pdf',
+  citation: 'T. W. Kerlin, S. J. Ball, R. C. Steffy, "Theoretical Dynamics Analysis of the Molten-Salt
+    Reactor Experiment", Nucl. Technol. 10 (1971) 118-132'}
+figure:
+  label: Fig. 14
+  caption: Nuclear power to reactivity frequency response for 233U-fueled MSRE at several power levels.
+  pdf_page: 11
+  printed_page: 128
+  wording:
+  - {quote: Fig. 14. Nuclear power to reactivity frequency response for 233U-fueled MSRE at several power
+      levels., locator: 'E1 p. 128 (PDF p. 11), Fig. 14 caption'}
+  - {quote: ZERO POWER; 1 MW; 5 MW; 8 MW, locator: 'E1 p. 128 (PDF p. 11), Fig. 14, curve labels in the
+      gain and phase panels'}
+identity:
+  fuel: 233U
+  kind: theory
+  powers_MW: [0.0, 1.0, 5.0, 8.0]
+  basis: caption ("233U-fueled MSRE") and the curve labels ZERO POWER, 1 MW, 5 MW, 8 MW in both panels
+panels:
+- id: gain
+  pdf_page: 11
+  x: {quantity: omega, unit: rad/s, label: FREQUENCY (rad/sec)}
+  y: {quantity: gain, unit: '1', label: δn/(N0·δρ)}
+  gridlines:
+    x:
+    - [0.001, 1440]
+    - [0.002, 1502]
+    - [0.005, 1586.5]
+    - [0.01, 1650]
+    - [0.02, 1714]
+    - [0.05, 1796.5]
+    - [0.1, 1859.5]
+    - [0.2, 1921]
+    - [0.5, 2007]
+    - [1.0, 2069.5]
+    - [2.0, 2131]
+    - [5.0, 2215]
+    - [10.0, 2279.5]
+    y:
+    - [10000.0, 1576.5]
+    - [5000.0, 1642]
+    - [2000.0, 1723]
+    - [1000.0, 1786]
+    - [500.0, 1848]
+    - [200.0, 1931]
+    - [100.0, 1994.5]
+    - [50.0, 2054]
+    - [20.0, 2137]
+    - [10.0, 2198.5]
+  curves:
+  - id: zero_power
+    kind: theory
+    fuel: 233U
+    power_MW: 0.0
+    method: theory (E1 model)
+    label: ZERO POWER
+    hints:
+    - [1592.0, 1580.0]
+    - [1650.0, 1625.0]
+    - [1700.0, 1665.0]
+    - [1750.0, 1700.0]
+    - [1800.0, 1720.0]
+    - [1850.0, 1745.0]
+    - [1900.0, 1765.0]
+    - [1950.0, 1790.0]
+    - [2000.0, 1810.0]
+    - [2050.0, 1815.0]
+    - [2100.0, 1825.0]
+    - [2150.0, 1845.0]
+    - [2200.0, 1870.0]
+    - [2277.0, 1922.0]
+    reading:
+      nodes:
+      - {node: 0.007, px: 1616.9785549513379, py: 1599.96425825223, x: -2.154901959985743, y: 3.8983255252464,
+        omega: 0.007000000000000002, gain: 7912.715030000087, bridged_gap_columns: 5, ambiguous: false}
+      - {node: 0.01, px: 1649.3776067191502, py: 1630.0, x: -2.0000000000000013, y: 3.7534750738951166,
+        omega: 0.009999999999999969, gain: 5668.590360113138, ambiguous: false}
+      - {node: 0.015, px: 1686.2321029021273, py: 1657.5, x: -1.8239087409443184, y: 3.620920325615044,
+        omega: 0.015000000000000012, gain: 4177.537197506215, ambiguous: false}
+      - {node: 0.02, px: 1712.380825009826, py: 1677.0, x: -1.6989700043360183, y: 3.526927103019455,
+        omega: 0.020000000000000025, gain: 3364.550901437534, ambiguous: false}
+      - {node: 0.03, px: 1749.256563577311, py: 1698.5, x: -1.5228787452803372, y: 3.4233683181922654,
+        omega: 0.030000000000000027, gain: 2650.7472418740576, ambiguous: true, reason: 'curve p1MW within
+          11.0 px (< 3 line widths, 20.4 px)'}
+      - {node: 0.05, px: 1795.7165773487818, py: 1725.0, x: -1.301029995663981, y: 3.295735467881892,
+        omega: 0.05000000000000002, gain: 1975.7658193236084, ambiguous: true, reason: 'curve p1MW within
+          0.0 px (< 3 line widths, 20.4 px)'}
+      - {node: 0.07, px: 1826.3330087226161, py: 1738.5, x: -1.1549019599857435, y: 3.2307795326363493,
+        omega: 0.06999999999999994, gain: 1701.294635657522, ambiguous: true, reason: 'curve p1MW within
+          0.0 px (< 3 line widths, 20.4 px)'}
+      - {node: 0.1, px: 1858.795914183945, py: 1750.5, x: -1.0000000000000007, y: 3.1730896993790605,
+        omega: 0.09999999999999985, gain: 1489.6687227921823, ambiguous: true, reason: 'curve p1MW within
+          0.0 px (< 3 line widths, 20.4 px)'}
+      - {node: 0.15, px: 1895.6982057320654, py: 1764.5, x: -0.8239087409443179, y: 3.1057758688679744,
+        omega: 0.1500000000000003, gain: 1275.7802329438787, ambiguous: true, reason: 'curve p1MW within
+          0.0 px (< 3 line widths, 20.4 px)'}
+      - {node: 0.2, px: 1921.8770212178172, py: 1775.5, x: -0.6989700043360187, y: 3.0528602611639695,
+        omega: 0.20000000000000004, gain: 1129.432449383286, ambiguous: true, reason: 'curve p1MW within
+          0.0 px (< 3 line widths, 20.4 px)'}
+      - {node: 0.3, px: 1958.7228061710175, py: 1805.4605231413157, x: -0.5228787452803373, y: 2.908414639703805,
+        omega: 0.3000000000000002, gain: 809.8687468638655, bridged_gap_columns: 5, ambiguous: true, reason: 'curve
+          p1MW within 0.0 px (< 3 line widths, 20.4 px); curve p5MW within 12.3 px (< 3 line widths, 20.4
+          px)'}
+      - {node: 0.5, px: 2005.221624550318, py: 1821.0, x: -0.30102999566398153, y: 2.8337502774651107,
+        omega: 0.4999999999999996, gain: 681.9464571330296, ambiguous: true, reason: 'curve p1MW within
+          0.0 px (< 3 line widths, 20.4 px); curve p5MW within 0.0 px (< 3 line widths, 20.4 px); curve
+          p8MW within 0.0 px (< 3 line widths, 20.4 px)'}
+      - {node: 0.7, px: 2035.8787704944598, py: 1823.0, x: -0.15490195998574366, y: 2.82436993883759,
+        omega: 0.6999999999999992, gain: 667.3750076398344, ambiguous: true, reason: 'curve p1MW within
+          0.0 px (< 3 line widths, 20.4 px); curve p5MW within 0.0 px (< 3 line widths, 20.4 px); curve
+          p8MW within 0.0 px (< 3 line widths, 20.4 px); dark run 13 px long, expected 6.8 px (merged)'}
+      - {node: 1.0, px: 2068.3593779428784, py: 1830.0, x: -2.5396351688300456e-15, y: 2.7908434084577056,
+        omega: 0.9999999999999941, gain: 617.7936050067073, ambiguous: true, reason: 'curve p1MW within
+          0.0 px (< 3 line widths, 20.4 px); curve p5MW within 0.0 px (< 3 line widths, 20.4 px); curve
+          p8MW within 0.0 px (< 3 line widths, 20.4 px); dark run 15 px long, expected 7.1 px (merged)'}
+      - {node: 1.5, px: 2105.275831080671, py: 1840.0, x: 0.17609125905568085, y: 2.7428602202485415,
+        omega: 1.4999999999999987, gain: 553.172039500324, ambiguous: true, reason: 'curve p1MW within
+          0.0 px (< 3 line widths, 20.4 px); curve p5MW within 0.0 px (< 3 line widths, 20.4 px); curve
+          p8MW within 0.0 px (< 3 line widths, 20.4 px)'}
+      - {node: 2.0, px: 2131.482969745767, py: 1843.0, x: 0.30102999566398114, y: 2.7286058971483804,
+        omega: 1.9999999999999998, gain: 535.3106665102199, ambiguous: true, reason: 'curve p1MW within
+          0.0 px (< 3 line widths, 20.4 px); curve p5MW within 0.0 px (< 3 line widths, 20.4 px); curve
+          p8MW within 0.0 px (< 3 line widths, 20.4 px)'}
+      - {node: 3.0, px: 2168.3799506977607, py: 1858.5, x: 0.47712125471966327, y: 2.654043075774073,
+        omega: 3.0000000000000058, gain: 450.8614213002746, ambiguous: true, reason: 'curve p1MW within
+          0.0 px (< 3 line widths, 20.4 px); curve p5MW within 0.0 px (< 3 line widths, 20.4 px); curve
+          p8MW within 0.0 px (< 3 line widths, 20.4 px)'}
+      - {node: 5.0, px: 2214.8523558601946, py: 1881.5, x: 0.6989700043360185, y: 2.543324537477883, omega: 4.9999999999999964,
+        gain: 349.40131687102354, ambiguous: true, reason: 'curve p1MW within 0.0 px (< 3 line widths,
+          20.4 px); curve p5MW within 0.0 px (< 3 line widths, 20.4 px); curve p8MW within 0.0 px (< 3
+          line widths, 20.4 px)'}
+      - {node: 7.0, px: 2245.44931504823, py: 1900.5, x: 0.8450980400142565, y: 2.451788969067195, omega: 6.999999999999995,
+        gain: 283.0016509413849, ambiguous: true, reason: 'curve p1MW within 0.0 px (< 3 line widths,
+          20.4 px); curve p5MW within 0.0 px (< 3 line widths, 20.4 px); curve p8MW within 0.0 px (< 3
+          line widths, 20.4 px)'}
+      extrema:
+      - kind: peak_r2_window
+        px: 1593.0
+        py: 1583.0
+        x: -2.26945614864167
+        y: 3.9800846208711995
+        omega: 0.005377047232251889
+        gain: 9551.78681358828
+        plateau_columns: [1593, 1593]
+        note: maximum at a window end (no interior peak)
+        ambiguous: false
+      - kind: dip_r3_window
+        px: 1979.5
+        py: 1811.0
+        x: -0.4237731522167932
+        y: 2.881837506468372
+        omega: 0.3769006164594869
+        gain: 761.793927549341
+        plateau_columns: [1975, 1984]
+        note: no interior local minimum in the window (no dip); the window minimum is recorded
+        ambiguous: true
+        reason: curve p1MW within 1.5 px (< 3 line widths, 20.4 px); curve p5MW within 1.5 px (< 3 line
+          widths, 20.4 px); curve p8MW within 1.5 px (< 3 line widths, 20.4 px)
+      extremum_prominence_floor: {px: 20.439799600909055, y: 0.09877812382366319}
+      line_width_px: 6.813266533636352
+      line_width_axis: {x: 0.03246830592720248, y: 0.032926041274554396}
+      span:
+        px: [1593, 2275]
+        x: [-2.2694983273768963, 0.9862570070476872]
+      trace_columns: 667
+      uncertainty: {x: 0.023862999288463402, y: 0.0279857807417679}
+  - id: p1MW
+    kind: theory
+    fuel: 233U
+    power_MW: 1.0
+    method: theory (E1 model)
+    label: 1 MW
+    hints:
+    - [1440.0, 1968.0]
+    - [1500.0, 1925.0]
+    - [1550.0, 1880.0]
+    - [1600.0, 1830.0]
+    - [1650.0, 1770.0]
+    - [1700.0, 1720.0]
+    - [1725.0, 1708.0]
+    - [1750.0, 1712.0]
+    - [1800.0, 1725.0]
+    - [1850.0, 1745.0]
+    - [1900.0, 1765.0]
+    - [1950.0, 1790.0]
+    - [2000.0, 1810.0]
+    - [2050.0, 1815.0]
+    - [2100.0, 1825.0]
+    - [2150.0, 1845.0]
+    - [2200.0, 1870.0]
+    - [2277.0, 1922.0]
+    reading:
+      nodes:
+      - {node: 0.0015, px: 1475.3830608694516, py: 1941.1169391305484, x: -2.823908740944319, y: 2.2483457005110576,
+        omega: 0.0014999999999999987, gain: 177.1518534561921, ambiguous: false}
+      - {node: 0.002, px: 1501.6702724874492, py: 1921.5, x: -2.6989700043360187, y: 2.3433913674851397,
+        omega: 0.0020000000000000005, gain: 220.49125402669256, ambiguous: false}
+      - {node: 0.003, px: 1538.7371925155082, py: 1889.0, x: -2.5228787452803374, y: 2.5007962537338955,
+        omega: 0.003000000000000001, gain: 316.80808310392564, ambiguous: false}
+      - {node: 0.005, px: 1585.4521149010775, py: 1843.5, x: -2.301029995663981, y: 2.721114964858115,
+        omega: 0.0050000000000000044, gain: 526.156530203133, ambiguous: false}
+      - {node: 0.007, px: 1616.2296343574324, py: 1811.5, x: -2.154901959985743, y: 2.8760450857969335,
+        omega: 0.007000000000000002, gain: 751.7009269604616, ambiguous: false}
+      - {node: 0.01, px: 1648.8660192922446, py: 1774.5, x: -2.000000000000001, y: 3.055155620738189,
+        omega: 0.00999999999999998, gain: 1135.417596965334, ambiguous: false}
+      - {node: 0.015, px: 1685.9557954016748, py: 1735.5442045983255, x: -1.8239087409443193, y: 3.243759174907984,
+        omega: 0.01499999999999998, gain: 1752.9082091606906, ambiguous: false}
+      - {node: 0.02, px: 1712.2445197092316, py: 1715.5, x: -1.6989700043360185, y: 3.340869670863457,
+        omega: 0.020000000000000014, gain: 2192.146986634428, ambiguous: false}
+      - {node: 0.03, px: 1749.2176192057125, py: 1709.5, x: -1.5228787452803378, y: 3.3702090518619805,
+        omega: 0.02999999999999998, gain: 2345.3575042325633, ambiguous: true, reason: 'curve zero_power
+          within 11.0 px (< 3 line widths, 20.4 px)'}
+      - {node: 0.05, px: 1795.7165773487818, py: 1725.0, x: -1.301029995663981, y: 3.295735467881892,
+        omega: 0.05000000000000002, gain: 1975.7658193236084, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 20.4 px)'}
+      - {node: 0.07, px: 1826.3330087226161, py: 1738.5, x: -1.1549019599857435, y: 3.2307795326363493,
+        omega: 0.06999999999999994, gain: 1701.294635657522, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 20.4 px)'}
+      - {node: 0.1, px: 1858.795914183945, py: 1750.5, x: -1.0000000000000007, y: 3.1730896993790605,
+        omega: 0.09999999999999985, gain: 1489.6687227921823, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 20.4 px)'}
+      - {node: 0.15, px: 1895.6982057320654, py: 1764.5, x: -0.8239087409443179, y: 3.1057758688679744,
+        omega: 0.1500000000000003, gain: 1275.7802329438787, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 20.4 px)'}
+      - {node: 0.2, px: 1921.8770212178172, py: 1775.5, x: -0.6989700043360187, y: 3.0528602611639695,
+        omega: 0.20000000000000004, gain: 1129.432449383286, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 20.4 px)'}
+      - {node: 0.3, px: 1958.7228061710175, py: 1805.4605231413157, x: -0.5228787452803373, y: 2.908414639703805,
+        omega: 0.3000000000000002, gain: 809.8687468638655, bridged_gap_columns: 5, ambiguous: true, reason: 'curve
+          zero_power within 0.0 px (< 3 line widths, 20.4 px); curve p5MW within 12.3 px (< 3 line widths,
+          18.7 px)'}
+      - {node: 0.5, px: 2005.221624550318, py: 1821.0, x: -0.30102999566398153, y: 2.8337502774651107,
+        omega: 0.4999999999999996, gain: 681.9464571330296, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 20.4 px); curve p5MW within 0.0 px (< 3 line widths, 18.7 px);
+          curve p8MW within 0.0 px (< 3 line widths, 18.7 px)'}
+      - {node: 0.7, px: 2035.8787704944598, py: 1823.0, x: -0.15490195998574366, y: 2.82436993883759,
+        omega: 0.6999999999999992, gain: 667.3750076398344, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 20.4 px); curve p5MW within 0.0 px (< 3 line widths, 18.7 px);
+          curve p8MW within 0.0 px (< 3 line widths, 18.7 px); dark run 13 px long, expected 6.3 px (merged)'}
+      - {node: 1.0, px: 2068.3593779428784, py: 1830.0, x: -2.5396351688300456e-15, y: 2.7908434084577056,
+        omega: 0.9999999999999941, gain: 617.7936050067073, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 20.4 px); curve p5MW within 0.0 px (< 3 line widths, 18.7 px);
+          curve p8MW within 0.0 px (< 3 line widths, 18.7 px); dark run 15 px long, expected 6.5 px (merged)'}
+      - {node: 1.5, px: 2105.275831080671, py: 1840.0, x: 0.17609125905568085, y: 2.7428602202485415,
+        omega: 1.4999999999999987, gain: 553.172039500324, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 20.4 px); curve p5MW within 0.0 px (< 3 line widths, 18.7 px);
+          curve p8MW within 0.0 px (< 3 line widths, 18.7 px)'}
+      - {node: 2.0, px: 2131.482969745767, py: 1843.0, x: 0.30102999566398114, y: 2.7286058971483804,
+        omega: 1.9999999999999998, gain: 535.3106665102199, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 20.4 px); curve p5MW within 0.0 px (< 3 line widths, 18.7 px);
+          curve p8MW within 0.0 px (< 3 line widths, 18.7 px)'}
+      - {node: 3.0, px: 2168.3799506977607, py: 1858.5, x: 0.47712125471966327, y: 2.654043075774073,
+        omega: 3.0000000000000058, gain: 450.8614213002746, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 20.4 px); curve p5MW within 0.0 px (< 3 line widths, 18.7 px);
+          curve p8MW within 0.0 px (< 3 line widths, 18.7 px)'}
+      - {node: 5.0, px: 2214.8523558601946, py: 1881.5, x: 0.6989700043360185, y: 2.543324537477883, omega: 4.9999999999999964,
+        gain: 349.40131687102354, ambiguous: true, reason: 'curve zero_power within 0.0 px (< 3 line widths,
+          20.4 px); curve p5MW within 0.0 px (< 3 line widths, 18.7 px); curve p8MW within 0.0 px (< 3
+          line widths, 18.7 px)'}
+      - {node: 7.0, px: 2245.44931504823, py: 1900.5, x: 0.8450980400142565, y: 2.451788969067195, omega: 6.999999999999995,
+        gain: 283.0016509413849, ambiguous: true, reason: 'curve zero_power within 0.0 px (< 3 line widths,
+          20.4 px); curve p5MW within 0.0 px (< 3 line widths, 18.7 px); curve p8MW within 0.0 px (< 3
+          line widths, 18.7 px)'}
+      extrema:
+      - kind: local_max
+        px: 1751.0
+        py: 1709.3461538461538
+        x: -1.5143875410505536
+        y: 3.370969097861682
+        omega: 0.030592323208458297
+        gain: 2349.465639135702
+        plateau_columns: [1745, 1757]
+        ambiguous: true
+        reason: 'curve zero_power within 10.8 px (< 3 line widths, 20.4 px); gap of 16 columns in the
+          extremum trace at px 1758-1773 beside or inside its plateau (no unmerged dark run, > 15): the
+          extremum may lie in it'
+      - kind: peak_r2_window
+        px: 1751.0
+        py: 1709.3461538461538
+        x: -1.5143875410505536
+        y: 3.370969097861682
+        omega: 0.030592323208458297
+        gain: 2349.465639135702
+        plateau_columns: [1745, 1757]
+        ambiguous: true
+        reason: 'curve zero_power within 10.8 px (< 3 line widths, 20.4 px); gap of 16 columns in the
+          extremum trace at px 1758-1773 beside or inside its plateau (no unmerged dark run, > 15): the
+          extremum may lie in it'
+      - kind: dip_r3_window
+        px: 1980.0
+        py: 1811.0
+        x: -0.4213904403205811
+        y: 2.881842153292274
+        omega: 0.37897412567676325
+        gain: 761.8020785651064
+        plateau_columns: [1976, 1984]
+        note: no interior local minimum in the window (no dip); the window minimum is recorded
+        ambiguous: true
+        reason: curve zero_power within 0.0 px (< 3 line widths, 20.4 px); curve p5MW within 0.0 px (<
+          3 line widths, 18.7 px); curve p8MW within 0.0 px (< 3 line widths, 18.7 px)
+      extremum_prominence_floor: {px: 18.74085142663273, y: 0.09056772468055273}
+      line_width_px: 6.246950475544243
+      line_width_axis: {x: 0.029769552996453952, y: 0.03018924156018424}
+      span:
+        px: [1442, 2275]
+        x: [-2.9825817948082043, 0.9862570070476872]
+      trace_columns: 819
+      uncertainty: {x: 0.02251362282308914, y: 0.02661738088458282}
+  - id: p5MW
+    kind: theory
+    fuel: 233U
+    power_MW: 5.0
+    method: theory (E1 model)
+    label: 5 MW
+    hints:
+    - [1440.0, 2093.0]
+    - [1500.0, 2045.0]
+    - [1550.0, 2000.0]
+    - [1600.0, 1950.0]
+    - [1650.0, 1900.0]
+    - [1700.0, 1855.0]
+    - [1750.0, 1815.0]
+    - [1800.0, 1790.0]
+    - [1840.0, 1781.0]
+    - [1880.0, 1790.0]
+    - [1910.0, 1810.0]
+    - [1930.0, 1835.0]
+    - [1945.0, 1825.0]
+    - [1960.0, 1810.0]
+    - [2000.0, 1815.0]
+    - [2050.0, 1820.0]
+    - [2100.0, 1830.0]
+    - [2150.0, 1845.0]
+    - [2200.0, 1870.0]
+    - [2277.0, 1922.0]
+    reading:
+      nodes:
+      - {node: 0.0015, px: 1474.9424918000198, py: 2065.5575081999805, x: -2.8239087409443187, y: 1.6469666683788589,
+        omega: 0.0015000000000000005, gain: 44.357459876513865, ambiguous: false}
+      - {node: 0.002, px: 1501.2330334063222, py: 2045.0, x: -2.6989700043360187, y: 1.7465577864133,
+        omega: 0.0020000000000000005, gain: 55.79018305791865, ambiguous: false}
+      - {node: 0.003, px: 1538.301147509956, py: 2012.1627283793455, x: -2.522878745280337, y: 1.905592591926423,
+        omega: 0.0030000000000000044, gain: 80.4623276584355, bridged_gap_columns: 6, ambiguous: false}
+      - {node: 0.005, px: 1585.0184162173682, py: 1966.0, x: -2.3010299956639817, y: 2.129114044361758,
+        omega: 0.004999999999999994, gain: 134.6213819149241, ambiguous: false}
+      - {node: 0.007, px: 1615.7923952763053, py: 1935.0, x: -2.154901959985743, y: 2.2792115047250956,
+        omega: 0.007000000000000002, gain: 190.20043450274233, ambiguous: false}
+      - {node: 0.01, px: 1648.4146186214455, py: 1902.0, x: -2.0, y: 2.438991397364429, omega: 0.01, gain: 274.78397225285636,
+        ambiguous: false}
+      - {node: 0.015, px: 1685.488579009495, py: 1867.511420990505, x: -1.8239087409443195, y: 2.606006410993599,
+        omega: 0.014999999999999973, gain: 403.6513515676762, ambiguous: false}
+      - {node: 0.02, px: 1711.7895786410145, py: 1844.0, x: -1.698970004336018, y: 2.719872786914216,
+        omega: 0.02000000000000003, gain: 524.6537567094003, ambiguous: false}
+      - {node: 0.03, px: 1748.8441072781102, py: 1815.0, x: -1.5228787452803367, y: 2.8603633611487904,
+        omega: 0.030000000000000058, gain: 725.0423275133844, ambiguous: false}
+      - {node: 0.05, px: 1795.4829111191918, py: 1791.0, x: -1.3010299956639806, y: 2.9767798699001826,
+        omega: 0.05000000000000007, gain: 947.937861870754, ambiguous: false}
+      - {node: 0.07, px: 1826.180771633641, py: 1781.5, x: -1.1549019599857422, y: 3.022975127890689,
+        omega: 0.07000000000000016, gain: 1054.326513226608, ambiguous: false}
+      - {node: 0.1, px: 1858.6843916652767, py: 1782.0, x: -1.0000000000000004, y: 3.0208608912514254,
+        omega: 0.0999999999999999, gain: 1049.2063038344647, ambiguous: false}
+      - {node: 0.15, px: 1895.5679757962857, py: 1801.2839878981429, x: -0.8239087409443183, y: 2.9280113407436694,
+        omega: 0.15000000000000016, gain: 847.2495381020659, ambiguous: false}
+      - {node: 0.2, px: 1921.65574637919, py: 1838.0, x: -0.698970004336019, y: 2.75081897519644, omega: 0.19999999999999993,
+        gain: 563.4027665093672, ambiguous: true, reason: 'curve p8MW within 0.0 px (< 3 line widths,
+          15.4 px)'}
+      - {node: 0.3, px: 1958.6788768652737, py: 1817.8685385578774, x: -0.5228787452803373, y: 2.8484509127802333,
+        omega: 0.3000000000000002, gain: 705.4251071078638, bridged_gap_columns: 5, ambiguous: true, reason: 'curve
+          zero_power within 12.6 px (< 3 line widths, 20.4 px); curve p1MW within 12.6 px (< 3 line widths,
+          18.7 px)'}
+      - {node: 0.5, px: 2005.221624550318, py: 1821.0, x: -0.30102999566398153, y: 2.8337502774651107,
+        omega: 0.4999999999999996, gain: 681.9464571330296, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 20.4 px); curve p1MW within 0.0 px (< 3 line widths, 18.7 px);
+          curve p8MW within 0.0 px (< 3 line widths, 15.4 px)'}
+      - {node: 0.7, px: 2035.8787704944598, py: 1823.0, x: -0.15490195998574366, y: 2.82436993883759,
+        omega: 0.6999999999999992, gain: 667.3750076398344, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 20.4 px); curve p1MW within 0.0 px (< 3 line widths, 18.7 px);
+          curve p8MW within 0.0 px (< 3 line widths, 15.4 px); dark run 13 px long, expected 4.5 px (merged)'}
+      - {node: 1.0, px: 2068.3593779428784, py: 1830.0, x: -2.5396351688300456e-15, y: 2.7908434084577056,
+        omega: 0.9999999999999941, gain: 617.7936050067073, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 20.4 px); curve p1MW within 0.0 px (< 3 line widths, 18.7 px);
+          curve p8MW within 0.0 px (< 3 line widths, 15.4 px); dark run 15 px long, expected 4.6 px (merged)'}
+      - {node: 1.5, px: 2105.275831080671, py: 1840.0, x: 0.17609125905568085, y: 2.7428602202485415,
+        omega: 1.4999999999999987, gain: 553.172039500324, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 20.4 px); curve p1MW within 0.0 px (< 3 line widths, 18.7 px);
+          curve p8MW within 0.0 px (< 3 line widths, 15.4 px)'}
+      - {node: 2.0, px: 2131.482969745767, py: 1843.0, x: 0.30102999566398114, y: 2.7286058971483804,
+        omega: 1.9999999999999998, gain: 535.3106665102199, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 20.4 px); curve p1MW within 0.0 px (< 3 line widths, 18.7 px);
+          curve p8MW within 0.0 px (< 3 line widths, 15.4 px)'}
+      - {node: 3.0, px: 2168.3799506977607, py: 1858.5, x: 0.47712125471966327, y: 2.654043075774073,
+        omega: 3.0000000000000058, gain: 450.8614213002746, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 20.4 px); curve p1MW within 0.0 px (< 3 line widths, 18.7 px);
+          curve p8MW within 0.0 px (< 3 line widths, 15.4 px)'}
+      - {node: 5.0, px: 2214.8523558601946, py: 1881.5, x: 0.6989700043360185, y: 2.543324537477883, omega: 4.9999999999999964,
+        gain: 349.40131687102354, ambiguous: true, reason: 'curve zero_power within 0.0 px (< 3 line widths,
+          20.4 px); curve p1MW within 0.0 px (< 3 line widths, 18.7 px); curve p8MW within 0.0 px (< 3
+          line widths, 15.4 px)'}
+      - {node: 7.0, px: 2245.44931504823, py: 1900.5, x: 0.8450980400142565, y: 2.451788969067195, omega: 6.999999999999995,
+        gain: 283.0016509413849, ambiguous: true, reason: 'curve zero_power within 0.0 px (< 3 line widths,
+          20.4 px); curve p1MW within 0.0 px (< 3 line widths, 18.7 px); curve p8MW within 0.0 px (< 3
+          line widths, 15.4 px)'}
+      extrema:
+      - kind: local_max
+        px: 1844.5
+        py: 1781.0625
+        x: -1.067610454548495
+        y: 3.0252596549537554
+        omega: 0.08558340189191121
+        gain: 1059.8872186365713
+        plateau_columns: [1833, 1856]
+        ambiguous: false
+      - kind: local_max
+        px: 1984.0
+        py: 1811.0
+        x: -0.40232874515088085
+        y: 2.8818793278834836
+        omega: 0.395978179678646
+        gain: 761.8672898310039
+        plateau_columns: [1978, 1990]
+        ambiguous: true
+        reason: curve zero_power within 0.0 px (< 3 line widths, 20.4 px); curve p1MW within 0.0 px (<
+          3 line widths, 18.7 px); curve p8MW within 0.0 px (< 3 line widths, 15.4 px)
+      - kind: local_min
+        px: 1934.0
+        py: 1836.5
+        x: -0.6401697116728182
+        y: 2.7581826398503857
+        omega: 0.22899726125510056
+        gain: 573.0369674621599
+        plateau_columns: [1927, 1941]
+        ambiguous: false
+      - kind: peak_r2_window
+        px: 1844.5
+        py: 1781.0625
+        x: -1.067610454548495
+        y: 3.0252596549537554
+        omega: 0.08558340189191121
+        gain: 1059.8872186365713
+        plateau_columns: [1833, 1856]
+        ambiguous: false
+      - kind: dip_r3_window
+        px: 1934.0
+        py: 1836.5
+        x: -0.6401697116728182
+        y: 2.7581826398503857
+        omega: 0.22899726125510056
+        gain: 573.0369674621599
+        plateau_columns: [1927, 1941]
+        ambiguous: false
+      - kind: dip_left_max
+        px: 1847.5
+        py: 1781.0833333333333
+        x: -1.0533138316817585
+        y: 3.02518685615399
+        omega: 0.08844762349554339
+        gain: 1059.7095694742757
+        plateau_columns: [1839, 1856]
+        ambiguous: false
+      - kind: dip_right_max
+        px: 1984.0
+        py: 1811.0
+        x: -0.40232874515088085
+        y: 2.8818793278834836
+        omega: 0.395978179678646
+        gain: 761.8672898310039
+        plateau_columns: [1978, 1990]
+        ambiguous: true
+        reason: curve zero_power within 0.0 px (< 3 line widths, 20.4 px); curve p1MW within 0.0 px (<
+          3 line widths, 18.7 px); curve p8MW within 0.0 px (< 3 line widths, 15.4 px)
+      extremum_prominence_floor: {px: 13.416407864998739, y: 0.06483662380421157}
+      line_width_px: 4.47213595499958
+      line_width_axis: {x: 0.0213117566468475, y: 0.02161220793473719}
+      span:
+        px: [1441, 2275]
+        x: [-2.9852214103452224, 0.9862570070476872]
+      trace_columns: 824
+      uncertainty: {x: 0.018284724648285913, y: 0.022328864071859293}
+  - id: p8MW
+    kind: theory
+    fuel: 233U
+    power_MW: 8.0
+    method: theory (E1 model)
+    label: 8 MW
+    hints:
+    - [1440.0, 2138.0]
+    - [1500.0, 2090.0]
+    - [1550.0, 2045.0]
+    - [1600.0, 1995.0]
+    - [1650.0, 1945.0]
+    - [1700.0, 1895.0]
+    - [1750.0, 1855.0]
+    - [1800.0, 1825.0]
+    - [1850.0, 1808.0]
+    - [1880.0, 1812.0]
+    - [1910.0, 1830.0]
+    - [1935.0, 1858.0]
+    - [1950.0, 1840.0]
+    - [1970.0, 1815.0]
+    - [2000.0, 1815.0]
+    - [2050.0, 1820.0]
+    - [2100.0, 1830.0]
+    - [2150.0, 1845.0]
+    - [2200.0, 1870.0]
+    - [2277.0, 1922.0]
+    reading:
+      nodes:
+      - {node: 0.0015, px: 1474.7954067383264, py: 2107.102296630837, x: -2.8239087409443187, y: 1.4461948072123807,
+        omega: 0.0015000000000000005, gain: 27.937967461950876, ambiguous: false}
+      - {node: 0.002, px: 1501.087877112183, py: 2086.0, x: -2.6989700043360187, y: 1.5484187028185996,
+        omega: 0.0020000000000000005, gain: 35.35238374786058, ambiguous: false}
+      - {node: 0.003, px: 1538.158125749821, py: 2052.5598203573986, x: -2.522878745280337, y: 1.7103671581600253,
+        omega: 0.0030000000000000044, gain: 51.329514695297135, bridged_gap_columns: 6, ambiguous: false}
+      - {node: 0.005, px: 1584.869719525811, py: 2008.0, x: -2.301029995663981, y: 1.9261423001915787,
+        omega: 0.0050000000000000044, gain: 84.3611128672355, ambiguous: false}
+      - {node: 0.007, px: 1615.6348475912027, py: 1979.5, x: -2.154901959985744, y: 2.064158109116214,
+        omega: 0.006999999999999987, gain: 115.91992970860747, ambiguous: false}
+      - {node: 0.01, px: 1648.255300737634, py: 1947.0, x: -2.0, y: 2.2215216714678068, omega: 0.01, gain: 166.54119304309322,
+        ambiguous: false}
+      - {node: 0.015, px: 1685.3340245375573, py: 1911.165975462443, x: -1.8239087409443187, y: 2.3950387666568993,
+        omega: 0.015000000000000003, gain: 248.33547684058436, ambiguous: false}
+      - {node: 0.02, px: 1711.630260757203, py: 1889.0, x: -1.6989700043360187, y: 2.5024030610175956,
+        omega: 0.020000000000000004, gain: 317.98238398170037, ambiguous: false}
+      - {node: 0.03, px: 1748.6759384007535, py: 1862.5, x: -1.5228787452803374, y: 2.6308119838134676,
+        omega: 0.030000000000000013, gain: 427.37782429117095, ambiguous: false}
+      - {node: 0.05, px: 1795.3334563309222, py: 1833.2141275745284, x: -1.3010299956639815, y: 2.7727733198424556,
+        omega: 0.04999999999999997, gain: 592.6159277502555, bridged_gap_columns: 6, ambiguous: false}
+      - {node: 0.07, px: 1826.0479478500142, py: 1819.016631028555, x: -1.1549019599857424, y: 2.8416699841941444,
+        omega: 0.07000000000000012, gain: 694.496376538809, bridged_gap_columns: 6, ambiguous: false}
+      - {node: 0.1, px: 1858.576409544027, py: 1812.5, x: -0.9999999999999994, y: 2.873464743699273, omega: 0.10000000000000013,
+        gain: 747.2479696661145, ambiguous: false}
+      - {node: 0.15, px: 1895.5008184344686, py: 1820.2528645206398, x: -0.8239087409443183, y: 2.8363411985289737,
+        omega: 0.15000000000000016, gain: 686.0269841018328, ambiguous: false}
+      - {node: 0.2, px: 1921.65574637919, py: 1838.0, x: -0.698970004336019, y: 2.75081897519644, omega: 0.19999999999999993,
+        gain: 563.4027665093672, ambiguous: true, reason: 'curve p5MW within 0.0 px (< 3 line widths,
+          15.4 px)'}
+      - {node: 0.3, px: 1958.611143888581, py: 1837.0, x: -0.5228787452803365, y: 2.7559950533175606,
+        omega: 0.3000000000000007, gain: 570.157778057016, ambiguous: false}
+      - {node: 0.5, px: 2005.221624550318, py: 1821.0, x: -0.30102999566398153, y: 2.8337502774651107,
+        omega: 0.4999999999999996, gain: 681.9464571330296, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 20.4 px); curve p1MW within 0.0 px (< 3 line widths, 18.7 px);
+          curve p5MW within 0.0 px (< 3 line widths, 15.4 px)'}
+      - {node: 0.7, px: 2035.8787704944598, py: 1823.0, x: -0.15490195998574366, y: 2.82436993883759,
+        omega: 0.6999999999999992, gain: 667.3750076398344, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 20.4 px); curve p1MW within 0.0 px (< 3 line widths, 18.7 px);
+          curve p5MW within 0.0 px (< 3 line widths, 15.4 px); dark run 13 px long, expected 5.2 px (merged)'}
+      - {node: 1.0, px: 2068.3593779428784, py: 1830.0, x: -2.5396351688300456e-15, y: 2.7908434084577056,
+        omega: 0.9999999999999941, gain: 617.7936050067073, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 20.4 px); curve p1MW within 0.0 px (< 3 line widths, 18.7 px);
+          curve p5MW within 0.0 px (< 3 line widths, 15.4 px); dark run 15 px long, expected 5.3 px (merged)'}
+      - {node: 1.5, px: 2105.275831080671, py: 1840.0, x: 0.17609125905568085, y: 2.7428602202485415,
+        omega: 1.4999999999999987, gain: 553.172039500324, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 20.4 px); curve p1MW within 0.0 px (< 3 line widths, 18.7 px);
+          curve p5MW within 0.0 px (< 3 line widths, 15.4 px)'}
+      - {node: 2.0, px: 2131.482969745767, py: 1843.0, x: 0.30102999566398114, y: 2.7286058971483804,
+        omega: 1.9999999999999998, gain: 535.3106665102199, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 20.4 px); curve p1MW within 0.0 px (< 3 line widths, 18.7 px);
+          curve p5MW within 0.0 px (< 3 line widths, 15.4 px)'}
+      - {node: 3.0, px: 2168.3799506977607, py: 1858.5, x: 0.47712125471966327, y: 2.654043075774073,
+        omega: 3.0000000000000058, gain: 450.8614213002746, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 20.4 px); curve p1MW within 0.0 px (< 3 line widths, 18.7 px);
+          curve p5MW within 0.0 px (< 3 line widths, 15.4 px)'}
+      - {node: 5.0, px: 2214.8523558601946, py: 1881.5, x: 0.6989700043360185, y: 2.543324537477883, omega: 4.9999999999999964,
+        gain: 349.40131687102354, ambiguous: true, reason: 'curve zero_power within 0.0 px (< 3 line widths,
+          20.4 px); curve p1MW within 0.0 px (< 3 line widths, 18.7 px); curve p5MW within 0.0 px (< 3
+          line widths, 15.4 px)'}
+      - {node: 7.0, px: 2245.44931504823, py: 1900.5, x: 0.8450980400142565, y: 2.451788969067195, omega: 6.999999999999995,
+        gain: 283.0016509413849, ambiguous: true, reason: 'curve zero_power within 0.0 px (< 3 line widths,
+          20.4 px); curve p1MW within 0.0 px (< 3 line widths, 18.7 px); curve p5MW within 0.0 px (< 3
+          line widths, 15.4 px)'}
+      extrema:
+      - kind: local_max
+        px: 1865.5
+        py: 1812.55
+        x: -0.9670053137373956
+        y: 2.8732874577268834
+        omega: 0.10789335210386768
+        gain: 746.9429933134699
+        plateau_columns: [1846, 1885]
+        ambiguous: false
+      - kind: local_max
+        px: 1985.0
+        py: 1811.0
+        x: -0.3975633213584567
+        y: 2.881888621531285
+        omega: 0.40034709234149696
+        gain: 761.8835935196721
+        plateau_columns: [1978, 1992]
+        ambiguous: true
+        reason: curve zero_power within 0.0 px (< 3 line widths, 20.4 px); curve p1MW within 0.0 px (<
+          3 line widths, 18.7 px); curve p5MW within 0.0 px (< 3 line widths, 15.4 px)
+      - kind: local_min
+        px: 1939.5
+        py: 1855.9285714285713
+        x: -0.6136320917864371
+        y: 2.664342702994837
+        omega: 0.24342652992779582
+        gain: 461.6817452186398
+        plateau_columns: [1933, 1946]
+        ambiguous: false
+      - kind: peak_r2_window
+        px: 1865.5
+        py: 1812.55
+        x: -0.9670053137373956
+        y: 2.8732874577268834
+        omega: 0.10789335210386768
+        gain: 746.9429933134699
+        plateau_columns: [1846, 1885]
+        ambiguous: false
+      - kind: dip_r3_window
+        px: 1939.5
+        py: 1855.9285714285713
+        x: -0.6136320917864371
+        y: 2.664342702994837
+        omega: 0.24342652992779582
+        gain: 461.6817452186398
+        plateau_columns: [1933, 1946]
+        ambiguous: false
+      - kind: dip_left_max
+        px: 1865.5
+        py: 1812.55
+        x: -0.9670053137373956
+        y: 2.8732874577268834
+        omega: 0.10789335210386768
+        gain: 746.9429933134699
+        plateau_columns: [1846, 1885]
+        ambiguous: false
+      - kind: dip_right_max
+        px: 1985.0
+        py: 1811.0
+        x: -0.3975633213584567
+        y: 2.881888621531285
+        omega: 0.40034709234149696
+        gain: 761.8835935196721
+        plateau_columns: [1978, 1992]
+        ambiguous: true
+        reason: curve zero_power within 0.0 px (< 3 line widths, 20.4 px); curve p1MW within 0.0 px (<
+          3 line widths, 18.7 px); curve p5MW within 0.0 px (< 3 line widths, 15.4 px)
+      extremum_prominence_floor: {px: 15.434872662825793, y: 0.0745911306793474}
+      line_width_px: 5.144957554275265
+      line_width_axis: {x: 0.024518056798450896, y: 0.024863710226449134}
+      span:
+        px: [1441, 2275]
+        x: [-2.9845296790875104, 0.9862570070476872]
+      trace_columns: 812
+      uncertainty: {x: 0.019887874724087613, y: 0.023954615217715268}
+  calibration:
+    method: dark-pixel profile centers near each intersection, two passes (the second centered on the
+      first fit); least-squares affine map
+    points:
+    - {x_value: 0.001, y_value: 10000.0, px: 1440.0, py: 1576.0026109660625, x: -3.0, y: 4.0, x_fit: -2.998684045290419,
+      y_fit: 4.012478468636515}
+    - {x_value: 0.001, y_value: 5000.0, px: 1440.0, py: 1642.3324675324623, x: -3.0, y: 3.6989700043360187,
+      x_fit: -2.997564961507333, y_fit: 3.6919309682957806}
+    - {x_value: 0.001, y_value: 2000.0, px: 1439.5, py: 1722.5029354207495, x: -3.0, y: 3.3010299956639813,
+      x_fit: -2.9985950778283335, y_fit: 3.3044922998558075}
+    - {x_value: 0.001, y_value: 1000.0, px: 1439.0, py: 1785.4970645792505, x: -3.0, y: 3.0, x_fit: -2.9999149846467095,
+      y_fit: 3.0000604812697436}
+    - {x_value: 0.001, y_value: 500.0, px: 1439.0, py: 1847.5029354207495, x: -3.0, y: 2.6989700043360187,
+      x_fit: -2.998868852963229, y_fit: 2.7004091939976806}
+    - {x_value: 0.001, y_value: 200.0, px: 1438.5, py: 1930.4970645792505, x: -3.0, y: 2.3010299956639813,
+      x_fit: -2.999851329899794, y_fit: 2.2993248219661435}
+    - {x_value: 0.001, y_value: 100.0, px: 1438.0026109660625, py: 1994.4970645792505, x: -3.0, y: 2.0,
+      x_fit: -3.001141823814417, y_fit: 1.9900320283821191}
+    - {x_value: 0.001, y_value: 50.0, px: 1438.0, py: 2054.0, x: -3.0, y: 1.6989700043360187, x_fit: -3.0001503627508925,
+      y_fit: 1.7024764718208854}
+    - {x_value: 0.001, y_value: 20.0, px: 1437.9973890339375, py: 2137.4970645792505, x: -3.0, y: 1.3010299956639813,
+      x_fit: -2.9987540848790624, y_fit: 1.2989662227161691}
+    - {x_value: 0.001, y_value: 10.0, px: 1437.9973890339375, py: 2198.0026109660625, x: -3.0, y: 1.0,
+      x_fit: -2.9977332659107527, y_fit: 1.0065654449212147}
+    - {x_value: 0.002, y_value: 10000.0, px: 1501.8028169014103, py: 1576.0026109660625, x: -2.6989700043360187,
+      y: 4.0, x_fit: -2.7041674311895565, y_fit: 4.013052842249988}
+    - {x_value: 0.002, y_value: 5000.0, px: 1501.5029354207495, py: 1642.4970645792505, x: -2.6989700043360187,
+      y: 3.6989700043360187, x_fit: -2.7044746327512175, y_fit: 3.6917071186733077}
+    - {x_value: 0.002, y_value: 2000.0, px: 1501.4970645792505, py: 1722.5029354207495, x: -2.6989700043360187,
+      y: 3.3010299956639813, x_fit: -2.7031527912218682, y_fit: 3.305068478738784}
+    - {x_value: 0.002, y_value: 1000.0, px: 1501.3304347826052, py: 1785.5029354207495, x: -2.6989700043360187,
+      y: 3.0, x_fit: -2.702883948691625, y_fit: 3.0006113867868915}
+    - {x_value: 0.002, y_value: 500.0, px: 1500.5029354207495, py: 1847.5029354207495, x: -2.6989700043360187,
+      y: 2.6989700043360187, x_fit: -2.7057813012052154, y_fit: 2.7009807806182895}
+    - {x_value: 0.002, y_value: 200.0, px: 1500.4970645792505, py: 1930.5, x: -2.6989700043360187, y: 2.3010299956639813,
+      x_fit: -2.704408993768396, y_fit: 2.2998868150535774}
+    - {x_value: 0.002, y_value: 100.0, px: 1500.4970645792505, py: 1994.4970645792505, x: -2.6989700043360187,
+      y: 2.0, x_fit: -2.7033292676715357, y_fit: 1.9906128298235988}
+    - {x_value: 0.002, y_value: 50.0, px: 1500.0, py: 2054.0, x: -2.6989700043360187, y: 1.6989700043360187,
+      x_fit: -2.7046940876205467, y_fit: 1.7030526779846298}
+    - {x_value: 0.002, y_value: 20.0, px: 1499.5029354207495, py: 2137.4970645792505, x: -2.6989700043360187,
+      y: 1.3010299956639813, x_fit: -2.705654090761253, y_fit: 1.2995378336021783}
+    - {x_value: 0.002, y_value: 10.0, px: 1499.5029354207495, py: 2198.5, x: -2.6989700043360187, y: 1.0,
+      x_fit: -2.704624880096797, y_fit: 1.0047333597979335}
+    - {x_value: 0.005, y_value: 10000.0, px: 1586.5029354207495, py: 1576.5, x: -2.3010299956639813, y: 4.0,
+      x_fit: -2.30052707948014, y_fit: 4.011436319311031}
+    - {x_value: 0.005, y_value: 5000.0, px: 1586.5029354207495, py: 1642.5029354207495, x: -2.3010299956639813,
+      y: 3.6989700043360187, x_fit: -2.299413511345231, y_fit: 3.6924687071454168}
+    - {x_value: 0.005, y_value: 2000.0, px: 1586.248046874997, py: 1723.4970645792505, x: -2.3010299956639813,
+      y: 3.3010299956639813, x_fit: -2.299261671314111, y_fit: 3.3010518684379555}
+    - {x_value: 0.005, y_value: 1000.0, px: 1585.5029354207495, py: 1785.8028169014103, x: -2.3010299956639813,
+      y: 3.0, x_fit: -2.30176125203408, y_fit: 2.9999444408206184}
+    - {x_value: 0.005, y_value: 500.0, px: 1585.5, py: 1848.0, x: -2.3010299956639813, y: 2.6989700043360187,
+      x_fit: -2.300725881150865, y_fit: 2.699368585360128}
+    - {x_value: 0.005, y_value: 200.0, px: 1585.0, py: 1930.8028169014103, x: -2.3010299956639813, y: 2.3010299956639813,
+      x_fit: -2.3017115858110464, y_fit: 2.2992087542362523}
+    - {x_value: 0.005, y_value: 100.0, px: 1585.0, py: 1994.2000000000037, x: -2.3010299956639813, y: 2.0,
+      x_fit: -2.300641980611042, y_fit: 1.9928337728497816}
+    - {x_value: 0.005, y_value: 50.0, px: 1584.5, py: 2054.4970645792505, x: -2.3010299956639813, y: 1.6989700043360187,
+      x_fit: -2.302007390938529, y_fit: 1.7014358631833328}
+    - {x_value: 0.005, y_value: 20.0, px: 1584.5, py: 2137.5, x: -2.3010299956639813, y: 1.3010299956639813,
+      x_fit: -2.3006070074040808, y_fit: 1.300313580589064}
+    - {x_value: 0.005, y_value: 10.0, px: 1584.5, py: 2198.9973890339375, x: -2.3010299956639813, y: 1.0,
+      x_fit: -2.2995694545684113, y_fit: 1.0031195965710715}
+    - {x_value: 0.01, y_value: 10000.0, px: 1650.3304347826052, py: 1576.9973890339375, x: -2.0, y: 4.0,
+      x_fit: -1.996353603714019, y_fit: 4.009625813600911}
+    - {x_value: 0.01, y_value: 5000.0, px: 1650.0, py: 1643.0, x: -2.0, y: 3.6989700043360187, x_fit: -1.9968147028280174,
+      y_fit: 3.690656698459505}
+    - {x_value: 0.01, y_value: 2000.0, px: 1649.5, py: 1723.5, x: -2.0, y: 3.3010299956639813, x_fit: -1.9978392594499415,
+      y_fit: 3.301625524017563}
+    - {x_value: 0.01, y_value: 1000.0, px: 1649.4970645792505, py: 1786.0897435897427, x: -2.0, y: 3.0,
+      x_fit: -1.9967972654847197, y_fit: 2.999152569864485}
+    - {x_value: 0.01, y_value: 500.0, px: 1648.5, py: 1848.4970645792505, x: -2.0, y: 2.6989700043360187,
+      x_fit: -2.0004957960059837, y_fit: 2.6975519571310826}
+    - {x_value: 0.01, y_value: 200.0, px: 1648.5, py: 1931.0, x: -2.0, y: 2.3010299956639813, x_fit: -1.9991038482185808,
+      y_fit: 2.2988459883729515}
+    - {x_value: 0.01, y_value: 100.0, px: 1648.2885906040287, py: 1994.5, x: -2.0, y: 2.0, x_fit: -1.999039963709335,
+      y_fit: 1.991972166419096}
+    - {x_value: 0.01, y_value: 50.0, px: 1648.0, py: 2054.5, x: -2.0, y: 1.6989700043360187, x_fit: -1.999402930594612,
+      y_fit: 1.702011824023236}
+    - {x_value: 0.01, y_value: 20.0, px: 1647.8028169014103, py: 2137.5, x: -2.0, y: 1.3010299956639813,
+      x_fit: -1.998942257614581, y_fit: 1.3009018946742401}
+    - {x_value: 0.01, y_value: 10.0, px: 1647.8028169014103, py: 2198.9973890339375, x: -2.0, y: 1.0,
+      x_fit: -1.9979047047789116, y_fit: 1.0037079106562476}
+    - {x_value: 0.02, y_value: 10000.0, px: 1713.5029354207495, py: 1576.9973890339375, x: -1.6989700043360187,
+      y: 4.0, x_fit: -1.6953098661460266, y_fit: 4.010212916572634}
+    - {x_value: 0.02, y_value: 5000.0, px: 1713.5029354207495, py: 1643.6657963446457, x: -1.6989700043360187,
+      y: 3.6989700043360187, x_fit: -1.6941850705060588, y_fit: 3.688029326536485}
+    - {x_value: 0.02, y_value: 2000.0, px: 1712.9102564102573, py: 1723.5029354207495, x: -1.6989700043360187,
+      y: 3.3010299956639813, x_fit: -1.695662465343802, y_fit: 3.30220065081215}
+    - {x_value: 0.02, y_value: 1000.0, px: 1712.5029354207495, py: 1786.4970645792505, x: -1.6989700043360187,
+      y: 3.0, x_fit: -1.6965407174005211, y_fit: 2.9977696935521703}
+    - {x_value: 0.02, y_value: 500.0, px: 1712.0, py: 1848.5, x: -1.6989700043360187, y: 2.6989700043360187,
+      x_fit: -1.6978913356620668, y_fit: 2.698127917970984}
+    - {x_value: 0.02, y_value: 200.0, px: 1711.5029354207495, py: 1931.0, x: -1.6989700043360187, y: 2.3010299956639813,
+      x_fit: -1.6988681607719294, y_fit: 2.2994315154652636}
+    - {x_value: 0.02, y_value: 100.0, px: 1711.5029354207495, py: 1994.5, x: -1.6989700043360187, y: 2.0,
+      x_fit: -1.6977968208971805, y_fit: 1.9925596582758764}
+    - {x_value: 0.02, y_value: 50.0, px: 1711.5, py: 2054.5, x: -1.6989700043360187, y: 1.6989700043360187,
+      x_fit: -1.696798519775629, y_fit: 1.7026019706586837}
+    - {x_value: 0.02, y_value: 20.0, px: 1711.5, py: 2137.5029354207495, x: -1.6989700043360187, y: 1.3010299956639813,
+      x_fit: -1.695398136241181, y_fit: 1.3014796880644148}
+    - {x_value: 0.02, y_value: 10.0, px: 1711.5, py: 2198.9973890339375, x: -1.6989700043360187, y: 1.0,
+      x_fit: -1.6943606329304453, y_fit: 1.0042998898419668}
+    - {x_value: 0.05, y_value: 10000.0, px: 1797.0, py: 1577.0026109660625, x: -1.3010299956639813, y: 4.0,
+      x_fit: -1.2974108799006296, y_fit: 4.0109636732296705}
+    - {x_value: 0.05, y_value: 5000.0, px: 1796.5029354207495, py: 1645.5, x: -1.3010299956639813, y: 3.6989700043360187,
+      x_fit: -1.298623949978658, y_fit: 3.6799366759626277}
+    - {x_value: 0.05, y_value: 2000.0, px: 1796.1971830985897, py: 1724.0, x: -1.3010299956639813, y: 3.3010299956639813,
+      x_fit: -1.2987565770831613, y_fit: 3.3005725621347377}
+    - {x_value: 0.05, y_value: 1000.0, px: 1796.0, py: 1785.5, x: -1.3010299956639813, y: 3.0, x_fit: -1.298658641226076,
+      y_fit: 3.00336412773963}
+    - {x_value: 0.05, y_value: 500.0, px: 1795.5, py: 1848.5, x: -1.3010299956639813, y: 2.6989700043360187,
+      x_fit: -1.2999784489945845, y_fit: 2.698903937562479}
+    - {x_value: 0.05, y_value: 200.0, px: 1795.4970645792505, py: 1931.0, x: -1.3010299956639813, y: 2.3010299956639813,
+      x_fit: -1.298600539255996, y_fit: 2.300212127319126}
+    - {x_value: 0.05, y_value: 100.0, px: 1795.0, py: 1994.9973890339375, x: -1.3010299956639813, y: 2.0,
+      x_fit: -1.2998895310574337, y_fit: 1.990931954577313}
+    - {x_value: 0.05, y_value: 50.0, px: 1795.0, py: 2054.5, x: -1.3010299956639813, y: 1.6989700043360187,
+      x_fit: -1.2988856331081484, y_fit: 1.7033779902501767}
+    - {x_value: 0.05, y_value: 20.0, px: 1795.0, py: 2137.5029354207495, x: -1.3010299956639813, y: 1.3010299956639813,
+      x_fit: -1.2974852495737004, y_fit: 1.3022557076559078}
+    - {x_value: 0.05, y_value: 10.0, px: 1795.0, py: 2198.9973890339375, x: -1.3010299956639813, y: 1.0,
+      x_fit: -1.2964477462629647, y_fit: 1.0050759094334598}
+    - {x_value: 0.1, y_value: 10000.0, px: 1860.0, py: 1577.9973890339375, x: -1.0, y: 4.0, x_fit: -0.9971723975855653,
+      y_fit: 4.006741781022633}
+    - {x_value: 0.1, y_value: 5000.0, px: 1859.8028169014103, py: 1645.0, x: -1.0, y: 3.6989700043360187,
+      x_fit: -0.9969816244600835, y_fit: 3.6829412766031746}
+    - {x_value: 0.1, y_value: 2000.0, px: 1859.4970645792505, py: 1724.3304347826052, x: -1.0, y: 3.3010299956639813,
+      x_fit: -0.9971002408890595, y_fit: 3.299563980664848}
+    - {x_value: 0.1, y_value: 1000.0, px: 1859.0, py: 1785.106347897778, x: -1.0, y: 3.0, x_fit: -0.9984435838024216,
+      y_fit: 3.005852001593622}
+    - {x_value: 0.1, y_value: 500.0, px: 1858.7999999999963, py: 1848.5, x: -1.0, y: 2.6989700043360187,
+      x_fit: -0.9983271229341049, y_fit: 2.699492225468365}
+    - {x_value: 0.1, y_value: 200.0, px: 1858.4970645792505, py: 1931.4970645792505, x: -1.0, y: 2.3010299956639813,
+      x_fit: -0.9983704541111156, y_fit: 2.298395499090079}
+    - {x_value: 0.1, y_value: 100.0, px: 1858.4970645792505, py: 1995.0, x: -1.0, y: 2.0, x_fit: -0.9972990647114328,
+      y_fit: 1.991509456105149}
+    - {x_value: 0.1, y_value: 50.0, px: 1858.0, py: 2055.0, x: -1.0, y: 1.6989700043360187, x_fit: -0.9986554984383323,
+      y_fit: 1.701547176225585}
+    - {x_value: 0.1, y_value: 20.0, px: 1858.0, py: 2138.0, x: -1.0, y: 1.3010299956639813, x_fit: -0.997255164428818,
+      y_fit: 1.3004390794268605}
+    - {x_value: 0.1, y_value: 10.0, px: 1858.0, py: 2199.0, x: -1.0, y: 1.0, x_fit: -0.9962260032892954,
+      y_fit: 1.0056487914181602}
+    - {x_value: 0.2, y_value: 10000.0, px: 1921.5, py: 1577.9973890339375, x: -0.6989700043360187, y: 4.0,
+      x_fit: -0.7040988343514325, y_fit: 4.007313340362476}
+    - {x_value: 0.2, y_value: 5000.0, px: 1921.0, py: 1644.0, x: -0.6989700043360187, y: 3.6989700043360187,
+      x_fit: -0.7053679835867709, y_fit: 3.688342649341659}
+    - {x_value: 0.2, y_value: 2000.0, px: 1920.5, py: 1724.4970645792505, x: -0.6989700043360187, y: 3.3010299956639813,
+      x_fit: -0.7063925897336288, y_fit: 3.2993256606952635}
+    - {x_value: 0.2, y_value: 1000.0, px: 1920.0026109660625, py: 1787.0, x: -0.6989700043360187, y: 3.0,
+      x_fit: -0.7077083413644538, y_fit: 2.997267622824104}
+    - {x_value: 0.2, y_value: 500.0, px: 1920.0, py: 1848.5, x: -0.6989700043360187, y: 2.6989700043360187,
+      x_fit: -0.7066831868376808, y_fit: 2.7000609967138676}
+    - {x_value: 0.2, y_value: 200.0, px: 1919.5029354207495, py: 1931.5, x: -0.6989700043360187, y: 2.3010299956639813,
+      x_fit: -0.7076515762004999, y_fit: 2.2989482803720094}
+    - {x_value: 0.2, y_value: 100.0, px: 1919.5, py: 1995.0, x: -0.6989700043360187, y: 2.0, x_fit: -0.7065942248496315,
+      y_fit: 1.9920763959018561}
+    - {x_value: 0.2, y_value: 50.0, px: 1919.5, py: 2055.19718309859, x: -0.6989700043360187, y: 1.6989700043360187,
+      x_fit: -0.7055786084307168, y_fit: 1.7011658230666775}
+    - {x_value: 0.2, y_value: 20.0, px: 1919.4970645792505, py: 2138.0, x: -0.6989700043360187, y: 1.3010299956639813,
+      x_fit: -0.7041955897185658, y_fit: 1.3010106114859372}
+    - {x_value: 0.2, y_value: 10.0, px: 1919.0, py: 2199.0026109660625, x: -0.6989700043360187, y: 1.0,
+      x_fit: -0.7055351079004762, y_fit: 1.0062030861072575}
+    - {x_value: 0.5, y_value: 10000.0, px: 2007.5, py: 1577.9973890339375, x: -0.3010299956639812, y: 4.0,
+      x_fit: -0.2942723882028879, y_fit: 4.008112594073475}
+    - {x_value: 0.5, y_value: 5000.0, px: 2007.5, py: 1644.0, x: -0.3010299956639812, y: 3.6989700043360187,
+      x_fit: -0.2931588255420142, y_fit: 3.6891465498765603}
+    - {x_value: 0.5, y_value: 2000.0, px: 2006.5029354207495, py: 1724.5, x: -0.3010299956639812, y: 3.3010299956639813,
+      x_fit: -0.2965521055362716, y_fit: 3.3001107558914846}
+    - {x_value: 0.5, y_value: 1000.0, px: 2006.5, py: 1786.5029354207495, x: -0.3010299956639812, y: 3.0,
+      x_fit: -0.29552001190160526, y_fit: 3.0004736271342}
+    - {x_value: 0.5, y_value: 500.0, px: 2006.0, py: 1848.5029354207495, x: -0.3010299956639812, y: 2.6989700043360187,
+      x_fit: -0.29685669116420427, y_fit: 2.7008460646293226}
+    - {x_value: 0.5, y_value: 200.0, px: 2005.5029354207495, py: 1931.5, x: -0.3010299956639812, y: 2.3010299956639813,
+      x_fit: -0.29782513005195527, y_fit: 2.299747534083009}
+    - {x_value: 0.5, y_value: 100.0, px: 2005.5, py: 1995.5, x: -0.3010299956639812, y: 2.0, x_fit: -0.29675934295404166,
+      y_fit: 1.990459335776718}
+    - {x_value: 0.5, y_value: 50.0, px: 2005.5, py: 2055.4970645792505, x: -0.3010299956639812, y: 1.6989700043360187,
+      x_fit: -0.2957471028335435, y_fit: 1.7005158612358358}
+    - {x_value: 0.5, y_value: 20.0, px: 2005.4970645792505, py: 2138.4970645792505, x: -0.3010299956639812,
+      y: 1.3010299956639813, x_fit: -0.29436075734790973, y_fit: 1.2994077371563453}
+    - {x_value: 0.5, y_value: 10.0, px: 2005.1971830985897, py: 2199.0026109660625, x: -0.3010299956639812,
+      y: 1.0, x_fit: -0.2947690007224491, y_fit: 1.0070041723685268}
+    - {x_value: 1.0, y_value: 10000.0, px: 2069.799999999996, py: 1577.9973890339375, x: 0.0, y: 4.0,
+      x_fit: 0.0026135140651657347, y_fit: 4.00869158833156}
+    - {x_value: 1.0, y_value: 5000.0, px: 2069.5, py: 1644.0, x: 0.0, y: 3.6989700043360187, x_fit: 0.0022974495883306863,
+      y_fit: 3.6897227560403048}
+    - {x_value: 1.0, y_value: 2000.0, px: 2068.9102564102573, py: 1724.4970645792505, x: 0.0, y: 3.3010299956639813,
+      x_fit: 0.0008451772036947337, y_fit: 3.3007049333485927}
+    - {x_value: 1.0, y_value: 1000.0, px: 2068.5, py: 1786.5029354207495, x: 0.0, y: 3.0, x_fit: -6.373677125858651e-05,
+      y_fit: 3.0010498332979445}
+    - {x_value: 1.0, y_value: 500.0, px: 2068.0026109660625, py: 1848.5029354207495, x: 0.0, y: 2.6989700043360187,
+      x_fit: -0.001387973674062657, y_fit: 2.7014222950584657}
+    - {x_value: 1.0, y_value: 200.0, px: 2068.0, py: 1931.5029354207495, x: 0.0, y: 2.3010299956639813,
+      x_fit: -8.202434326198826e-08, y_fit: 2.3003141739943427}
+    - {x_value: 1.0, y_value: 100.0, px: 2068.0, py: 1995.4970645792505, x: 0.0, y: 2.0, x_fit: 0.0010795945475832458,
+      y_fit: 1.9910543745599085}
+    - {x_value: 1.0, y_value: 50.0, px: 2068.0, py: 2055.4970645792505, x: 0.0, y: 1.6989700043360187,
+      x_fit: 0.0020918841930152796, y_fit: 1.7010967142234819}
+    - {x_value: 1.0, y_value: 20.0, px: 2067.5, py: 2138.4970645792505, x: 0.0, y: 1.3010299956639813,
+      x_fit: 0.001109506306315726, y_fit: 1.2999839706008558}
+    - {x_value: 1.0, y_value: 10.0, px: 2067.5, py: 2199.799999999996, x: 0.0, y: 1.0, x_fit: 0.0021437784189992093,
+      y_fit: 1.0037297084949461}
+    - {x_value: 2.0, y_value: 10000.0, px: 2131.5, py: 1578.0, x: 0.3010299956639812, y: 4.0, x_fit: 0.2966402061087021,
+      y_fit: 4.009252388574119}
+    - {x_value: 2.0, y_value: 5000.0, px: 2131.0026109660625, py: 1644.0, x: 0.3010299956639812, y: 3.6989700043360187,
+      x_fit: 0.29538345518226017, y_fit: 3.690294339645546}
+    - {x_value: 2.0, y_value: 2000.0, px: 2130.5029354207495, py: 1724.4970645792505, x: 0.3010299956639812,
+      y: 3.3010299956639813, x_fit: 0.29436039519948615, y_fit: 3.301277354014518}
+    - {x_value: 2.0, y_value: 1000.0, px: 2130.5, py: 1786.5029354207495, x: 0.3010299956639812, y: 3.0,
+      x_fit: 0.2953925383590863, y_fit: 3.001626039461687}
+    - {x_value: 2.0, y_value: 500.0, px: 2130.0, py: 1848.6695652173948, x: 0.3010299956639812, y: 2.6989700043360187,
+      x_fit: 0.29405867039011674, y_fit: 2.701193217190518}
+    - {x_value: 2.0, y_value: 200.0, px: 2129.80281690141, py: 1931.5029354207495, x: 0.3010299956639812,
+      y: 2.3010299956639813, x_fit: 0.29451653207651735, y_fit: 2.3008885476078156}
+    - {x_value: 2.0, y_value: 100.0, px: 2130.0, py: 1995.4970645792505, x: 0.3010299956639812, y: 2.0,
+      x_fit: 0.2965358696779281, y_fit: 1.991630580723653}
+    - {x_value: 2.0, y_value: 50.0, px: 2130.0, py: 2055.5, x: 0.3010299956639812, y: 1.6989700043360187,
+      x_fit: 0.297548208848294, y_fit: 1.7016587345916818}
+    - {x_value: 2.0, y_value: 20.0, px: 2129.5, py: 2138.5, x: 0.3010299956639812, y: 1.3010299956639813,
+      x_fit: 0.2965658309615962, y_fit: 1.3005459909690558}
+    - {x_value: 2.0, y_value: 10.0, px: 2129.5, py: 2199.9973890339375, x: 0.3010299956639812, y: 1.0,
+      x_fit: 0.2976033837972656, y_fit: 1.0033520069510633}
+    - {x_value: 5.0, y_value: 10000.0, px: 2215.5, py: 1577.9973890339375, x: 0.6989700043360189, y: 4.0,
+      x_fit: 0.6969357606214963, y_fit: 4.010045672816359}
+    - {x_value: 5.0, y_value: 5000.0, px: 2215.5, py: 1644.0, x: 0.6989700043360189, y: 3.6989700043360187,
+      x_fit: 0.69804932328237, y_fit: 3.691079628619444}
+    - {x_value: 5.0, y_value: 2000.0, px: 2215.0, py: 1724.4970645792505, x: 0.6989700043360189, y: 3.3010299956639813,
+      x_fit: 0.6970247171355121, y_fit: 3.3020626399730464}
+    - {x_value: 5.0, y_value: 1000.0, px: 2214.5029354207495, py: 1786.5029354207495, x: 0.6989700043360189,
+      y: 3.0, x_fit: 0.6957021254466613, y_fit: 3.0024067331578497}
+    - {x_value: 5.0, y_value: 500.0, px: 2214.0026109660625, py: 1849.0, x: 0.6989700043360189, y: 2.6989700043360187,
+      x_fit: 0.6943722862420881, y_fit: 2.7003770395970115}
+    - {x_value: 5.0, y_value: 200.0, px: 2214.0, py: 1931.5029354207495, x: 0.6989700043360189, y: 2.3010299956639813,
+      x_fit: 0.695751791669696, y_fit: 2.3016710465734818}
+    - {x_value: 5.0, y_value: 100.0, px: 2214.0, py: 1995.5, x: 0.6989700043360189, y: 2.0, x_fit: 0.6968315177665564,
+      y_fit: 1.9923970613435031}
+    - {x_value: 5.0, y_value: 50.0, px: 2214.0, py: 2055.5029354207495, x: 0.6989700043360189, y: 1.6989700043360187,
+      x_fit: 0.6978438569369223, y_fit: 1.702425215211532}
+    - {x_value: 5.0, y_value: 20.0, px: 2213.5029354207495, py: 2138.669565217395, x: 0.6989700043360189,
+      y: 1.3010299956639813, x_fit: 0.6968782788677327, y_fit: 1.3005072391033785}
+    - {x_value: 5.0, y_value: 10.0, px: 2213.5029354207495, py: 2200.0, x: 0.6989700043360189, y: 1.0,
+      x_fit: 0.6979130149357373, y_fit: 1.0041200828203785}
+    - {x_value: 10.0, y_value: 10000.0, px: 2279.5, py: 1577.9973890339375, x: 1.0, y: 4.0, x_fit: 1.0019228833366913,
+      y_fit: 4.0106404662757065}
+    - {x_value: 10.0, y_value: 5000.0, px: 2279.5, py: 1644.0, x: 1.0, y: 3.6989700043360187, x_fit: 1.0030364459975651,
+      y_fit: 3.6916744220787914}
+    - {x_value: 10.0, y_value: 2000.0, px: 2279.0026109660625, py: 1724.4970645792505, x: 1.0, y: 3.3010299956639813,
+      x_fit: 1.0020242822105039, y_fit: 3.3026574576977943}
+    - {x_value: 10.0, y_value: 1000.0, px: 2278.9973890339375, py: 1786.6695652173948, x: 1.0, y: 3.0,
+      x_fit: 1.0030483404680224, y_fit: 3.002200862128639}
+    - {x_value: 10.0, y_value: 500.0, px: 2278.0026109660625, py: 1849.0, x: 1.0, y: 2.6989700043360187,
+      x_fit: 0.9993594089572831, y_fit: 2.700971833056361}
+    - {x_value: 10.0, y_value: 200.0, px: 2278.0026109660625, py: 1932.0, x: 1.0, y: 2.3010299956639813,
+      x_fit: 1.0007597429667974, y_fit: 2.2998637362576364}
+    - {x_value: 10.0, y_value: 100.0, px: 2278.0026109660625, py: 1995.5029354207495, x: 1.0, y: 2.0,
+      x_fit: 1.0018311323664801, y_fit: 1.9929776932727084}
+    - {x_value: 10.0, y_value: 50.0, px: 2278.2885906040287, py: 2055.5029354207495, x: 1.0, y: 1.6989700043360187,
+      x_fit: 1.0042062361828263, y_fit: 1.7030226907303128}
+    - {x_value: 10.0, y_value: 20.0, px: 2278.0026109660625, py: 2139.0, x: 1.0, y: 1.3010299956639813,
+      x_fit: 1.004252142243538, y_fit: 1.2995098080969623}
+    - {x_value: 10.0, y_value: 10.0, px: 2278.0026109660625, py: 2200.0026109660625, x: 1.0, y: 1.0, x_fit: 1.005281347433959,
+      y_fit: 1.0047069022614163}
+    not_located: []
+    map:
+      x: [-9.887483825119896, 0.004765423792424928, 1.6871494090533852e-05]
+      y: [11.61532944513151, 9.293647802321136e-06, -0.004832627672273789]
+    residual_rms: {x: 0.003814423162431082, y: 0.0057613800522453495}
+    residual_max: {x: 0.008738337028435073, y: 0.019033328373391445}
+    unusable_limit: {x: 0.05, y: 0.05}
+    usable: true
+    axis_units: {x: log10, y: log10}
+- id: phase
+  pdf_page: 11
+  x: {quantity: omega, unit: rad/s, label: FREQUENCY (rad/sec)}
+  y: {quantity: phase, unit: deg, label: PHASE (deg)}
+  gridlines:
+    x:
+    - [0.001, 1436.5]
+    - [0.002, 1499]
+    - [0.005, 1584]
+    - [0.01, 1647]
+    - [0.02, 1711]
+    - [0.05, 1794]
+    - [0.1, 1857]
+    - [0.2, 1918.5]
+    - [0.5, 2005.5]
+    - [1.0, 2067.5]
+    - [2.0, 2129.5]
+    - [5.0, 2214.5]
+    - [10.0, 2278.5]
+    y:
+    - [90.0, 2220.5]
+    - [60.0, 2313]
+    - [30.0, 2405]
+    - [0.0, 2496.5]
+    - [-30.0, 2586]
+    - [-60.0, 2679.5]
+    - [-90.0, 2770.5]
+  curves:
+  - id: zero_power
+    kind: theory
+    fuel: 233U
+    power_MW: 0.0
+    method: theory (E1 model)
+    label: ZERO POWER
+    hints:
+    - [1438.0, 2762.0]
+    - [1500.0, 2755.0]
+    - [1550.0, 2745.0]
+    - [1600.0, 2725.0]
+    - [1650.0, 2700.0]
+    - [1700.0, 2675.0]
+    - [1750.0, 2655.0]
+    - [1800.0, 2640.0]
+    - [1850.0, 2632.0]
+    - [1900.0, 2635.0]
+    - [1950.0, 2632.0]
+    - [2000.0, 2610.0]
+    - [2050.0, 2600.0]
+    - [2100.0, 2600.0]
+    - [2150.0, 2620.0]
+    - [2200.0, 2650.0]
+    - [2277.0, 2705.0]
+    reading:
+      nodes:
+      - {node: 0.0015, px: 1473.3205622205764, py: 2759.8397188897115, x: -2.8239087409443187, y: -86.6118367317074,
+        omega: 0.0015000000000000005, phase: -86.6118367317074, ambiguous: false}
+      - {node: 0.002, px: 1499.6077338192006, py: 2756.0, x: -2.6989700043360187, y: -85.32680357780941,
+        omega: 0.0020000000000000005, phase: -85.32680357780941, ambiguous: false}
+      - {node: 0.003, px: 1536.6583910892502, py: 2748.5, x: -2.522878745280337, y: -82.8314406636083,
+        omega: 0.0030000000000000044, phase: -82.8314406636083, ambiguous: false}
+      - {node: 0.005, px: 1583.3390446917938, py: 2734.0, x: -2.3010299956639813, y: -78.03264429780927,
+        omega: 0.004999999999999999, phase: -78.03264429780927, ambiguous: false}
+      - {node: 0.007, px: 1614.0879425670048, py: 2722.0, x: -2.1549019599857435, y: -74.06930629379565,
+        omega: 0.006999999999999994, phase: -74.06930629379565, ambiguous: false}
+      - {node: 0.01, px: 1646.6843786578083, py: 2706.5, x: -2.0, y: -68.95729291933628, omega: 0.01,
+        phase: -68.95729291933628, ambiguous: false}
+      - {node: 0.015, px: 1683.7400237695472, py: 2688.2599762304526, x: -1.8239087409443195, y: -62.94293516191419,
+        omega: 0.014999999999999973, phase: -62.94293516191419, ambiguous: false}
+      - {node: 0.02, px: 1710.0318024970004, py: 2674.5, x: -1.6989700043360183, y: -58.407505623934185,
+        omega: 0.020000000000000025, phase: -58.407505623934185, ambiguous: false}
+      - {node: 0.03, px: 1747.0864073052742, py: 2658.5, x: -1.5228787452803372, y: -53.127097088866776,
+        omega: 0.030000000000000027, phase: -53.127097088866776, ambiguous: false}
+      - {node: 0.05, px: 1793.7693829891261, py: 2639.0, x: -1.3010299956639815, y: -46.690038593146255,
+        omega: 0.04999999999999997, phase: -46.690038593146255, ambiguous: false}
+      - {node: 0.07, px: 1824.5166554074217, py: 2630.5, x: -1.1549019599857426, y: -43.873484080077674,
+        omega: 0.07000000000000009, phase: -43.873484080077674, ambiguous: false}
+      - {node: 0.1, px: 1857.1084473356084, py: 2625.0, x: -0.9999999999999991, y: -42.03799496546105,
+        omega: 0.1000000000000002, phase: -42.03799496546105, ambiguous: false}
+      - {node: 0.15, px: 1894.1556214836953, py: 2625.0, x: -0.8239087409443178, y: -42.000025246141945,
+        omega: 0.15000000000000036, phase: -42.000025246141945, ambiguous: false}
+      - {node: 0.2, px: 1920.4398488137724, py: 2627.5, x: -0.6989700043360183, y: -42.7922163665163,
+        omega: 0.20000000000000023, phase: -42.7922163665163, ambiguous: false}
+      - {node: 0.3, px: 1957.487487378121, py: 2626.5, x: -0.5228787452803375, y: -42.42659422121301,
+        omega: 0.30000000000000004, phase: -42.42659422121301, ambiguous: false}
+      - {node: 0.5, px: 2004.17232072702, py: 2603.0, x: -0.3010299956639804, y: -34.67892602155541, omega: 0.5000000000000009,
+        phase: -34.67892602155541, ambiguous: true, reason: 'curve p1MW within 12.0 px (< 3 line widths,
+          18.5 px)'}
+      - {node: 0.7, px: 2034.9205219778385, py: 2592.5, x: -0.15490195998574283, y: -31.20706665651835,
+        omega: 0.7000000000000005, phase: -31.20706665651835, ambiguous: true, reason: 'curve p1MW within
+          0.0 px (< 3 line widths, 18.5 px)'}
+      - {node: 1.0, px: 2067.5102240328474, py: 2591.5, x: -3.122502256758253e-16, y: -30.84601345883084,
+        omega: 0.9999999999999993, phase: -30.84601345883084, ambiguous: true, reason: 'curve p1MW within
+          0.0 px (< 3 line widths, 18.5 px)'}
+      - {node: 1.5, px: 2104.555308307757, py: 2596.0, x: 0.1760912590556818, y: -32.282479656440955,
+        omega: 1.500000000000002, phase: -32.282479656440955, ambiguous: true, reason: 'curve p1MW within
+          0.0 px (< 3 line widths, 18.5 px); curve p5MW within 14.0 px (< 3 line widths, 18.5 px)'}
+      - {node: 2.0, px: 2130.8393034297033, py: 2599.0, x: 0.30102999566398164, y: -33.23849698980746,
+        omega: 2.000000000000002, phase: -33.23849698980746, ambiguous: true, reason: 'curve p1MW within
+          0.0 px (< 3 line widths, 18.5 px); curve p5MW within 0.0 px (< 3 line widths, 18.5 px); curve
+          p8MW within 0.0 px (< 3 line widths, 18.5 px); dark run 17 px long, expected 6.3 px (merged)'}
+      - {node: 3.0, px: 2167.8741705468556, py: 2625.5, x: 0.47712125471966194, y: -41.88331655907166,
+        omega: 2.9999999999999964, phase: -41.88331655907166, ambiguous: true, reason: 'curve p1MW within
+          0.0 px (< 3 line widths, 18.5 px); curve p5MW within 0.0 px (< 3 line widths, 18.5 px); curve
+          p8MW within 0.0 px (< 3 line widths, 18.5 px)'}
+      - {node: 5.0, px: 2214.5334610013624, py: 2657.0, x: 0.6989700043360181, y: -52.156531788549046,
+        omega: 4.999999999999992, phase: -52.156531788549046, ambiguous: true, reason: 'curve p1MW within
+          0.0 px (< 3 line widths, 18.5 px); curve p5MW within 0.0 px (< 3 line widths, 18.5 px); curve
+          p8MW within 0.0 px (< 3 line widths, 18.5 px)'}
+      - {node: 7.0, px: 2245.2665687236763, py: 2679.0, x: 0.8450980400142563, y: -59.33337626800062,
+        omega: 6.999999999999991, phase: -59.33337626800062, ambiguous: true, reason: 'curve p1MW within
+          0.0 px (< 3 line widths, 18.5 px); curve p5MW within 0.0 px (< 3 line widths, 18.5 px); curve
+          p8MW within 0.0 px (< 3 line widths, 18.5 px)'}
+      extrema:
+      - kind: local_max
+        px: 2061.5
+        py: 2591.5
+        x: -0.02856757476077152
+        y: -30.852173348885117
+        omega: 0.9363375175905596
+        phase: -30.852173348885117
+        plateau_columns: [2052, 2071]
+        ambiguous: true
+        reason: curve p1MW within 0.0 px (< 3 line widths, 18.5 px)
+      extremum_prominence_floor: {px: 18.48989309836568, y: 6.058279167458854}
+      line_width_px: 6.163297699455227
+      line_width_axis: {x: 0.029295162015170528, y: 2.0194263891529514}
+      span:
+        px: [1439, 2276]
+        x: [-2.9870307853532867, 0.991238650828516]
+      trace_columns: 838
+      uncertainty: {x: 0.022787956532790227, y: 2.0}
+  - id: p1MW
+    kind: theory
+    fuel: 233U
+    power_MW: 1.0
+    method: theory (E1 model)
+    label: 1 MW
+    hints:
+    - [1438.0, 2262.0]
+    - [1480.0, 2245.0]
+    - [1510.0, 2240.0]
+    - [1550.0, 2245.0]
+    - [1600.0, 2262.0]
+    - [1620.0, 2275.0]
+    - [1640.0, 2290.0]
+    - [1700.0, 2355.0]
+    - [1740.0, 2420.0]
+    - [1780.0, 2480.0]
+    - [1800.0, 2505.0]
+    - [1840.0, 2540.0]
+    - [1880.0, 2565.0]
+    - [1900.0, 2580.0]
+    - [1920.0, 2590.0]
+    - [1950.0, 2575.0]
+    - [1980.0, 2590.0]
+    - [2050.0, 2593.0]
+    - [2100.0, 2600.0]
+    - [2150.0, 2620.0]
+    - [2200.0, 2650.0]
+    - [2277.0, 2705.0]
+    ambiguous_nodes: &id001 {0.001: 'branch identity not traceable: the 1, 5 and 8 MW phase curves run
+        as one band between 3e-3 and 1e-2 rad/s; the branch order below it is not read', 0.0015: 'branch
+        identity not traceable: the 1, 5 and 8 MW phase curves run as one band between 3e-3 and 1e-2 rad/s;
+        the branch order below it is not read', 0.002: 'branch identity not traceable: the 1, 5 and 8
+        MW phase curves run as one band between 3e-3 and 1e-2 rad/s; the branch order below it is not
+        read', 0.003: 'branch identity not traceable: the 1, 5 and 8 MW phase curves run as one band between
+        3e-3 and 1e-2 rad/s; the branch order below it is not read'}
+    reading:
+      nodes:
+      - {node: 0.0015, px: 1473.55803670127, py: 2248.5, x: -2.823908740944319, y: 80.92986266462208,
+        omega: 0.0014999999999999987, phase: 80.92986266462208, ambiguous: true, reason: 'digitizer: branch
+          identity not traceable: the 1, 5 and 8 MW phase curves run as one band between 3e-3 and 1e-2
+          rad/s; the branch order below it is not read'}
+      - {node: 0.002, px: 1499.8464437777025, py: 2242.0, x: -2.6989700043360183, y: 83.08654337810617,
+        omega: 0.002000000000000002, phase: 83.08654337810617, ambiguous: true, reason: 'digitizer: branch
+          identity not traceable: the 1, 5 and 8 MW phase curves run as one band between 3e-3 and 1e-2
+          rad/s; the branch order below it is not read'}
+      - {node: 0.003, px: 1536.8938501339203, py: 2241.5, x: -2.5228787452803374, y: 83.28833931041743,
+        omega: 0.003000000000000001, phase: 83.28833931041743, ambiguous: true, reason: 'curve p8MW within
+          13.5 px (< 3 line widths, 18.1 px); digitizer: branch identity not traceable: the 1, 5 and 8
+          MW phase curves run as one band between 3e-3 and 1e-2 rad/s; the branch order below it is not
+          read'}
+      - {node: 0.005, px: 1583.5619644973985, py: 2254.0, x: -2.301029995663982, y: 79.24052017464123,
+        omega: 0.004999999999999989, phase: 79.24052017464123, ambiguous: true, reason: 'curve p5MW within
+          0.0 px (< 3 line widths, 18.0 px); curve p8MW within 0.0 px (< 3 line widths, 18.1 px); dark
+          run 15 px long, expected 6.0 px (merged)'}
+      - {node: 0.007, px: 1614.296001052236, py: 2274.0, x: -2.154901959985743, y: 72.71898054715803,
+        omega: 0.007000000000000002, phase: 72.71898054715803, ambiguous: true, reason: 'curve p5MW within
+          0.0 px (< 3 line widths, 18.0 px); curve p8MW within 18.0 px (< 3 line widths, 18.1 px)'}
+      - {node: 0.01, px: 1646.871538411264, py: 2303.5, x: -1.9999999999999996, y: 63.08663475232527,
+        omega: 0.01000000000000001, phase: 63.08663475232527, ambiguous: false}
+      - {node: 0.015, px: 1683.8993006092298, py: 2345.2986012184597, x: -1.8239087409443189, y: 49.429191379666804,
+        omega: 0.014999999999999996, phase: 49.429191379666804, ambiguous: false}
+      - {node: 0.02, px: 1710.1683408779331, py: 2380.5, x: -1.6989700043360192, y: 37.922307615441696,
+        omega: 0.019999999999999983, phase: 37.922307615441696, ambiguous: false}
+      - {node: 0.03, px: 1747.1895077153663, py: 2436.5, x: -1.5228787452803383, y: 19.611741479641637,
+        omega: 0.02999999999999995, phase: 19.611741479641637, ambiguous: false}
+      - {node: 0.05, px: 1793.8325436007142, py: 2503.0, x: -1.3010299956639817, y: -2.129308659285357,
+        omega: 0.04999999999999994, phase: -2.129308659285357, ambiguous: false}
+      - {node: 0.07, px: 1824.5600783278885, py: 2537.0, x: -1.1549019599857422, y: -13.23798225054827,
+        omega: 0.07000000000000016, phase: -13.23798225054827, ambiguous: false}
+      - {node: 0.1, px: 1857.1365445194397, py: 2564.5, x: -0.9999999999999996, y: -22.21502319341255,
+        omega: 0.1000000000000001, phase: -22.21502319341255, ambiguous: false}
+      - {node: 0.15, px: 1894.1718361511025, py: 2590.0859180755515, x: -0.8239087409443183, y: -30.560341602582753,
+        omega: 0.15000000000000016, phase: -30.560341602582753, ambiguous: false}
+      - {node: 0.2, px: 1920.4563355910618, py: 2592.0, x: -0.6989700043360187, y: -31.16055524407477,
+        omega: 0.20000000000000004, phase: -31.16055524407477, ambiguous: false}
+      - {node: 0.3, px: 1957.5114048155972, py: 2575.0, x: -0.5228787452803382, y: -25.552494283023066,
+        omega: 0.2999999999999996, phase: -25.552494283023066, ambiguous: false}
+      - {node: 0.5, px: 2004.1778937221598, py: 2591.0, x: -0.30102999566398186, y: -30.747096909744187,
+        omega: 0.4999999999999992, phase: -30.747096909744187, ambiguous: true, reason: 'curve zero_power
+          within 12.0 px (< 3 line widths, 18.5 px)'}
+      - {node: 0.7, px: 2034.9205219778385, py: 2592.5, x: -0.15490195998574283, y: -31.20706665651835,
+        omega: 0.7000000000000005, phase: -31.20706665651835, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 18.5 px)'}
+      - {node: 1.0, px: 2067.5102240328474, py: 2591.5, x: -3.122502256758253e-16, y: -30.84601345883084,
+        omega: 0.9999999999999993, phase: -30.84601345883084, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 18.5 px)'}
+      - {node: 1.5, px: 2104.555308307757, py: 2596.0, x: 0.1760912590556818, y: -32.282479656440955,
+        omega: 1.500000000000002, phase: -32.282479656440955, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 18.5 px); curve p5MW within 14.0 px (< 3 line widths, 18.0 px)'}
+      - {node: 2.0, px: 2130.8393034297033, py: 2599.0, x: 0.30102999566398164, y: -33.23849698980746,
+        omega: 2.000000000000002, phase: -33.23849698980746, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 18.5 px); curve p5MW within 0.0 px (< 3 line widths, 18.0 px);
+          curve p8MW within 0.0 px (< 3 line widths, 18.1 px); dark run 17 px long, expected 6.0 px (merged)'}
+      - {node: 3.0, px: 2167.8741705468556, py: 2625.5, x: 0.47712125471966194, y: -41.88331655907166,
+        omega: 2.9999999999999964, phase: -41.88331655907166, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 18.5 px); curve p5MW within 0.0 px (< 3 line widths, 18.0 px);
+          curve p8MW within 0.0 px (< 3 line widths, 18.1 px)'}
+      - {node: 5.0, px: 2214.5334610013624, py: 2657.0, x: 0.6989700043360181, y: -52.156531788549046,
+        omega: 4.999999999999992, phase: -52.156531788549046, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 18.5 px); curve p5MW within 0.0 px (< 3 line widths, 18.0 px);
+          curve p8MW within 0.0 px (< 3 line widths, 18.1 px)'}
+      - {node: 7.0, px: 2245.2665687236763, py: 2679.0, x: 0.8450980400142563, y: -59.33337626800062,
+        omega: 6.999999999999991, phase: -59.33337626800062, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 18.5 px); curve p5MW within 0.0 px (< 3 line widths, 18.0 px);
+          curve p8MW within 0.0 px (< 3 line widths, 18.1 px)'}
+      extrema:
+      - kind: local_max
+        px: 1521.5
+        py: 2240.5384615384614
+        x: -2.5960503473905026
+        y: 83.58761207603277
+        omega: 0.0025348347522233562
+        phase: 83.58761207603277
+        plateau_columns: [1509, 1534]
+        ambiguous: false
+      extremum_prominence_floor: {px: 17.691699364817794, y: 5.796748154714557}
+      line_width_px: 5.8972331216059315
+      line_width_axis: {x: 0.02803051355996415, y: 1.9322493849048523}
+      span:
+        px: [1441, 2276]
+        x: [-2.978630389817021, 0.991238650828516]
+      trace_columns: 836
+      uncertainty: {x: 0.02215563230518704, y: 2.0}
+  - id: p5MW
+    kind: theory
+    fuel: 233U
+    power_MW: 5.0
+    method: theory (E1 model)
+    label: 5 MW
+    hints:
+    - [1480.0, 2292.0]
+    - [1550.0, 2255.0]
+    - [1600.0, 2262.0]
+    - [1650.0, 2280.0]
+    - [1705.0, 2304.0]
+    - [1720.0, 2317.0]
+    - [1740.0, 2339.0]
+    - [1760.0, 2360.0]
+    - [1780.0, 2383.0]
+    - [1800.0, 2407.0]
+    - [1820.0, 2432.0]
+    - [1840.0, 2460.0]
+    - [1860.0, 2491.0]
+    - [1880.0, 2520.0]
+    - [1900.0, 2543.0]
+    - [1915.0, 2550.0]
+    - [1925.0, 2543.0]
+    - [1930.0, 2535.0]
+    - [1950.0, 2493.0]
+    - [1960.0, 2503.0]
+    - [1970.0, 2520.0]
+    - [1980.0, 2530.0]
+    - [2000.0, 2536.0]
+    - [2016.0, 2542.0]
+    - [2040.0, 2551.0]
+    - [2056.0, 2559.0]
+    - [2072.0, 2566.0]
+    - [2088.0, 2574.0]
+    - [2104.0, 2584.0]
+    - [2150.0, 2600.0]
+    - [2200.0, 2650.0]
+    - [2277.0, 2705.0]
+    ambiguous_nodes: *id001
+    reading:
+      nodes:
+      - {node: 0.002, px: 1499.8290281678896, py: 2279.5, x: -2.6989700043360183, y: 70.79957740369605,
+        omega: 0.002000000000000002, phase: 70.79957740369605, ambiguous: true, reason: 'curve p8MW within
+          0.0 px (< 3 line widths, 18.1 px); digitizer: branch identity not traceable: the 1, 5 and 8
+          MW phase curves run as one band between 3e-3 and 1e-2 rad/s; the branch order below it is not
+          read'}
+      - {node: 0.003, px: 1536.882471935509, py: 2266.0, x: -2.522878745280338, y: 75.26085487380283,
+        omega: 0.002999999999999998, phase: 75.26085487380283, ambiguous: true, reason: 'curve p8MW within
+          11.0 px (< 3 line widths, 18.1 px); digitizer: branch identity not traceable: the 1, 5 and 8
+          MW phase curves run as one band between 3e-3 and 1e-2 rad/s; the branch order below it is not
+          read'}
+      - {node: 0.005, px: 1583.5619644973985, py: 2254.0, x: -2.301029995663982, y: 79.24052017464123,
+        omega: 0.004999999999999989, phase: 79.24052017464123, ambiguous: true, reason: 'curve p1MW within
+          0.0 px (< 3 line widths, 18.0 px); curve p8MW within 0.0 px (< 3 line widths, 18.1 px); dark
+          run 15 px long, expected 6.0 px (merged)'}
+      - {node: 0.007, px: 1614.296001052236, py: 2274.0, x: -2.154901959985743, y: 72.71898054715803,
+        omega: 0.007000000000000002, phase: 72.71898054715803, ambiguous: true, reason: 'curve p1MW within
+          0.0 px (< 3 line widths, 18.0 px); curve p8MW within 18.0 px (< 3 line widths, 18.1 px)'}
+      - {node: 0.01, px: 1646.8889540210769, py: 2266.0, x: -2.0000000000000004, y: 75.37360072673539,
+        omega: 0.00999999999999999, phase: 75.37360072673539, ambiguous: true, reason: 'curve p8MW within
+          0.0 px (< 3 line widths, 18.1 px)'}
+      - {node: 0.015, px: 1683.9273380056038, py: 2284.927338005604, x: -1.8239087409443193, y: 69.20998223109405,
+        omega: 0.01499999999999998, phase: 69.20998223109405, ambiguous: true, reason: 'curve p8MW within
+          0.0 px (< 3 line widths, 18.1 px); dark run 13 px long, expected 7.1 px (merged)'}
+      - {node: 0.02, px: 1710.2013144325124, py: 2309.5, x: -1.6989700043360185, y: 61.18562986032498,
+        omega: 0.020000000000000014, phase: 61.18562986032498, ambiguous: true, reason: 'curve p8MW within
+          10.5 px (< 3 line widths, 18.1 px)'}
+      - {node: 0.03, px: 1747.231537387048, py: 2346.0, x: -1.5228787452803378, y: 49.26428603121815,
+        omega: 0.02999999999999998, phase: 49.26428603121815, ambiguous: true, reason: 'curve p8MW within
+          18.0 px (< 3 line widths, 18.1 px)'}
+      - {node: 0.05, px: 1793.8806106837978, py: 2399.5, x: -1.3010299956639817, y: 31.78271743008679,
+        omega: 0.04999999999999994, phase: 31.78271743008679, ambiguous: false}
+      - {node: 0.07, px: 1824.6055911215328, py: 2439.0, x: -1.1549019599857424, y: 18.871955495910242,
+        omega: 0.07000000000000012, phase: 18.871955495910242, ambiguous: false}
+      - {node: 0.1, px: 1857.1734656122428, py: 2485.0, x: -1.0, y: 3.8333446723370344, omega: 0.1, phase: 3.8333446723370344,
+        ambiguous: false}
+      - {node: 0.15, px: 1894.1961668035383, py: 2537.6961668035383, x: -0.8239087409443189, y: -13.394712501595109,
+        omega: 0.14999999999999997, phase: -13.394712501595109, ambiguous: false}
+      - {node: 0.2, px: 1920.4765376984449, py: 2548.5, x: -0.6989700043360185, y: -16.907674713758865,
+        omega: 0.20000000000000012, phase: -16.907674713758865, ambiguous: false}
+      - {node: 0.3, px: 1957.5457716189615, py: 2501.0, x: -0.5228787452803373, y: -1.30621476018689,
+        omega: 0.3000000000000002, phase: -1.30621476018689, ambiguous: false}
+      - {node: 0.5, px: 2004.2025077840287, py: 2538.0, x: -0.3010299956639816, y: -13.381518332577798,
+        omega: 0.49999999999999956, phase: -13.381518332577798, ambiguous: false}
+      - {node: 0.7, px: 2034.9402596689595, py: 2550.0, x: -0.15490195998574374, y: -17.28183855218674,
+        omega: 0.6999999999999991, phase: -17.28183855218674, ambiguous: false}
+      - {node: 1.0, px: 2067.522763271913, py: 2564.5, x: 4.2760933682828295e-16, y: -21.999397957255496,
+        omega: 1.0000000000000009, phase: -21.999397957255496, ambiguous: true, reason: 'curve p8MW within
+          17.5 px (< 3 line widths, 18.1 px)'}
+      - {node: 1.5, px: 2104.5618101354203, py: 2582.0, x: 0.176091259055681, y: -27.69534569266125, omega: 1.4999999999999991,
+        phase: -27.69534569266125, ambiguous: true, reason: 'curve zero_power within 14.0 px (< 3 line
+          widths, 18.5 px); curve p1MW within 14.0 px (< 3 line widths, 18.0 px); curve p8MW within 9.9
+          px (< 3 line widths, 18.1 px)'}
+      - {node: 2.0, px: 2130.8393034297033, py: 2599.0, x: 0.30102999566398164, y: -33.23849698980746,
+        omega: 2.000000000000002, phase: -33.23849698980746, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 18.5 px); curve p1MW within 0.0 px (< 3 line widths, 18.0 px);
+          curve p8MW within 0.0 px (< 3 line widths, 18.1 px); dark run 17 px long, expected 7.8 px (merged)'}
+      - {node: 3.0, px: 2167.8741705468556, py: 2625.5, x: 0.47712125471966194, y: -41.88331655907166,
+        omega: 2.9999999999999964, phase: -41.88331655907166, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 18.5 px); curve p1MW within 0.0 px (< 3 line widths, 18.0 px);
+          curve p8MW within 0.0 px (< 3 line widths, 18.1 px)'}
+      - {node: 5.0, px: 2214.5334610013624, py: 2657.0, x: 0.6989700043360181, y: -52.156531788549046,
+        omega: 4.999999999999992, phase: -52.156531788549046, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 18.5 px); curve p1MW within 0.0 px (< 3 line widths, 18.0 px);
+          curve p8MW within 0.0 px (< 3 line widths, 18.1 px)'}
+      - {node: 7.0, px: 2245.2665687236763, py: 2679.0, x: 0.8450980400142563, y: -59.33337626800062,
+        omega: 6.999999999999991, phase: -59.33337626800062, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 18.5 px); curve p1MW within 0.0 px (< 3 line widths, 18.0 px);
+          curve p8MW within 0.0 px (< 3 line widths, 18.1 px)'}
+      extrema:
+      - kind: local_max
+        px: 1549.0
+        py: 2253.5
+        x: -2.4653097517738294
+        y: 79.36892352642633
+        omega: 0.0034252340150250607
+        phase: 79.36892352642633
+        plateau_columns: [1543, 1555]
+        ambiguous: true
+        reason: curve p1MW within 10.5 px (< 3 line widths, 18.0 px); curve p8MW within 1.0 px (< 3 line
+          widths, 18.1 px)
+      - kind: local_max
+        px: 1947.0
+        py: 2491.25
+        x: -0.5730260398135673
+        y: 1.8775833709333938
+        omega: 0.2672846142980046
+        phase: 1.8775833709333938
+        plateau_columns: [1946, 1948]
+        ambiguous: false
+      - kind: local_min
+        px: 1915.5
+        py: 2548.472222222222
+        x: -0.7226243607306808
+        y: -16.9036737336653
+        omega: 0.1893981093007056
+        phase: -16.9036737336653
+        plateau_columns: [1907, 1924]
+        ambiguous: false
+      extremum_prominence_floor: {px: 18.0, y: 5.897763953210643}
+      line_width_px: 6.0
+      line_width_axis: {x: 0.028518981341199783, y: 1.965921317736881}
+      span:
+        px: [1480, 2276]
+        x: [-2.7932018449348095, 0.991238650828516]
+      trace_columns: 797
+      uncertainty: {x: 0.022399866195804856, y: 2.0}
+  - id: p8MW
+    kind: theory
+    fuel: 233U
+    power_MW: 8.0
+    method: theory (E1 model)
+    label: 8 MW
+    hints:
+    - [1480.0, 2285.0]
+    - [1550.0, 2252.0]
+    - [1600.0, 2257.0]
+    - [1650.0, 2272.0]
+    - [1705.0, 2294.0]
+    - [1720.0, 2305.0]
+    - [1740.0, 2321.0]
+    - [1760.0, 2340.0]
+    - [1780.0, 2360.0]
+    - [1800.0, 2382.0]
+    - [1820.0, 2405.0]
+    - [1840.0, 2431.0]
+    - [1860.0, 2459.0]
+    - [1880.0, 2491.0]
+    - [1900.0, 2516.0]
+    - [1915.0, 2528.0]
+    - [1925.0, 2525.0]
+    - [1950.0, 2450.0]
+    - [1955.0, 2442.0]
+    - [1960.0, 2445.0]
+    - [1970.0, 2466.0]
+    - [1980.0, 2487.0]
+    - [1990.0, 2497.0]
+    - [2000.0, 2504.0]
+    - [2016.0, 2515.0]
+    - [2040.0, 2530.0]
+    - [2056.0, 2539.0]
+    - [2072.0, 2549.0]
+    - [2088.0, 2560.0]
+    - [2104.0, 2571.0]
+    - [2150.0, 2590.0]
+    - [2200.0, 2650.0]
+    - [2277.0, 2705.0]
+    ambiguous_nodes: *id001
+    reading:
+      nodes:
+      - {node: 0.002, px: 1499.8290281678896, py: 2279.5, x: -2.6989700043360183, y: 70.79957740369605,
+        omega: 0.002000000000000002, phase: 70.79957740369605, ambiguous: true, reason: 'curve p5MW within
+          0.0 px (< 3 line widths, 18.1 px); digitizer: branch identity not traceable: the 1, 5 and 8
+          MW phase curves run as one band between 3e-3 and 1e-2 rad/s; the branch order below it is not
+          read'}
+      - {node: 0.003, px: 1536.8875805143875, py: 2255.0, x: -2.522878745280338, y: 78.86503155962976,
+        omega: 0.002999999999999998, phase: 78.86503155962976, ambiguous: true, reason: 'curve p1MW within
+          13.5 px (< 3 line widths, 18.1 px); curve p5MW within 11.0 px (< 3 line widths, 18.1 px); digitizer:
+          branch identity not traceable: the 1, 5 and 8 MW phase curves run as one band between 3e-3 and
+          1e-2 rad/s; the branch order below it is not read'}
+      - {node: 0.005, px: 1583.5619644973985, py: 2254.0, x: -2.301029995663982, y: 79.24052017464123,
+        omega: 0.004999999999999989, phase: 79.24052017464123, ambiguous: true, reason: 'curve p1MW within
+          0.0 px (< 3 line widths, 18.1 px); curve p5MW within 0.0 px (< 3 line widths, 18.1 px); dark
+          run 15 px long, expected 6.1 px (merged)'}
+      - {node: 0.007, px: 1614.3043605449463, py: 2256.0, x: -2.1549019599857426, y: 78.61672421487492,
+        omega: 0.007000000000000009, phase: 78.61672421487492, ambiguous: true, reason: 'curve p1MW within
+          18.0 px (< 3 line widths, 18.1 px); curve p5MW within 18.0 px (< 3 line widths, 18.1 px)'}
+      - {node: 0.01, px: 1646.8889540210769, py: 2266.0, x: -2.0000000000000004, y: 75.37360072673539,
+        omega: 0.00999999999999999, phase: 75.37360072673539, ambiguous: true, reason: 'curve p5MW within
+          0.0 px (< 3 line widths, 18.1 px)'}
+      - {node: 0.015, px: 1683.9273380056038, py: 2284.927338005604, x: -1.8239087409443193, y: 69.20998223109405,
+        omega: 0.01499999999999998, phase: 69.20998223109405, ambiguous: true, reason: 'curve p5MW within
+          0.0 px (< 3 line widths, 18.1 px); dark run 13 px long, expected 7.2 px (merged)'}
+      - {node: 0.02, px: 1710.20619080326, py: 2299.0, x: -1.698970004336019, y: 64.62598033315976, omega: 0.019999999999999993,
+        phase: 64.62598033315976, ambiguous: true, reason: 'curve p5MW within 10.5 px (< 3 line widths,
+          18.1 px)'}
+      - {node: 0.03, px: 1747.2398968797584, py: 2328.0, x: -1.5228787452803374, y: 55.16202969893493,
+        omega: 0.030000000000000013, phase: 55.16202969893493, ambiguous: true, reason: 'curve p5MW within
+          18.0 px (< 3 line widths, 18.1 px)'}
+      - {node: 0.05, px: 1793.8919888822088, py: 2375.0, x: -1.3010299956639813, y: 39.810201866701505,
+        omega: 0.049999999999999996, phase: 39.810201866701505, ambiguous: false}
+      - {node: 0.07, px: 1824.618130360598, py: 2412.0, x: -1.1549019599857435, y: 27.7185709974857, omega: 0.06999999999999994,
+        phase: 27.7185709974857, ambiguous: false}
+      - {node: 0.1, px: 1857.187630308224, py: 2454.5, x: -0.9999999999999996, y: 13.826743664857304,
+        omega: 0.1000000000000001, phase: 13.826743664857304, ambiguous: false}
+      - {node: 0.15, px: 1894.209347933173, py: 2509.3140218997596, x: -0.8239087409443184, y: -4.095233869234903,
+        omega: 0.1500000000000001, phase: -4.095233869234903, ambiguous: false}
+      - {node: 0.2, px: 1920.486058231809, py: 2528.0, x: -0.6989700043360194, y: -10.190799981081227,
+        omega: 0.19999999999999973, phase: -10.190799981081227, ambiguous: false}
+      - {node: 0.3, px: 1957.5724755540077, py: 2443.5, x: -0.5228787452803378, y: 17.533799733908722,
+        omega: 0.2999999999999998, phase: 17.533799733908722, ambiguous: false}
+      - {node: 0.5, px: 2004.21667248001, py: 2507.5, x: -0.30102999566398103, y: -3.3881193400574148,
+        omega: 0.5000000000000002, phase: -3.3881193400574148, ambiguous: false}
+      - {node: 0.7, px: 2034.9507090348475, py: 2527.5, x: -0.15490195998574222, y: -9.909658967540622,
+        omega: 0.7000000000000015, phase: -9.909658967540622, ambiguous: false}
+      - {node: 1.0, px: 2067.530890556492, py: 2547.0, x: -5.724587470723463e-16, y: -16.265480502530863,
+        omega: 0.9999999999999987, phase: -16.265480502530863, ambiguous: true, reason: 'curve p5MW within
+          17.5 px (< 3 line widths, 18.1 px)'}
+      - {node: 1.5, px: 2104.566423449907, py: 2572.066423449907, x: 0.17609125905568151, y: -24.440585237322694,
+        omega: 1.5000000000000009, phase: -24.440585237322694, ambiguous: true, reason: 'curve p5MW within
+          9.9 px (< 3 line widths, 18.1 px)'}
+      - {node: 2.0, px: 2130.8393034297033, py: 2599.0, x: 0.30102999566398164, y: -33.23849698980746,
+        omega: 2.000000000000002, phase: -33.23849698980746, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 18.5 px); curve p1MW within 0.0 px (< 3 line widths, 18.1 px);
+          curve p5MW within 0.0 px (< 3 line widths, 18.1 px); dark run 17 px long, expected 7.8 px (merged)'}
+      - {node: 3.0, px: 2167.8741705468556, py: 2625.5, x: 0.47712125471966194, y: -41.88331655907166,
+        omega: 2.9999999999999964, phase: -41.88331655907166, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 18.5 px); curve p1MW within 0.0 px (< 3 line widths, 18.1 px);
+          curve p5MW within 0.0 px (< 3 line widths, 18.1 px)'}
+      - {node: 5.0, px: 2214.5334610013624, py: 2657.0, x: 0.6989700043360181, y: -52.156531788549046,
+        omega: 4.999999999999992, phase: -52.156531788549046, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 18.5 px); curve p1MW within 0.0 px (< 3 line widths, 18.1 px);
+          curve p5MW within 0.0 px (< 3 line widths, 18.1 px)'}
+      - {node: 7.0, px: 2245.2665687236763, py: 2679.0, x: 0.8450980400142563, y: -59.33337626800062,
+        omega: 6.999999999999991, phase: -59.33337626800062, ambiguous: true, reason: 'curve zero_power
+          within 0.0 px (< 3 line widths, 18.5 px); curve p1MW within 0.0 px (< 3 line widths, 18.1 px);
+          curve p5MW within 0.0 px (< 3 line widths, 18.1 px)'}
+      extrema:
+      - kind: local_max
+        px: 1569.5
+        py: 2249.5208333333335
+        x: -2.3678786931624813
+        y: 80.69371573317744
+        omega: 0.004286682389960023
+        phase: 80.69371573317744
+        plateau_columns: [1564, 1575]
+        ambiguous: true
+        reason: 'curve p1MW within 0.0 px (< 3 line widths, 18.1 px); curve p5MW within 9.2 px (< 3 line
+          widths, 18.1 px); gap of 36 columns in the extremum trace at px 1576-1611 beside or inside its
+          plateau (no unmerged dark run, > 15): the extremum may lie in it'
+      - kind: local_max
+        px: 1947.5
+        py: 2444.25
+        x: -0.5707532082633984
+        y: 17.27773747203389
+        omega: 0.2686870850392943
+        phase: 17.27773747203389
+        plateau_columns: [1947, 1948]
+        ambiguous: true
+        reason: 'gap of 16 columns in the extremum trace at px 1931-1946 beside or inside its plateau
+          (no unmerged dark run, > 15): the extremum may lie in it'
+      - kind: local_min
+        px: 1924.5
+        py: 2527.5
+        x: -0.6798921883846694
+        y: -10.022860109519229
+        omega: 0.20898148534286082
+        phase: -10.022860109519229
+        plateau_columns: [1922, 1927]
+        ambiguous: true
+        reason: curve p5MW within 16.8 px (< 3 line widths, 18.1 px)
+      extremum_prominence_floor: {px: 18.139356918867104, y: 5.943424742806472}
+      line_width_px: 6.0464523062890345
+      line_width_axis: {x: 0.028739776750585228, y: 1.9811415809354904}
+      span:
+        px: [1480, 2276]
+        x: [-2.7932018449348095, 0.991238650828516]
+      trace_columns: 797
+      uncertainty: {x: 0.02251026390049758, y: 2.0}
+  calibration:
+    method: dark-pixel profile centers near each intersection, two passes (the second centered on the
+      first fit); least-squares affine map
+    points:
+    - {x_value: 0.001, y_value: 90.0, px: 1437.0026109660625, py: 2220.5, x: -3.0, y: 90.0, x_fit: -2.997724448110759,
+      y_fit: 90.06665153927622}
+    - {x_value: 0.001, y_value: 60.0, px: 1437.0026109660625, py: 2313.0, x: -3.0, y: 60.0, x_fit: -2.997520259336134,
+      y_fit: 59.758846163983776}
+    - {x_value: 0.001, y_value: 30.0, px: 1436.9973890339375, py: 2404.9102564102573, x: -3.0, y: 30.0,
+      x_fit: -2.9973421930835586, y_fit: 29.644266073904305}
+    - {x_value: 0.001, y_value: 0.0, px: 1436.5, py: 2496.5, x: -3.0, y: 0.0, x_fit: -2.9995041848257396,
+      y_fit: -0.3658017885322806}
+    - {x_value: 0.001, y_value: -30.0, px: 1436.2000000000037, py: 2586.0, x: -3.0, y: -30.0, x_fit: -3.000732567303017,
+      y_fit: -29.69095878438634}
+    - {x_value: 0.001, y_value: -60.0, px: 1436.0, py: 2679.5, x: -3.0, y: -60.0, x_fit: -3.001476803691054,
+      y_fit: -60.32662109006276}
+    - {x_value: 0.001, y_value: -90.0, px: 1435.9973890339375, py: 2769.9973890339375, x: -3.0, y: -90.0,
+      x_fit: -3.001289445919818, y_fit: -89.97826975321118}
+    - {x_value: 0.002, y_value: 90.0, px: 1499.5, py: 2220.5, x: -2.6989700043360187, y: 90.0, x_fit: -2.7006641681906762,
+      y_fit: 90.13070523228691}
+    - {x_value: 0.002, y_value: 60.0, px: 1499.4970645792505, py: 2313.19718309859, x: -2.6989700043360187,
+      y: 60.0, x_fit: -2.7004734966783928, y_fit: 59.75828942171552}
+    - {x_value: 0.002, y_value: 30.0, px: 1499.4970645792505, py: 2405.0, x: -2.6989700043360187, y: 30.0,
+      x_fit: -2.7002708468979577, y_fit: 29.678917448185416}
+    - {x_value: 0.002, y_value: 0.0, px: 1499.1971830985897, py: 2496.5029354207495, x: -2.6989700043360187,
+      y: 0.0, x_fit: -2.701494244661302, y_fit: -0.30250512253701345}
+    - {x_value: 0.002, y_value: -30.0, px: 1498.5029354207495, py: 2586.0, x: -2.6989700043360187, y: -30.0,
+      x_fit: -2.7045965571109836, y_fit: -29.62710438725412}
+    - {x_value: 0.002, y_value: -60.0, px: 1498.5029354207495, py: 2679.5, x: -2.6989700043360187, y: -60.0,
+      x_fit: -2.704390160890146, y_fit: -60.262561712549655}
+    - {x_value: 0.002, y_value: -90.0, px: 1498.4970645792505, py: 2770.0026109660625, x: -2.6989700043360187,
+      y: -90.0, x_fit: -2.70421828631123, y_fit: -89.91592469299417}
+    - {x_value: 0.005, y_value: 90.0, px: 1584.4970645792505, py: 2220.9973890339375, x: -2.3010299956639813,
+      y: 90.0, x_fit: -2.2966581640007884, y_fit: 90.05484839872156}
+    - {x_value: 0.005, y_value: 60.0, px: 1584.4970645792505, py: 2313.200000000004, x: -2.3010299956639813,
+      y: 60.0, x_fit: -2.29645463169646, y_fit: 59.84448312030713}
+    - {x_value: 0.005, y_value: 30.0, px: 1584.0, py: 2405.0, x: -2.3010299956639813, y: 30.0, x_fit: -2.2986146171228974,
+      y_fit: 29.7655246675846}
+    - {x_value: 0.005, y_value: 0.0, px: 1583.5029354207495, py: 2496.9973890339375, x: -2.3010299956639813,
+      y: 0.0, x_fit: -2.3007741668236585, y_fit: -0.378108687018198}
+    - {x_value: 0.005, y_value: -30.0, px: 1583.5, py: 2586.0, x: -2.3010299956639813, y: -30.0, x_fit: -2.3005916508806354,
+      y_fit: -29.53999073393959}
+    - {x_value: 0.005, y_value: -60.0, px: 1583.4970645792505, py: 2679.5, x: -2.3010299956639813, y: -60.0,
+      x_fit: -2.3003992071932235, y_fit: -60.17545106775344}
+    - {x_value: 0.005, y_value: -90.0, px: 1583.1971830985897, py: 2770.0, x: -2.3010299956639813, y: -90.0,
+      x_fit: -2.301624818882564, y_fit: -89.82825989213995}
+    - {x_value: 0.01, y_value: 90.0, px: 1647.5029354207495, py: 2220.9973890339375, x: -2.0, y: 90.0,
+      x_fit: -1.9971809871443154, y_fit: 90.11942323570486}
+    - {x_value: 0.01, y_value: 60.0, px: 1647.5, py: 2313.5, x: -2.0, y: 60.0, x_fit: -1.9969907451395494,
+      y_fit: 59.81075936377238}
+    - {x_value: 0.01, y_value: 30.0, px: 1647.5, py: 2405.0, x: -2.0, y: 30.0, x_fit: -1.9967887638111366,
+      y_fit: 29.830605938483245}
+    - {x_value: 0.01, y_value: 0.0, px: 1647.4970645792505, py: 2497.0, x: -2.0, y: 0.0, x_fit: -1.996599631293043,
+      y_fit: -0.3133764703259203}
+    - {x_value: 0.01, y_value: -30.0, px: 1647.4970645792505, py: 2586.0, x: -2.0, y: -30.0, x_fit: -1.9964031685801602,
+      y_fit: -29.474400020607277}
+    - {x_value: 0.01, y_value: -60.0, px: 1647.0, py: 2679.5, x: -2.0, y: -60.0, x_fit: -1.9985594013480372,
+      y_fit: -60.11036678833648}
+    - {x_value: 0.01, y_value: -90.0, px: 1646.5029354207495, py: 2770.0026109660625, x: -2.0, y: -90.0,
+      x_fit: -2.000722250690983, y_fit: -89.7642331941779}
+    - {x_value: 0.02, y_value: 90.0, px: 1711.4970645792505, py: 2220.9973890339375, x: -1.6989700043360187,
+      y: 90.0, x_fit: -1.6930064573772667, y_fit: 90.18501094051885}
+    - {x_value: 0.02, y_value: 60.0, px: 1711.0, py: 2313.5, x: -1.6989700043360187, y: 60.0, x_fit: -1.6951648918277877,
+      y_fit: 59.87584063467102}
+    - {x_value: 0.02, y_value: 30.0, px: 1711.0, py: 2405.0, x: -1.6989700043360187, y: 30.0, x_fit: -1.6949629104993749,
+      y_fit: 29.89568720938189}
+    - {x_value: 0.02, y_value: 0.0, px: 1710.5029354207495, py: 2497.0, x: -1.6989700043360187, y: 0.0,
+      x_fit: -1.6971224544365708, y_fit: -0.24880163334262306}
+    - {x_value: 0.02, y_value: -30.0, px: 1710.5029354207495, py: 2586.0, x: -1.6989700043360187, y: -30.0,
+      x_fit: -1.696925991723688, y_fit: -29.40982518362398}
+    - {x_value: 0.02, y_value: -60.0, px: 1710.5, py: 2679.5, x: -1.6989700043360187, y: -60.0, x_fit: -1.6967335480362764,
+      y_fit: -60.04528551743783}
+    - {x_value: 0.02, y_value: -90.0, px: 1710.4970645792505, py: 2770.0026109660625, x: -1.6989700043360187,
+      y: -90.0, x_fit: -1.696547720923934, y_fit: -89.69864548936391}
+    - {x_value: 0.05, y_value: 90.0, px: 1794.5, py: 2220.9973890339375, x: -1.3010299956639813, y: 90.0,
+      x_fit: -1.2984799721686264, y_fit: 90.27008080706219}
+    - {x_value: 0.05, y_value: 60.0, px: 1794.5, py: 2313.5, x: -1.3010299956639813, y: 60.0, x_fit: -1.2982757776304341,
+      y_fit: 59.961419943648025}
+    - {x_value: 0.05, y_value: 30.0, px: 1793.6000000000074, py: 2405.0026109660625, x: -1.3010299956639813,
+      y: 30.0, x_fit: -1.3023516372782702, y_fit: 29.979488618523533}
+    - {x_value: 0.05, y_value: 0.0, px: 1793.5029354207495, py: 2497.0, x: -1.3010299956639813, y: 0.0,
+      x_fit: -1.3026099217613543, y_fit: -0.16373477531749359}
+    - {x_value: 0.05, y_value: -30.0, px: 1794.0, py: 2586.0, x: -1.3010299956639813, y: -30.0, x_fit: -1.3000508300597582,
+      y_fit: -29.324248883165296}
+    - {x_value: 0.05, y_value: -60.0, px: 1793.5029354207495, py: 2679.800000000004, x: -1.3010299956639813,
+      y: -60.0, x_fit: -1.3022064005937706, y_fit: -60.05851123589662}
+    - {x_value: 0.05, y_value: -90.0, px: 1793.5, py: 2770.0026109660625, x: -1.3010299956639813, y: -90.0,
+      x_fit: -1.3020212357152936, y_fit: -89.61357562282058}
+    - {x_value: 0.1, y_value: 90.0, px: 1857.5, py: 2221.0, x: -1.0, y: 90.0, x_fit: -0.9990306946154383,
+      y_fit: 90.33379413888713}
+    - {x_value: 0.1, y_value: 60.0, px: 1857.4970645792505, py: 2313.5, x: -1.0, y: 60.0, x_fit: -0.9988404583742386,
+      y_fit: 60.025985755076476}
+    - {x_value: 0.1, y_value: 30.0, px: 1857.1971830985897, py: 2405.5, x: -1.0, y: 30.0, x_fit: -1.0000627588942597,
+      y_fit: 29.881699005685164}
+    - {x_value: 0.1, y_value: 0.0, px: 1857.0, py: 2497.0026109660625, x: -1.0, y: 0.0, x_fit: -1.0007980152194527,
+      y_fit: -0.09951200105899716}
+    - {x_value: 0.1, y_value: -30.0, px: 1857.0, py: 2586.0026109660625, x: -1.0, y: -30.0, x_fit: -1.0006015525065701,
+      y_fit: -29.26053555134024}
+    - {x_value: 0.1, y_value: -60.0, px: 1857.0, py: 2681.0, x: -1.0, y: -60.0, x_fit: -1.0003918508799816,
+      y_fit: -60.386615313518746}
+    - {x_value: 0.1, y_value: -90.0, px: 1856.5029354207495, py: 2770.0026109660625, x: -1.0, y: -90.0,
+      x_fit: -1.002558011392247, y_fit: -89.5490037943556}
+    - {x_value: 0.2, y_value: 90.0, px: 1919.0, py: 2221.0, x: -0.6989700043360187, y: 90.0, x_fit: -0.7067111673922354,
+      y_fit: 90.39682560597805}
+    - {x_value: 0.2, y_value: 60.0, px: 1919.0, py: 2313.5029354207495, x: -0.6989700043360187, y: 60.0,
+      x_fit: -0.7065069721378268, y_fit: 60.088058434353}
+    - {x_value: 0.2, y_value: 30.0, px: 1918.8028169014103, py: 2405.5029354207495, x: -0.6989700043360187,
+      y: 30.0, x_fit: -0.7072411305034808, y_fit: 29.943876940728956}
+    - {x_value: 0.2, y_value: 0.0, px: 1918.9075391180609, py: 2497.5, x: -0.6989700043360187, y: 0.0,
+      x_fit: -0.7065402901616481, y_fit: -0.19903333322997696}
+    - {x_value: 0.2, y_value: -30.0, px: 1919.0, py: 2586.5, x: -0.6989700043360187, y: -30.0, x_fit: -0.7059043458016894,
+      y_fit: -29.35996212017733}
+    - {x_value: 0.2, y_value: -60.0, px: 1918.5029354207495, py: 2680.0026109660625, x: -0.6989700043360187,
+      y: -60.0, x_fit: -0.708060572806, y_fit: -59.996784376028245}
+    - {x_value: 0.2, y_value: -90.0, px: 1918.5029354207495, py: 2770.9973890339375, x: -0.6989700043360187,
+      y: -90.0, x_fit: -0.7078597067278274, y_fit: -89.81140085007235}
+    - {x_value: 0.5, y_value: 90.0, px: 2005.0, py: 2221.5, x: -0.3010299956639812, y: 90.0, x_fit: -0.2979380418610763,
+      y_fit: 90.32114119471316}
+    - {x_value: 0.5, y_value: 60.0, px: 2005.0, py: 2314.0, x: -0.3010299956639812, y: 60.0, x_fit: -0.2977338530864511,
+      y_fit: 60.01333581942083}
+    - {x_value: 0.5, y_value: 30.0, px: 2005.0, py: 2406.0, x: -0.3010299956639812, y: 30.0, x_fit: -0.297530768034932,
+      y_fit: 29.869356419129986}
+    - {x_value: 0.5, y_value: 0.0, px: 2005.0, py: 2497.9973890339375, x: -0.3010299956639812, y: 0.0,
+      x_fit: -0.29732768874698, y_fit: -0.27376749303903125}
+    - {x_value: 0.5, y_value: -30.0, px: 2005.1971830985897, py: 2590.0026109660625, x: -0.3010299956639812,
+      y: -30.0, x_fit: -0.2961873487511536, y_fit: -30.41925577624022}
+    - {x_value: 0.5, y_value: -60.0, px: 2005.4970645792505, py: 2680.6666666666642, x: -0.3010299956639812,
+      y: -60.0, x_fit: -0.2945618271532758, y_fit: -60.12520307263708}
+    - {x_value: 0.5, y_value: -90.0, px: 2005.4970645792505, py: 2771.0026109660625, x: -0.3010299956639812,
+      y: -90.0, x_fit: -0.2943624154152098, y_fit: -89.72395137771184}
+    - {x_value: 1.0, y_value: 90.0, px: 2067.5, py: 2221.5, x: 0.0, y: 90.0, x_fit: -0.0008653515935939937,
+      y_fit: 90.38519756370795}
+    - {x_value: 1.0, y_value: 60.0, px: 2067.5, py: 2314.4970645792505, x: 0.0, y: 60.0, x_fit: -0.0006600655756461371,
+      y_fit: 59.91452800974662}
+    - {x_value: 1.0, y_value: 30.0, px: 2067.5, py: 2406.4970645792505, x: 0.0, y: 30.0, x_fit: -0.00045698052412702916,
+      y_fit: 29.770548609455773}
+    - {x_value: 1.0, y_value: 0.0, px: 2067.5, py: 2498.0, x: 0.0, y: 0.0, x_fit: -0.000254992715930589,
+      y_fit: -0.21056661216607608}
+    - {x_value: 1.0, y_value: -30.0, px: 2068.0, py: 2591.5, x: 0.0, y: -30.0, x_fit: 0.0023279850270455857,
+      y_fit: -30.845511486509622}
+    - {x_value: 1.0, y_value: -60.0, px: 2068.0, py: 2681.0, x: 0.0, y: -60.0, x_fit: 0.002525551463034283,
+      y_fit: -60.170361011792465}
+    - {x_value: 1.0, y_value: -90.0, px: 2068.0, py: 2771.9973890339375, x: 0.0, y: -90.0, x_fit: 0.0027264233047740805,
+      y_fit: -89.9858329739584}
+    - {x_value: 2.0, y_value: 90.0, px: 2129.5, py: 2222.0, x: 0.3010299956639812, y: 90.0, x_fit: 0.293831860874852,
+      y_fit: 90.28491550674914}
+    - {x_value: 2.0, y_value: 60.0, px: 2129.5, py: 2314.4970645792505, x: 0.3010299956639812, y: 60.0,
+      x_fit: 0.2940360431696938, y_fit: 59.978071927789415}
+    - {x_value: 2.0, y_value: 30.0, px: 2129.5, py: 2406.5, x: 0.3010299956639812, y: 30.0, x_fit: 0.2942391347009963,
+      y_fit: 29.833130731165966}
+    - {x_value: 2.0, y_value: 0.0, px: 2129.5, py: 2498.4970645792505, x: 0.3010299956639812, y: 0.0,
+      x_fit: 0.294442213272732, y_fit: -0.30988687279216265}
+    - {x_value: 2.0, y_value: -30.0, px: 2129.5029354207495, py: 2587.5, x: 0.3010299956639812, y: -30.0,
+      x_fit: 0.2946526349988253, y_fit: -29.471869210887803}
+    - {x_value: 2.0, y_value: -60.0, px: 2130.0, py: 2681.0, x: 0.3010299956639812, y: -60.0, x_fit: 0.297221660208376,
+      y_fit: -60.10681709374967}
+    - {x_value: 2.0, y_value: -90.0, px: 2130.4970645792505, py: 2771.9973890339375, x: 0.3010299956639812,
+      y: -90.0, x_fit: 0.2997851610388291, y_fit: -89.92177961348204}
+    - {x_value: 5.0, y_value: 90.0, px: 2214.0, py: 2222.0026109660625, x: 0.6989700043360189, y: 90.0,
+      x_fit: 0.6954741438800539, y_fit: 90.3706642295083}
+    - {x_value: 5.0, y_value: 60.0, px: 2214.0, py: 2315.0, x: 0.6989700043360189, y: 60.0, x_fit: 0.6956794306142181,
+      y_fit: 59.899888367336075}
+    - {x_value: 5.0, y_value: 30.0, px: 2214.0, py: 2407.0, x: 0.6989700043360189, y: 30.0, x_fit: 0.6958825156657372,
+      y_fit: 29.75590896704523}
+    - {x_value: 5.0, y_value: 0.0, px: 2214.0026109660625, py: 2498.9973890339375, x: 0.6989700043360189,
+      y: 0.0, x_fit: 0.6960980053010878, y_fit: -0.3872122691396953}
+    - {x_value: 5.0, y_value: -30.0, px: 2214.5, py: 2588.0, x: 0.6989700043360189, y: -30.0, x_fit: 0.6986586449522795,
+      y_fit: -29.54858153257487}
+    - {x_value: 5.0, y_value: -60.0, px: 2215.0, py: 2681.9973890339375, x: 0.6989700043360189, y: -60.0,
+      x_fit: 0.7012427206547946, y_fit: -60.34649689379819}
+    - {x_value: 5.0, y_value: -90.0, px: 2215.0, py: 2772.9973890339375, x: 0.6989700043360189, y: -90.0,
+      x_fit: 0.7014435982601016, y_fit: -90.16282434408583}
+    - {x_value: 10.0, y_value: 90.0, px: 2278.5, py: 2222.5, x: 1.0, y: 90.0, x_fit: 1.002054258195634,
+      y_fit: 90.27379991543103}
+    - {x_value: 10.0, y_value: 60.0, px: 2278.5, py: 2315.0897435897427, x: 1.0, y: 60.0, x_fit: 1.0022586450744064,
+      y_fit: 59.936589877959136}
+    - {x_value: 10.0, y_value: 30.0, px: 2278.5, py: 2407.0, x: 1.0, y: 30.0, x_fit: 1.0024615320217782,
+      y_fit: 29.82201513984785}
+    - {x_value: 10.0, y_value: 0.0, px: 2278.9973890339375, py: 2499.0, x: 1.0, y: 0.0, x_fit: 1.0050287882480393,
+      y_fit: -0.32145448547498745}
+    - {x_value: 10.0, y_value: -30.0, px: 2278.9973890339375, py: 2588.5, x: 1.0, y: -30.0, x_fit: 1.005226354684028,
+      y_fit: -29.646304010757945}
+    - {x_value: 10.0, y_value: -60.0, px: 2279.5, py: 2682.286674132141, x: 1.0, y: -60.0, x_fit: 1.00782237559213,
+      y_fit: -60.3751755475289}
+    - {x_value: 10.0, y_value: -90.0, px: 2279.9973890339375, py: 2773.0026109660625, x: 1.0, y: -90.0,
+      x_fit: 1.010386797318019, y_fit: -90.09791937255909}
+    not_located: []
+    map:
+      x: [-9.832933787402196, 0.004753163044279699, 2.207446212164212e-06]
+      y: [816.1450198093837, 0.001024901903915962, -0.32765195000316094]
+    residual_rms: {x: 0.004070187762602482, y: 0.29928133107538024}
+    residual_max: {x: 0.010386797318018948, y: 0.8455114865096149}
+    unusable_limit: {x: 0.05, y: 5.0}
+    usable: true
+    axis_units: {x: log10, y: linear}
+render:
+  tool: pdftoppm
+  poppler_version: 24.02.0
+  dpi: 300
+  pages:
+  - pdf_page: 11
+    printed_page: 128
+    png: e1_p011.png
+    png_sha256: 19bacc40109a2262cb038f9ba2dfb0d0fca31f15e91105382f78101ccd918986
+    png_size: [2550, 3300]
+    command: pdftoppm -r 300 -png -f 11 -l 11 -singlefile
+digitizer: {dark_threshold: 128, grid_band_offset_px: 10, grid_band_length_px: 40, grid_window_px: 8,
+  line_strip_px: 80, line_fraction: 0.6, line_max_thickness_px: 6, line_strip_share: 0.6, trace_window_px: 20,
+  bridge_max_px: 15, horizontal_run_cap_px: 60, ambiguous_widths: 3.0, merged_run_factor: 1.5, extremum_prominence_widths: 3.0,
+  extremum_median_widths: 2.0, dip_prominence_widths: 0.5, symbol_min_score: 0.5, symbol_search_px: 4}
+uncertainty_rule:
+  formula: u = max(floor, 2 r_cal + w/2) per axis; r_cal the RMS calibration residual of that axis, w
+    the line width in that axis units
+  floors: {omega: 0.01, gain: 0.015, phase: 2.0, period: 0.015, power: 0.01}
+extremum_rule: 'local extrema: find_peaks on the extremum trace (running median of the run centers over
+  +-ceil(extremum_median_widths w) columns, merged runs left out) with prominence >= extremum_prominence_widths
+  w px (w the curve line width in px; stored per curve as extremum_prominence_floor in px and in y axis
+  units); a local extremum of lower prominence is not recorded. Window reads peak_r2_window, dip_r3_window
+  (prominence >= dip_prominence_widths w), dip_left_max, dip_right_max. Ambiguous: another curve within
+  ambiguous_widths line widths; a merged run in a local extremum plateau; a gap of more than bridge_max_px
+  columns in the extremum trace inside or beside the plateau.'

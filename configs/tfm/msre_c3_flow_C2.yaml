@@ -1,0 +1,361 @@
+# TASK-20261012-04 P12c (card addendum 2026-11-22, C5): the deck-c3 counterpart of
+# configs/tfm/msre_c2_flow_C2.yaml. Key by key (after config.load_tfm_case) it equals that
+# config except name, outputs.dir, description, the pinned P12b records (the replica
+# exports 00runs/msre-p12b-r1-exports/, the gate record
+# 00runs/tfm_msre/2026-11-23/p12b-r1/gate_record/, the delayed-column set
+# 00runs/msre-p12b-r1-dc-exports/ and the time-binned kernels 00runs/msre-p12b-r1-tk-exports/
+# where the c2 config has them; set ids p12b_*), and the register pin (card CF1). Frequency
+# grid, variants, regions, modes, detectors, reporting, flow network N0, the volume record
+# and every tolerance are the c2 config's. The text below is the c2 config's, with the deck,
+# its records and the sibling configs moved to c3.
+#
+# TASK-20261012-04 P8 (card "P8 -- Flowing MSRE kernels and the circulation reactivity
+# loss (case of record)"): the flowing MSRE K(omega) on mesh C2 from the P12b eigenvalue
+# exports of record (deck c3, seeds 1-5, the necluster build of record; owl copies
+# 00runs/msre-p12b-r1-exports/), with the P12b delayed-born columns of record
+# (00runs/msre-p12b-r1-dc-exports/seed80{1,2}) and the flow network N0 of card def. D6 on the
+# P1 volume record. It is the deck-c3 counterpart of P4's C2 case (configs/tfm/msre_c3_C2.yaml) plus
+# operator.flow and operator.delayed_columns, with P8's variants: heads_plug (N1),
+# flow_off (stagnant network, P12b columns), family (eigen columns, owner Q35), n0_dulla
+# (tau_core 8.4 s) and tau_L +- 10 %. The eigen_columns variant of card P8 runs as its own
+# case, msre_c3_flow_C2_eigen.yaml (owner 2026-11-03: its backward error is reported, not
+# judged; inside this case the backward_error gate would judge it).
+# Flowing fuel: a model (applicability msr_flowing_fuel_model, card D9; OpenMC static-fuel
+# neutronics of deck c3 plus a prescribed precursor flow); no at-power, feedback or
+# measured-noise claim. Run with 12 threads (OMP_NUM_THREADS = OPENBLAS_NUM_THREADS =
+# MKL_NUM_THREADS = 12; card Constraints, Reproducibility): python -m
+# msrnoise.workflows.run_tfm configs/tfm/msre_c3_flow_C2.yaml --output-dir
+# 00runs/tfm_msre/<date>/<fresh>. Paths are relative to this file (repository root =
+# ../..). YAML exponents are signed. Locally only (the exports, the kernels and the
+# records are gitignored under 00runs/).
+#
+# Gates (P4's S1 thresholds; card P8, W2): the V6 identity gates on the static twin (the
+# same configurations without flow and delayed columns; they equal P4's); the flowing
+# operators carry flow_residue_delay 1e-12 and flow_residue_flight 1e-10 (complex step
+# h = 1e-8 rad/s), flow_additivity 1e-13 (owner 2026-11-03: a failure stops P8) and the
+# backward error 1e-12 over every solve; the discrepancy register
+# registers/msre_c3_flow.yaml with 0 unregistered candidates.
+name: msre_c3_flow_C2
+description: >-
+  Flowing MSRE K(omega) on mesh C2 (12 r x 28 z bins; deck c3, P12b exports of record) with
+  the P12b delayed-born columns and the flow network N0 (tau_core 9.4 s, 25.2 s circuit):
+  pooled grouping, two_moment kernels with pooled shapes; variants heads_plug (N1),
+  flow_off (stagnant), family (eigen columns), n0_dulla (tau_core 8.4 s) and tau_L +- 10 %;
+  P4's regional nu modes and detectors; the circulation reactivity loss, flowing beta,
+  PK, the flowing C1-vs-C2 cross mesh and the OD-3 claim band.
+source:
+  kind: exports
+  mesh: C2
+  replicas:                      # sha256: each export's tfm_msre_matrices.npz
+    - id: seed1
+      path: ../../00runs/msre-p12b-r1-exports/seed1
+      sha256: 19e01c704385ecc2ef8f892896b055472ef88ca4cd731135a83b3cd97ea4e9ea
+    - id: seed2
+      path: ../../00runs/msre-p12b-r1-exports/seed2
+      sha256: 0eac7350da72e888994ee539d60e508b235add5c815c031c199045ebc23b88bd
+    - id: seed3
+      path: ../../00runs/msre-p12b-r1-exports/seed3
+      sha256: 9b6cc0c33b1e623faa88782045108fd260c0823cfc185495f90892b1d5fa9feb
+    - id: seed4
+      path: ../../00runs/msre-p12b-r1-exports/seed4
+      sha256: 89704c25631dd5e995a65d30022a257043c116d310208fd7be25610cf4beaac0
+    - id: seed5
+      path: ../../00runs/msre-p12b-r1-exports/seed5
+      sha256: 8017d8ad7970748106d39ed794fca3f5c17a174c6b33d7e5c8d55cf51dc7e472
+  gate_records:                  # sha256: the record's manifest.json
+    - id: msre_gates_p3
+      path: ../../00runs/tfm_msre/2026-11-23/p12b-r1/gate_record/manifest.json
+      sha256: 8abde33fc02c5fe57869cd78d2b9541c5d72e6f5707fee7e996a66ef0d16274b
+frequency:
+  unit: rad/s
+  min: 1.0e-2
+  max: 1.0e+4
+  n_points: 61
+  spacing: log
+threads: 12
+operator:
+  grouping: pooled
+  normalization: critical
+  kernel_policy: two_moment
+  delayed_kernel: element
+  shape_source: pooled
+  # N0 of card def. D6 with the ORNL data (owner Q6): tau_core 9.4 s (ORNL-TM-728
+  # Table 5.4), Q = V_core / 9.4 s, well-mixed heads, r = 1, the 25.2 s circuit; the
+  # downcomer and head times from the P1 volume record (sha256 of volume_record.json),
+  # the external loop tau_L = 25.2 s less the in-model times (4.290394 s on C2 and C1).
+  flow:
+    volume_record:
+      path: ../../00runs/tfm_msre/2026-10-14/p1-r2/volumes
+      sha256: 42bc9860225fdc93c56be8477726eae4a50dbf58cca7b385d6263f526f1dd1f2
+    network:
+      kind: msre
+      heads: mixed
+      tau_core_s: 9.4
+      tau_circuit_s: 25.2
+      return_fraction: 1.0
+  # the P12b delayed-column set of record (owner Q8; sha256 of each kernel's npz)
+  delayed_columns:
+    id: p12b_c3
+    replicas:
+      - id: seed801
+        path: ../../00runs/msre-p12b-r1-dc-exports/seed801
+        sha256: 5d9e053c94f98698586dd770a5739d418bb2fb33028f57e3336d22b139b881cb
+      - id: seed802
+        path: ../../00runs/msre-p12b-r1-dc-exports/seed802
+        sha256: d7931f7998e7219328f5323bb1216b29d6a1fa9328c37b597e473950879ac8b0
+variants:
+  # N1 of card def. D6: the two heads as plug compartments (residence exactly V_head / Q)
+  - id: heads_plug
+    flow:
+      volume_record:
+        path: ../../00runs/tfm_msre/2026-10-14/p1-r2/volumes
+        sha256: 42bc9860225fdc93c56be8477726eae4a50dbf58cca7b385d6263f526f1dd1f2
+      network:
+        kind: msre
+        heads: plug_compartment
+        tau_core_s: 9.4
+        tau_circuit_s: 25.2
+        return_fraction: 1.0
+  # the stagnant network with the P12b columns (card P8 F0: equals the static operator
+  # with the P12b columns, configs/tfm/msre_c3_dc_C2.yaml, within 1e-13)
+  - id: flow_off
+    flow:
+      volume_record:
+        path: ../../00runs/tfm_msre/2026-10-14/p1-r2/volumes
+        sha256: 42bc9860225fdc93c56be8477726eae4a50dbf58cca7b385d6263f526f1dd1f2
+      network:
+        kind: stagnant
+  # the family grouping on eigen columns (owner Q35: the set is pooled only; its drho is
+  # read against the eigen-column case, msre_c3_flow_C2_eigen.yaml)
+  - id: family
+    grouping: family
+    delayed_columns: null
+  # the Dulla-based N0 (card def. D6, K2: tau_core 8.4 s, the same 25.2 s circuit)
+  - id: n0_dulla
+    flow:
+      volume_record:
+        path: ../../00runs/tfm_msre/2026-10-14/p1-r2/volumes
+        sha256: 42bc9860225fdc93c56be8477726eae4a50dbf58cca7b385d6263f526f1dd1f2
+      network:
+        kind: msre
+        heads: mixed
+        tau_core_s: 8.4
+        tau_circuit_s: 25.2
+        return_fraction: 1.0
+  # tau_L +- 10 % (card P8 F4): tau_circuit = 25.2 s +- 0.1 tau_L, tau_L = 4.290394089543401 s
+  # (the N0 loop time on C2; C1 gives the same circuit doubles)
+  - id: tau_loop_plus10
+    flow:
+      volume_record:
+        path: ../../00runs/tfm_msre/2026-10-14/p1-r2/volumes
+        sha256: 42bc9860225fdc93c56be8477726eae4a50dbf58cca7b385d6263f526f1dd1f2
+      network:
+        kind: msre
+        heads: mixed
+        tau_core_s: 9.4
+        tau_circuit_s: 25.62903940895434
+        return_fraction: 1.0
+  - id: tau_loop_minus10
+    flow:
+      volume_record:
+        path: ../../00runs/tfm_msre/2026-10-14/p1-r2/volumes
+        sha256: 42bc9860225fdc93c56be8477726eae4a50dbf58cca7b385d6263f526f1dd1f2
+      network:
+        kind: msre
+        heads: mixed
+        tau_core_s: 9.4
+        tau_circuit_s: 24.770960591045657
+        return_fraction: 1.0
+regions:
+  - id: core
+    # core layers iz 4-23: rings ir 0-9 and the salt-free can ir 10 (220 bins)
+    bins: [48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58,
+           60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70,
+           72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82,
+           84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94,
+           96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106,
+           108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118,
+           120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130,
+           132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142,
+           144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154,
+           156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166,
+           168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178,
+           180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190,
+           192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202,
+           204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214,
+           216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226,
+           228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238,
+           240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250,
+           252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262,
+           264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274,
+           276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286]
+  - id: downcomer
+    # core layers iz 4-23, ir 11 (20 bins)
+    bins: [59, 71, 83, 95, 107, 119, 131, 143, 155, 167,
+           179, 191, 203, 215, 227, 239, 251, 263, 275, 287]
+  - id: lower_head
+    # head layers iz 0-3 (48 bins)
+    bin_range: [0, 48]
+  - id: upper_head
+    # head layers iz 24-27 (48 bins)
+    bin_range: [288, 336]
+  - id: core_lower
+    # core lower half iz 4-13, ir 0-10 (110 bins)
+    bins: [48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58,
+           60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70,
+           72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82,
+           84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94,
+           96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106,
+           108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118,
+           120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130,
+           132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142,
+           144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154,
+           156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166]
+  - id: core_upper
+    # core upper half iz 14-23, ir 0-10 (110 bins)
+    bins: [168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178,
+           180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190,
+           192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202,
+           204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214,
+           216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226,
+           228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238,
+           240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250,
+           252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262,
+           264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274,
+           276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286]
+modes:
+  - id: nu
+    kind: production_scaling
+  - id: nu_core
+    kind: production_scaling
+    region: core
+  - id: nu_downcomer
+    kind: production_scaling
+    region: downcomer
+  - id: nu_lower_head
+    kind: production_scaling
+    region: lower_head
+  - id: nu_upper_head
+    kind: production_scaling
+    region: upper_head
+  - id: nu_core_lower
+    kind: production_scaling
+    region: core_lower
+  - id: nu_core_upper
+    kind: production_scaling
+    region: core_upper
+  - id: src
+    kind: source
+detectors:
+  - id: births
+    kind: births
+  - id: production
+    kind: production
+  - id: production_core
+    kind: production
+    region: core
+  - id: production_downcomer
+    kind: production
+    region: downcomer
+  - id: production_lower_head
+    kind: production
+    region: lower_head
+  - id: production_upper_head
+    kind: production
+    region: upper_head
+  - id: production_core_lower
+    kind: production
+    region: core_lower
+  - id: production_core_upper
+    kind: production
+    region: core_upper
+verification:
+  max_backward_error: 1.0e-12
+  identity:
+    gate_record: msre_gates_p3
+    parameters_rtol: 1.0e-10
+    k_rtol: 1.0e-12
+    k_over_sum_M_atol: 1.0e-12
+    residue:
+      h: 1.0e-8
+      delay_rtol: 1.0e-12
+      flight_rtol: 1.0e-10
+    lambda_conventions:
+      rtol: 1.0e-4
+      eigen_variant: primary       # the primary is the two_moment operator
+    pk:
+      modes: [nu, src]
+      detectors: [births, production]
+      omega_max: 1.0e+1
+      rtol: 2.0e-3
+    additivity:
+      rtol: 1.0e-13
+      partitions:
+        - {total: nu, parts: [nu_core, nu_downcomer, nu_lower_head, nu_upper_head]}
+        - {total: nu_core, parts: [nu_core_lower, nu_core_upper]}
+reporting:
+  statistics:
+    pooled_estimate: true
+    loo: true
+    # card def. D4: the replica mean is the point estimate; the band half-width is 2 se
+    # plus |pooled - mean| (added linearly) above 100 rad/s
+    band: {k_stat: 2.0, pooled_bias_above_rad_s: 1.0e+2}
+  pk:
+    modes: [nu, src]
+    detectors: [births, production]
+    ifp: true
+    floor: {eps_rel: 2.0e-3}
+  systematics:
+    - id: grouping
+      variants: [family]
+    - id: flow_network           # N1 and the Dulla-based N0 against the primary
+      variants: [heads_plug, n0_dulla]
+    - id: loop_time              # tau_L +- 10 % against the primary
+      variants: [tau_loop_plus10, tau_loop_minus10]
+  cross_mesh:
+    id: C1
+    mesh: C1
+    operator:
+      grouping: pooled
+      normalization: critical
+      kernel_policy: two_moment
+      delayed_kernel: element
+      shape_source: pooled
+      # N0 of card def. D6 with the ORNL data (owner Q6): tau_core 9.4 s (ORNL-TM-728
+      # Table 5.4), Q = V_core / 9.4 s, well-mixed heads, r = 1, the 25.2 s circuit; the
+      # downcomer and head times from the P1 volume record (sha256 of volume_record.json),
+      # the external loop tau_L = 25.2 s less the in-model times (4.290394 s on C2 and C1).
+      flow:
+        volume_record:
+          path: ../../00runs/tfm_msre/2026-10-14/p1-r2/volumes
+          sha256: 42bc9860225fdc93c56be8477726eae4a50dbf58cca7b385d6263f526f1dd1f2
+        network:
+          kind: msre
+          heads: mixed
+          tau_core_s: 9.4
+          tau_circuit_s: 25.2
+          return_fraction: 1.0
+      # the P12b delayed-column set of record (owner Q8; sha256 of each kernel's npz)
+      delayed_columns:
+        id: p12b_c3
+        replicas:
+          - id: seed801
+            path: ../../00runs/msre-p12b-r1-dc-exports/seed801
+            sha256: 5d9e053c94f98698586dd770a5739d418bb2fb33028f57e3336d22b139b881cb
+          - id: seed802
+            path: ../../00runs/msre-p12b-r1-dc-exports/seed802
+            sha256: d7931f7998e7219328f5323bb1216b29d6a1fa9328c37b597e473950879ac8b0
+    modes: [nu, src]
+    detectors: [births, production]
+    floor: {eps_rel: 2.0e-2}
+  claim_rule: {gain_max: 2.0e-2, phase_max_rad: 2.0e-2}   # OD-3 (card Q4)
+  spatial:
+    modes: [nu, src]
+  static_products: true
+  register:
+    path: registers/msre_c3_flow.yaml
+    sha256: eea62c4dadb0f64618766d6d24cc73170e1dcc7df2cc2b166f95276842587c12
+    require_registered: true
+outputs:
+  format: npz
+  dir: 00runs/tfm_msre/msre_c3_flow_C2

@@ -1,0 +1,233 @@
+# TASK-20261012-04 P12c (card addendum 2026-11-22, C5): the deck-c3 counterpart of
+# configs/tfm/msre_c2_C1.yaml. Key by key (after config.load_tfm_case) it equals that
+# config except name, outputs.dir, description, the pinned P12b records (the replica
+# exports 00runs/msre-p12b-r1-exports/, the gate record
+# 00runs/tfm_msre/2026-11-23/p12b-r1/gate_record/, the delayed-column set
+# 00runs/msre-p12b-r1-dc-exports/ and the time-binned kernels 00runs/msre-p12b-r1-tk-exports/
+# where the c2 config has them; set ids p12b_*), and the register pin (card CF1). Frequency
+# grid, variants, regions, modes, detectors, reporting, flow network N0, the volume record
+# and every tolerance are the c2 config's. The text below is the c2 config's, with the deck,
+# its records and the sibling configs moved to c3.
+#
+# TASK-20261012-04 P4 (card "P4 -- Static MSRE kernels (cases of record)"): the MSRE
+# K(omega) on mesh C1 from the P12b eigenvalue exports of record (deck c3, seeds 1-5,
+# the necluster build of record; owl copies 00runs/msre-p12b-r1-exports/, no
+# transport), gated by the V6 identity checks against the P12b record msre_gates_v1
+# (00runs/tfm_msre/2026-11-23/p12b-r1/gate_record/). Mesh C1: CylindricalMesh,
+# 7 r bins x 14 z bins (card def. D2; flat index d = ir + 7 iz).
+# Static fuel, zero flow: workflow verification of the MSRE TFM (applicability
+# msr_static_fuel_workflow_verification, card D9); no flowing-fuel, at-power or
+# measured-noise claim. Run with 12 threads (OMP_NUM_THREADS = OPENBLAS_NUM_THREADS =
+# MKL_NUM_THREADS = 12): python -m msrnoise.workflows.run_tfm configs/tfm/msre_c3_C1.yaml
+# --output-dir 00runs/tfm_msre/<date>/<fresh>. Paths are relative to this file
+# (repository root = ../..). YAML exponents are signed. Locally only (the exports and the
+# record are gitignored under 00runs/).
+#
+# Thresholds (card P4 S1, the TRIGA values of configs/tfm/triga_p3_R1.yaml): parameters
+# 1e-10 against the P12b record, k 1e-12 (relative) and k/sum M - 1 1e-12 (absolute),
+# residue delay part 1e-12 and flight part 1e-10 (complex step h = 1e-8 rad/s, split by
+# part), Lambda conventions 1e-4 (eigen variant: the two_moment primary), TFM against its
+# own PK 2e-3 for omega <= 10 rad/s (modes nu, src; detectors births, production),
+# additivity 1e-13 (nu = core + downcomer + lower head + upper head; core = core lower
+# half + core upper half, a regional total: owner 2026-10-20), backward error 1e-12, the
+# discrepancy register with 0 unregistered candidates. Regions: the core holds the core
+# rings and the salt-free can column (no production), so the four regions partition the
+# mesh. Absorption modes: none (TRIGA OD-2).
+name: msre_c3_C1
+description: >-
+  MSRE K(omega) on mesh C1 (7 r x 14 z bins; deck c3, P12b exports of record), the
+  C2 case on the exchange mesh: pooled grouping, two_moment kernels with pooled
+  shapes; diagnostic variants exponential, gamma and two_moment with own shapes
+  and the family and blind groupings; uniform and regional nu modes and the
+  x0-shaped prompt-born source; births, production and regional production
+  detectors; PK with TFM-own and IFP parameters. Its C1-vs-C2 comparison is the
+  cross mesh of msre_c3_C2.yaml.
+source:
+  kind: exports
+  mesh: C1
+  replicas:                      # sha256: each export's tfm_msre_matrices.npz
+    - id: seed1
+      path: ../../00runs/msre-p12b-r1-exports/seed1
+      sha256: 19e01c704385ecc2ef8f892896b055472ef88ca4cd731135a83b3cd97ea4e9ea
+    - id: seed2
+      path: ../../00runs/msre-p12b-r1-exports/seed2
+      sha256: 0eac7350da72e888994ee539d60e508b235add5c815c031c199045ebc23b88bd
+    - id: seed3
+      path: ../../00runs/msre-p12b-r1-exports/seed3
+      sha256: 9b6cc0c33b1e623faa88782045108fd260c0823cfc185495f90892b1d5fa9feb
+    - id: seed4
+      path: ../../00runs/msre-p12b-r1-exports/seed4
+      sha256: 89704c25631dd5e995a65d30022a257043c116d310208fd7be25610cf4beaac0
+    - id: seed5
+      path: ../../00runs/msre-p12b-r1-exports/seed5
+      sha256: 8017d8ad7970748106d39ed794fca3f5c17a174c6b33d7e5c8d55cf51dc7e472
+  gate_records:                  # sha256: the record's manifest.json
+    - id: msre_gates_p3
+      path: ../../00runs/tfm_msre/2026-11-23/p12b-r1/gate_record/manifest.json
+      sha256: 8abde33fc02c5fe57869cd78d2b9541c5d72e6f5707fee7e996a66ef0d16274b
+frequency:
+  unit: rad/s
+  min: 1.0e-2
+  max: 1.0e+4
+  n_points: 61
+  spacing: log
+threads: 12
+operator:
+  grouping: pooled
+  normalization: critical
+  kernel_policy: two_moment
+  delayed_kernel: element
+  shape_source: pooled
+variants:
+  - id: exponential
+    kernel_policy: exponential
+    shape_source: own
+  - id: gamma
+    kernel_policy: gamma
+    shape_source: own
+  - id: two_moment_own           # the shape-source comparison (owner 2026-10-20)
+    kernel_policy: two_moment
+    shape_source: own
+  - id: family
+    grouping: family
+  - id: blind
+    grouping: blind
+regions:
+  - id: core
+    # core layers iz 2-11: rings ir 0-4 and the salt-free can ir 5 (60 bins)
+    bins: [14, 15, 16, 17, 18, 19,
+           21, 22, 23, 24, 25, 26,
+           28, 29, 30, 31, 32, 33,
+           35, 36, 37, 38, 39, 40,
+           42, 43, 44, 45, 46, 47,
+           49, 50, 51, 52, 53, 54,
+           56, 57, 58, 59, 60, 61,
+           63, 64, 65, 66, 67, 68,
+           70, 71, 72, 73, 74, 75,
+           77, 78, 79, 80, 81, 82]
+  - id: downcomer
+    # core layers iz 2-11, ir 6 (10 bins)
+    bins: [20, 27, 34, 41, 48, 55, 62, 69, 76, 83]
+  - id: lower_head
+    # head layers iz 0-1 (14 bins)
+    bin_range: [0, 14]
+  - id: upper_head
+    # head layers iz 12-13 (14 bins)
+    bin_range: [84, 98]
+  - id: core_lower
+    # core lower half iz 2-6, ir 0-5 (30 bins)
+    bins: [14, 15, 16, 17, 18, 19,
+           21, 22, 23, 24, 25, 26,
+           28, 29, 30, 31, 32, 33,
+           35, 36, 37, 38, 39, 40,
+           42, 43, 44, 45, 46, 47]
+  - id: core_upper
+    # core upper half iz 7-11, ir 0-5 (30 bins)
+    bins: [49, 50, 51, 52, 53, 54,
+           56, 57, 58, 59, 60, 61,
+           63, 64, 65, 66, 67, 68,
+           70, 71, 72, 73, 74, 75,
+           77, 78, 79, 80, 81, 82]
+modes:
+  - id: nu
+    kind: production_scaling
+  - id: nu_core
+    kind: production_scaling
+    region: core
+  - id: nu_downcomer
+    kind: production_scaling
+    region: downcomer
+  - id: nu_lower_head
+    kind: production_scaling
+    region: lower_head
+  - id: nu_upper_head
+    kind: production_scaling
+    region: upper_head
+  - id: nu_core_lower
+    kind: production_scaling
+    region: core_lower
+  - id: nu_core_upper
+    kind: production_scaling
+    region: core_upper
+  - id: src
+    kind: source
+detectors:
+  - id: births
+    kind: births
+  - id: production
+    kind: production
+  - id: production_core
+    kind: production
+    region: core
+  - id: production_downcomer
+    kind: production
+    region: downcomer
+  - id: production_lower_head
+    kind: production
+    region: lower_head
+  - id: production_upper_head
+    kind: production
+    region: upper_head
+  - id: production_core_lower
+    kind: production
+    region: core_lower
+  - id: production_core_upper
+    kind: production
+    region: core_upper
+verification:
+  max_backward_error: 1.0e-12
+  identity:
+    gate_record: msre_gates_p3
+    parameters_rtol: 1.0e-10
+    k_rtol: 1.0e-12
+    k_over_sum_M_atol: 1.0e-12
+    residue:
+      h: 1.0e-8
+      delay_rtol: 1.0e-12
+      flight_rtol: 1.0e-10
+    lambda_conventions:
+      rtol: 1.0e-4
+      eigen_variant: primary       # the primary is the two_moment operator
+    pk:
+      modes: [nu, src]
+      detectors: [births, production]
+      omega_max: 1.0e+1
+      rtol: 2.0e-3
+    additivity:
+      rtol: 1.0e-13
+      partitions:
+        - {total: nu, parts: [nu_core, nu_downcomer, nu_lower_head, nu_upper_head]}
+        - {total: nu_core, parts: [nu_core_lower, nu_core_upper]}
+reporting:
+  statistics:
+    pooled_estimate: true
+    loo: true
+    # card def. D4: the replica mean is the point estimate; the band half-width is 2 se
+    # plus |pooled - mean| (added linearly) above 100 rad/s
+    band: {k_stat: 2.0, pooled_bias_above_rad_s: 1.0e+2}
+  pk:
+    modes: [nu, src]
+    detectors: [births, production]
+    ifp: true
+    floor: {eps_rel: 2.0e-3}
+  systematics:
+    - id: kernel_form
+      variants: [exponential, gamma]
+    - id: shape_source             # pooled against own shapes at one kernel form
+      variants: [two_moment_own]
+    - id: grouping
+      variants: [family, blind]
+  spatial:
+    modes: [nu, src]
+  static_products: true
+  wp5:
+    modes: [nu, src]
+    detectors: [births, production]
+    informative_rule: {gain_max: 2.0e-2, phase_max_rad: 2.0e-2}
+  register:
+    path: registers/msre_c3.yaml
+    sha256: f6f50126b3897e0d7497cc1b764c650340af0abb8bea2a895d5e69af29868aee
+    require_registered: true
+outputs:
+  format: npz
+  dir: 00runs/tfm_msre/msre_c3_C1

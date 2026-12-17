@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "geometry_1d.schema.json",
+  "title": "1-D finite-volume geometry",
+  "type": "object",
+  "required": [
+    "name",
+    "type",
+    "units",
+    "length_cm",
+    "n_cells",
+    "bc"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "const": "slab_1d"
+    },
+    "units": {
+      "type": "object",
+      "properties": {
+        "length_cm": {
+          "const": "cm"
+        }
+      },
+      "required": [
+        "length_cm"
+      ],
+      "additionalProperties": false
+    },
+    "length_cm": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "n_cells": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 100000
+    },
+    "bc": {
+      "enum": [
+        "reflecting",
+        "zero_flux"
+      ],
+      "description": "Both faces: reflecting (J = 0) or zero_flux (phi = 0 on the face, the extrapolated boundary; flowing cases only, config.load_case)."
+    }
+  }
+}

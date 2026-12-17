@@ -1,0 +1,28 @@
+name: t1_loop_delay_1g
+material: ../materials/msr_1g_flowing.yaml
+geometry: ../geometries/slab_1d_flowing.yaml
+detector: ../detectors/uniform.yaml
+flowing:
+  # Long external loop: transit 40 s >> 5 s core transit, so the
+  # exp(-(lambda+i*omega)*tau_loop) phase signature dominates the loop term.
+  loop_time_s: 40.0
+  return_fraction: 1.0
+noise_case:
+  frequency:
+    unit: rad/s
+    min: 1.0e-1
+    max: 1.0e+3
+    n_points: 41
+    spacing: log
+  perturbation:
+    type: sigma_a_modulation
+    units:
+      delta_sigma_a: 1/cm
+    delta_sigma_a: 1.0e-10
+outputs:
+  format: npz
+  dir: 00runs/cases/t1_loop_delay_1g
+verification:
+  # Same FV-vs-expm upwind-limited band rationale as t1_flowing_slab_1g.
+  rtol: 2.0e-2
+  max_backward_error: 1.0e-10

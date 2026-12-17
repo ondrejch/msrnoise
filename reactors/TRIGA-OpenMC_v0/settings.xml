@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<settings>
+  <run_mode>eigenvalue</run_mode>
+  <particles>10000</particles>
+  <batches>150</batches>
+  <inactive>50</inactive>
+  <source type="independent" strength="1.0" particle="neutron">
+    <space type="box">
+      <parameters>-20 -20 -20 20 20 20</parameters>
+    </space>
+    <constraints>
+      <fissionable>true</fissionable>
+      <rejection_strategy>resample</rejection_strategy>
+    </constraints>
+  </source>
+  <temperature_method>interpolation</temperature_method>
+  <temperature_tolerance>200</temperature_tolerance>
+  <resonance_scattering>
+    <enable>true</enable>
+  </resonance_scattering>
+</settings>

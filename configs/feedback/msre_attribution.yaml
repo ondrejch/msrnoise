@@ -1,0 +1,259 @@
+# Ranked attribution of the 1-D MSRE model's frequency-response mismatch to
+# its model terms (card TASK-20261202-01, phase G1; the rule R-1 to R-13 and
+# the G2 plan, fixed before any attribution was computed).
+#
+# Read by scripts/msre_feedback_attribution.py. Unknown and missing keys are
+# refused; the values the card fixes (pins, floors, tolerances, thresholds,
+# the G2 channel values) are checked against the script's constants, so a
+# changed value exits 2. Exponents are written signed (1.0e-3).
+format: msrnoise-msre-attribution/1
+name: msre_attribution_235U
+fuel: 235U
+description: >-
+  Rule R-1 to R-13 of card TASK-20261202-01: items (R-1), distance (R-2), references R5 (P5c at
+  r_T = 0.5) and RP (P6c plant) (R-3), the term alternatives (R-4), item forming (R-5), shares (R-6),
+  floors and tolerances (R-7), term summaries (R-8), tiers (R-9), ranks and words (R-10),
+  interactions (R-11), combined models (R-12); and the G2 graphite plan (N1, N2).
+
+model_config: {path: configs/feedback/msre_235u.yaml,
+               sha256: 5e96f3b3d84f0a0ad2ed148446dc1eaad86e35bd647dd563b430cd57ada69639}
+plant: {path: configs/feedback/msre_plant.yaml,
+        sha256: 38a619651744dbf01b61420c46f922f35fcdcc48e9a3c67020718a667c259a51}
+
+# files pinned elsewhere (card Constraints); never edited by this card
+pinned_files:
+  scripts/msre_feedback_compare.py: d128636a2d79794701ffdbde7e88a958f302e98af1e99d12cc3a64226d27fbd5
+  scripts/msre_feedback_plant.py: 07af8b54741220c107125fd72acdae3341948866da93deeb016eeff49b9b22cb
+  scripts/msre_feedback_residence.py: fd0cdab1f17f7a881a4503eb0ac9d05d1c5c07fcd0419cb7d59302d72e34b99c
+  scripts/msre_feedback_physics.py: 083154d3c90a5af3c038c2d4334c8904fd6d48fe4e4f0d27e2cab78c424404cd
+  scripts/msre_feedback_geometry.py: 79e5aa38400a7eb7935bda6b9c60e4af04c5ad6a8520acc01315e4f6ef940019
+  scripts/msre_digitize.py: 68a98a7e708cc9bb57d813a23897967805df1b1f41f642b64d75de0da392eb84
+  scripts/msre_void_digitize.py: da9898dc0d05e074e15393ff621565664a4267e8912ef680b57a4c25db2fa94f
+  configs/feedback/msre_235u.yaml: 5e96f3b3d84f0a0ad2ed148446dc1eaad86e35bd647dd563b430cd57ada69639
+  configs/feedback/msre_plant.yaml: 38a619651744dbf01b61420c46f922f35fcdcc48e9a3c67020718a667c259a51
+  configs/feedback/msre_residence.yaml: 7a475ea5316efff37df950980bceaab13a3c64422e96ecfb3e35c65a97b3ee15
+  configs/feedback/msre_physics.yaml: 7104b3f80a8227d0ff6caffe3b8bedd461869f3302e78fd9417a1b762b65aaf1
+  configs/feedback/msre_geometry.yaml: 2d3f0c12d4dbc6d40cabad34cb11f52bee5851522d0a431427d6c1772e383bd9
+
+# records of record (F1); paths relative to the records root; `readings` names the per-unit key
+summaries:
+  p5c: {path: 00runs/feedback/2026-11-09/p5c-summary-M4096/summary.json, readings: readings,
+        sha256: 0b418d853c3b48d6b6037618154c5fb403fed59cf4d5202737fa17f932237163}
+  p6c: {path: 00runs/feedback/2026-11-14/p6c-summary2-M4096/summary.json, readings: readings,
+        sha256: 3e1093b4f4d587e5bb6b42bbc68059e2dd918fd9f16b5670c39f94cf67e913d0}
+  p5: {path: 00runs/feedback/2026-11-18/atpower-p5-summary-M4096-r2/summary.json, readings: readings,
+       sha256: d5af21d6f83b7d33e76157891af30d444fbaac1e45cddeeca7302ad79a71e19d}
+  p7: {path: 00runs/feedback/2026-12-01/p7-summary-M4096/summary.json, readings: unit_readings,
+       sha256: 1eb71b1a5341fda8cac193b4319f45fa86aaa014aa39d463e7d9c77027a23e37}
+  # R4a4 (TASK-20261201-01), of record; given to `attribute --s10-summary`
+  s10: {path: 00runs/feedback/2026-12-02/r4a-summary/summary.json, readings: unit_readings,
+        sha256: ce62b41fbd6fb85c63220e6a189c1eb42ed85455ac9ae402a63b7ba0a38df587}
+  # G2 of this card: its pin lives here only; G3 sets sha256 (and path) when G2 lands
+  # (null: pending, the attribution is then not of record)
+  g2: {path: 00runs/feedback/2026-12-05/g2-summary/summary.json, readings: unit_readings,
+       sha256: 3e660317b1417b5124f7f87e4c12169cea082dee79d0bd81d692e74c4ca61d22}
+
+# R-3; unit-id templates: {P} is the power text of P5c's run ids ('.' written 'p')
+references:
+  R5: {source: p5c, g1: 'm1__235U__P{P}__rT0p5__N4096', g2: 'm2__235U__P{P}__rT0p5__N4096'}
+  RP: {source: p6c, g1: 'p1__235U__P{P}__N4096', g2: 'p2__235U__P{P}__N4096'}
+
+# R-7 (practical, edges inclusive)
+floors: {gain: 1.5e-2, period: 1.5e-2, dip_ratio: 1.5e-2, omega: 1.0e-2, phase_deg: 2.0}
+agreement: {factor: 1.10, phase_deg: 5.0}
+second_order_factor: 1.12
+# R-10
+rank: {tie_share: 5.0e-2, most: 0.5, part: 0.2, increases: -0.2}
+# "Reading the outcome" item 3
+same_attribution_share: 0.1
+
+# R-1 (235U only, OQ-3); the with-ambiguous view is computed beside and never ranked
+classes:
+  Y1:
+    title: B1 gain (band median, unambiguous view)
+    headline: true
+    kind: gain_band
+    bands: [B1]
+    floor: gain
+    measured:
+      - {curve: e2_fig13/gain/cabs, powers: ['8']}
+    code:
+      - {curve: e1_fig08/gain/p1MW, powers: ['1']}
+      - {curve: e1_fig08/gain/p5MW, powers: ['5']}
+      - {curve: e1_fig08/gain/p8MW, powers: ['8']}
+      - {curve: e2_fig13/gain/theory, powers: ['8']}
+  Y2:
+    title: T_pk at P >= 2 MW (R4 factor)
+    headline: true
+    kind: T_pk
+    bands: null
+    floor: period
+    measured:
+      - {curve: e2_fig12/period/experimental,
+         powers: ['2', '2p46790636', '4p850936134', '5', '6p683651891', '7p253657811', '8', '10', '20']}
+    code:
+      - {curve: e1_fig09/period/theory,
+         powers: ['2', '2p46790636', '4p850936134', '5', '6p683651891', '7p253657811', '8', '10', '20']}
+      - {curve: e2_fig12/period/theoretical,
+         powers: ['2', '2p46790636', '4p850936134', '5', '6p683651891', '7p253657811', '8', '10', '20']}
+  Y3:
+    title: dip ratio R/R_src at 8 MW (R3)
+    headline: true
+    kind: dip_ratio
+    bands: null
+    floor: dip_ratio
+    measured: []
+    code:
+      - {curve: e2_fig13/gain/theory, powers: ['8']}
+  B2_gain:
+    title: B2 gain (secondary)
+    headline: false
+    kind: gain_band
+    bands: [B2]
+    floor: gain
+    measured:
+      - {curve: e2_fig13/gain/cabs, powers: ['8']}
+    code:
+      - {curve: e1_fig08/gain/p1MW, powers: ['1']}
+      - {curve: e1_fig08/gain/p5MW, powers: ['5']}
+      - {curve: e1_fig08/gain/p8MW, powers: ['8']}
+      - {curve: e2_fig13/gain/theory, powers: ['8']}
+  phase:
+    title: phase B1-B4 (secondary, OQ-12)
+    headline: false
+    kind: phase_band
+    bands: [B1, B2, B3, B4]
+    floor: phase_deg
+    measured:
+      - {curve: e2_fig13/phase/cabs, powers: ['8']}
+    code:
+      - {curve: e1_fig08/phase/p1MW, powers: ['1']}
+      - {curve: e1_fig08/phase/p5MW, powers: ['5']}
+      - {curve: e1_fig08/phase/p8MW, powers: ['8']}
+      - {curve: e2_fig13/phase/theory, powers: ['8']}
+  omega_pk:
+    title: omega_pk (secondary)
+    headline: false
+    kind: omega_pk
+    bands: null
+    floor: omega
+    measured: []
+    code:
+      - {curve: e1_fig08/gain/p1MW, powers: ['1']}
+      - {curve: e1_fig08/gain/p5MW, powers: ['5']}
+      - {curve: e1_fig08/gain/p8MW, powers: ['8']}
+      - {curve: e2_fig13/gain/theory, powers: ['8']}
+  dip_frequency:
+    title: dip frequency (secondary)
+    headline: false
+    kind: dip_frequency
+    bands: null
+    floor: omega
+    measured: []
+    code:
+      - {curve: e1_fig08/gain/p1MW, powers: ['1']}
+      - {curve: e1_fig08/gain/p5MW, powers: ['5']}
+      - {curve: e1_fig08/gain/p8MW, powers: ['8']}
+      - {curve: e2_fig13/gain/theory, powers: ['8']}
+
+# R-5: a T_pk item of an alternative without a G2 unit at the item's power is formed at these powers only
+r5_powers: ['5', '8']
+
+# R-4 (one-at-a-time switches; group A, B, or bound; ranked false: reported, never ranked)
+terms:
+  - {id: rT0, term: lumped return, alternative: 'r_T = 0', group: A, ranked: true,
+     units: {R5: {source: p5c, g1: 'm1__235U__P{P}__rT0__N4096', g2: 'm2__235U__P{P}__rT0__N4096'}}}
+  - {id: rT1, term: lumped return, alternative: 'r_T = 1 (leverage of an unconstrained parameter)', group: A,
+     ranked: true,
+     units: {R5: {source: p5c, g1: 'm1__235U__P{P}__rT1__N4096', g2: 'm2__235U__P{P}__rT1__N4096'}}}
+  - {id: plant, term: plant return, alternative: 'the plant in place of r_T = 0.5', group: A, ranked: true,
+     units: {R5: {source: p6c, g1: 'p1__235U__P{P}__N4096', g2: 'p2__235U__P{P}__N4096'}}}
+  - {id: S9, term: 'circulating importance, calibrated', alternative: S9, group: A, ranked: true,
+     units: {R5: {source: p7, g1: 'm1__235U__P{P}__rT0p5__N4096', g2: 'm2__235U__P{P}__rT0p5__N4096'},
+          RP: {source: p7, g1: 'p1__235U__P{P}__N4096', g2: 'p2__235U__P{P}__N4096'}}}
+  - {id: S10, term: 'circulating importance, axial geometry', group: A, ranked: true,
+     alternative: 'S10 (bundles two groups, the 188-slice geometry, the TM-728 path and the fission-power detector; deck c2, one salt speed)',
+     units: {R5: {source: s10, g1: 'm1__235U__P{P}__rT0p5__m32', g2: 'm2__235U__P{P}__rT0p5__m32'},
+          RP: {source: s10, g1: 'p1__235U__P{P}__m32', g2: 'p2__235U__P{P}__m32'}}}
+  - {id: N1, term: graphite coefficient, alternative: 'E3 graphite coefficient alone (N1)', group: A,
+     ranked: true,
+     units: {R5: {source: g2, g1: 'g1__m1__235U__P{P}__rT0p5__N4096', g2: 'g1__m2__235U__P{P}__rT0p5__N4096'},
+          RP: {source: g2, g1: 'g1__p1__235U__P{P}__N4096', g2: 'g1__p2__235U__P{P}__N4096'}}}
+  - {id: a1, term: at-power state, alternative: a1, group: A, ranked: true,
+     units: {R5: {source: p5, g1: 'a1__235U__P{P}__rT0p5__N4096', g2: null},
+          RP: {source: p5, g1: 'a1__235U__P{P}__plant__N4096', g2: null}}}
+  - {id: d2, term: decay heat, alternative: 'd2 (chain families carried by the salt)', group: A, ranked: true,
+     units: {R5: {source: p5, g1: 'd2__235U__P{P}__rT0p5__N4096', g2: null},
+          RP: {source: p5, g1: 'd2__235U__P{P}__plant__N4096', g2: null}}}
+  - {id: d1, term: decay heat, alternative: 'd1 (chain families fixed in place)', group: A, ranked: false,
+     units: {R5: {source: p5, g1: 'd1__235U__P{P}__rT0p5__N4096', g2: null},
+          RP: {source: p5, g1: 'd1__235U__P{P}__plant__N4096', g2: null}}}
+  - {id: d3a, term: decay heat, alternative: "d3a (E1's one family, reading a)", group: A, ranked: false,
+     units: {R5: {source: p5, g1: 'd3a__235U__P{P}__rT0p5__N4096', g2: null},
+          RP: {source: p5, g1: 'd3a__235U__P{P}__plant__N4096', g2: null}}}
+  - {id: d3b, term: decay heat, alternative: "d3b (E1's one family, reading b)", group: A, ranked: false,
+     units: {R5: {source: p5, g1: 'd3b__235U__P{P}__rT0p5__N4096', g2: null},
+          RP: {source: p5, g1: 'd3b__235U__P{P}__plant__N4096', g2: null}}}
+  - {id: d3c, term: decay heat, alternative: "d3c (E1's one family, reading c)", group: A, ranked: false,
+     units: {R5: {source: p5, g1: 'd3c__235U__P{P}__rT0p5__N4096', g2: null},
+          RP: {source: p5, g1: 'd3c__235U__P{P}__plant__N4096', g2: null}}}
+  - {id: S3, term: reactivity coefficients, alternative: 'S3 (E3 pair)', group: B, ranked: true,
+     units: {R5: {source: p5c, g1: 's3__235U__P{P}__rT0p5__N4096', g2: null}}}
+  - {id: nodes1, term: temperature nodes, alternative: 'one node (S1; s7 with the plant)', group: B,
+     ranked: true,
+     units: {R5: {source: p5c, g1: 's1__235U__P{P}__rT0p5__N4096', g2: null},
+          RP: {source: p6c, g1: 's7__235U__P{P}__N4096', g2: null}}}
+  - {id: S2, term: salt heat capacity, alternative: 'S2 (E1 Table I literal)', group: B, ranked: true,
+     units: {R5: {source: p5c, g1: 's2__235U__P{P}__rT0p5__N4096', g2: null}}}
+  - {id: mix0, term: mixing pot, alternative: 's6, mixing pot 0 s', group: B, ranked: true,
+     units: {RP: {source: p6c, g1: 's6__235U__P{P}__mix0__N4096', g2: null}}}
+  - {id: mix5, term: mixing pot, alternative: 's6, mixing pot 5 s', group: B, ranked: true,
+     units: {RP: {source: p6c, g1: 's6__235U__P{P}__mix5__N4096', g2: null}}}
+  - {id: s8, term: plant capacities, alternative: 's8 (source primary heat-capacity rate)', group: B,
+     ranked: true,
+     units: {RP: {source: p6c, g1: 's8__235U__P{P}__N4096', g2: null}}}
+  - {id: N2, term: graphite leverage, alternative: 'graphite channel off (N2), a bound only', group: bound,
+     ranked: false,
+     units: {R5: {source: g2, g1: 'g0__m1__235U__P{P}__rT0p5__N4096', g2: 'g0__m2__235U__P{P}__rT0p5__N4096'},
+          RP: {source: g2, g1: 'g0__p1__235U__P{P}__N4096', g2: 'g0__p2__235U__P{P}__N4096'}}}
+
+# R-11: I = d(X_ab) - d(X_a) - d(X_b) + d(R); a term id names its alternative on the given reference
+interactions:
+  - {id: plant+S9, reference: R5, a: [plant, R5], b: [S9, R5], ab: [S9, RP]}
+  - {id: plant+S10, reference: R5, a: [plant, R5], b: [S10, R5], ab: [S10, RP]}
+  - {id: plant+a1, reference: R5, a: [plant, R5], b: [a1, R5], ab: [a1, RP]}
+  - {id: plant+d2, reference: R5, a: [plant, R5], b: [d2, R5], ab: [d2, RP]}
+  - {id: plant+N1, reference: R5, a: [plant, R5], b: [N1, R5], ab: [N1, RP]}
+  - {id: a1+d2@R5, reference: R5, a: [a1, R5], b: [d2, R5],
+     ab_units: {source: p5, g1: 'b1__235U__P{P}__rT0p5__N4096', g2: null}}
+  - {id: a1+d2@RP, reference: RP, a: [a1, RP], b: [d2, RP],
+     ab_units: {source: p5, g1: 'b1__235U__P{P}__plant__N4096', g2: null}}
+not_computed:
+  - 'S9 or S10 with the at-power state or with decay heat (library refusals: feedback.py decay heat with a separate heat transport or on a per-cell system; at_power with a separate heat transport)'
+
+# R-12: residuals of the combined models
+combined:
+  - {id: S9+plant, units: {source: p7, g1: 'p1__235U__P{P}__N4096', g2: 'p2__235U__P{P}__N4096'}}
+  - {id: S10+plant, units: {source: s10, g1: 'p1__235U__P{P}__m32', g2: 'p2__235U__P{P}__m32'}}
+
+# "Reading the outcome" item 7 (recorded before any attribution; never a criterion)
+expectations:
+  - 'Y1 on R5: the plant S near 1 on the E1 Fig. 8 items; S9 within the floor on e2_fig13/gain/cabs B1'
+  - 'Y2 on R5: S9 S about 0.5, the plant about 0.2-0.3; S9 + plant agreeing within 10 % at 4.85-6.68 MW'
+  - 'Y3 on R5: S9 about 0.35, the plant about -0.8'
+  - "the at-power state 'below the reading floor' and decay heat 'second order' in every class"
+
+# G2 plan (OQ-2 approved: N1 and N2); units per variant and mesh: sys 1, m1 3, p1 3, m2 9, p2 9 = 25
+g2_plan:
+  mesh: 4096
+  variants:
+    N1: {prefix: g1, alpha_salt: e1, alpha_graphite_per_F: -4.0e-5,
+         source: 'E3 Table II graphite coefficient (235U), E1 salt coefficient'}
+    N2: {prefix: g0, alpha_salt: e1, alpha_graphite_per_F: 0.0, source: 'graphite channel off (a bound)'}
+  r_T: 0.5
+  m1_powers_MW: [1.0, 5.0, 8.0]
+  p1_powers_MW: [1.0, 5.0, 8.0]
+  period_powers_from_MW: 2.0
+  period_power_ids: ['2', '2p46790636', '4p850936134', '5', '6p683651891', '7p253657811', '8', '10', '20']
+  units_per_variant_and_mesh: 25
+  base_units: ['m1__235U__P8__rT0p5__N4096', 'p1__235U__P8__N4096']

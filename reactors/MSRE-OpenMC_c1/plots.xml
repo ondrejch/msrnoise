@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<plots>
+  <plot color_by="material" filename="geometry" id="3" type="voxel">
+    <pixels>500 500 200</pixels>
+    <origin>0.0 0.0 100.68600000000002</origin>
+    <width>312.42 312.42 381.0</width>
+    <color id="11" rgb="173 216 230"/>
+    <color id="15" rgb="250 128 114"/>
+    <color id="16" rgb="128 128 128"/>
+    <color id="17" rgb="154 205 50"/>
+    <color id="18" rgb="255 255 224"/>
+    <color id="21" rgb="139 0 0"/>
+    <color id="22" rgb="144 238 144"/>
+    <color id="26" rgb="192 192 192"/>
+    <color id="27" rgb="169 169 169"/>
+    <color id="28" rgb="0 0 0"/>
+    <color id="29" rgb="255 165 0"/>
+    <color id="30" rgb="0 128 0"/>
+    <color id="31" rgb="178 34 34"/>
+  </plot>
+</plots>

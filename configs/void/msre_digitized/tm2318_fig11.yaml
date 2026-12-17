@@ -1,0 +1,311 @@
+format: msrnoise-msre-void-digitized/1
+id: tm2318_fig11
+kind: figure
+msrnoise_values_seen: false
+source: {id: TM2318, file: ORNL-TM-2318.pdf, sha256: 8106b54c2dff5642e1397b06859b8c73d43486153af7d93dcdbfdd23b36bb779,
+  url: 'https://media.githubusercontent.com/media/openmsr/msr-archive/master/docs/ORNL-TM-2318.pdf', citation: 'J.
+    C. Robinson, D. N. Fry, Determination of the Void Fraction in the MSRE Using Small Induced Pressure
+    Perturbations, ORNL-TM-2318 (1969)'}
+figure:
+  label: Fig. 11
+  caption: The Experimentally Determined Modulus of the Neutron-Flux-to-Pressure Frequency-Response Function
+    from the Various Analysis Schemes.
+  pdf_page: 41
+  printed_page: 41
+  drawing: ORNL DWG. 69-3751
+  wording:
+  - {quote: '|delta N/N0 / delta P| (psi^-1)', locator: '[2318] p. 41, Fig. 11, ordinate label'}
+  - {quote: FREQUENCY (cps), locator: '[2318] p. 41, Fig. 11, abscissa label'}
+  - {quote: ANALOG (open triangle); D-ANALOG CPSD (open circle); FOURCO (open square); CABS (open inverted
+      triangle), locator: '[2318] p. 41, Fig. 11, legend'}
+  - {quote: 'abscissa labels 0, 0.025, 0.05, 0.075, 0.10, 0.1025', locator: '[2318] p. 41, Fig. 11, abscissa
+      (the sixth label sits where equal spacing gives 0.125)'}
+identity: {power_MW: 5, fuel: not stated, basis: '[2318] p. 22 (test at 5 MW); the plotted values are
+    Tables 1-3 (p. 38) and the analog value (p. 33)'}
+panels:
+- id: main
+  pdf_page: 41
+  x: {quantity: frequency, scale: linear, unit: cps, label: FREQUENCY (cps)}
+  y: {quantity: modulus_per_psi, scale: log10, unit: psi^-1, label: '|delta N/N0 / delta P| (psi^-1)'}
+  ticks:
+    frame_px: [896, 496, 2114, 1535]
+    x:
+    - [0.0, 894]
+    - [0.025, 1114]
+    - [0.05, 1336]
+    - [0.075, 1557]
+    - [0.1, 1779]
+    y:
+    - [0.01, 496]
+    - [0.001, 1240]
+    labels_excluded:
+    - {printed: '0.1025', hint_px: 2001, reason: 'misprint: the label sits at the sixth equally spaced
+        labeled tick, where linear spacing gives 0.125 (and Table 1 lists 0.125 cps); left out of the
+        map (PROGRESS.md S5)'}
+    unlabeled_y:
+      left: [564.5, 658.5, 789.5, 1013, 1311, 1404]
+      right: [566.5, 660, 791.5, 1014.5, 1313, 1406]
+  point_sets:
+  - id: analog
+    kind: measured
+    label: ANALOG (open triangle)
+    scheme: analog
+    symbol: {shape: triangle, filled: false, diameter_px: 30, stroke_px: 5}
+    hints:
+    - [1050, 1233]
+    assign:
+    - {frequency_cps: '0.025', role: callout, arrow_to: 'dots[3]'}
+    points:
+    - {index: 0, px: 1049.626670883596, py: 1232.9375, x: 0.017561505282207752, y: -2.9902181512034547,
+      x_value: 0.017561505282207752, y_value: 0.0010227791093044213, match_score: 0.7732718501654346,
+      frequency_cps: '0.025', role: callout, arrow_to: 'dots[3]', ambiguous: true, reason: 'callout displaced
+        for legibility; its arrow points to dots[3], which carries the value'}
+    reading:
+      line_width_px: 3.0
+      line_width_axis: {x: 0.00033913568197208054, y: 0.00402816192331378}
+      uncertainty: {x: 0.0005, y: 0.015}
+  - id: d_analog_cpsd
+    kind: measured
+    label: D-ANALOG CPSD (open circle)
+    scheme: d_analog_cpsd
+    symbol: {shape: circle, filled: false, diameter_px: 30, stroke_px: 5}
+    hints:
+    - [1049, 1180]
+    - [1336, 1278]
+    - [1615, 1108]
+    - [1780, 1292]
+    - [2001, 1202]
+    assign:
+    - {frequency_cps: '0.025', role: callout, arrow_to: 'dots[2]'}
+    - {frequency_cps: '0.050', role: value}
+    - {frequency_cps: '0.075', role: callout, arrow_to: 'dots[5]'}
+    - {frequency_cps: '0.100', role: value}
+    - {frequency_cps: '0.125', role: value}
+    points:
+    - {index: 0, px: 1049.1842105263158, py: 1180.34, x: 0.017482285656071114, y: -2.9195959240972247,
+      x_value: 0.017482285656071114, y_value: 0.0012033835650203928, match_score: 0.8058403193192407,
+      frequency_cps: '0.025', role: callout, arrow_to: 'dots[2]', ambiguous: true, reason: 'callout displaced
+        for legibility; its arrow points to dots[2], which carries the value'}
+    - {index: 1, px: 1336.1944444444443, py: 1277.5839974902779, x: 0.04998102147464299, y: -3.0492967871895753,
+      x_value: 0.04998102147464299, y_value: 0.0008926952271757875, match_score: 0.7376577340029059, frequency_cps: '0.050',
+      role: value, ambiguous: false}
+    - {index: 2, px: 1615.4494828403174, py: 1107.9691117138366, x: 0.08145491964044865, y: -2.8207051499933495,
+      x_value: 0.08145491964044865, y_value: 0.001511105721697807, match_score: 0.7740780489682717, frequency_cps: '0.075',
+      role: callout, arrow_to: 'dots[5]', ambiguous: true, reason: 'callout displaced for legibility;
+        its arrow points to dots[5], which carries the value'}
+    - {index: 3, px: 1779.7857142857142, py: 1292.3125, x: 0.10013446990628527, y: -3.067727859947706,
+      x_value: 0.10013446990628527, y_value: 0.0008556026875104807, match_score: 0.7181114914338795, frequency_cps: '0.100',
+      role: value, ambiguous: false}
+    - {index: 4, px: 2001.125, py: 1202.1341463414635, x: 0.12510545086840452, y: -2.9459726451525334,
+      x_value: 0.12510545086840452, y_value: 0.0011324716918295857, match_score: 0.7397612176641197, frequency_cps: '0.125',
+      role: value, ambiguous: false}
+    reading:
+      line_width_px: 3.0
+      line_width_axis: {x: 0.00033913568197208054, y: 0.00402816192331378}
+      uncertainty: {x: 0.0005, y: 0.015}
+  - id: fourco
+    kind: measured
+    label: FOURCO (open square)
+    scheme: fourco
+    symbol: {shape: square, filled: false, diameter_px: 27, stroke_px: 5}
+    hints:
+    - [1048, 1127]
+    - [1336, 1309]
+    assign:
+    - {frequency_cps: '0.025', role: callout, arrow_to: 'dots[1]'}
+    - {frequency_cps: '0.050', role: value}
+    points:
+    - {index: 0, px: 1048.25, py: 1127.095238095238, x: 0.017347117330120062, y: -2.848106098465243, x_value: 0.017347117330120062,
+      y_value: 0.0014187108872233674, match_score: 0.8360545989523237, frequency_cps: '0.025', role: callout,
+      arrow_to: 'dots[1]', ambiguous: true, reason: 'callout displaced for legibility; its arrow points
+        to dots[1], which carries the value'}
+    - {index: 1, px: 1335.950980392157, py: 1309.3461538461538, x: 0.04997113374633569, y: -3.0919451196533867,
+      x_value: 0.04997113374633569, y_value: 0.0008091981483915723, match_score: 0.7049404926730528, frequency_cps: '0.050',
+      role: value, ambiguous: false}
+    reading:
+      line_width_px: 3.0
+      line_width_axis: {x: 0.00033913568197208054, y: 0.00402816192331378}
+      uncertainty: {x: 0.0005, y: 0.015}
+  - id: cabs
+    kind: measured
+    label: CABS (open inverted triangle)
+    scheme: cabs
+    symbol: {shape: inv_triangle, filled: false, diameter_px: 30, stroke_px: 5}
+    hints:
+    - [1049, 1078]
+    - [1333, 1231]
+    - [1492, 1110]
+    - [1776, 1228, inner mark resembles a circle (an overlapping symbol cannot be excluded)]
+    assign:
+    - {frequency_cps: '0.025', role: callout, arrow_to: 'dots[0]'}
+    - {frequency_cps: '0.050', role: value}
+    - {frequency_cps: '0.075', role: callout, arrow_to: 'dots[4]'}
+    - {frequency_cps: '0.100', role: value}
+    points:
+    - {index: 0, px: 1048.7795208429782, py: 1078.2068678550163, x: 0.017379833528005047, y: -2.7824612363225514,
+      x_value: 0.017379833528005047, y_value: 0.001650208286836652, match_score: 0.7245915560070889, frequency_cps: '0.025',
+      role: callout, arrow_to: 'dots[0]', ambiguous: true, reason: 'callout displaced for legibility;
+        its arrow points to dots[0], which carries the value'}
+    - {index: 1, px: 1333.4285714285713, py: 1231.40625, x: 0.04964271855868828, y: -2.987301517796868,
+      x_value: 0.04964271855868828, y_value: 0.0010296710021452096, match_score: 0.7497171900100548, frequency_cps: '0.050',
+      role: value, ambiguous: false}
+    - {index: 2, px: 1491.542843499684, py: 1110.357142857143, x: 0.06744936020062789, y: -2.8242873336135093,
+      x_value: 0.06744936020062789, y_value: 0.0014986929570301993, match_score: 0.7798071731076277, frequency_cps: '0.075',
+      role: callout, arrow_to: 'dots[4]', ambiguous: true, reason: 'callout displaced for legibility;
+        its arrow points to dots[4], which carries the value'}
+    - {index: 3, px: 1775.5029948290621, py: 1228.378980628831, x: 0.09961483878094403, y: -2.981896209618429,
+      x_value: 0.09961483878094403, y_value: 0.001042566558627769, match_score: 0.4975548845334502, frequency_cps: '0.100',
+      role: value, ambiguous: true, reason: 'template score 0.50 < 0.5; digitizer: inner mark resembles
+        a circle (an overlapping symbol cannot be excluded)'}
+    reading:
+      line_width_px: 3.0
+      line_width_axis: {x: 0.00033913568197208054, y: 0.00402816192331378}
+      uncertainty: {x: 0.0005, y: 0.015}
+  - id: dots
+    kind: measured
+    label: arrow-target dots of the callouts (the plotted values at 0.025 and 0.075 cps)
+    symbol: {shape: dot, diameter_px: 9}
+    hints:
+    - [1116, 1153]
+    - [1116, 1163]
+    - [1115, 1174]
+    - [1115, 1186]
+    - [1558, 1154]
+    - [1557, 1166]
+    assign:
+    - {scheme: cabs, frequency_cps: '0.025', role: value, exclude_from_refits: 'owner ruling 2026-11-13:
+        arrows kept as printed; DG-4 fails (likely swapped analog/CABS arrow labels)'}
+    - {scheme: fourco, frequency_cps: '0.025', role: value}
+    - {scheme: d_analog_cpsd, frequency_cps: '0.025', role: value}
+    - {scheme: analog, frequency_cps: '0.025', role: value, exclude_from_refits: 'owner ruling 2026-11-13:
+        arrows kept as printed; DG-4 fails (likely swapped analog/CABS arrow labels)'}
+    - {scheme: cabs, frequency_cps: '0.075', role: value}
+    - {scheme: d_analog_cpsd, frequency_cps: '0.075', role: value}
+    points:
+    - {index: 0, px: 1116.3200110851542, py: 1152.5498018178557, x: 0.02505614680655163, y: -2.88207796469482,
+      x_value: 0.02505614680655163, y_value: 0.0013119643535850715, match_score: 0.7538200147183542, scheme: cabs,
+      frequency_cps: '0.025', role: value, exclude_from_refits: 'owner ruling 2026-11-13: arrows kept
+        as printed; DG-4 fails (likely swapped analog/CABS arrow labels)', ambiguous: false}
+    - {index: 1, px: 1115.8333333333333, py: 1163.1261800551833, x: 0.025007002891408007, y: -2.8962805256430517,
+      x_value: 0.025007002891408007, y_value: 0.0012697536629905843, match_score: 0.7733067398923836,
+      scheme: fourco, frequency_cps: '0.025', role: value, ambiguous: false}
+    - {index: 2, px: 1114.679915646864, py: 1174.3753851310958, x: 0.02488286167211639, y: -2.911388524586094,
+      x_value: 0.02488286167211639, y_value: 0.0012263416416493115, match_score: 0.8078966831207491, scheme: d_analog_cpsd,
+      frequency_cps: '0.025', role: value, ambiguous: false}
+    - {index: 3, px: 1114.8349250640758, py: 1185.8851297655008, x: 0.024906774760184557, y: -2.9268423868204927,
+      x_value: 0.024906774760184557, y_value: 0.0011834709804319204, match_score: 0.8414511433024205,
+      scheme: analog, frequency_cps: '0.025', role: value, exclude_from_refits: 'owner ruling 2026-11-13:
+        arrows kept as printed; DG-4 fails (likely swapped analog/CABS arrow labels)', ambiguous: false}
+    - {index: 4, px: 1557.7018486349484, py: 1153.8, x: 0.07495234930347086, y: -2.882418186034605, x_value: 0.07495234930347086,
+      y_value: 0.0013109369781557757, match_score: 0.8044857212400355, scheme: cabs, frequency_cps: '0.075',
+      role: value, ambiguous: false}
+    - {index: 5, px: 1557.5, py: 1166.25, x: 0.07493644380940186, y: -2.8991356274690228, x_value: 0.07493644380940186,
+      y_value: 0.0012614335352146018, match_score: 0.8034168785661482, scheme: d_analog_cpsd, frequency_cps: '0.075',
+      role: value, ambiguous: false}
+    reading:
+      line_width_px: 3.0
+      line_width_axis: {x: 0.00033913568197208054, y: 0.00402816192331378}
+      uncertainty: {x: 0.0005, y: 0.015}
+  survey:
+    exclude_px:
+    - [1530, 570, 2075, 820, legend with its four legend symbols]
+    - [896, 490, 940, 1540, left frame ticks]
+    - [2070, 490, 2116, 1540, right frame ticks]
+    - [896, 490, 2116, 560, top frame ticks]
+    - [896, 1470, 2116, 1540, bottom frame ticks]
+    not_symbols:
+    - [1086.6, 1118.0, 'arrow from the CABS callout cabs[0] to dots[0]']
+    - [1088.2, 1149.7, 'arrow from the FOURCO callout fourco[0] to dots[1]']
+    - [1089.5, 1177.5, 'arrow from the D-ANALOG callout d_analog_cpsd[0] to dots[2]']
+    - [1088.8, 1208.5, 'arrow from the ANALOG callout analog[0] to dots[3]']
+    - [1530.0, 1135.0, 'arrow from the CABS callout cabs[2] to dots[4]']
+    - [1582.9, 1142.3, 'arrow from the D-ANALOG callout d_analog_cpsd[2] to dots[5]']
+    - [1789.2, 1230.4, 'inner mark of cabs[3] (flagged)']
+    - [1780.0, 1306.0, 'triangle template on the outline of the circle d_analog_cpsd[3] (one symbol on
+        the page)']
+    - [1780.0, 1278.0, 'triangle template on the outline of the circle d_analog_cpsd[3] (one symbol on
+        the page)']
+    - [2001.0, 1216.0, 'triangle template on the outline of the circle d_analog_cpsd[4] (one symbol on
+        the page)']
+    - [2001.0, 1188.0, 'triangle template on the outline of the circle d_analog_cpsd[4] (one symbol on
+        the page)']
+    - [1049.0, 1194.0, 'triangle template on the outline of the circle callout d_analog_cpsd[0]']
+  calibration:
+    kind: ticks
+    method: 'labeled ticks on both opposing frame sides: tick profile 4-16 px inside the frame line, frame-line
+      profile beside it; one least-squares affine map per axis (exact rational)'
+    points:
+    - {axis: x, side: bottom, value: 0.0, px: 894.0, py: 1533.9976489028165, a: 0.0, fit: 0.000136014045708096}
+    - {axis: x, side: top, value: 0.0, px: 898.5024485798285, py: 494.99764890281665, a: 0.0, fit: 6.81341322259546e-05}
+    - {axis: x, side: bottom, value: 0.025, px: 1113.4975514201715, py: 1534.5, a: 0.025, fit: 0.024949144287461582}
+    - {axis: x, side: top, value: 0.025, px: 1118.0026109660625, py: 495.0, a: 0.025, fit: 0.02488128192704705}
+    - {axis: x, side: bottom, value: 0.05, px: 1334.5, py: 1535.0026109660625, a: 0.05, fit: 0.049932394063240085}
+    - {axis: x, side: top, value: 0.05, px: 1340.0, py: 496.00261096606266, a: 0.05, fit: 0.04997728121676336}
+    - {axis: x, side: bottom, value: 0.075, px: 1555.5, py: 1535.0026109660625, a: 0.075, fit: 0.07491508799185732}
+    - {axis: x, side: top, value: 0.075, px: 1561.0, py: 496.99738903393734, a: 0.075, fit: 0.07496052744740675}
+    - {axis: x, side: bottom, value: 0.1, px: 1778.0, py: 1535.0026109660625, a: 0.1, fit: 0.10006734771637017}
+    - {axis: x, side: top, value: 0.1, px: 1783.5, py: 496.99738903393734, a: 0.1, fit: 0.10011278717191957}
+    - {axis: y, side: left, value: 0.01, px: 898.5024485798285, py: 495.0, a: -2.0, fit: -1.9998350323074399}
+    - {axis: y, side: right, value: 0.01, px: 2116.9973890339375, py: 497.99764890281665, a: -2.0, fit: -2.000165076845948}
+    - {axis: y, side: left, value: 0.001, px: 895.5, py: 1239.9976489028165, a: -3.0, fit: -3.0001653066601817}
+    - {axis: y, side: right, value: 0.001, px: 2111.5, py: 1242.4975514201715, a: -3.0, fit: -2.99983458418643}
+    not_located: []
+    map:
+      x: [-0.10177687771926403, 0.00011304386393039477, 5.552012493685076e-07]
+      y: [-1.3379146185684458, 3.032388671444432e-06, -0.0013427172169400657]
+    residual_rms: {x: 8.42222436945271e-05, y: 0.00016519184902433459}
+    residual_max: {x: 0.00013601404570810047, y: 0.00016541581357020537}
+    labeled_span: {x: 0.1, y: 1.0}
+    unusable_limit: {x: 0.0005, y: 0.05}
+    floor: {x: 0.0005, y: 0.015}
+    usable: true
+    axis_units: {x: linear, y: log10}
+    labels_excluded:
+    - {printed: '0.1025', hint_px: 2001, reason: 'misprint: the label sits at the sixth equally spaced
+        labeled tick, where linear spacing gives 0.125 (and Table 1 lists 0.125 cps); left out of the
+        map (PROGRESS.md S5)', px: 1999.9973890339375, fitted_value: 0.1251627889056139}
+    unlabeled_ticks_y:
+    - {side: left, hint_py: 564.5, py: 564.0023510971834, fitted_value: 0.008081774611697588}
+    - {side: left, hint_py: 658.5, py: 658.0026109660627, fitted_value: 0.006043533964098882}
+    - {side: left, hint_py: 789.5, py: 789.0023510971834, fitted_value: 0.004030838153282513}
+    - {side: left, hint_py: 1013.0, py: 1012.5024485798285, fitted_value: 0.002019751464841778}
+    - {side: left, hint_py: 1311.0, py: 1311.4975514201715, fitted_value: 0.0008013681164256751}
+    - {side: left, hint_py: 1404.0, py: 1404.0, fitted_value: 0.0006020428862063545}
+    - {side: right, hint_py: 566.5, py: 566.9976489028166, fitted_value: 0.00807566594793467}
+    - {side: right, hint_py: 660.0, py: 660.0, fitted_value: 0.0060576264404136665}
+    - {side: right, hint_py: 791.5, py: 791.9976489028166, fitted_value: 0.0040277914171206915}
+    - {side: right, hint_py: 1014.5, py: 1014.9976489028166, fitted_value: 0.00202134773768839}
+    - {side: right, hint_py: 1313.0, py: 1312.5024485798285, fitted_value: 0.0008057052918710313}
+    - {side: right, hint_py: 1406.0, py: 1405.5024485798285, fitted_value: 0.0006043708578377101}
+render:
+  tool: pdftoppm
+  poppler_version: 24.02.0
+  dpi: 300
+  pages:
+  - pdf_page: 41
+    printed_page: 41
+    png: tm2318_p041.png
+    png_sha256: a36a880993b4f3556333294476a3c4ad0abe2fc85074072e67ff9694fcbe75ed
+    png_size: [2544, 3300]
+    command: pdftoppm -r 300 -png -f 41 -l 41 -singlefile
+digitizer: {dark_threshold: 128, grid_band_offset_px: 10, grid_band_length_px: 40, grid_window_px: 8,
+  line_strip_px: 80, line_fraction: 0.6, line_max_thickness_px: 6, line_strip_share: 0.6, trace_window_px: 20,
+  bridge_max_px: 15, horizontal_run_cap_px: 60, ambiguous_widths: 3.0, merged_run_factor: 1.5, extremum_prominence_widths: 3.0,
+  extremum_median_widths: 2.0, dip_prominence_widths: 0.5, symbol_min_score: 0.5, symbol_search_px: 4}
+rb_settings:
+  tick_band_px: [4, 16]
+  tick_window_px: 8
+  frame_band_px: [10, 40]
+  frame_window_px: 8
+  histogram_window_px: 20
+  histogram_found_share: 0.5
+  histogram_spread_widths: 2.0
+  histogram_other_widths: 3.0
+  bar_cap_half_px: 12
+  bar_cap_window_px: 8
+  bar_column_rows_px: [4, 20]
+  bar_grid_px: 6.0
+uncertainty_rule:
+  formula: u = max(floor, 2 r_cal + w/2) per axis; r_cal the RMS calibration residual of that axis, w
+    the line width in that axis units
+  floors: {log_frequency_decade: 0.01, log_other_decade: 0.015, linear_share_of_labeled_span: 0.005}

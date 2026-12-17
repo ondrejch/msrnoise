@@ -1,0 +1,972 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "noise_sim.schema.json",
+  "title": "Noise-output simulation case (run_noise; card TASK-20261003-02 P2)",
+  "description": "A frequency-domain noise simulation on the critical steady state of a run_case base case: noise-source modes, ideal in-core detectors, a source cross-spectral density and optional white detector noise give K[f, detector, mode], S_y = K S_q K^H + S_e, APSD, coherence and phase. Every stored density is one-sided per Hz (variance = integral_0^inf S(f) df; S_ij = E[Y_i conj(Y_j)]; harmonic exp(+i omega t)). Input densities declare their own convention (unit.per, unit.sides) and are converted on input. An optional feedback block closes the loop through temperature reactivity feedback (msrnoise.feedback, card TASK-20261027-03 P2): K is then the closed-loop kernel and the outputs add the open-loop kernel, the node temperatures and the power. YAML exponents must be signed (1.0e+3, 1.0e-2). Rules the schema cannot state are checked by config.load_noise_sim (ConfigError, CLI exit 2).",
+  "type": "object",
+  "required": [
+    "name",
+    "base_case",
+    "frequency",
+    "modes",
+    "detectors",
+    "source_csd",
+    "output_convention",
+    "outputs"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "$ref": "#/$defs/name"
+    },
+    "description": {
+      "type": "string"
+    },
+    "base_case": {
+      "description": "Path (relative to this file) of a run_case case YAML (case.schema.json, config.load_case): its material, geometry and flowing section define the critical system (as run_case: a flowing medium is scaled to criticality by the reference's sigma_a scan); its frequency grid [min, max] is the verified band; its verification.max_backward_error is the default backward-error gate. Its detector and perturbation sections are not used.",
+      "type": "string",
+      "pattern": "\\.yaml$"
+    },
+    "frequency": {
+      "description": "The frequency grid of the spectra. unit rad/s: omega = the grid; unit Hz: omega = 2 pi f. Points outside the base case's verified band are flagged, not removed.",
+      "type": "object",
+      "required": [
+        "unit",
+        "min",
+        "max",
+        "n_points",
+        "spacing"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "unit": {
+          "enum": [
+            "rad/s",
+            "Hz"
+          ]
+        },
+        "min": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "max": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "n_points": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 100000
+        },
+        "spacing": {
+          "enum": [
+            "log",
+            "linear"
+          ]
+        }
+      }
+    },
+    "modes": {
+      "description": "Noise-source modes: each one scalar process per unit amplitude, the sum of its terms (a process perturbing several quantities coherently is one mode).",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/mode"
+      }
+    },
+    "detectors": {
+      "description": "Ideal in-core detectors (no transport to an ex-core location, no counting statistics).",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/detector"
+      }
+    },
+    "source_csd": {
+      "$ref": "#/$defs/source_csd"
+    },
+    "detector_noise": {
+      "$ref": "#/$defs/detector_noise"
+    },
+    "band_variances": {
+      "description": "Optional one-sided band variances of every detector's APSD (spectra.band_variance on the grid points inside band_hz), always checked against the verified band's lower edge.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/band_variance"
+      }
+    },
+    "feedback": {
+      "$ref": "#/$defs/feedback"
+    },
+    "output_convention": {
+      "description": "The stored density convention (owner decision 2026-10-04): one-sided per Hz. Stated in the case so that the reader of the YAML sees it; no other value is accepted.",
+      "type": "object",
+      "required": [
+        "per",
+        "sides"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "per": {
+          "const": "Hz"
+        },
+        "sides": {
+          "const": "one"
+        }
+      }
+    },
+    "verification": {
+      "description": "Optional override of the backward-error gate (default: the base case's verification.max_backward_error).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_backward_error"
+      ],
+      "properties": {
+        "max_backward_error": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "outputs": {
+      "$ref": "case.schema.json#/properties/outputs"
+    }
+  },
+  "$defs": {
+    "name": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$"
+    },
+    "groups": {
+      "description": "A group index (0 = fast) or one weight per group.",
+      "oneOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "number"
+          }
+        }
+      ]
+    },
+    "real_vector": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "number"
+      }
+    },
+    "real_matrix": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/real_vector"
+      }
+    },
+    "shape": {
+      "description": "Spatial factor of a term: uniform; window [x_lo_cm, x_hi_cm] (overlap fraction of each cell); gaussian exp(-(x - x0)^2/(2 width^2)) at cell centers; advected exp(-i omega x/u) at cell centers (flowing base cases only); explicit one value per cell (values, optional values_imag).",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "uniform",
+            "window",
+            "gaussian",
+            "advected",
+            "explicit"
+          ]
+        },
+        "x_lo_cm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "x_hi_cm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "x0_cm": {
+          "type": "number"
+        },
+        "width_cm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "values": {
+          "$ref": "#/$defs/real_vector"
+        },
+        "values_imag": {
+          "$ref": "#/$defs/real_vector"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "uniform",
+                  "advected"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "kind": true
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "window"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "x_lo_cm",
+              "x_hi_cm"
+            ],
+            "properties": {
+              "kind": true,
+              "x_lo_cm": true,
+              "x_hi_cm": true
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "gaussian"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "x0_cm",
+              "width_cm"
+            ],
+            "properties": {
+              "kind": true,
+              "x0_cm": true,
+              "width_cm": true
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "explicit"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "values"
+            ],
+            "properties": {
+              "kind": true,
+              "values": true,
+              "values_imag": true
+            },
+            "additionalProperties": false
+          }
+        }
+      ]
+    },
+    "term": {
+      "description": "One perturbed quantity per unit mode amplitude. kind absorption (delta sigma_a of the group(s)), fission (delta nu_sigma_f of the fissioning group(s); born with the medium's prompt spectrum chi_prompt, delayed part through the precursors) or source (external neutron source emitted in the group(s)). unit: relative (delta X/X, the default and primary convention) or 1/cm for cross sections; n/(cm^3 s) (the default and only unit) for a source. groups is required for a base case with two or more groups.",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "absorption",
+            "fission",
+            "source"
+          ]
+        },
+        "shape": {
+          "$ref": "#/$defs/shape"
+        },
+        "groups": {
+          "$ref": "#/$defs/groups"
+        },
+        "unit": {
+          "enum": [
+            "relative",
+            "1/cm",
+            "n/(cm^3 s)"
+          ]
+        },
+        "coefficient": {
+          "type": "number",
+          "not": {
+            "const": 0
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "source"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "unit": {
+            "const": "n/(cm^3 s)"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "unit": {
+            "enum": [
+              "relative",
+              "1/cm"
+            ]
+          }
+        }
+      }
+    },
+    "mode": {
+      "description": "A noise-source mode: one scalar process per unit amplitude, either the sum of its terms (terms) or, with kind inlet_temperature (no terms), the inlet salt temperature deviation dT_in of 1 K per unit amplitude (msrnoise.feedback's inlet-temperature mode: flowing base cases with a feedback block only; it enters the first salt node's row). Its source_csd entries are the inlet-temperature noise source (card TASK-20261027-03 P2b): on the diagonal the density of dT_in in K^2 per frequency unit, off the diagonal K x the unit of the other mode, under the rules of every mode (one level per mode, Hermitian positive semidefinite matrices).",
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "description": {
+          "type": "string"
+        },
+        "kind": {
+          "const": "inlet_temperature"
+        },
+        "terms": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/term"
+          }
+        }
+      },
+      "if": {
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "not": {
+          "required": [
+            "terms"
+          ]
+        }
+      },
+      "else": {
+        "required": [
+          "terms"
+        ]
+      }
+    },
+    "electronics": {
+      "description": "Electronics E(omega) = gain exp(-i omega delay_s)/(1 + i omega time_constant_s) on the normalized response (detector.electronics_response); applied only when given. Omitted keys: gain 1, time_constant_s 0, delay_s 0.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "gain": {
+          "type": "number",
+          "not": {
+            "const": 0
+          }
+        },
+        "time_constant_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "delay_s": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "detector": {
+      "description": "kind uniform (slab volume average), window [x_lo_cm, x_hi_cm] (volume average over the window) or point x_cm (the cell containing x); groups: a group index or one weight per group (required for two or more groups); normalization absolute (per unit production normalization, not watts) or own (delta y / y0); optional electronics.",
+      "type": "object",
+      "required": [
+        "name",
+        "kind",
+        "normalization"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "description": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "uniform",
+            "window",
+            "point"
+          ]
+        },
+        "x_lo_cm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "x_hi_cm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "x_cm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "groups": {
+          "$ref": "#/$defs/groups"
+        },
+        "normalization": {
+          "enum": [
+            "absolute",
+            "own"
+          ]
+        },
+        "electronics": {
+          "$ref": "#/$defs/electronics"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "uniform"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "x_lo_cm": false,
+              "x_hi_cm": false,
+              "x_cm": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "window"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "x_lo_cm",
+              "x_hi_cm"
+            ],
+            "properties": {
+              "x_cm": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "point"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "x_cm"
+            ],
+            "properties": {
+              "x_lo_cm": false,
+              "x_hi_cm": false
+            }
+          }
+        }
+      ]
+    },
+    "density_unit": {
+      "description": "The density convention of the given values: per Hz or per rad/s (converted S_f = 2 pi S_omega), one- or two-sided (converted one-sided = 2 x two-sided). Both are required: an input density never takes a default convention.",
+      "type": "object",
+      "required": [
+        "per",
+        "sides"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "per": {
+          "enum": [
+            "Hz",
+            "rad/s"
+          ]
+        },
+        "sides": {
+          "enum": [
+            "one",
+            "two"
+          ]
+        }
+      }
+    },
+    "level": {
+      "description": "A constant density level: a scalar (one mode only), one nonnegative value per mode (independent modes) or a modes x modes Hermitian positive semidefinite matrix (real part; level_imag the imaginary part) for correlated modes.",
+      "oneOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        {
+          "$ref": "#/$defs/real_matrix"
+        }
+      ]
+    },
+    "source_csd": {
+      "description": "Source cross-spectral density S_q[f, mode, mode] in the amplitude units of the modes: white (level), first-order low-pass level/(1 + (f/corner_hz)^2), or explicit (values: one value per frequency for one mode, or one modes x modes Hermitian PSD matrix per frequency; values_imag the imaginary part of the matrices). Modes are independent unless correlated explicitly.",
+      "type": "object",
+      "required": [
+        "kind",
+        "unit"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "white",
+            "lowpass",
+            "explicit"
+          ]
+        },
+        "unit": {
+          "$ref": "#/$defs/density_unit"
+        },
+        "level": {
+          "$ref": "#/$defs/level"
+        },
+        "level_imag": {
+          "$ref": "#/$defs/real_matrix"
+        },
+        "corner_hz": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "values": {
+          "oneOf": [
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/real_matrix"
+              }
+            }
+          ]
+        },
+        "values_imag": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/real_matrix"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "white"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "level"
+            ],
+            "properties": {
+              "corner_hz": false,
+              "values": false,
+              "values_imag": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "lowpass"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "level",
+              "corner_hz"
+            ],
+            "properties": {
+              "values": false,
+              "values_imag": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "explicit"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "values"
+            ],
+            "properties": {
+              "level": false,
+              "level_imag": false,
+              "corner_hz": false
+            }
+          }
+        }
+      ]
+    },
+    "detector_noise": {
+      "description": "Optional independent white additive detector noise S_e[f, detector, detector] (diagonal), in the units of the detector output (after normalization and electronics) squared per frequency unit; levels by detector name, detectors not named get 0.",
+      "type": "object",
+      "required": [
+        "kind",
+        "unit",
+        "levels"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "white"
+        },
+        "unit": {
+          "$ref": "#/$defs/density_unit"
+        },
+        "levels": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "$ref": "#/$defs/name"
+          },
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "band_variance": {
+      "description": "One-sided band variance integral S(f) df of every detector's APSD over the grid points with band_hz[0] <= f <= band_hz[1] (at least two). below_band: refuse (default; a band reaching below the verified band's lower edge is a ConfigError) or flag (integrated and flagged). rule: trapezoid_log_f (default) or trapezoid_f.",
+      "type": "object",
+      "required": [
+        "name",
+        "band_hz"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "band_hz": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "below_band": {
+          "enum": [
+            "refuse",
+            "flag"
+          ]
+        },
+        "rule": {
+          "enum": [
+            "trapezoid_log_f",
+            "trapezoid_f"
+          ]
+        }
+      }
+    },
+    "per_group_number": {
+      "description": "A scalar (every group) or one value per group.",
+      "oneOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "number"
+          }
+        }
+      ]
+    },
+    "per_group_share": {
+      "description": "A salt share in [0, 1]: a scalar (every group) or one value per group.",
+      "oneOf": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      ]
+    },
+    "feedback": {
+      "description": "Temperature reactivity feedback (msrnoise.feedback; card TASK-20261027-03 D1-D7): a thermal model of the core (salt and graphite node temperatures, salt carried between nodes by upwind transport on a flowing base case, the loop a pure delay with a temperature return fraction, a sink to a coolant on a stagnant base case) and its reactivity channels. The medium of the base case is the at-power medium (its critical steady state is the existing one); P0 sets the power-to-temperature gain. With every reactivity coefficient exactly 0.0 the kernel K is the open-loop kernel bit for bit. YAML exponents must be signed (8.0e+6, -8.712e-5).",
+      "type": "object",
+      "required": [
+        "thermal",
+        "channels"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "thermal": {
+          "$ref": "#/$defs/feedback_thermal"
+        },
+        "channels": {
+          "$ref": "#/$defs/feedback_channels"
+        },
+        "route": {
+          "description": "The closed-loop solve of feedback.kernel: augmented (the default, the route of record: one sparse factorization of the augmented block per omega with one step of iterative refinement) or loop (the loop algebra on the open-loop block). When absent the route is augmented and the key is not hashed.",
+          "enum": [
+            "augmented",
+            "loop"
+          ]
+        }
+      }
+    },
+    "feedback_thermal": {
+      "description": "Thermal totals of the core (feedback.ThermalModel): power_W the steady fission power P0 (W, >= 0); salt_heat_capacity_J_per_K M_f, the salt heat capacity in the core (> 0; flowing: Wc = M_f u/L, the steady core rise P0/Wc); graphite_heat_capacity_J_per_K M_g (> 0); conductance_W_per_K hA, salt to graphite (>= 0); salt_power_fraction gamma in [0, 1] (the rest is deposited in the graphite); loop_return_fraction_T r_T in [0, 1] (default 0.0: the fraction of the outlet salt temperature deviation that returns after the loop time; unused on an open inlet); sink_conductance_W_per_K K_s (> 0), required on a stagnant base case and refused on a flowing one; nodes: 1 (default, the lumped core), 'cells' (one node per cell, the 1-D advected salt) or node edges in cm (0 = x_0 < ... < x_n = L, each on a cell face of the base case mesh).",
+      "type": "object",
+      "required": [
+        "power_W",
+        "salt_heat_capacity_J_per_K",
+        "graphite_heat_capacity_J_per_K",
+        "conductance_W_per_K",
+        "salt_power_fraction"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "power_W": {
+          "type": "number",
+          "minimum": 0
+        },
+        "salt_heat_capacity_J_per_K": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "graphite_heat_capacity_J_per_K": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "conductance_W_per_K": {
+          "type": "number",
+          "minimum": 0
+        },
+        "salt_power_fraction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "loop_return_fraction_T": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "sink_conductance_W_per_K": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "nodes": {
+          "oneOf": [
+            {
+              "const": 1
+            },
+            {
+              "const": "cells"
+            },
+            {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "type": "number"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "feedback_channels": {
+      "description": "Reactivity channels (feedback, D4). form production (the default form of the library): in every group and cell of node j, dnu_sigma_f,g = nu_sigma_f,g (alpha_salt_per_K T_j + alpha_graphite_per_K Gamma_j), dsigma_a = 0, alpha in 1/K (d rho/dT of a uniform temperature change, exact). form derivative: per group dsigma_a,g = a_s,g T + a_g,g Gamma and dnu_sigma_f,g = f_s,g T + f_g,g Gamma in 1/(cm K), each a scalar or one value per group (default 0.0). form density: salt thermal expansion, dX_g = -beta_V_per_K s_X,g X_g dT_salt for X in (sigma_a, nu_sigma_f) at the base case's critical values (feedback.density_channels), with the salt shares s in [0, 1] (salt_share_sigma_a required, salt_share_nu_sigma_f default 1.0; a scalar or one value per group); no graphite terms.",
+      "type": "object",
+      "required": [
+        "form"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "form": {
+          "enum": [
+            "production",
+            "derivative",
+            "density"
+          ]
+        },
+        "alpha_salt_per_K": {
+          "type": "number"
+        },
+        "alpha_graphite_per_K": {
+          "type": "number"
+        },
+        "sigma_a_salt_per_cm_K": {
+          "$ref": "#/$defs/per_group_number"
+        },
+        "sigma_a_graphite_per_cm_K": {
+          "$ref": "#/$defs/per_group_number"
+        },
+        "nu_sigma_f_salt_per_cm_K": {
+          "$ref": "#/$defs/per_group_number"
+        },
+        "nu_sigma_f_graphite_per_cm_K": {
+          "$ref": "#/$defs/per_group_number"
+        },
+        "beta_V_per_K": {
+          "type": "number"
+        },
+        "salt_share_sigma_a": {
+          "$ref": "#/$defs/per_group_share"
+        },
+        "salt_share_nu_sigma_f": {
+          "$ref": "#/$defs/per_group_share"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "form": {
+                "const": "production"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "alpha_salt_per_K",
+              "alpha_graphite_per_K"
+            ],
+            "properties": {
+              "form": true,
+              "alpha_salt_per_K": true,
+              "alpha_graphite_per_K": true
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "form": {
+                "const": "derivative"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "form": true,
+              "sigma_a_salt_per_cm_K": true,
+              "sigma_a_graphite_per_cm_K": true,
+              "nu_sigma_f_salt_per_cm_K": true,
+              "nu_sigma_f_graphite_per_cm_K": true
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "form": {
+                "const": "density"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "beta_V_per_K",
+              "salt_share_sigma_a"
+            ],
+            "properties": {
+              "form": true,
+              "beta_V_per_K": true,
+              "salt_share_sigma_a": true,
+              "salt_share_nu_sigma_f": true
+            },
+            "additionalProperties": false
+          }
+        }
+      ]
+    }
+  }
+}

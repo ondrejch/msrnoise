@@ -1,0 +1,22 @@
+name: t1_infinite_medium_1g
+material: ../materials/msr_1g_baseline.yaml
+geometry: ../geometries/slab_1d_uniform.yaml
+detector: ../detectors/uniform.yaml
+noise_case:
+  frequency:
+    unit: rad/s
+    min: 1.0e-4
+    max: 1.0e+3
+    n_points: 61
+    spacing: log
+  perturbation:
+    type: sigma_a_modulation
+    units:
+      delta_sigma_a: 1/cm
+    delta_sigma_a: 1.0e-10
+outputs:
+  format: npz
+  dir: 00runs/cases/t1_infinite_medium_1g
+verification:
+  rtol: 1.0e-8
+  max_backward_error: 1.0e-12

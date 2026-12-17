@@ -1,0 +1,507 @@
+# MSRE plant between the core outlet and the core inlet: fuel-salt heat
+# exchanger, secondary (coolant) loop, air radiator and connecting piping, as
+# printed in the sources below, for the D12 plant return of TASK-20261027-03
+# (feedback.PlantReturn, phase P6b; used by phase P6c).  Transcription only
+# (phase P6a): no value here is fitted, scaled to match a response, or taken
+# from an msrnoise result.  The source PDFs are not committed; they are the
+# public archive copies named by `url`, pinned by sha256 (also in
+# scripts/msre_digitize.py SOURCES; `msre_digitize.py render --set p6a`
+# verifies them and renders the pages cited here).
+#
+# Layout of a field (one per D12 field, D12's names):
+#   status       printed: one printed number, converted by units and, for a
+#                per-lump field, by the lump rules L1/L2 below;
+#                derived: formed from two or more printed numbers by the
+#                source's own printed definitions D1 (formula in `conversion`).
+#   si, si_unit  the value D12 takes (a list of two for the per-lump fields,
+#                lump 1 first).
+#   conversion   how `si` follows from the inputs.
+#   inputs       every printed number the value rests on: value and unit as
+#                printed, the source id, PDF page (1-based), printed page, and
+#                the table, figure or equation with its row and column.
+#   uses_fields  for a derived field, the fields its formula reads (their
+#                printed inputs are repeated under inputs).
+#   also_printed the same quantity printed by a later source in the search
+#                order, recorded and not used (card rule: the first source
+#                that prints a value is primary).
+# Unit conversions (exact): an interval of 1 degF is 5/9 K, so
+#   1 MW/degF = 1.8e+6 W/K and 1 MW sec/degF = 1.8e+6 J/K.
+# Label crossing: TM-1070 calls the heat-exchanger coolant "fluid 1" and the
+# fuel "fluid 2" (rule F1); D12 calls the primary (fuel) lumps 1k and the
+# secondary (coolant) lumps 2k.  The fuel values below come from TM-1070's
+# fluid-2 columns and the coolant values from its fluid-1 columns.
+format: msrnoise-msre-plant/1
+task: TASK-20261027-03 P6a
+msrnoise_values_seen: false
+conversions:
+  MW_per_degF_to_W_per_K: 1.8e+6
+  MW_sec_per_degF_to_J_per_K: 1.8e+6
+sources:
+- id: E1
+  file: NAT_MSREdynamicsAnalysis.pdf
+  sha256: 9fddba9dd713481bcd1541b1d2410ea86e7c1570a6acec90b9155bf302d7a471
+  url: https://media.githubusercontent.com/media/openmsr/msr-archive/master/docs/NAT_MSREdynamicsAnalysis.pdf
+  citation: T. W. Kerlin, S. J. Ball, R. C. Steffy, "Theoretical Dynamics Analysis of the Molten-Salt
+    Reactor Experiment", Nucl. Technol. 10 (1971) 118-132
+  printed_page_offset: 117
+- id: E2
+  file: NAT_MSREdynamicsTesting.pdf
+  sha256: bce9fb798f4283f7239685a0d49529e9f8e7c8f0a23e331cd54a31c9ad75fff2
+  url: https://media.githubusercontent.com/media/openmsr/msr-archive/master/docs/NAT_MSREdynamicsTesting.pdf
+  citation: T. W. Kerlin, S. J. Ball, R. C. Steffy, M. R. Buckner, "Experiences with Dynamic Testing
+    Methods at the Molten-Salt Reactor Experiment", Nucl. Technol. 10 (1971) 103-117
+  printed_page_offset: 102
+- id: TM1070
+  file: ORNL-TM-1070.pdf
+  sha256: b3a291e35036edb65afb117ba5bbc07378764a1da353ba61030f01bf620f3cc5
+  url: https://media.githubusercontent.com/media/openmsr/msr-archive/master/docs/ORNL-TM-1070.pdf
+  citation: S. J. Ball, T. W. Kerlin, "Stability Analysis of the Molten-Salt Reactor Experiment",
+    ORNL-TM-1070, Oak Ridge National Laboratory (December 1965)
+  printed_page_offset: -6
+- id: TM2571
+  file: ORNL-TM-2571.pdf
+  sha256: abf9e1f6460b5068f5276be273b188bd3cec4d9a07217c5dba2e81f9c8127d87
+  url: https://media.githubusercontent.com/media/openmsr/msr-archive/master/docs/ORNL-TM-2571.pdf
+  citation: R. C. Steffy, Jr., P. J. Wood, "Theoretical Dynamic Analysis of the MSRE with 233U Fuel",
+    ORNL-TM-2571, Oak Ridge National Laboratory (July 1969)
+  printed_page_offset: -4
+- id: TM1647
+  file: ORNL-TM-1647.pdf
+  sha256: c86a0fc07584bc8c1aae203489c04299e4ed5e2b48ff2feabc8ed27a9198fa36
+  url: https://media.githubusercontent.com/media/openmsr/msr-archive/master/docs/ORNL-TM-1647.pdf
+  citation: T. W. Kerlin, S. J. Ball, "Experimental Dynamic Analysis of the Molten-Salt Reactor
+    Experiment", ORNL-TM-1647, Oak Ridge National Laboratory (October 1966)
+  printed_page_offset: -4
+# Search, in the card's order (E1, E2, then the candidates ORNL-TM-1070,
+# -2571, -1647, then reports they cite).  Every transcribed value was read on
+# a page image held by the render record (`msre_digitize.py render --set p6a`,
+# 00runs/feedback/msre_digitize/2026-11-13/p6a-render/); pdftotext served only
+# to find the pages.  pages_read names the pages of that record, the pages seen
+# only on scratch renders that the record does not hold, and those searched as
+# text.
+search:
+- source: E1
+  pages_read: 'PDF 4-6 on the page images of the render record; PDF 3 and 7-16 by text search'
+  result: >-
+    Structure only: Fig. 4 and Eqs. (9)-(13) (heat-exchanger section), Eqs. (14)-(16) (radiator with
+    negligible air heat capacity), Eq. (17) (mixing pot), Fig. 6 (reference model: mixing pot and
+    the four piping delays), Table I (16.73 s and 21.48 s).  No heat-transfer coefficient, heat
+    capacity, or lump residence time of the heat exchanger or radiator is printed.
+- source: E2
+  pages_read: 'PDF 1-15 by text search'
+  result: No plant parameter printed.
+- source: TM1070
+  pages_read: 'PDF 15, 23, 47, 64, 66, 75-76 on the page images of the render record; PDF 45, 48, 65, 67 on scratch renders not in the record; PDF 22 and the rest by text search'
+  result: >-
+    Primary source for every heat-exchanger, radiator and secondary-loop value: Appendix B "Heat
+    Exchanger and Radiator Data" (n, t*, tau per fluid), "Piping Lag Data", Table 6 (design-value
+    heat-transfer coefficients and heat-exchanger heat capacity), Eqs. (A.32)-(A.37) with the
+    definitions of n and tau, Fig. 7 (lump holdup t*/2).
+- source: TM2571
+  pages_read: 'PDF 8-9 on the page images of the render record; PDF 7 on a scratch render not in the record; the rest by text search'
+  result: >-
+    Fig. 1 repeats E1 Fig. 6 (2-sec mixing pot, 3.77, 8.67, 4.71, 8.24 sec); the text (PDF 8,
+    p. 4) describes the five-lump heat exchanger and three-lump radiator and the origin of the
+    2-sec mixing pot.  No heat-exchanger or radiator coefficient is printed; the model is that of
+    its Ref. 1 (ORNL-TM-1070).
+- source: TM1647
+  pages_read: 'PDF 7 on the page image of the render record; the rest by text search'
+  result: >-
+    Table 1 "MSRE Design Data" prints heat-exchanger heat-transfer coefficients and heat capacity
+    that differ from TM-1070 Table 6's design values (recorded under also_printed).
+- source: cited reports
+  result: >-
+    Not needed (every D12 field is filled from TM-1070).  TM-1070's Ref. 1, ORNL-TM-728 (MSRE
+    Design and Operations Report, Part 1), exists in the same archive as ORNL-TM-0728.pdf; not
+    downloaded or read.
+# Rules from the sources that convert a printed number into a D12 field.
+rules:
+  L1:
+    statement: >-
+      Each fluid path of a heat-exchanger or radiator section is two well-stirred lumps, each
+      holding half the path's transport time t*: lump residence = t*/2.
+    locators:
+    - {source: E1, pdf_page: 4, printed_page: 121, where: 'Fig. 4, "(HOLDUP TIME = t*_2/2)"'}
+    - {source: TM1070, pdf_page: 23, printed_page: 17, where: 'Fig. 7, "(HOLDUP TIME = t*_2/2)"'}
+    - {source: TM1070, pdf_page: 64, printed_page: 58, where: 'Eqs. (A.32)-(A.33): coefficient 2/t*_1'}
+  L2:
+    statement: >-
+      Both lumps of a fluid exchange heat with the tube at n/t* per unit lump capacity, the
+      driving force taken at the first lump; the tube sees the whole path.  With a lump capacity
+      W c_p t*/2 the heat-transfer coefficient of one lump is n W c_p/2, half the path's total
+      hA = n W c_p: per-lump hA = total hA/2.
+    locators:
+    - {source: TM1070, pdf_page: 64, printed_page: 58, where: 'Eqs. (A.32)-(A.34)'}
+    - {source: TM1070, pdf_page: 66, printed_page: 60, where: 'Eqs. (A.35)-(A.37)'}
+    - {source: E1, pdf_page: 4, printed_page: 121, where: 'Eqs. (9)-(13)'}
+  D1:
+    statement: 'tau = heat transfer time constant M C_p/hA (sec); n = section length = hA/W C_p (dimensionless).'
+    locators:
+    - {source: TM1070, pdf_page: 66, printed_page: 60, where: 'definitions below Eq. (A.37)'}
+  F1:
+    statement: >-
+      "heat exchanger fluid 1 = coolant, fluid 2 = fuel; radiator fluid 1 = coolant, fluid 2 = air";
+      radiator air-side data for 10-MW conditions.
+    locators:
+    - {source: TM1070, pdf_page: 75, printed_page: 69, where: 'Appendix B, text above the Heat Exchanger and Radiator Data table'}
+  ROW:
+    statement: >-
+      The row used in TM-1070 Appendix B is "1965 frequency-response, eigenvalue, and extrema
+      determinations" (heat exchanger and radiator), and in "Piping Lag Data" the column "1965
+      Frequency Response and Eigenvalue"; the "1965 frequency-response with extrema data" row and
+      column are a different (least-stable) parameter set and are not used.
+    locators:
+    - {source: TM1070, pdf_page: 75, printed_page: 69, where: 'Appendix B, Heat Exchanger and Radiator Data'}
+    - {source: TM1070, pdf_page: 76, printed_page: 70, where: 'Appendix B, Piping Lag Data'}
+fields:
+  mixing_s:
+    status: printed
+    si: 2.0
+    si_unit: s
+    conversion: identity
+    inputs:
+    - {symbol: tau_m, value: 2.0, unit: sec, source: E1, pdf_page: 6, printed_page: 123,
+       locator: 'Fig. 6, "2-sec MIXING POT" (at the core outlet); first-order lag Eq. (17), PDF 5, p. 122'}
+    also_printed:
+    - {value: 2.0, unit: sec, source: TM2571, pdf_page: 9, printed_page: 5, locator: 'Fig. 1, "2-sec MIXING POT"',
+       note: agrees}
+  hot_leg_delay_s:
+    status: printed
+    si: 3.77
+    si_unit: s
+    conversion: identity
+    inputs:
+    - {symbol: d1, value: 3.77, unit: sec, source: E1, pdf_page: 6, printed_page: 123,
+       locator: 'Fig. 6, "3.77-sec DELAY" (mixing pot to the fuel lumps of the heat exchanger)'}
+    also_printed:
+    - {value: 3.77, unit: sec, source: TM2571, pdf_page: 9, printed_page: 5, locator: 'Fig. 1, "3.77-sec DELAY"',
+       note: agrees}
+    - {value: 5.77, unit: sec, source: TM1070, pdf_page: 76, printed_page: 70,
+       locator: 'Piping Lag Data, row "Core to heat exchanger", tau, column "1965 Frequency Response and Eigenvalue"',
+       note: 'differs: TM-1070 has no mixing pot; 5.77 = 2 + 3.77, the 2-sec pot was taken out of the hot leg (see pi4)'}
+  cold_leg_delay_s:
+    status: printed
+    si: 8.67
+    si_unit: s
+    conversion: identity
+    inputs:
+    - {symbol: d2, value: 8.67, unit: sec, source: E1, pdf_page: 6, printed_page: 123,
+       locator: 'Fig. 6, "8.67-sec DELAY" (heat exchanger to the core inlet)'}
+    also_printed:
+    - {value: 8.67, unit: sec, source: TM2571, pdf_page: 9, printed_page: 5, locator: 'Fig. 1, "8.67-sec DELAY"',
+       note: agrees}
+    - {value: 8.67, unit: sec, source: TM1070, pdf_page: 76, printed_page: 70,
+       locator: 'Piping Lag Data, row "Heat exchanger to core", tau, column "1965 Frequency Response and Eigenvalue"',
+       note: agrees}
+  hx_primary_residence_s:
+    status: printed
+    si: [1.145, 1.145]
+    si_unit: s
+    conversion: 't11 = t12 = t*_2/2 (rule L1; fluid 2 = fuel, rule F1)'
+    inputs:
+    - {symbol: 't*_2 (heat exchanger, fuel)', value: 2.29, unit: sec, source: TM1070, pdf_page: 75, printed_page: 69,
+       locator: 'Appendix B, Heat Exchanger and Radiator Data, row "1965 frequency-response, eigenvalue, and extrema determinations", Heat exchanger, column t*_2'}
+  hx_primary_hA_W_per_K:
+    status: printed
+    si: [218160.0, 218160.0]
+    si_unit: W/K
+    conversion: 'hA11 = hA12 = 0.2424/2 MW/degF = 0.1212 MW/degF (rule L2) x 1.8e+6'
+    inputs:
+    - {symbol: 'hA (fuel side, total)', value: 0.2424, unit: MW/degF, source: TM1070, pdf_page: 47, printed_page: 41,
+       locator: 'Table 6, row "Fuel-salt heat exchanger heat transfer coefficient, Mw/degF", column "Design Value"'}
+    also_printed:
+    - {value: 0.36, unit: MW/degF, source: TM1647, pdf_page: 7, printed_page: 3,
+       locator: 'Table 1, row "Fuel salt-heat exchanger metal heat transfer coefficient, MW/degF"',
+       note: 'differs (equals TM-1070 Table 6 column "High", 0.3636, to two digits)'}
+  hx_metal_capacity_J_per_K:
+    status: printed
+    si: 132840.0
+    si_unit: J/K
+    conversion: '0.0738 MW sec/degF x 1.8e+6'
+    inputs:
+    - {symbol: MC_T, value: 0.0738, unit: MW sec/degF, source: TM1070, pdf_page: 47, printed_page: 41,
+       locator: 'Table 6, row "Heat exchanger heat capacity, Mw sec/degF", column "Design Value"'}
+    also_printed:
+    - {value: 0.4, unit: MW sec/degF, source: TM1647, pdf_page: 7, printed_page: 3,
+       locator: 'Table 1, row "Heat exchanger heat capacity, MW sec/degF" (printed ".4")',
+       note: 'differs (TM-1070 Table 6 column "High" is 0.4216)'}
+  hx_secondary_hA_W_per_K:
+    status: printed
+    si: [116640.0, 116640.0]
+    si_unit: W/K
+    conversion: 'hA21 = hA22 = 0.1296/2 MW/degF = 0.0648 MW/degF (rule L2) x 1.8e+6'
+    inputs:
+    - {symbol: 'hA (coolant side, total)', value: 0.1296, unit: MW/degF, source: TM1070, pdf_page: 47, printed_page: 41,
+       locator: 'Table 6, row "Secondary-salt heat exchanger heat transfer coefficient, Mw/degF", column "Design Value"'}
+    also_printed:
+    - {value: 0.17, unit: MW/degF, source: TM1647, pdf_page: 7, printed_page: 3,
+       locator: 'Table 1, row "Heat exchanger metal, secondary salt-heat transfer coefficient, MW/degF"',
+       note: 'differs (equals TM-1070 Table 6 column "High", 0.1686, to two digits)'}
+  hx_secondary_residence_s:
+    status: printed
+    si: [1.005, 1.005]
+    si_unit: s
+    conversion: 't21 = t22 = t*_1/2 (rule L1; fluid 1 = coolant, rule F1)'
+    inputs:
+    - {symbol: 't*_1 (heat exchanger, coolant)', value: 2.01, unit: sec, source: TM1070, pdf_page: 75, printed_page: 69,
+       locator: 'Appendix B, Heat Exchanger and Radiator Data, row "1965 frequency-response, eigenvalue, and extrema determinations", Heat exchanger, column t*_1'}
+  secondary_capacity_rate_W_per_K:
+    status: derived
+    si: 212072.72727272726
+    si_unit: W/K
+    conversion: 'W2 = hA(coolant side, total)/n_1 = 0.1296/1.10 MW/degF = 0.117818... MW/degF (rule D1) x 1.8e+6'
+    inputs:
+    - {symbol: 'hA (coolant side, total)', value: 0.1296, unit: MW/degF, source: TM1070, pdf_page: 47, printed_page: 41,
+       locator: 'Table 6, row "Secondary-salt heat exchanger heat transfer coefficient, Mw/degF", column "Design Value"'}
+    - {symbol: 'n_1 (heat exchanger, coolant)', value: 1.10, unit: '1', source: TM1070, pdf_page: 75, printed_page: 69,
+       locator: 'Appendix B, Heat Exchanger and Radiator Data, row "1965 frequency-response, eigenvalue, and extrema determinations", Heat exchanger, column n_1'}
+    note: >-
+      Not printed as a flow or capacity rate in the searched sources (TM-1647 Table 1, PDF 7, p. 3,
+      prints the secondary flow as 830 gpm without density or specific heat).
+  secondary_hot_delay_s:
+    status: printed
+    si: 4.71
+    si_unit: s
+    conversion: identity
+    inputs:
+    - {symbol: d3, value: 4.71, unit: sec, source: E1, pdf_page: 6, printed_page: 123,
+       locator: 'Fig. 6, "4.71-sec DELAY" (heat-exchanger coolant lumps to the radiator; the "1" is smudged)'}
+    also_printed:
+    - {value: 4.71, unit: sec, source: TM2571, pdf_page: 9, printed_page: 5, locator: 'Fig. 1, "4.71-sec DELAY"',
+       note: agrees}
+    - {value: 4.71, unit: sec, source: TM1070, pdf_page: 76, printed_page: 70,
+       locator: 'Piping Lag Data, row "Heat exchanger to radiator", tau, column "1965 Frequency Response and Eigenvalue"',
+       note: agrees}
+  secondary_cold_delay_s:
+    status: printed
+    si: 8.24
+    si_unit: s
+    conversion: identity
+    inputs:
+    - {symbol: d4, value: 8.24, unit: sec, source: E1, pdf_page: 6, printed_page: 123,
+       locator: 'Fig. 6, "8.24-sec DELAY" (radiator to the heat-exchanger coolant lumps)'}
+    also_printed:
+    - {value: 8.24, unit: sec, source: TM2571, pdf_page: 9, printed_page: 5, locator: 'Fig. 1, "8.24-sec DELAY"',
+       note: agrees}
+    - {value: 8.24, unit: sec, source: TM1070, pdf_page: 76, printed_page: 70,
+       locator: 'Piping Lag Data, row "Radiator to heat exchanger", tau, column "1965 Frequency Response and Eigenvalue"',
+       note: agrees}
+  rad_coolant_residence_s:
+    status: printed
+    si: [3.26, 3.26]
+    si_unit: s
+    conversion: 'tr1 = tr2 = t*_1/2 (rule L1; radiator fluid 1 = coolant, rule F1)'
+    inputs:
+    - {symbol: 't*_1 (radiator, coolant)', value: 6.52, unit: sec, source: TM1070, pdf_page: 75, printed_page: 69,
+       locator: 'Appendix B, Heat Exchanger and Radiator Data, row "1965 frequency-response, eigenvalue, and extrema determinations", Radiator, column t*_1'}
+  rad_coolant_hA_W_per_K:
+    status: derived
+    si: [93343.8109090909, 93343.8109090909]
+    si_unit: W/K
+    conversion: 'hAr1 = hAr2 = n_1(radiator) W2/2 (rules D1, L2)'
+    uses_fields: [secondary_capacity_rate_W_per_K]
+    inputs:
+    - {symbol: 'n_1 (radiator, coolant)', value: 0.8803, unit: '1', source: TM1070, pdf_page: 75, printed_page: 69,
+       locator: 'Appendix B, Heat Exchanger and Radiator Data, row "1965 frequency-response, eigenvalue, and extrema determinations", Radiator, column n_1'}
+    - {symbol: 'hA (coolant side, total)', value: 0.1296, unit: MW/degF, source: TM1070, pdf_page: 47, printed_page: 41,
+       locator: 'Table 6, row "Secondary-salt heat exchanger heat transfer coefficient, Mw/degF", column "Design Value"'}
+    - {symbol: 'n_1 (heat exchanger, coolant)', value: 1.10, unit: '1', source: TM1070, pdf_page: 75, printed_page: 69,
+       locator: 'Appendix B, Heat Exchanger and Radiator Data, row "1965 frequency-response, eigenvalue, and extrema determinations", Heat exchanger, column n_1'}
+    note: 'TM-1070 Table 5 (PDF 45, p. 39) names a "Secondary-salt radiator heat transfer coefficient" as a sensitivity parameter but prints no value.'
+  rad_metal_capacity_J_per_K:
+    status: derived
+    si: 438715.91127272724
+    si_unit: J/K
+    conversion: 'MC_R = tau_T1(radiator) (hAr1 + hAr2) (rule D1)'
+    uses_fields: [rad_coolant_hA_W_per_K]
+    inputs:
+    - {symbol: 'tau_T1 (radiator, coolant to tube)', value: 2.35, unit: sec, source: TM1070, pdf_page: 75, printed_page: 69,
+       locator: 'Appendix B, Heat Exchanger and Radiator Data, row "1965 frequency-response, eigenvalue, and extrema determinations", Radiator, column tau_T1'}
+    - {symbol: 'n_1 (radiator, coolant)', value: 0.8803, unit: '1', source: TM1070, pdf_page: 75, printed_page: 69,
+       locator: 'Appendix B, Heat Exchanger and Radiator Data, row "1965 frequency-response, eigenvalue, and extrema determinations", Radiator, column n_1'}
+    - {symbol: 'hA (coolant side, total)', value: 0.1296, unit: MW/degF, source: TM1070, pdf_page: 47, printed_page: 41,
+       locator: 'Table 6, row "Secondary-salt heat exchanger heat transfer coefficient, Mw/degF", column "Design Value"'}
+    - {symbol: 'n_1 (heat exchanger, coolant)', value: 1.10, unit: '1', source: TM1070, pdf_page: 75, printed_page: 69,
+       locator: 'Appendix B, Heat Exchanger and Radiator Data, row "1965 frequency-response, eigenvalue, and extrema determinations", Heat exchanger, column n_1'}
+  rad_air_hA_W_per_K:
+    status: derived
+    si: 22269.843211813568
+    si_unit: W/K
+    conversion: 'hA_air = MC_R/tau_T2(radiator) (rule D1)'
+    uses_fields: [rad_metal_capacity_J_per_K]
+    inputs:
+    - {symbol: 'tau_T2 (radiator, tube to air)', value: 19.7, unit: sec, source: TM1070, pdf_page: 75, printed_page: 69,
+       locator: 'Appendix B, Heat Exchanger and Radiator Data, row "1965 frequency-response, eigenvalue, and extrema determinations", Radiator, column tau_T2'}
+    - {symbol: 'tau_T1 (radiator, coolant to tube)', value: 2.35, unit: sec, source: TM1070, pdf_page: 75, printed_page: 69,
+       locator: 'Appendix B, Heat Exchanger and Radiator Data, row "1965 frequency-response, eigenvalue, and extrema determinations", Radiator, column tau_T1'}
+    - {symbol: 'n_1 (radiator, coolant)', value: 0.8803, unit: '1', source: TM1070, pdf_page: 75, printed_page: 69,
+       locator: 'Appendix B, Heat Exchanger and Radiator Data, row "1965 frequency-response, eigenvalue, and extrema determinations", Radiator, column n_1'}
+    - {symbol: 'hA (coolant side, total)', value: 0.1296, unit: MW/degF, source: TM1070, pdf_page: 47, printed_page: 41,
+       locator: 'Table 6, row "Secondary-salt heat exchanger heat transfer coefficient, Mw/degF", column "Design Value"'}
+    - {symbol: 'n_1 (heat exchanger, coolant)', value: 1.10, unit: '1', source: TM1070, pdf_page: 75, printed_page: 69,
+       locator: 'Appendix B, Heat Exchanger and Radiator Data, row "1965 frequency-response, eigenvalue, and extrema determinations", Heat exchanger, column n_1'}
+    note: 'Air-side data for 10-MW conditions (rule F1); see not_in_d12 radiator_air_basis.'
+  air_capacity_rate_W_per_K:
+    status: derived
+    si: 85950.76500121022
+    si_unit: W/K
+    conversion: 'W_air c_p,air = hA_air/n_2(radiator) (rule D1)'
+    uses_fields: [rad_air_hA_W_per_K]
+    inputs:
+    - {symbol: 'n_2 (radiator, air)', value: 0.2591, unit: '1', source: TM1070, pdf_page: 75, printed_page: 69,
+       locator: 'Appendix B, Heat Exchanger and Radiator Data, row "1965 frequency-response, eigenvalue, and extrema determinations", Radiator, column n_2'}
+    - {symbol: 'tau_T2 (radiator, tube to air)', value: 19.7, unit: sec, source: TM1070, pdf_page: 75, printed_page: 69,
+       locator: 'Appendix B, Heat Exchanger and Radiator Data, row "1965 frequency-response, eigenvalue, and extrema determinations", Radiator, column tau_T2'}
+    - {symbol: 'tau_T1 (radiator, coolant to tube)', value: 2.35, unit: sec, source: TM1070, pdf_page: 75, printed_page: 69,
+       locator: 'Appendix B, Heat Exchanger and Radiator Data, row "1965 frequency-response, eigenvalue, and extrema determinations", Radiator, column tau_T1'}
+    - {symbol: 'n_1 (radiator, coolant)', value: 0.8803, unit: '1', source: TM1070, pdf_page: 75, printed_page: 69,
+       locator: 'Appendix B, Heat Exchanger and Radiator Data, row "1965 frequency-response, eigenvalue, and extrema determinations", Radiator, column n_1'}
+    - {symbol: 'hA (coolant side, total)', value: 0.1296, unit: MW/degF, source: TM1070, pdf_page: 47, printed_page: 41,
+       locator: 'Table 6, row "Secondary-salt heat exchanger heat transfer coefficient, Mw/degF", column "Design Value"'}
+    - {symbol: 'n_1 (heat exchanger, coolant)', value: 1.10, unit: '1', source: TM1070, pdf_page: 75, printed_page: 69,
+       locator: 'Appendix B, Heat Exchanger and Radiator Data, row "1965 frequency-response, eigenvalue, and extrema determinations", Heat exchanger, column n_1'}
+    also_printed:
+    - {value: 197, unit: lb/sec, source: TM1070, pdf_page: 66, printed_page: 60,
+       locator: 'text below Eq. (A.37), "a 197-lb/sec air flow rate, corresponding to 10-Mw power removal at design temperatures"',
+       note: 'a mass flow only; no specific heat of air is printed in the searched sources, so no capacity rate is formed from it'}
+# Printed parts of the source models that D12 does not carry (recorded for
+# P6c and the owner; not used).
+not_in_d12:
+  hx_shell:
+    values: {n_s: 0.1363, tau_s_sec: 1.14}
+    source: TM1070
+    pdf_page: 75
+    printed_page: 69
+    locator: 'Appendix B, Heat Exchanger and Radiator Data, row "1965 frequency-response, eigenvalue, and extrema determinations", Heat exchanger, columns n_s and tau_s; Eqs. (A.35)-(A.37), PDF 66, p. 60'
+    note: >-
+      Heat exchange between the fuel and the heat-exchanger shell.  E1's reference model (one 5-node
+      heat exchanger, E1 PDF 6, p. 123, item 3; TM-2571 PDF 8, p. 4, item 2) has no shell node.
+  hx_tube_time_constants:
+    values: {tau_T1_sec: 0.569, tau_T2_sec: 0.304}
+    source: TM1070
+    pdf_page: 75
+    printed_page: 69
+    locator: 'same row, Heat exchanger, columns tau_T1 and tau_T2'
+    note: >-
+      Consistency only: MC_T/tau_T1 = 0.0738/0.569 = 0.12970 MW/degF against the printed 0.1296 and
+      MC_T/tau_T2 = 0.0738/0.304 = 0.24276 MW/degF against the printed 0.2424, both within the
+      rounding of the three printed digits of tau.  Table 6's "Design Value" column, which prints
+      0.2424, 0.1296 and 0.0738, is a mixed set: its other entries are the Ball 1962 transit times
+      and a reduced-model fuel heat capacity, not the 1965 set (see table6_design_column); the tau
+      check above, not the column, ties the three heat-exchanger values to the 1965 row.
+  table6_design_column:
+    values: {fuel_transit_external_sec: 17.03, secondary_loop_transit_sec: 24.2, fuel_heat_capacity_MW_sec_per_degF: 1.50}
+    source: TM1070
+    pdf_page: 47
+    printed_page: 41
+    locator: 'Table 6, column "Design Value", rows "Fuel transit time in external primary circuit, sec", "Secondary loop transit time, sec" and "Fuel heat capacity, Mw sec/degF"'
+    note: >-
+      Not used.  17.03 s and 24.2 s are the "Ball 1962" values of TM-1070 Table 1 (PDF 15, p. 9),
+      not its "Present Study" 16.73 s and 21.48 s, which E1 Table I prints and pi4 uses; 1.50 MW
+      sec/degF differs from Table 1's 4.19.
+  radiator_air_transport:
+    values: {t_star_2_sec: 0.01}
+    source: TM1070
+    pdf_page: 75
+    printed_page: 69
+    locator: 'same row, Radiator, column t*_2'
+    note: Air holdup; D12 takes the air heat capacity as negligible (E1 Eqs. (14)-(16)).
+  radiator_air_basis:
+    source: TM1070
+    pdf_page: 66
+    printed_page: 60
+    locator: 'text below Eq. (A.37)'
+    note: >-
+      The radiator air-side coefficients are for a 197-lb/sec air flow, 10-MW heat removal at design
+      temperatures; "h_air was varied as the 0.6 power of the flow rate, and W_air as the first
+      power" with load.  D12 holds one value per field, so the 10-MW air side is used at every power
+      unless the owner rules otherwise.
+  pipe_wall_heat_transfer:
+    values:
+      heat_exchanger_to_core: {n: 0.155, tau_p_sec: 15.15}
+      heat_exchanger_to_radiator: {n: 0.27, tau_p_sec: 6.67}
+      radiator_to_heat_exchanger: {n: 0.40, tau_p_sec: 6.67}
+    source: TM1070
+    pdf_page: 76
+    printed_page: 70
+    locator: 'Piping Lag Data, rows n and tau_p, column "1965 Frequency Response and Eigenvalue"'
+    note: Heat transfer to the pipe walls (Eq. (A.49)); D12's piping is pure delay, as E1 Fig. 6.
+  sections:
+    source: TM1070
+    pdf_page: 22
+    printed_page: 16
+    locator: 'text "Heat Exchanger and Radiator": "The complete model used ten of these sections connected sequentially."'
+    note: >-
+      The Appendix B values are those of the whole heat exchanger and radiator, used alike by the
+      one-section (reduced, intermediate) and ten-section (complete) models; E1's reference model
+      uses one section of each (E1 PDF 6, p. 123, item 3), as D12 does.
+# PI-4 (judged by the test): the primary transit through the plant and the
+# secondary loop time against E1 Table I.  The mixing pot lies inside the
+# 16.73 s: TM-1070's hot leg (5.77 s, no mixing pot) equals E1's 2 + 3.77 s,
+# so the hot-leg delay is taken as printed in E1 and not altered.
+pi4:
+  primary:
+    terms: [mixing_s, hot_leg_delay_s, hx_primary_residence_s, cold_leg_delay_s]
+    sum_s: 16.73            # 2.0 + 3.77 + 1.145 + 1.145 + 8.67
+    reference_s: 16.73
+    reference:
+    - {source: E1, pdf_page: 5, printed_page: 122, locator: 'Table I, "Fuel transit time in external primary circuit", 16.73'}
+    - {source: TM1070, pdf_page: 15, printed_page: 9, locator: 'Table 1, "Fuel transit time in external primary circuit, sec", column "Present Study", 16.73'}
+    tolerance_s: 0.05
+    mixing_pot_inside_reference: true
+  secondary:
+    terms: [hx_secondary_residence_s, secondary_hot_delay_s, rad_coolant_residence_s, secondary_cold_delay_s]
+    sum_s: 21.48            # 1.005 + 1.005 + 4.71 + 3.26 + 3.26 + 8.24
+    reference_s: 21.48
+    reference:
+    - {source: E1, pdf_page: 5, printed_page: 122, locator: 'Table I, "Total secondary loop transit time (sec)", 21.48'}
+    - {source: TM1070, pdf_page: 15, printed_page: 9, locator: 'Table 1, "Total secondary loop coolant transit time, sec", column "Present Study", 21.48'}
+    tolerance_s: 0.05
+# PI-5 (reported): the steady 8-MW balance of the transcribed plant.
+#
+# Primary heat-capacity rate the source implies (rule D1, fuel side):
+#   Wc_src = hA(fuel, total)/n_2 = 0.2424/1.366 MW/degF = 0.177452 MW/degF
+#          = 319414.35 W/K, beside the model's 3.6e+5 W/K (OQ-19, OQ-46).
+#   (E1 Table I's "total fuel heat capacity (in core)" over the core transit
+#   time, 4.19/8.46 MW/degF = 0.495272 MW/degF = 891489.36 W/K, is a different
+#   quantity, printed for the core, and is listed for comparison only.)
+# Temperature rises at P = 8 MW: primary P/Wc_src = 25.0458 K (P/3.6e+5 W/K =
+#   22.2222 K); secondary P/W2 = 8e+6/212072.73 = 37.7229 K; air
+#   P/(W_air c_p,air) = 8e+6/85950.765 = 93.0765 K (air side at its 10-MW
+#   data).  Radiator duty in the steady state = P = 8 MW.
+#
+# H_T(0) by the D12 equations at s = 0 (all delays and the mixing lag equal 1;
+# core-outlet deviation 1).  With hA_f = hA11 + hA12, hA_c = hA21 + hA22,
+# hAr = hAr1 + hAr2, every lump pair split evenly:
+#   q     = 1/(1 + 2 W_air/hA_air)                 = 0.114691691382
+#   a     = hA_air (1 - q)                         = 19715.677227 W/K
+#   rho   = ThR/R1 = hAr/(hAr + a)                 = 0.904479834779
+#   k     = R1/S2 = W2/(W2 + hAr1 (1 - rho))       = 0.959653111605
+#   gR    = R2/S2 = ((W2 - hAr2) + hAr2 rho) k/W2  = 0.91930622321
+#   sigma = S1/Th = (hA21 + gR hA22)/(W2 + hA21 - gR (W2 - hA22))
+#                                                  = 0.928986262031
+#   theta = Th/F1 = hA_f/(hA_f + hA_c (1 - sigma)) = 0.96342107795
+#   F1    = Wc/(Wc + hA11 (1 - theta))
+#   H_T(0) = F2 = ((Wc - hA12) F1 + hA12 theta F1)/Wc
+#   Wc = Wc_src : F1 = 0.975625552893, H_T(0) = 0.951251105786
+#   Wc = 3.6e+5 : F1 = 0.978313885579, H_T(0) = 0.956627771158
+# DC heat balance Wc (1 - H_T(0)) = a ThR, ThR = rho k S2:
+#   Wc_src : 15571.0962836 = 15571.0962836 W/K per K of core-outlet deviation
+#   3.6e+5 : 15614.0023831 = 15614.0023831
+pi5:
+  power_W: 8.0e+6
+  primary_capacity_rate_source_W_per_K: 319414.3484626647
+  primary_capacity_rate_model_W_per_K: 3.6e+5
+  e1_core_heat_capacity_over_transit_W_per_K: 891489.3617021276
+  delta_T_primary_K: {source_Wc: 25.04583791712505, model_Wc: 22.22222222222222}
+  delta_T_secondary_K: 37.72290809327846
+  delta_T_air_K: 93.07654213301483
+  radiator_duty_W: 8.0e+6
+  q: 0.114691691382
+  rho: 0.904479834779
+  k: 0.959653111605
+  gR: 0.91930622321
+  sigma: 0.928986262031
+  theta: 0.96342107795
+  H_T0: {source_Wc: 0.951251105786, model_Wc: 0.956627771158}
+  digits: 12 significant (rounded from a double-precision evaluation)

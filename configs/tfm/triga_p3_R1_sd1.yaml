@@ -1,0 +1,225 @@
+# TASK-20261121-03 P5c (card A1.9.14.4, SD-1): the R1 case of record with the P7c R1 kernel
+# set restricted to the elements sampled by both kernels (fixed_source.support: common).
+# Changed: name, description, outputs.dir, source.fixed_source.support. Everything else is
+# configs/tfm/triga_p3_R1.yaml's (records, thresholds, register triga_p3.yaml). SD-1 reads
+# KT-3 in 1e2..1e3 rad/s (A1.9.14.5). The base file's text follows unchanged.
+#
+# TFM-C P7c (card TASK-20261002-02, P7c2, the R1 case of record): TRIGA
+# K(omega) on mesh R1 from the TFM-B P3 reprov exports (the TRIGA input of
+# record; seeds 1-5, no transport). R1 (10 x 10 x 10 bins, 5.2 x 5.2 x 6 cm)
+# is the parameter and reported-K mesh. The primary is binned_moment>two_moment
+# with pooled shapes on the fallback elements, bound to the P7c R1 kernel set
+# (source.fixed_source: the continuous-energy fixed-source kernels of seeds 701
+# and 702 on R1, run on the build of record, opt-in on; run tree
+# 00runs/tfm_c/2026-10-09/p7c-r1); the set's kernel spread enters the band
+# (the kernel term). The cross mesh A (binned_moment>two_moment, pooled shapes)
+# is bound to the P7c A set of the same runs (reporting.cross_mesh.fixed_source)
+# for the A-vs-R1 comparison and the OD-3 claim band. Both gates_v2 records and
+# the P7c build link (build_link_p7c) link the builds. P5's case (two_moment
+# primary, the P2 fixed-source check bound on mesh A; runs p5-r5/R1, p7b3-r1/R1)
+# is history. Solid-fuel, zero-flow workflow verification (applicability
+# solid_fuel_workflow_verification); no MSR claim. Run with 12 threads
+# (OMP_NUM_THREADS = OPENBLAS_NUM_THREADS = MKL_NUM_THREADS = 12, as gates_v2):
+# python -m msrnoise.workflows.run_tfm configs/tfm/triga_p3_R1.yaml
+# --output-dir 00runs/tfm_c/<date>/<fresh>. Paths are relative to this file
+# (repository root = ../..). YAML exponents are signed.
+#
+# Thresholds are the card's preregistered P5 values (V6): parameters 1e-10,
+# k 1e-12 (relative) and k/sum M - 1 1e-12 (absolute), residue delay part
+# 1e-12 and flight part 1e-10 (complex step h = 1e-8 rad/s, split by part,
+# verifier note O2), Lambda conventions 1e-4 on R1 (derived delayed element
+# moments against the P3 row moments; eigen_variant two_moment), TFM against
+# PK 2e-3 for omega <= 10 rad/s, additivity 1e-13, backward error 1e-12,
+# no-kernel share 1e-3 (both bindings). The R1 kernel check takes mesh A's
+# thresholds, 1e-4 (omega <= 10) and 2e-3 (omega <= 100) (owner decision (4),
+# 2026-10-06). The OD-3 claim rule: gain spread < 2 % and phase spread < 0.02
+# rad. Absorption modes: none (OD-2 (a)).
+name: triga_p3_R1_sd1
+description: >-
+  Diagnostic SD-1 of the TRIGA R1 case of record (configs/tfm/triga_p3_R1.yaml):
+  the P7c R1 kernel set (seeds 701, 702) with support common, every kernel and
+  pool restricted to the elements sampled by both kernels; otherwise the case
+  of record.
+source:
+  kind: exports
+  mesh: R1
+  replicas:
+    - id: seed1
+      path: ../../00runs/tfm_b_p3/2026-10-02/reprov/eig_seed1/export
+      sha256: d6e4da7e2dc6b4cf22cf1cb163a29566853681481d01117a1c44b6b662cf9ddf
+    - id: seed2
+      path: ../../00runs/tfm_b_p3/2026-10-02/reprov/eig_seed2/export
+      sha256: 14b16077c85f9015761eed48be50506d6966844b07df29dfcb9c364196c28cfe
+    - id: seed3
+      path: ../../00runs/tfm_b_p3/2026-10-02/reprov/eig_seed3/export
+      sha256: 0b7a89b8738e9335462d0d12d3f7883d3cc96bfea6d3bb97831b0c524aa153b6
+    - id: seed4
+      path: ../../00runs/tfm_b_p3/2026-10-02/reprov/eig_seed4/export
+      sha256: 48ba983701343cf9e826d67e62e68c0df93eb91fcc9a11981dd0386d89acab7a
+    - id: seed5
+      path: ../../00runs/tfm_b_p3/2026-10-02/reprov/eig_seed5/export
+      sha256: 8d27008259e96a8bbfbc086d95d5551afc310849e18b2dce37f1d019d5fdb1fd
+  fixed_source:                  # the P7c R1 kernel set (sha256: each kernel's npz)
+    id: p7c_ce_R1
+    mesh: R1
+    support: common              # SD-1 (P1c)
+    replicas:
+      - id: fs701_R1
+        path: ../../00runs/tfm_c/2026-10-09/p7c-r1/fs_seed701/export_R1
+        sha256: 018021ca175f825a1f017d860eb5d2be5fca07b84724448ab8f12e1a54ddfa9b
+      - id: fs702_R1
+        path: ../../00runs/tfm_c/2026-10-09/p7c-r1/fs_seed702/export_R1
+        sha256: d965ddc9efabcd30546c8c3c93e09dab1d28bf3d022341fdbb081c77ab6224bc
+  gate_records:
+    - id: gates_v2_p2
+      path: ../../00runs/tfm_b_p2/2026-10-02/gates_v2/manifest.json
+      sha256: e5e68d6321d0a25b82eed42413f7923b338d43f2c1b366c6526a1f100d42a6dd
+    - id: gates_v2_p3
+      path: ../../00runs/tfm_b_p3/2026-10-02/gates_v2/manifest.json
+      sha256: c2865f0e312fc25fe93f3d0eb7ba3433fc07561466ad3ca664a72e9244ed9dbc
+    - id: build_link_p7c         # links the build of record (kernels) to the P3 build
+      path: ../../00runs/tfm_c/2026-10-09/p7c-r1/build_link/manifest.json
+      sha256: 4827a482d27b1ac5b5bd5d859c3d9fefde5a6c01236163f52b79e031757861a4
+frequency:
+  unit: rad/s
+  min: 1.0e-2
+  max: 1.0e+4
+  n_points: 61
+  spacing: log
+threads: 12
+operator:
+  grouping: pooled
+  normalization: critical
+  kernel_policy: binned_moment>two_moment
+  delayed_kernel: element
+  shape_source: pooled
+  absorption_kernel: two_moment
+variants:
+  - id: two_moment
+    kernel_policy: two_moment
+  - id: binned
+    kernel_policy: binned>two_moment
+  - id: binned_shift
+    kernel_policy: binned_shift>two_moment
+  - id: two_moment_own           # explicit: a variant inherits the primary's policy
+    kernel_policy: two_moment
+    shape_source: own
+  - id: exponential
+    kernel_policy: exponential
+    shape_source: own
+  - id: family
+    grouping: family
+  - id: blind
+    grouping: blind
+regions:
+  - id: lower
+    bin_range: [0, 500]          # z in [-40, -10) cm (layers iz = 0..4)
+  - id: upper
+    bin_range: [500, 1000]       # z in [-10, 20) cm (layers iz = 5..9)
+modes:
+  - id: nu
+    kind: production_scaling
+  - id: nu_lower
+    kind: production_scaling
+    region: lower
+  - id: nu_upper
+    kind: production_scaling
+    region: upper
+  - id: src
+    kind: source
+detectors:
+  - id: births
+    kind: births
+  - id: production
+    kind: production
+verification:
+  max_backward_error: 1.0e-12
+  identity:
+    gate_record: gates_v2_p3
+    parameters_rtol: 1.0e-10
+    k_rtol: 1.0e-12
+    k_over_sum_M_atol: 1.0e-12
+    residue:
+      h: 1.0e-8
+      delay_rtol: 1.0e-12
+      flight_rtol: 1.0e-10
+    lambda_conventions:
+      rtol: 1.0e-4
+      eigen_variant: two_moment
+    pk:
+      modes: [nu, src]
+      detectors: [births, production]
+      omega_max: 1.0e+1
+      rtol: 2.0e-3
+    kernel_check:
+      bands:
+        - {omega_max: 1.0e+1, rtol: 1.0e-4}
+        - {omega_max: 1.0e+2, rtol: 2.0e-3}
+    additivity:
+      rtol: 1.0e-13
+      partitions:
+        - {total: nu, parts: [nu_lower, nu_upper]}
+    no_kernel_share_max: 1.0e-3
+reporting:
+  statistics:
+    pooled_estimate: true
+    loo: true
+    # owner decision 2026-10-04: the replica mean stays the point estimate; the
+    # band half-width is 2 se plus |pooled - mean| (added linearly) above 100 rad/s
+    band: {k_stat: 2.0, pooled_bias_above_rad_s: 1.0e+2}
+  pk:
+    modes: [nu, src]
+    detectors: [births, production]
+    regional_modes: [nu_lower, nu_upper]
+    ifp: true
+    floor: {eps_rel: 2.0e-3}
+  systematics:
+    - id: kernel_form
+      variants: [binned, binned_shift, two_moment, exponential]
+    - id: tilt_vs_shift
+      variants: [binned_shift]
+    - id: shape_source             # pooled against own shapes at one kernel form (P5's meaning)
+      reference: two_moment
+      variants: [two_moment_own]
+    - id: grouping
+      variants: [family, blind]
+  cross_mesh:
+    id: A
+    mesh: A
+    operator:
+      grouping: pooled
+      normalization: critical
+      kernel_policy: binned_moment>two_moment
+      delayed_kernel: element
+      shape_source: pooled
+    modes: [nu, src]
+    detectors: [births, production]
+    floor: {eps_rel: 2.0e-2}
+    fixed_source:                # the P7c A kernel set, used only by the cross-mesh operator
+      id: p7c_ce_A
+      mesh: A
+      replicas:
+        - id: fs701_A
+          path: ../../00runs/tfm_c/2026-10-09/p7c-r1/fs_seed701/export_A
+          sha256: 0b20bb44ed2f062b1617d87db6c9f08dad84430ae92b00ba4f309d4a03b912f1
+        - id: fs702_A
+          path: ../../00runs/tfm_c/2026-10-09/p7c-r1/fs_seed702/export_A
+          sha256: baa6c11d1534b1bdfb3e86882947a53a29df17e8f919ed477511534c203ac4e6
+  claim_rule: {gain_max: 2.0e-2, phase_max_rad: 2.0e-2}
+  spatial:
+    modes: [nu, src]
+  static_products: true
+  # TFM-C P8 (owner 2026-10-04; card P8 addendum 2026-10-10): WP5 comparability,
+  # RAPID-comparable scalars and the RAPID-slow variant, reported only
+  wp5:
+    modes: [nu, src]
+    detectors: [births, production]
+    informative_rule: {gain_max: 2.0e-2, phase_max_rad: 2.0e-2}
+    overflow_bin_s: [1.0e-3, 1.0e+0]
+  register:
+    path: registers/triga_p3.yaml
+    sha256: 48fc20ea31a1f47adf6f67d6deedbc6028ee2f512d216f2b2b2e1ffa92b72c7f
+    require_registered: true
+outputs:
+  format: npz
+  dir: 00runs/tfm_c/triga_p3_R1_sd1

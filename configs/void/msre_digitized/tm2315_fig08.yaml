@@ -1,0 +1,1635 @@
+format: msrnoise-msre-void-digitized/1
+id: tm2315_fig08
+kind: figure
+msrnoise_values_seen: false
+source: {id: TM2315, file: ORNL-TM-2315.pdf, sha256: 44fb93dfc6d55fc486809da6ffd1b31863c64624fe0bc50d46f81060dd66d5f9,
+  url: 'https://media.githubusercontent.com/media/openmsr/msr-archive/master/docs/ORNL-TM-2315.pdf', citation: 'D.
+    N. Fry, R. C. Kryter, J. C. Robinson, Measurement of Helium Void Fraction in the MSRE Fuel Salt Using
+    Neutron-Noise Analysis, ORNL-TM-2315 (1968)'}
+figure:
+  label: Fig. 8
+  caption: Neutron Noise Spectra of the MSRE at 5 Mw with Minimum and with Maximum Circulating Void Fractions.
+  pdf_page: 23
+  printed_page: 23
+  drawing: ORNL-DWG 68-8422
+  wording:
+  - {quote: NPSD/IDC^2 (abs units), locator: '[2315] p. 23, Fig. 8, ordinate label'}
+  - {quote: FREQUENCY (cps), locator: '[2315] p. 23, Fig. 8, abscissa label'}
+  - {quote: 'OUTLET TEMPERATURE = 1180 F, PRESSURE = 9.2 psig, MAXIMUM CIRCULATING VOID', locator: '[2315]
+      p. 23, Fig. 8, label of the upper spectrum'}
+  - {quote: 'OUTLET TEMPERATURE = 1225 F, PRESSURE = 3 psig, MINIMUM CIRCULATING VOID', locator: '[2315]
+      p. 23, Fig. 8, label of the lower spectrum'}
+  - {quote: 128 intervals of 0.117 cps on 0 to 15 cps, locator: '[2315] p. 8 (FFT resolution)'}
+identity: {power_MW: 5, fuel: not stated, basis: '[2315] p. 23, Fig. 8 caption (5 Mw)'}
+panels:
+- id: main
+  pdf_page: 23
+  x: {quantity: frequency, scale: linear, unit: cps, label: FREQUENCY (cps)}
+  y: {quantity: npsd, scale: log10, unit: abs units (fractional mean square per cps), label: NPSD/IDC^2
+      (abs units)}
+  gridlines:
+    x:
+    - [0, 586]
+    - [1, 702]
+    - [2, 820]
+    - [3, 937]
+    - [4, 1055]
+    - [5, 1172]
+    - [6, 1289]
+    - [7, 1404]
+    - [8, 1520]
+    - [9, 1635]
+    - [10, 1752]
+    - [11, 1868]
+    - [12, 1985]
+    - [13, 2101]
+    - [14, 2216]
+    - [15, 2331]
+    y:
+    - [1.0e-06, 687]
+    - [5.0e-07, 775]
+    - [2.0e-07, 891]
+    - [1.0e-07, 979]
+    - [5.0e-08, 1067]
+    - [2.0e-08, 1184]
+    - [1.0e-08, 1271]
+    - [5.0e-09, 1359]
+    - [2.0e-09, 1475]
+    - [1.0e-09, 1562]
+    - [5.0e-10, 1649]
+    - [2.0e-10, 1765]
+    - [1.0e-10, 1852]
+    - [5.0e-11, 1938]
+    - [2.0e-11, 2054]
+    - [1.0e-11, 2138]
+  x_map: piecewise
+  histograms:
+  - id: max_void
+    kind: measured
+    label: OUTLET TEMPERATURE = 1180 F, PRESSURE = 9.2 psig, MAXIMUM CIRCULATING VOID (upper spectrum)
+    temperature_F: 1180
+    pressure_psig: '9.2'
+    hints:
+    - [1, null, no step drawn in the bin window (the spectrum starts at about 0.18 cps)]
+    - [2, 838]
+    - [3, 906]
+    - [4, 924]
+    - [5, 898]
+    - [6, 868]
+    - [7, 798]
+    - [8, 784]
+    - [9, 788]
+    - [10, 840]
+    - [11, 882]
+    - [12, 960]
+    - [13, 1013]
+    - [14, 1070]
+    - [15, 1106]
+    - [16, 1148]
+    - [17, 1216]
+    - [18, 1276]
+    - [19, 1325]
+    - [20, 1365]
+    - [21, 1398]
+    - [22, 1412]
+    - [23, 1433]
+    - [24, 1438]
+    - [25, 1456]
+    - [26, 1474]
+    - [27, 1474]
+    - [28, 1490]
+    - [29, 1496]
+    - [30, 1506]
+    - [31, 1498]
+    - [32, 1506]
+    - [33, 1509]
+    - [34, 1529]
+    bins:
+    - {k: 1, x_lo: 0.05859375, x_hi: 0.17578125, n_found: 0, ambiguous: true, reason: 'digitizer: no step
+        drawn in the bin window (the spectrum starts at about 0.18 cps)'}
+    - k: 2
+      x_lo: 0.17578125
+      x_hi: 0.29296875
+      columns: [611, 617]
+      n_columns: 7
+      n_found: 7
+      px: 613.9198808862855
+      py: 838.0
+      x: 0.23437500000000006
+      y: -6.518410354644876
+      x_value: 0.23437500000000006
+      y_value: 3.031025885636566e-07
+      run_lengths_px: [5, 5, 5, 5, 5, 5, 5]
+      spread_px: 0.0
+      ambiguous: false
+    - k: 3
+      x_lo: 0.29296875
+      x_hi: 0.41015625
+      columns: [625, 631]
+      n_columns: 7
+      n_found: 7
+      px: 627.6298770792505
+      py: 905.5
+      x: 0.3515625
+      y: -6.750596262156355
+      x_value: 0.3515625
+      y_value: 1.7758396066057368e-07
+      run_lengths_px: [6, 6, 6, 6, 6, 21, 23]
+      spread_px: 8.5
+      ambiguous: false
+    - k: 4
+      x_lo: 0.41015625
+      x_hi: 0.52734375
+      columns: [638, 644]
+      n_columns: 7
+      n_found: 7
+      px: 641.3408145792505
+      py: 923.5
+      x: 0.46875
+      y: -6.812465356623035
+      x_value: 0.46875
+      y_value: 1.5400493698560355e-07
+      run_lengths_px: [5, 6, 6, 6, 6, 6, 6]
+      spread_px: 0.5
+      ambiguous: false
+    - k: 5
+      x_lo: 0.52734375
+      x_hi: 0.64453125
+      columns: [652, 658]
+      n_columns: 7
+      n_found: 7
+      px: 655.0517520792505
+      py: 898.0
+      x: 0.5859375
+      y: -6.724662104110939
+      x_value: 0.5859375
+      y_value: 1.8851152028645402e-07
+      run_lengths_px: [5, 5, 5, 5, 5, 5, 7]
+      spread_px: 1.0
+      ambiguous: false
+    - k: 6
+      x_lo: 0.64453125
+      x_hi: 0.76171875
+      columns: [666, 672]
+      n_columns: 7
+      n_found: 7
+      px: 668.7628274022014
+      py: 868.5
+      x: 0.7031249999999999
+      y: -6.6230958765177625
+      x_value: 0.7031249999999999
+      y_value: 2.3817935974120651e-07
+      run_lengths_px: [6, 6, 6, 6, 9, 9, 77]
+      spread_px: 35.5
+      ambiguous: true
+      reason: 'run centers spread 35.5 px > 2 line widths (5.0 px): not one horizontal run'
+    - k: 7
+      x_lo: 0.76171875
+      x_hi: 0.87890625
+      columns: [680, 685]
+      n_columns: 6
+      n_found: 6
+      px: 682.4740283259121
+      py: 798.0
+      x: 0.8203125000000001
+      y: -6.380459160378639
+      x_value: 0.8203125000000001
+      y_value: 4.1642887878294165e-07
+      run_lengths_px: [7, 7, 7, 7, 7, 8]
+      spread_px: 0.5
+      ambiguous: false
+    - k: 8
+      x_lo: 0.87890625
+      x_hi: 0.99609375
+      columns: [693, 699]
+      n_columns: 7
+      n_found: 7
+      px: 696.1847260962396
+      py: 784.0
+      x: 0.9374999999999998
+      y: -6.332224460490771
+      x_value: 0.9374999999999998
+      y_value: 4.6534552246869126e-07
+      run_lengths_px: [5, 5, 5, 5, 5, 5, 6]
+      spread_px: 0.5
+      ambiguous: false
+    - k: 9
+      x_lo: 0.99609375
+      x_hi: 1.11328125
+      columns: [707, 713]
+      n_columns: 7
+      n_found: 7
+      px: 709.9662912226959
+      py: 787.5
+      x: 1.0546875000000002
+      y: -6.344202441458744
+      x_value: 1.0546875000000002
+      y_value: 4.526865160175785e-07
+      run_lengths_px: [6, 6, 6, 6, 5, 5, 5]
+      spread_px: 0.5
+      ambiguous: false
+    - k: 10
+      x_lo: 1.11328125
+      x_hi: 1.23046875
+      columns: [721, 727]
+      n_columns: 7
+      n_found: 7
+      px: 723.7154523436545
+      py: 839.5
+      x: 1.1718750000000004
+      y: -6.523056639391186
+      x_value: 1.1718750000000004
+      y_value: 2.998771402660632e-07
+      run_lengths_px: [8, 8, 8, 8, 8, 9, 47]
+      spread_px: 19.5
+      ambiguous: true
+      reason: 'run centers spread 19.5 px > 2 line widths (5.0 px): not one horizontal run'
+    - k: 11
+      x_lo: 1.23046875
+      x_hi: 1.34765625
+      columns: [734, 740]
+      n_columns: 7
+      n_found: 7
+      px: 737.3465835635249
+      py: 881.5
+      x: 1.2890624999999996
+      y: -6.667503954677933
+      x_value: 1.2890624999999996
+      y_value: 2.1502850987927206e-07
+      run_lengths_px: [6, 6, 6, 6, 6, 6, 6]
+      spread_px: 0.0
+      ambiguous: false
+    - k: 12
+      x_lo: 1.34765625
+      x_hi: 1.46484375
+      columns: [748, 754]
+      n_columns: 7
+      n_found: 7
+      px: 751.0306996086094
+      py: 959.5
+      x: 1.4062499999999998
+      y: -6.935817791432673
+      x_value: 1.4062499999999998
+      y_value: 1.159263624041791e-07
+      run_lengths_px: [6, 6, 6, 6, 6, 6, 6]
+      spread_px: 0.0
+      ambiguous: false
+    - k: 13
+      x_lo: 1.46484375
+      x_hi: 1.58203125
+      columns: [762, 768]
+      n_columns: 7
+      n_found: 7
+      px: 764.7420552476884
+      py: 1013.0
+      x: 1.5234375
+      y: -7.119833282047815
+      x_value: 1.5234375
+      y_value: 7.588688354130179e-08
+      run_lengths_px: [5, 5, 5, 5, 5, 5, 6]
+      spread_px: 0.5
+      ambiguous: false
+    - k: 14
+      x_lo: 1.58203125
+      x_hi: 1.69921875
+      columns: [776, 781]
+      n_columns: 6
+      n_found: 6
+      px: 778.4530928743463
+      py: 1070.5
+      x: 1.6406249999999996
+      y: -7.317611748588945
+      x_value: 1.6406249999999996
+      y_value: 4.812694023310998e-08
+      run_lengths_px: [6, 6, 6, 6, 5, 5]
+      spread_px: 1.5
+      ambiguous: false
+    - k: 15
+      x_lo: 1.69921875
+      x_hi: 1.81640625
+      columns: [789, 795]
+      n_columns: 7
+      n_found: 7
+      px: 792.1641816797164
+      py: 1105.5
+      x: 1.7578125000000004
+      y: -7.437973483694181
+      x_value: 1.7578125000000004
+      y_value: 3.647762180408976e-08
+      run_lengths_px: [5, 4, 4, 4, 4, 4, 5]
+      spread_px: 1.0
+      ambiguous: false
+    - k: 16
+      x_lo: 1.81640625
+      x_hi: 1.93359375
+      columns: [803, 809]
+      n_columns: 7
+      n_found: 7
+      px: 805.8750590582761
+      py: 1148.0
+      x: 1.8750000000000002
+      y: -7.584140796856102
+      x_value: 1.8750000000000002
+      y_value: 2.6053087804520003e-08
+      run_lengths_px: [4, 5, 5, 5, 5, 5, 5]
+      spread_px: 0.5
+      ambiguous: false
+    - k: 17
+      x_lo: 1.93359375
+      x_hi: 2.05078125
+      columns: [817, 823]
+      n_columns: 7
+      n_found: 7
+      px: 819.5847596149767
+      py: 1216.5
+      x: 1.9921875
+      y: -7.819767449362525
+      x_value: 1.9921875
+      y_value: 1.5143719285197118e-08
+      run_lengths_px: [4, 4, 4, 4, 4, 4, 5]
+      spread_px: 0.5
+      ambiguous: false
+    - k: 18
+      x_lo: 2.05078125
+      x_hi: 2.16796875
+      columns: [830, 836]
+      n_columns: 7
+      n_found: 7
+      px: 833.1280808697707
+      py: 1276.5
+      x: 2.109375
+      y: -8.02614856134632
+      x_value: 2.109375
+      y_value: 9.415674546074104e-09
+      run_lengths_px: [13, 6, 4, 4, 4, 4, 4]
+      spread_px: 4.5
+      ambiguous: false
+    - k: 19
+      x_lo: 2.16796875
+      x_hi: 2.28515625
+      columns: [843, 849]
+      n_columns: 7
+      n_found: 7
+      px: 846.1061539003634
+      py: 1325.0
+      x: 2.2265624999999996
+      y: -8.192963772274947
+      x_value: 2.2265624999999996
+      y_value: 6.412630668644814e-09
+      run_lengths_px: [7, 5, 5, 5, 5, 5, 5]
+      spread_px: 1.0
+      ambiguous: false
+    - k: 20
+      x_lo: 2.28515625
+      x_hi: 2.40234375
+      columns: [856, 862]
+      n_columns: 7
+      n_found: 7
+      px: 859.4106743471943
+      py: 1365.0
+      x: 2.3437499999999996
+      y: -8.33053113181991
+      x_value: 2.3437499999999996
+      y_value: 4.671634619827317e-09
+      run_lengths_px: [5, 5, 5, 4, 4, 5, 7]
+      spread_px: 1.5
+      ambiguous: false
+    - k: 21
+      x_lo: 2.40234375
+      x_hi: 2.51953125
+      columns: [870, 876]
+      n_columns: 7
+      n_found: 7
+      px: 873.1087687227578
+      py: 1398.0
+      x: 2.4609375000000004
+      y: -8.444011440638521
+      x_value: 2.4609375000000004
+      y_value: 3.597398583881047e-09
+      run_lengths_px: [4, 4, 4, 5, 5, 5, 5]
+      spread_px: 0.5
+      ambiguous: false
+    - k: 22
+      x_lo: 2.51953125
+      x_hi: 2.63671875
+      columns: [884, 890]
+      n_columns: 7
+      n_found: 7
+      px: 886.823586828024
+      py: 1412.0
+      x: 2.5781250000000004
+      y: -8.49211754247424
+      x_value: 2.5781250000000004
+      y_value: 3.2201971219903493e-09
+      run_lengths_px: [5, 5, 5, 5, 5, 5, 5]
+      spread_px: 0.0
+      ambiguous: false
+    - k: 23
+      x_lo: 2.63671875
+      x_hi: 2.75390625
+      columns: [898, 903]
+      n_columns: 6
+      n_found: 6
+      px: 900.496475005213
+      py: 1433.0
+      x: 2.6953125
+      y: -8.56430904618005
+      x_value: 2.6953125
+      y_value: 2.727036519014253e-09
+      run_lengths_px: [6, 6, 5, 5, 5, 5]
+      spread_px: 1.5
+      ambiguous: false
+    - k: 24
+      x_lo: 2.75390625
+      x_hi: 2.87109375
+      columns: [911, 917]
+      n_columns: 7
+      n_found: 7
+      px: 914.213021765232
+      py: 1437.5
+      x: 2.8124999999999996
+      y: -8.579728075627397
+      x_value: 2.8124999999999996
+      y_value: 2.6319153946702167e-09
+      run_lengths_px: [8, 6, 6, 6, 6, 6, 6]
+      spread_px: 2.0
+      ambiguous: false
+    - k: 25
+      x_lo: 2.87109375
+      x_hi: 2.98828125
+      columns: [925, 931]
+      n_columns: 7
+      n_found: 7
+      px: 927.8595580077573
+      py: 1455.5
+      x: 2.9296875
+      y: -8.64159747207112
+      x_value: 2.9296875
+      y_value: 2.2824565977928168e-09
+      run_lengths_px: [6, 6, 5, 6, 6, 4, 4]
+      spread_px: 1.0
+      ambiguous: false
+    - k: 26
+      x_lo: 2.98828125
+      x_hi: 3.10546875
+      columns: [939, 944]
+      n_columns: 6
+      n_found: 6
+      px: 941.511472814935
+      py: 1474.5
+      x: 3.046875
+      y: -8.706907586903501
+      x_value: 3.046875
+      y_value: 1.963778102794923e-09
+      run_lengths_px: [17, 4, 4, 4, 4, 4]
+      spread_px: 6.5
+      ambiguous: false
+    - k: 27
+      x_lo: 3.10546875
+      x_hi: 3.22265625
+      columns: [952, 958]
+      n_columns: 7
+      n_found: 7
+      px: 955.2966036637363
+      py: 1474.5
+      x: 3.1640625
+      y: -8.706842948521352
+      x_value: 3.1640625
+      y_value: 1.9640704041974614e-09
+      run_lengths_px: [4, 4, 5, 4, 4, 5, 5]
+      spread_px: 0.5
+      ambiguous: false
+    - k: 28
+      x_lo: 3.22265625
+      x_hi: 3.33984375
+      columns: [966, 972]
+      n_columns: 7
+      n_found: 7
+      px: 969.0227573499924
+      py: 1489.5
+      x: 3.2812500000000004
+      y: -8.758389740813318
+      x_value: 3.2812500000000004
+      y_value: 1.7442561350272556e-09
+      run_lengths_px: [19, 4, 4, 4, 4, 4, 4]
+      spread_px: 7.5
+      ambiguous: false
+    - k: 29
+      x_lo: 3.33984375
+      x_hi: 3.45703125
+      columns: [980, 986]
+      n_columns: 7
+      n_found: 7
+      px: 982.7702625966546
+      py: 1496.0
+      x: 3.3984374999999996
+      y: -8.780690112313952
+      x_value: 3.3984374999999996
+      y_value: 1.6569518477621273e-09
+      run_lengths_px: [5, 4, 5, 5, 5, 5, 5]
+      spread_px: 0.5
+      ambiguous: false
+    - k: 30
+      x_lo: 3.45703125
+      x_hi: 3.57421875
+      columns: [994, 999]
+      n_columns: 6
+      n_found: 6
+      px: 996.4902524387735
+      py: 1506.5
+      x: 3.515625
+      y: -8.816753587268956
+      x_value: 3.515625
+      y_value: 1.524917725785077e-09
+      run_lengths_px: [6, 6, 5, 6, 6, 6]
+      spread_px: 0.5
+      ambiguous: false
+    - k: 31
+      x_lo: 3.57421875
+      x_hi: 3.69140625
+      columns: [1007, 1013]
+      n_columns: 7
+      n_found: 7
+      px: 1010.3023470461901
+      py: 1498.5
+      x: 3.6328125
+      y: -8.78916287358427
+      x_value: 3.6328125
+      y_value: 1.6249392400343533e-09
+      run_lengths_px: [4, 4, 6, 6, 5, 4, 4]
+      spread_px: 1.0
+      ambiguous: false
+    - k: 32
+      x_lo: 3.69140625
+      x_hi: 3.80859375
+      columns: [1021, 1027]
+      n_columns: 7
+      n_found: 7
+      px: 1024.0276768992096
+      py: 1506.0
+      x: 3.75
+      y: -8.814904092673878
+      x_value: 3.75
+      y_value: 1.5314256163807158e-09
+      run_lengths_px: [5, 5, 5, 5, 5, 5, 5]
+      spread_px: 0.0
+      ambiguous: false
+    - k: 33
+      x_lo: 3.80859375
+      x_hi: 3.92578125
+      columns: [1035, 1041]
+      n_columns: 7
+      n_found: 7
+      px: 1037.7749099585635
+      py: 1509.0
+      x: 3.8671875000000004
+      y: -8.825161862820323
+      x_value: 3.8671875000000004
+      y_value: 1.4956781086068504e-09
+      run_lengths_px: [5, 5, 5, 5, 5, 5, 5]
+      spread_px: 0.0
+      ambiguous: false
+    - k: 34
+      x_lo: 3.92578125
+      x_hi: 4.04296875
+      columns: [1048, 1054]
+      n_columns: 7
+      n_found: 7
+      px: 1051.394677404681
+      py: 1529.0
+      x: 3.984375
+      y: -8.893912872000161
+      x_value: 3.984375
+      y_value: 1.2766949131864186e-09
+      run_lengths_px: [5, 5, 4, 5, 5, 5, 5]
+      spread_px: 0.5
+      ambiguous: false
+    reading:
+      line_width_px: 5.0
+      line_width_axis: {x: 0.0429696552256622, y: 0.01720373401875057}
+      uncertainty: {x: 0.075, y: 0.024585127630722212}
+      bin_width: 15/128
+      bins_read: [1, 34]
+  - id: min_void
+    kind: measured
+    label: OUTLET TEMPERATURE = 1225 F, PRESSURE = 3 psig, MINIMUM CIRCULATING VOID (lower spectrum)
+    temperature_F: 1225
+    pressure_psig: '3'
+    hints:
+    - [1, null, no step drawn in the bin window (the spectrum starts at about 0.18 cps)]
+    - [2, 1189]
+    - [3, 1284]
+    - [4, 1356]
+    - [5, 1385]
+    - [6, 1419]
+    - [7, 1442]
+    - [8, 1400]
+    - [9, 1394]
+    - [10, 1410]
+    - [11, 1404]
+    - [12, 1404]
+    - [13, 1443]
+    - [14, 1488]
+    - [15, 1550]
+    - [16, 1564]
+    - [17, 1610]
+    - [18, 1647]
+    - [19, 1668]
+    - [20, 1689]
+    - [21, 1686]
+    - [22, 1718]
+    - [23, 1728]
+    - [24, 1752]
+    - [25, 1748]
+    - [26, 1740]
+    - [27, 1751]
+    - [28, 1755]
+    - [29, 1744]
+    - [30, 1776]
+    - [31, 1764]
+    - [32, 1772]
+    - [33, 1754]
+    - [34, 1760]
+    bins:
+    - {k: 1, x_lo: 0.05859375, x_hi: 0.17578125, n_found: 0, ambiguous: true, reason: 'digitizer: no step
+        drawn in the bin window (the spectrum starts at about 0.18 cps)'}
+    - k: 2
+      x_lo: 0.17578125
+      x_hi: 0.29296875
+      columns: [611, 617]
+      n_columns: 7
+      n_found: 7
+      px: 613.9189395792505
+      py: 1189.0
+      x: 0.234375
+      y: -7.726111365714974
+      x_value: 0.234375
+      y_value: 1.8788349671879125e-08
+      run_lengths_px: [5, 5, 5, 5, 5, 5, 5]
+      spread_px: 0.0
+      ambiguous: false
+    - k: 3
+      x_lo: 0.29296875
+      x_hi: 0.41015625
+      columns: [625, 630]
+      n_columns: 6
+      n_found: 6
+      px: 627.4912921028326
+      py: 1283.5
+      x: 0.35156249999999983
+      y: -8.051197996071759
+      x_value: 0.35156249999999983
+      y_value: 8.887958209706308e-09
+      run_lengths_px: [6, 6, 6, 6, 6, 78]
+      spread_px: 36.0
+      ambiguous: true
+      reason: 'run centers spread 36.0 px > 2 line widths (5.0 px): not one horizontal run'
+    - k: 4
+      x_lo: 0.41015625
+      x_hi: 0.52734375
+      columns: [637, 643]
+      n_columns: 7
+      n_found: 7
+      px: 640.3941067398321
+      py: 1356.0
+      x: 0.4687499999999995
+      y: -8.300591406495448
+      x_value: 0.4687499999999995
+      y_value: 5.005051994954468e-09
+      run_lengths_px: [7, 7, 7, 7, 7, 7, 34]
+      spread_px: 14.5
+      ambiguous: true
+      reason: 'run centers spread 14.5 px > 2 line widths (5.0 px): not one horizontal run'
+    - k: 5
+      x_lo: 0.52734375
+      x_hi: 0.64453125
+      columns: [651, 657]
+      n_columns: 7
+      n_found: 7
+      px: 653.96875
+      py: 1385.0
+      x: 0.5859375
+      y: -8.400309319740646
+      x_value: 0.5859375
+      y_value: 3.978237256350918e-09
+      run_lengths_px: [5, 5, 5, 5, 5, 5, 37]
+      spread_px: 16.0
+      ambiguous: true
+      reason: 'run centers spread 16.0 px > 2 line widths (5.0 px): not one horizontal run'
+    - k: 6
+      x_lo: 0.64453125
+      x_hi: 0.76171875
+      columns: [665, 670]
+      n_columns: 6
+      n_found: 6
+      px: 667.5625
+      py: 1419.0
+      x: 0.703125
+      y: -8.517230861438012
+      x_value: 0.703125
+      y_value: 3.0392689873379903e-09
+      run_lengths_px: [5, 5, 5, 5, 9, 27]
+      spread_px: 11.0
+      ambiguous: true
+      reason: 'run centers spread 11.0 px > 2 line widths (5.0 px): not one horizontal run'
+    - k: 7
+      x_lo: 0.76171875
+      x_hi: 0.87890625
+      columns: [678, 684]
+      n_columns: 7
+      n_found: 7
+      px: 681.15625
+      py: 1442.0
+      x: 0.8203125
+      y: -8.596304223439596
+      x_value: 0.8203125
+      y_value: 2.5333533938368737e-09
+      run_lengths_px: [5, 4, 4, 5, 5, 5, 5]
+      spread_px: 0.5
+      ambiguous: false
+    - k: 8
+      x_lo: 0.87890625
+      x_hi: 0.99609375
+      columns: [692, 698]
+      n_columns: 7
+      n_found: 7
+      px: 694.75
+      py: 1400.0
+      x: 0.9375
+      y: -8.451729250875196
+      x_value: 0.9375
+      y_value: 3.5340342091510893e-09
+      run_lengths_px: [5, 5, 5, 5, 5, 7, 7]
+      spread_px: 1.0
+      ambiguous: false
+    - k: 9
+      x_lo: 0.99609375
+      x_hi: 1.11328125
+      columns: [705, 711]
+      n_columns: 7
+      n_found: 7
+      px: 708.3984375
+      py: 1394.0
+      x: 1.0546875
+      y: -8.431020791794959
+      x_value: 1.0546875
+      y_value: 3.7066297591336084e-09
+      run_lengths_px: [5, 5, 5, 5, 5, 5, 6]
+      spread_px: 0.5
+      ambiguous: false
+    - k: 10
+      x_lo: 1.11328125
+      x_hi: 1.23046875
+      columns: [719, 725]
+      n_columns: 7
+      n_found: 7
+      px: 722.109375
+      py: 1409.5
+      x: 1.171875
+      y: -8.484288027239868
+      x_value: 1.171875
+      y_value: 3.278777700823555e-09
+      run_lengths_px: [4, 5, 4, 4, 6, 5, 5]
+      spread_px: 1.0
+      ambiguous: false
+    - k: 11
+      x_lo: 1.23046875
+      x_hi: 1.34765625
+      columns: [733, 739]
+      n_columns: 7
+      n_found: 7
+      px: 735.8203125
+      py: 1403.5
+      x: 1.2890625
+      y: -8.463579275097569
+      x_value: 1.2890625
+      y_value: 3.4389093260565527e-09
+      run_lengths_px: [4, 4, 4, 4, 4, 4, 4]
+      spread_px: 0.0
+      ambiguous: false
+    - k: 12
+      x_lo: 1.34765625
+      x_hi: 1.46484375
+      columns: [747, 752]
+      n_columns: 6
+      n_found: 6
+      px: 749.53125
+      py: 1403.5
+      x: 1.40625
+      y: -8.463514984607514
+      x_value: 1.40625
+      y_value: 3.4394184403562756e-09
+      run_lengths_px: [4, 4, 4, 4, 4, 4]
+      spread_px: 0.0
+      ambiguous: false
+    - k: 13
+      x_lo: 1.46484375
+      x_hi: 1.58203125
+      columns: [760, 766]
+      n_columns: 7
+      n_found: 7
+      px: 763.2421875
+      py: 1443.0
+      x: 1.5234375
+      y: -8.5993600666614
+      x_value: 1.5234375
+      y_value: 2.515590426842986e-09
+      run_lengths_px: [5, 5, 5, 5, 5, 5, 5]
+      spread_px: 0.0
+      ambiguous: false
+    - k: 14
+      x_lo: 1.58203125
+      x_hi: 1.69921875
+      columns: [774, 780]
+      n_columns: 7
+      n_found: 7
+      px: 776.8661767396147
+      py: 1488.0
+      x: 1.640625
+      y: -8.754129646262967
+      x_value: 1.640625
+      y_value: 1.7614501370883767e-09
+      run_lengths_px: [5, 5, 5, 5, 5, 5, 5]
+      spread_px: 0.0
+      ambiguous: false
+    - k: 15
+      x_lo: 1.69921875
+      x_hi: 1.81640625
+      columns: [787, 793]
+      n_columns: 7
+      n_found: 7
+      px: 790.3459722803298
+      py: 1550.0
+      x: 1.7578125000000004
+      y: -8.967392543335805
+      x_value: 1.7578125000000004
+      y_value: 1.0779719412633814e-09
+      run_lengths_px: [4, 4, 5, 5, 5, 5, 5]
+      spread_px: 0.5
+      ambiguous: false
+    - k: 16
+      x_lo: 1.81640625
+      x_hi: 1.93359375
+      columns: [801, 807]
+      n_columns: 7
+      n_found: 7
+      px: 804.1878669275936
+      py: 1563.5
+      x: 1.8749999999999996
+      y: -9.013777677506152
+      x_value: 1.8749999999999996
+      y_value: 9.687736605282447e-10
+      run_lengths_px: [7, 6, 6, 7, 6, 6, 7]
+      spread_px: 0.5
+      ambiguous: false
+    - k: 17
+      x_lo: 1.93359375
+      x_hi: 2.05078125
+      columns: [815, 821]
+      n_columns: 7
+      n_found: 7
+      px: 818.0742416829746
+      py: 1611.0
+      x: 1.9921875
+      y: -9.177147885805637
+      x_value: 1.9921875
+      y_value: 6.650466561844652e-10
+      run_lengths_px: [8, 8, 9, 6, 6, 6, 5]
+      spread_px: 2.0
+      ambiguous: false
+    - k: 18
+      x_lo: 2.05078125
+      x_hi: 2.16796875
+      columns: [829, 835]
+      n_columns: 7
+      n_found: 7
+      px: 831.7478288748177
+      py: 1647.0
+      x: 2.109375
+      y: -9.300950540364383
+      x_value: 2.109375
+      y_value: 5.0009148466263e-10
+      run_lengths_px: [5, 5, 5, 5, 5, 5, 6]
+      spread_px: 0.5
+      ambiguous: false
+    - k: 19
+      x_lo: 2.16796875
+      x_hi: 2.28515625
+      columns: [842, 848]
+      n_columns: 7
+      n_found: 7
+      px: 845.3939199488863
+      py: 1668.0
+      x: 2.2265625000000004
+      y: -9.373142169721621
+      x_value: 2.2265625000000004
+      y_value: 4.2350430588257393e-10
+      run_lengths_px: [5, 5, 5, 5, 5, 5, 5]
+      spread_px: 1.0
+      ambiguous: false
+    - k: 20
+      x_lo: 2.28515625
+      x_hi: 2.40234375
+      columns: [856, 862]
+      n_columns: 7
+      n_found: 7
+      px: 859.0272899821684
+      py: 1689.0
+      x: 2.34375
+      y: -9.445333858727732
+      x_value: 2.34375
+      y_value: 3.5864612369505827e-10
+      run_lengths_px: [5, 5, 5, 5, 5, 5, 6]
+      spread_px: 0.5
+      ambiguous: false
+    - k: 21
+      x_lo: 2.40234375
+      x_hi: 2.51953125
+      columns: [870, 876]
+      n_columns: 7
+      n_found: 7
+      px: 872.677126696024
+      py: 1685.5
+      x: 2.4609375
+      y: -9.43322725210836
+      x_value: 2.4609375
+      y_value: 3.6878457515791705e-10
+      run_lengths_px: [4, 4, 4, 4, 4, 4, 6]
+      spread_px: 1.0
+      ambiguous: false
+    - k: 22
+      x_lo: 2.51953125
+      x_hi: 2.63671875
+      columns: [883, 889]
+      n_columns: 7
+      n_found: 7
+      px: 886.2752917537333
+      py: 1718.0
+      x: 2.578125
+      y: -9.54498765769049
+      x_value: 2.578125
+      y_value: 2.8510992923645936e-10
+      run_lengths_px: [5, 5, 8, 5, 5, 4, 4]
+      spread_px: 2.0
+      ambiguous: false
+    - k: 23
+      x_lo: 2.63671875
+      x_hi: 2.75390625
+      columns: [897, 903]
+      n_columns: 7
+      n_found: 7
+      px: 899.8942042232013
+      py: 1728.0
+      x: 2.6953125
+      y: -9.579331234792233
+      x_value: 2.6953125
+      y_value: 2.6343214322348527e-10
+      run_lengths_px: [5, 5, 5, 5, 5, 5, 5]
+      spread_px: 0.0
+      ambiguous: false
+    - k: 24
+      x_lo: 2.75390625
+      x_hi: 2.87109375
+      columns: [911, 916]
+      n_columns: 6
+      n_found: 6
+      px: 913.4766093248254
+      py: 1752.5
+      x: 2.8124999999999996
+      y: -9.663565765403028
+      x_value: 2.8124999999999996
+      y_value: 2.1698725939338618e-10
+      run_lengths_px: [6, 6, 6, 6, 6, 6]
+      spread_px: 0.0
+      ambiguous: false
+    - k: 25
+      x_lo: 2.87109375
+      x_hi: 2.98828125
+      columns: [924, 930]
+      n_columns: 7
+      n_found: 7
+      px: 927.1138562467282
+      py: 1748.0
+      x: 2.9296875
+      y: -9.648018474208394
+      x_value: 2.9296875
+      y_value: 2.2489589366032768e-10
+      run_lengths_px: [5, 5, 5, 5, 5, 5, 4]
+      spread_px: 0.5
+      ambiguous: false
+    - k: 26
+      x_lo: 2.98828125
+      x_hi: 3.10546875
+      columns: [938, 944]
+      n_columns: 7
+      n_found: 7
+      px: 940.8266414452387
+      py: 1740.5
+      x: 3.046875
+      y: -9.622148597989188
+      x_value: 3.046875
+      y_value: 2.3869944103216274e-10
+      run_lengths_px: [7, 6, 5, 5, 6, 6, 6]
+      spread_px: 3.0
+      ambiguous: false
+    - k: 27
+      x_lo: 3.10546875
+      x_hi: 3.22265625
+      columns: [952, 958]
+      n_columns: 7
+      n_found: 7
+      px: 954.5957619688537
+      py: 1751.0
+      x: 3.1640625000000004
+      y: -9.65821184257077
+      x_value: 3.1640625000000004
+      y_value: 2.1967880499389066e-10
+      run_lengths_px: [5, 5, 5, 5, 5, 5, 5]
+      spread_px: 0.0
+      ambiguous: false
+    - k: 28
+      x_lo: 3.22265625
+      x_hi: 3.33984375
+      columns: [965, 971]
+      n_columns: 7
+      n_found: 7
+      px: 968.3833179055445
+      py: 1755.0
+      x: 3.28125
+      y: -9.67191016725223
+      x_value: 3.28125
+      y_value: 2.1285792918519782e-10
+      run_lengths_px: [8, 5, 5, 5, 6, 5, 5]
+      spread_px: 2.0
+      ambiguous: false
+    - k: 29
+      x_lo: 3.33984375
+      x_hi: 3.45703125
+      columns: [979, 985]
+      n_columns: 7
+      n_found: 7
+      px: 982.1973962026683
+      py: 1743.5
+      x: 3.3984374999999996
+      y: -9.632276841635562
+      x_value: 3.3984374999999996
+      y_value: 2.3319710701112945e-10
+      run_lengths_px: [6, 6, 6, 6, 6, 5, 4]
+      spread_px: 1.0
+      ambiguous: false
+    - k: 30
+      x_lo: 3.45703125
+      x_hi: 3.57421875
+      columns: [993, 999]
+      n_columns: 7
+      n_found: 7
+      px: 995.9200936470389
+      py: 1776.0
+      x: 3.515625
+      y: -9.744036663286202
+      x_value: 3.515625
+      y_value: 1.802865535920272e-10
+      run_lengths_px: [5, 5, 5, 5, 5, 5, 5]
+      spread_px: 0.0
+      ambiguous: false
+    - k: 31
+      x_lo: 3.57421875
+      x_hi: 3.69140625
+      columns: [1007, 1013]
+      n_columns: 7
+      n_found: 7
+      px: 1009.763371138025
+      py: 1764.0
+      x: 3.6328124999999996
+      y: -9.702682828950365
+      x_value: 3.6328124999999996
+      y_value: 1.982974689967294e-10
+      run_lengths_px: [5, 5, 5, 5, 5, 5, 5]
+      spread_px: 0.0
+      ambiguous: false
+    - k: 32
+      x_lo: 3.69140625
+      x_hi: 3.80859375
+      columns: [1021, 1026]
+      n_columns: 6
+      n_found: 6
+      px: 1023.5322394954378
+      py: 1771.5
+      x: 3.75
+      y: -9.72842384388823
+      x_value: 3.75
+      y_value: 1.8688573637408918e-10
+      run_lengths_px: [4, 4, 5, 4, 4, 4]
+      spread_px: 0.5
+      ambiguous: false
+    - k: 33
+      x_lo: 3.80859375
+      x_hi: 3.92578125
+      columns: [1034, 1040]
+      n_columns: 7
+      n_found: 7
+      px: 1037.3646520095958
+      py: 1754.0
+      x: 3.8671875000000004
+      y: -9.668145970650302
+      x_value: 3.8671875000000004
+      y_value: 2.1471086884726496e-10
+      run_lengths_px: [5, 5, 5, 5, 5, 5, 5]
+      spread_px: 0.0
+      ambiguous: false
+    - k: 34
+      x_lo: 3.92578125
+      x_hi: 4.04296875
+      columns: [1048, 1054]
+      n_columns: 7
+      n_found: 7
+      px: 1051.1603453739642
+      py: 1759.0
+      x: 3.984375
+      y: -9.685285000784129
+      x_value: 3.984375
+      y_value: 2.0640252183470977e-10
+      run_lengths_px: [6, 6, 6, 7, 7, 7, 7]
+      spread_px: 0.5
+      ambiguous: false
+    reading:
+      line_width_px: 5.0
+      line_width_axis: {x: 0.0429696552256622, y: 0.01720373401875057}
+      uncertainty: {x: 0.075, y: 0.024585127630722212}
+      bin_width: 15/128
+      bins_read: [1, 34]
+  bin_geometry: 'owner ruling 2026-11-13: piecewise x map between the labeled gridlines; bin k spans [(k
+    - 1/2) d, (k + 1/2) d], window [(k - 1/4) d, (k + 1/4) d] centered on k d (card G (iii) had [k d,
+    (k + 1) d] on the affine map)'
+  calibration:
+    kind: gridlines
+    method: dark-pixel profile centers near each labeled gridline intersection, two passes; one least-squares
+      affine map (exact rational)
+    points:
+    - {x_value: 0.0, y_value: 1.0e-06, px: 586.5, py: 682.0, x: 0.0, y: -6.0, x_fit: -0.0390104777003491,
+      y_fit: -5.9817829233162385}
+    - {x_value: 0.0, y_value: 5.0e-07, px: 586.5, py: 770.0039062500077, x: 0.0, y: -6.301029995663981,
+      x_fit: -0.035100069920151744, y_fit: -6.284581801287242}
+    - {x_value: 0.0, y_value: 2.0e-07, px: 586.4970645792505, py: 887.0039062500077, x: 0.0, y: -6.698970004336019,
+      x_fit: -0.02992646226898965, y_fit: -6.687148817270183}
+    - {x_value: 0.0, y_value: 1.0e-07, px: 586.4970645792505, py: 975.5, x: 0.0, y: -7.0, x_fit: -0.0259941843933469,
+      y_fit: -6.991641186236044}
+    - {x_value: 0.0, y_value: 5.0e-08, px: 586.4970645792505, py: 1064.0039062500077, x: 0.0, y: -7.301029995663981,
+      x_fit: -0.022061559373331305, y_fit: -7.296160436011402}
+    - {x_value: 0.0, y_value: 2.0e-08, px: 586.4970645792505, py: 1181.0039062500077, x: 0.0, y: -7.698970004336019,
+      x_fit: -0.016862725255862222, y_fit: -7.698727438230175}
+    - {x_value: 0.0, y_value: 1.0e-08, px: 586.4970645792505, py: 1269.0, x: 0.0, y: -8.0, x_fit: -0.012952664620037718,
+      y_fit: -8.001499435391683}
+    - {x_value: 0.0, y_value: 5.0e-09, px: 586.0, py: 1357.9960937499923, x: 0.0, y: -8.301029995663981,
+      x_fit: -0.013269851123903179, y_fit: -8.307714506894234}
+    - {x_value: 0.0, y_value: 2.0e-09, px: 586.0, py: 1474.7968749999964, x: 0.0, y: -8.698970004336019,
+      x_fit: -0.008079869187924, y_fit: -8.709596048472223}
+    - {x_value: 0.0, y_value: 1.0e-09, px: 585.0, py: 1561.5, x: 0.0, y: -9.0, x_fit: -0.012821077116957458,
+      y_fit: -9.007923960663955}
+    - {x_value: 0.0, y_value: 5.0e-10, px: 585.0, py: 1649.4970645792505, x: 0.0, y: -9.301029995663981,
+      x_fit: -0.00891097334284005, y_fit: -9.31069929820003}
+    - {x_value: 0.0, y_value: 2.0e-10, px: 585.0, py: 1766.4970645792505, x: 0.0, y: -9.698970004336019,
+      x_fit: -0.003712139225370961, y_fit: -9.713266300418802}
+    - {x_value: 0.0, y_value: 1.0e-10, px: 583.5029354207495, py: 1853.4970645792505, x: 0.0, y: -10.0,
+      x_fit: -0.012711837287588068, y_fit: -10.012618014101694}
+    - {x_value: 0.0, y_value: 5.0e-11, px: 585.0, py: 1941.0039062500077, x: 0.0, y: -10.301029995663981,
+      x_fit: 0.004041981477276108, y_fit: -10.313699600573184}
+    - {x_value: 0.0, y_value: 2.0e-11, px: 585.0, py: 2058.0, x: 0.0, y: -10.698970004336019, x_fit: 0.009240642022558754,
+      y_fit: -10.716253162387208}
+    - {x_value: 0.0, y_value: 1.0e-11, px: 583.5029354207495, py: 2142.5, x: 0.0, y: -11.0, x_fit: 0.0001298577612504348,
+      y_fit: -11.007003017048332}
+    - {x_value: 1.0, y_value: 1.0e-06, px: 703.0, py: 682.4970645792505, x: 1.0, y: -6.0, x_fit: 0.9621911930580482,
+      y_fit: -5.982946927405107}
+    - {x_value: 1.0, y_value: 5.0e-07, px: 703.4970645792505, py: 771.0, x: 1.0, y: -6.301029995663981,
+      x_fit: 0.9703954565590965, y_fit: -6.287460506073563}
+    - {x_value: 1.0, y_value: 2.0e-07, px: 703.4970645792505, py: 887.2519531250039, x: 1.0, y: -6.698970004336019,
+      x_fit: 0.9755610516029315, y_fit: -6.687453670788178}
+    - {x_value: 1.0, y_value: 1.0e-07, px: 703.4970645792505, py: 975.6640624999983, x: 1.0, y: -7.0,
+      x_fit: 0.9794895976765736, y_fit: -6.9916570710525345}
+    - {x_value: 1.0, y_value: 1.0e-08, px: 703.4970645792505, py: 1269.0, x: 1.0, y: -8.0, x_fit: 0.9925238274180674,
+      y_fit: -8.000950823209877}
+    - {x_value: 1.0, y_value: 5.0e-09, px: 702.0, py: 1357.6657963446457, x: 1.0, y: -8.301029995663981,
+      x_fit: 0.9835981481496051, y_fit: -8.306034115019017}
+    - {x_value: 1.0, y_value: 2.0e-09, px: 702.0, py: 1474.0, x: 1.0, y: -8.698970004336019, x_fit: 0.9887673979529559,
+      y_fit: -8.706310282720247}
+    - {x_value: 1.0, y_value: 1.0e-09, px: 700.5029354207495, py: 1560.6274509803902, x: 1.0, y: -9.0,
+      x_fit: 0.9797511458689125, y_fit: -9.004380150744986}
+    - {x_value: 1.0, y_value: 5.0e-10, px: 700.5029354207495, py: 1648.99609375, x: 1.0, y: -9.301029995663981,
+      x_fit: 0.9836777605265627, y_fit: -9.308433993564673}
+    - {x_value: 1.0, y_value: 2.0e-10, px: 700.5, py: 1765.5, x: 1.0, y: -9.698970004336019, x_fit: 0.9888293245100928,
+      y_fit: -9.70929407814798}
+    - {x_value: 1.0, y_value: 1.0e-10, px: 700.4970645792505, py: 1852.9960937499923, x: 1.0, y: -10.0,
+      x_fit: 0.9926919414397929, y_fit: -10.010345717269303}
+    - {x_value: 1.0, y_value: 2.0e-11, px: 699.0, py: 2057.0, x: 1.0, y: -10.698970004336019, x_fit: 0.9888912510672304,
+      y_fit: -10.712277873575715}
+    - {x_value: 2.0, y_value: 1.0e-06, px: 821.0, py: 682.5, x: 2.0, y: -6.0, x_fit: 1.9762616317013129,
+      y_fit: -5.9824037262604755}
+    - {x_value: 2.0, y_value: 5.0e-07, px: 821.9883268482259, py: 771.9960937499923, x: 2.0, y: -6.301029995663981,
+      x_fit: 1.9887318433073722, y_fit: -6.290332204577365}
+    - {x_value: 2.0, y_value: 2.0e-07, px: 820.5029354207495, py: 888.9960937499923, x: 2.0, y: -6.698970004336019,
+      x_fit: 1.9811654965547347, y_fit: -6.692906171786153}
+    - {x_value: 2.0, y_value: 1.0e-07, px: 820.5029354207495, py: 976.9960937499923, x: 2.0, y: -7.0,
+      x_fit: 1.9850757307627458, y_fit: -6.995691609352409}
+    - {x_value: 2.0, y_value: 2.0e-08, px: 820.5, py: 1182.0, x: 2.0, y: -7.698970004336019, x_fit: 1.994159746194106,
+      y_fit: -7.7010575033063535}
+    - {x_value: 2.0, y_value: 1.0e-08, px: 820.4970645792505, py: 1269.0, x: 2.0, y: -8.0, x_fit: 1.9980003194561735,
+      y_fit: -8.000402211028069}
+    - {x_value: 2.0, y_value: 5.0e-09, px: 819.0, py: 1357.5, x: 2.0, y: -8.301029995663981, x_fit: 1.9890672731134103,
+      y_fit: -8.304915040124023}
+    - {x_value: 2.0, y_value: 1.0e-09, px: 819.0, py: 1560.5, x: 2.0, y: -9.0, x_fit: 1.9980874724796174,
+      y_fit: -9.003385992691635}
+    - {x_value: 2.0, y_value: 5.0e-10, px: 819.0, py: 1648.9960937499923, x: 2.0, y: -9.301029995663981,
+      x_fit: 2.00201975035526, y_fit: -9.307878361657497}
+    - {x_value: 2.0, y_value: 2.0e-10, px: 819.0, py: 1765.0, x: 2.0, y: -9.698970004336019, x_fit: 2.007174323565279,
+      y_fit: -9.707018060672311}
+    - {x_value: 2.0, y_value: 2.0e-11, px: 817.5, py: 2056.0, x: 2.0, y: -10.698970004336019, x_fit: 2.0072140328825987,
+      y_fit: -10.708281484295691}
+    - {x_value: 2.0, y_value: 1.0e-11, px: 817.4970645792505, py: 2140.5, x: 2.0, y: -11.0, x_fit: 2.0109435199455747,
+      y_fit: -10.999024332995639}
+    - {x_value: 3.0, y_value: 1.0e-06, px: 938.0, py: 683.34025974027, x: 3.0, y: -6.0, x_fit: 2.9817754602437376,
+      y_fit: -5.984746232409657}
+    - {x_value: 3.0, y_value: 5.0e-07, px: 937.5029354207495, py: 772.9960937499923, x: 3.0, y: -6.301029995663981,
+      x_fit: 2.9814875889550074, y_fit: -6.2932313009942815}
+    - {x_value: 3.0, y_value: 2.0e-07, px: 937.5029354207495, py: 888.9960937499923, x: 3.0, y: -6.698970004336019,
+      x_fit: 2.98664198859284, y_fit: -6.692357559604346}
+    - {x_value: 3.0, y_value: 1.0e-07, px: 937.5029354207495, py: 977.0, x: 3.0, y: -7.0, x_fit: 2.990552396373037,
+      y_fit: -6.995156437575351}
+    - {x_value: 3.0, y_value: 2.0e-08, px: 937.5, py: 1182.0, x: 3.0, y: -7.698970004336019, x_fit: 2.9996362382322115,
+      y_fit: -7.700508891124547}
+    - {x_value: 3.0, y_value: 2.0e-09, px: 936.0, py: 1473.5019607843137, x: 3.0, y: -8.698970004336019,
+      x_fit: 2.9996982519157798, y_fit: -8.703499433108377}
+    - {x_value: 3.0, y_value: 2.0e-11, px: 934.4970645792505, py: 2054.9999999999923, x: 3.0, y: -10.698970004336019,
+      x_fit: 3.01262086397476, y_fit: -10.704292142269317}
+    - {x_value: 3.0, y_value: 1.0e-11, px: 933.0, py: 2139.499999999994, x: 3.0, y: -11.0, x_fit: 3.0035100797134526,
+      y_fit: -10.995041996930446}
+    - {x_value: 4.0, y_value: 1.0e-06, px: 1057.0897435897427, py: 684.5, x: 4.0, y: -6.0, x_fit: 4.0052623569921275,
+      y_fit: -5.988178190321198}
+    - {x_value: 4.0, y_value: 5.0e-07, px: 1056.0, py: 773.0, x: 4.0, y: -6.301029995663981, x_fit: 3.9998297523558923,
+      y_fit: -6.29268910949188}
+    - {x_value: 4.0, y_value: 2.0e-07, px: 1056.0, py: 890.0, x: 4.0, y: -6.698970004336019, x_fit: 4.005028586473362,
+      y_fit: -6.695256111710652}
+    - {x_value: 4.0, y_value: 1.0e-07, px: 1056.0, py: 978.0, x: 4.0, y: -7.0, x_fit: 4.008938820681372,
+      y_fit: -6.998041549276909}
+    - {x_value: 4.0, y_value: 2.0e-08, px: 1054.5029354207495, py: 1182.9960937499923, x: 4.0, y: -7.698970004336019,
+      x_fit: 4.005182217644074, y_fit: -7.7033875683825315}
+    - {x_value: 4.0, y_value: 5.0e-09, px: 1054.4970645792505, py: 1357.0, x: 4.0, y: -8.301029995663981,
+      x_fit: 4.012863537740395, y_fit: -8.302090424230713}
+    - {x_value: 4.0, y_value: 1.0e-09, px: 1053.0, py: 1560.0, x: 4.0, y: -9.0, x_fit: 4.009018239316012,
+      y_fit: -9.000568396523668}
+    - {x_value: 4.0, y_value: 5.0e-10, px: 1053.0, py: 1648.0, x: 4.0, y: -9.301029995663981, x_fit: 4.012928473524022,
+      y_fit: -9.303353834089926}
+    - {x_value: 4.0, y_value: 2.0e-10, px: 1053.0, py: 1765.0, x: 4.0, y: -9.698970004336019, x_fit: 4.018127307641492,
+      y_fit: -9.705920836308698}
+    - {x_value: 4.0, y_value: 2.0e-11, px: 1051.5029354207495, py: 2054.5, x: 4.0, y: -10.698970004336019,
+      x_fit: 4.018125591705662, y_fit: -10.70202313075485}
+    - {x_value: 4.0, y_value: 1.0e-11, px: 1051.4970645792505, py: 2138.5, x: 4.0, y: -11.0, x_fit: 4.021807635062513,
+      y_fit: -10.99104562141461}
+    - {x_value: 5.0, y_value: 1.0e-06, px: 1174.5029354207495, py: 685.4970645792505, x: 5.0, y: -6.0,
+      x_fit: 5.014334047715117, y_fit: -5.9910582842643105}
+    - {x_value: 5.0, y_value: 2.0e-07, px: 1174.4970645792505, py: 890.0, x: 5.0, y: -6.698970004336019,
+      x_fit: 5.023370576302058, y_fit: -6.694700479803503}
+    - {x_value: 5.0, y_value: 1.0e-07, px: 1174.4970645792505, py: 978.0, x: 5.0, y: -7.0, x_fit: 5.027280810510069,
+      y_fit: -6.99748591736976}
+    - {x_value: 5.0, y_value: 2.0e-08, px: 1173.0, py: 1182.997395833323, x: 5.0, y: -7.698970004336019,
+      x_fit: 5.023524265330167, y_fit: -7.702836416610281}
+    - {x_value: 5.0, y_value: 5.0e-09, px: 1171.5029354207495, py: 1359.0, x: 5.0, y: -8.301029995663981,
+      x_fit: 5.018479351670388, y_fit: -8.308423271737986}
+    - {x_value: 5.0, y_value: 2.0e-09, px: 1171.5, py: 1474.0, x: 5.0, y: -8.698970004336019, x_fit: 5.023564090362276,
+      y_fit: -8.70410880050351}
+    - {x_value: 5.0, y_value: 2.0e-10, px: 1170.0, py: 1764.0039062500077, x: 5.0, y: -9.698970004336019,
+      x_fit: 5.023559538772146, y_fit: -9.701944920922932}
+    - {x_value: 5.0, y_value: 2.0e-11, px: 1168.4970645792505, py: 2054.0000000000077, x: 5.0, y: -10.698970004336019,
+      x_fit: 5.023529413571336, y_fit: -10.699754174297048}
+    - {x_value: 5.0, y_value: 1.0e-11, px: 1167.0, py: 2138.499999999994, x: 5.0, y: -11.0, x_fit: 5.014418629310026,
+      y_fit: -10.990504028958126}
+    - {x_value: 6.0, y_value: 1.0e-06, px: 1291.5, py: 686.0039062500077, x: 6.0, y: -6.0, x_fit: 6.019807834532814,
+      y_fit: -5.992253598085956}
+    - {x_value: 6.0, y_value: 2.0e-07, px: 1290.0, py: 891.0, x: 6.0, y: -6.698970004336019, x_fit: 6.016026005029208,
+      y_fit: -6.697599630955747}
+    - {x_value: 6.0, y_value: 2.0e-08, px: 1290.0, py: 1183.9960937499845, x: 6.0, y: -7.698970004336019,
+      x_fit: 6.029045133990512, y_fit: -7.705724067902256}
+    - {x_value: 6.0, y_value: 1.0e-09, px: 1288.4970645792505, py: 1560.0, x: 6.0, y: -9.0, x_fit: 6.032836721182814,
+      y_fit: -8.999464152434713}
+    - {x_value: 6.0, y_value: 5.0e-10, px: 1287.0, py: 1648.0000000000157, x: 6.0, y: -9.301029995663981,
+      x_fit: 6.0238814576002335, y_fit: -9.302256609726365}
+    - {x_value: 6.0, y_value: 2.0e-10, px: 1285.5029354207495, py: 1764.0, x: 6.0, y: -9.698970004336019,
+      x_fit: 6.0161703594474725, y_fit: -9.701389888061719}
+    - {x_value: 6.0, y_value: 2.0e-11, px: 1284.0, py: 2054.0, x: 6.0, y: -10.698970004336019, x_fit: 6.01614040781885,
+      y_fit: -10.699212581840559}
+    - {x_value: 6.0, y_value: 1.0e-11, px: 1284.0, py: 2137.5, x: 6.0, y: -11.0, x_fit: 6.019850686868496,
+      y_fit: -10.986514673167633}
+    - {x_value: 7.0, y_value: 1.0e-06, px: 1407.0, py: 687.5, x: 7.0, y: -6.0, x_fit: 7.012460080461289,
+      y_fit: -5.996859694401973}
+    - {x_value: 7.0, y_value: 5.0e-07, px: 1407.0, py: 775.4970645792505, x: 7.0, y: -6.301029995663981,
+      x_fit: 7.016370184235407, y_fit: -6.299635031938046}
+    - {x_value: 7.0, y_value: 2.0e-07, px: 1405.5029354207495, py: 891.0, x: 7.0, y: -6.698970004336019,
+      x_fit: 7.008636999276722, y_fit: -6.697058038499283}
+    - {x_value: 7.0, y_value: 1.0e-08, px: 1404.0, py: 1270.5, x: 7.0, y: -8.0, x_fit: 7.012583933575565,
+      y_fit: -8.00282728525744}
+    - {x_value: 7.0, y_value: 5.0e-09, px: 1403.0, py: 1359.0, x: 7.0, y: -8.301029995663981, x_fit: 7.007922568852127,
+      y_fit: -8.307337783621058}
+    - {x_value: 7.0, y_value: 2.0e-09, px: 1402.5029354207495, py: 1474.9960937499923, x: 7.0, y: -8.698970004336019,
+      x_fit: 7.008805113298448, y_fit: -8.70645293255871}
+    - {x_value: 7.0, y_value: 1.0e-09, px: 1402.5029354207495, py: 1561.0, x: 7.0, y: -9.0, x_fit: 7.012626652119372,
+      y_fit: -9.002370323312299}
+    - {x_value: 7.0, y_value: 5.0e-10, px: 1402.5, py: 1648.9960937499923, x: 7.0, y: -9.301029995663981,
+      x_fit: 7.01651148628889, y_fit: -9.305142334237974}
+    - {x_value: 7.0, y_value: 1.0e-10, px: 1401.0, py: 1851.0, x: 7.0, y: -10.0, x_fit: 7.012596700490747,
+      y_fit: -10.00019301709114}
+    - {x_value: 7.0, y_value: 5.0e-11, px: 1401.0, py: 1937.4970645792446, x: 7.0, y: -10.301029995663981,
+      x_fit: 7.016440152545409, y_fit: -10.297807239214132}
+    - {x_value: 7.0, y_value: 2.0e-11, px: 1399.5029354207495, py: 2053.9999999999923, x: 7.0, y: -10.698970004336019,
+      x_fit: 7.008751402066363, y_fit: -10.69867098938407}
+    - {x_value: 7.0, y_value: 1.0e-11, px: 1399.5, py: 2136.500000000006, x: 7.0, y: -11.0, x_fit: 7.012392020170066,
+      y_fit: -10.982532350866649}
+    - {x_value: 8.0, y_value: 1.0e-06, px: 1522.4970645792505, py: 688.4970645792505, x: 8.0, y: -6.0,
+      x_fit: 8.005064925821932, y_fit: -5.999748773052369}
+    - {x_value: 8.0, y_value: 2.0e-07, px: 1521.0, py: 891.9960937499923, x: 8.0, y: -6.698970004336019,
+      x_fit: 8.001241801499072, y_fit: -6.699943776775114}
+    - {x_value: 8.0, y_value: 5.0e-08, px: 1521.0, py: 1068.0, x: 8.0, y: -7.301029995663981, x_fit: 8.00906244348728,
+      y_fit: -7.3055280923123735}
+    - {x_value: 8.0, y_value: 5.0e-09, px: 1518.0, py: 1359.0, x: 8.0, y: -8.301029995663981, x_fit: 7.996211428547701,
+      y_fit: -8.306798549425265}
+    - {x_value: 8.0, y_value: 5.0e-10, px: 1518.0, py: 1648.9960937499923, x: 8.0, y: -9.301029995663981,
+      x_fit: 8.009097254070095, y_fit: -9.304600755545678}
+    - {x_value: 8.0, y_value: 2.0e-10, px: 1518.0, py: 1764.0039062500077, x: 8.0, y: -9.698970004336019,
+      x_fit: 8.014207566372665, y_fit: -9.700313151356532}
+    - {x_value: 8.0, y_value: 1.0e-10, px: 1516.5, py: 1851.0, x: 8.0, y: -10.0, x_fit: 8.005182468271954,
+      y_fit: -9.999651438398843}
+    - {x_value: 8.0, y_value: 5.0e-11, px: 1516.5, py: 1938.0, x: 8.0, y: -10.301029995663981, x_fit: 8.00904826800033,
+      y_fit: -10.298996132356391}
+    - {x_value: 8.0, y_value: 2.0e-11, px: 1515.0, py: 2053.5, x: 8.0, y: -10.698970004336019, x_fit: 8.001289726141444,
+      y_fit: -10.696409052651614}
+    - {x_value: 8.0, y_value: 1.0e-11, px: 1515.0, py: 2136.5, x: 8.0, y: -11.0, x_fit: 8.004977787951272,
+      y_fit: -10.981990772174331}
+    - {x_value: 9.0, y_value: 1.0e-06, px: 1641.0, py: 688.4970645792505, x: 9.0, y: -6.0, x_fit: 9.023457368583243,
+      y_fit: -5.999193113616885}
+    - {x_value: 9.0, y_value: 5.0e-07, px: 1641.0, py: 777.0, x: 9.0, y: -6.301029995663981, x_fit: 9.027389950464967,
+      y_fit: -6.303709023017677}
+    - {x_value: 9.0, y_value: 5.0e-08, px: 1639.4970645792505, py: 1068.0, x: 9.0, y: -7.301029995663981,
+      x_fit: 9.02740443331598, y_fit: -7.304972460405224}
+    - {x_value: 9.0, y_value: 2.0e-08, px: 1638.0, py: 1184.0, x: 9.0, y: -7.698970004336019, x_fit: 9.01969333516322,
+      y_fit: -7.704105738740632}
+    - {x_value: 9.0, y_value: 1.0e-08, px: 1637.1857142857111, py: 1270.5, x: 9.0, y: -8.0, x_fit: 9.01653909591229,
+      y_fit: -8.001733879073846}
+    - {x_value: 9.0, y_value: 5.0e-09, px: 1636.4970645792505, py: 1359.0, x: 9.0, y: -8.301029995663981,
+      x_fit: 9.0145534183764, y_fit: -8.306242917518116}
+    - {x_value: 9.0, y_value: 2.0e-09, px: 1636.4970645792505, py: 1474.9960937499923, x: 9.0, y: -8.698970004336019,
+      x_fit: 9.019707644442047, y_fit: -8.705355735723431}
+    - {x_value: 9.0, y_value: 1.0e-09, px: 1635.0, py: 1561.0, x: 9.0, y: -9.0, x_fit: 9.010663685472379,
+      y_fit: -9.001280146202365}
+    - {x_value: 9.0, y_value: 5.0e-10, px: 1635.0, py: 1648.9960937499923, x: 9.0, y: -9.301029995663981,
+      x_fit: 9.014573746108203, y_fit: -9.304052143363872}
+    - {x_value: 9.0, y_value: 2.0e-10, px: 1635.0, py: 1764.7712305025864, x: 9.0, y: -9.698970004336019,
+      x_fit: 9.019718154064648, y_fit: -9.702404705192592}
+    - {x_value: 9.0, y_value: 1.0e-10, px: 1633.5029354207495, py: 1850.9999999999923, x: 9.0, y: -10.0,
+      x_fit: 9.010684186776366, y_fit: -9.999102812452843}
+    - {x_value: 9.0, y_value: 1.0e-11, px: 1632.0, py: 2136.499999999994, x: 9.0, y: -11.0, x_fit: 9.01045427998938,
+      y_fit: -10.981442159992506}
+    - {x_value: 10.0, y_value: 1.0e-06, px: 1756.3304347826052, py: 689.0039062500077, x: 10.0, y: -6.0,
+      x_fit: 10.014608445303017, y_fit: -6.000396242253991}
+    - {x_value: 10.0, y_value: 5.0e-07, px: 1755.0, py: 777.0, x: 10.0, y: -6.301029995663981, x_fit: 10.007084993989276,
+      y_fit: -6.303174477814891}
+    - {x_value: 10.0, y_value: 2.0e-07, px: 1755.0, py: 893.0, x: 10.0, y: -6.698970004336019, x_fit: 10.012239393627107,
+      y_fit: -6.702300736424956}
+    - {x_value: 10.0, y_value: 5.0e-08, px: 1753.5, py: 1068.9960937499923, x: 10.0, y: -7.301029995663981,
+      x_fit: 10.007168964214044, y_fit: -7.30786520464223}
+    - {x_value: 10.0, y_value: 2.0e-08, px: 1753.4970645792505, py: 1185.0, x: 10.0, y: -7.698970004336019,
+      x_fit: 10.012298310957757, y_fit: -7.7070049174212105}
+    - {x_value: 10.0, y_value: 1.0e-08, px: 1753.0, py: 1272.0, x: 10.0, y: -8.0, x_fit: 10.011892429066803,
+      y_fit: -8.006351942111095}
+    - {x_value: 10.0, y_value: 5.0e-09, px: 1752.0, py: 1360.0, x: 10.0, y: -8.301029995663981, x_fit: 10.00720884710355,
+      y_fit: -8.309142068670358}
+    - {x_value: 10.0, y_value: 1.0e-09, px: 1750.5, py: 1561.9960937499923, x: 10.0, y: -9.0, x_fit: 10.003293714161035,
+      y_fit: -9.004165870714028}
+    - {x_value: 10.0, y_value: 5.0e-10, px: 1750.4970645792505, py: 1648.9960937499923, x: 10.0, y: -9.301029995663981,
+      x_fit: 10.007134287423101, y_fit: -9.303510578435743}
+    - {x_value: 10.0, y_value: 2.0e-10, px: 1750.4970645792505, py: 1765.0, x: 10.0, y: -9.698970004336019,
+      x_fit: 10.01228886063312, y_fit: -9.702650277450557}
+    - {x_value: 10.0, y_value: 1.0e-10, px: 1749.0, py: 1851.0, x: 10.0, y: -10.0, x_fit: 10.003244728091266,
+      y_fit: -9.99856124752474}
+    - {x_value: 10.0, y_value: 5.0e-11, px: 1749.0, py: 1937.4970645792505, x: 10.0, y: -10.301029995663981,
+      x_fit: 10.007088180145928, y_fit: -10.296175469647753}
+    - {x_value: 10.0, y_value: 2.0e-11, px: 1749.0, py: 2053.5, x: 10.0, y: -10.698970004336019, x_fit: 10.012242710217654,
+      y_fit: -10.695311828288}
+    - {x_value: 10.0, y_value: 1.0e-11, px: 1747.5, py: 2136.0, x: 10.0, y: -11.0, x_fit: 10.003017830530766,
+      y_fit: -10.979180209495876}
+    - {x_value: 11.0, y_value: 1.0e-06, px: 1873.4970645792505, py: 689.2519531250039, x: 11.0, y: -6.0,
+      x_fit: 11.021527945015965, y_fit: -6.0007003144460365}
+    - {x_value: 11.0, y_value: 5.0e-09, px: 1867.5029354207495, py: 1360.0, x: 11.0, y: -8.301029995663981,
+      x_fit: 10.999819841351064, y_fit: -8.308600476213895}
+    - {x_value: 11.0, y_value: 1.0e-09, px: 1866.0, py: 1561.9960937499923, x: 11.0, y: -9.0, x_fit: 10.995879481942243,
+      y_fit: -9.003624292021732}
+    - {x_value: 11.0, y_value: 5.0e-10, px: 1866.0, py: 1648.9960937499923, x: 11.0, y: -9.301029995663981,
+      x_fit: 10.999745281670618, y_fit: -9.30296898597928}
+    - {x_value: 11.0, y_value: 2.0e-10, px: 1864.5029354207495, py: 1764.5019607843137, x: 11.0, y: -9.698970004336019,
+      x_fit: 10.992012226976657, y_fit: -9.700402079471178}
+    - {x_value: 11.0, y_value: 1.0e-10, px: 1864.1971830985897, py: 1851.00390625, x: 11.0, y: -10.0,
+      x_fit: 10.993228316660387, y_fit: -9.9980345291435}
+    - {x_value: 11.0, y_value: 5.0e-11, px: 1863.0, py: 1937.9999999999923, x: 11.0, y: -10.301029995663981,
+      x_fit: 10.986805571343949, y_fit: -10.297371396279477}
+    - {x_value: 11.0, y_value: 1.0e-11, px: 1863.0, py: 2136.5, x: 11.0, y: -11.0, x_fit: 10.995625815551792,
+      y_fit: -10.980359002607933}
+    - {x_value: 12.0, y_value: 1.0e-06, px: 1988.5, py: 690.5, x: 12.0, y: -6.0, x_fit: 12.009897487491296,
+      y_fit: -6.004455275794587}
+    - {x_value: 12.0, y_value: 1.0e-07, px: 1986.9960937499923, py: 981.0, x: 12.0, y: -7.0, x_fit: 12.009881409974312,
+      y_fit: -7.0039983459299915}
+    - {x_value: 12.0, y_value: 2.0e-08, px: 1985.0039062500077, py: 1185.0, x: 12.0, y: -7.698970004336019,
+      x_fit: 12.001825550666595, y_fit: -7.705919383459569}
+    - {x_value: 12.0, y_value: 1.0e-08, px: 1984.6692708333385, py: 1272.0, x: 12.0, y: -8.0, x_fit: 12.00281555513972,
+      y_fit: -8.005265646520247}
+    - {x_value: 12.0, y_value: 2.0e-09, px: 1982.5, py: 1476.0, x: 12.0, y: -8.698970004336019, x_fit: 11.993237874218163,
+      y_fit: -8.707187514392334}
+    - {x_value: 12.0, y_value: 5.0e-10, px: 1982.0, py: 1649.4970645792505, x: 12.0, y: -9.301029995663981,
+      x_fit: 11.996650217915569, y_fit: -9.304148774969399}
+    - {x_value: 12.0, y_value: 1.0e-10, px: 1980.0, py: 1851.0039062500077, x: 12.0, y: -10.0, x_fit: 11.988416437225867,
+      y_fit: -9.997491530544895}
+    - {x_value: 12.0, y_value: 5.0e-11, px: 1979.429530201343, py: 1938.0, x: 12.0, y: -10.301029995663981,
+      x_fit: 11.987379550801139, y_fit: -10.296825459026593}
+    - {x_value: 12.0, y_value: 2.0e-11, px: 1978.0, py: 2053.5, x: 12.0, y: -10.698970004336019, x_fit: 11.980226613437539,
+      y_fit: -10.69423804888942}
+    - {x_value: 12.0, y_value: 1.0e-11, px: 1978.0, py: 2136.5, x: 12.0, y: -11.0, x_fit: 11.983914675247368,
+      y_fit: -10.97981976841214}
+    - {x_value: 13.0, y_value: 1.0e-06, px: 2105.5, py: 690.5, x: 13.0, y: -6.0, x_fit: 13.015373979529402,
+      y_fit: -6.00390666361278}
+    - {x_value: 13.0, y_value: 2.0e-08, px: 2101.5029354207495, py: 1185.9960937499923, x: 13.0, y: -7.698970004336019,
+      x_fit: 13.003041052398338, y_fit: -7.708800423530436}
+    - {x_value: 13.0, y_value: 5.0e-09, px: 2099.0039062500077, py: 1360.0, x: 13.0, y: -8.301029995663981,
+      x_fit: 12.98929662812729, y_fit: -8.307514969780588}
+    - {x_value: 13.0, y_value: 2.0e-09, px: 2099.0039062500077, py: 1476.0, x: 13.0, y: -8.698970004336019,
+      x_fit: 12.994451027765123, y_fit: -8.706641228390652}
+    - {x_value: 13.0, y_value: 1.0e-09, px: 2098.5029354207495, py: 1561.9960937499923, x: 13.0, y: -9.0,
+      x_fit: 12.99396696822786, y_fit: -9.002534087383461}
+    - {x_value: 13.0, y_value: 2.0e-10, px: 2097.0, py: 1765.0, x: 13.0, y: -9.698970004336019, x_fit: 12.990071390443049,
+      y_fit: -9.7010255276095}
+    - {x_value: 13.0, y_value: 5.0e-11, px: 2096.0039062500077, py: 1938.0, x: 13.0, y: -10.301029995663981,
+      x_fit: 12.98919830884338, y_fit: -10.296278842592518}
+    - {x_value: 13.0, y_value: 2.0e-11, px: 2094.0, py: 2053.0, x: 13.0, y: -10.698970004336019, x_fit: 12.97708707206456,
+      y_fit: -10.691973753896267}
+    - {x_value: 13.0, y_value: 1.0e-11, px: 2093.5, py: 2136.5, x: 13.0, y: -11.0, x_fit: 12.976500443028575,
+      y_fit: -10.979278189719844}
+    - {x_value: 14.0, y_value: 1.0e-06, px: 2221.5029354207495, py: 690.5, x: 14.0, y: -6.0, x_fit: 14.01228188186255,
+      y_fit: -6.003362726659813}
+    - {x_value: 14.0, y_value: 5.0e-08, px: 2218.5029354207495, py: 1070.0, x: 14.0, y: -7.301029995663981,
+      x_fit: 14.003363318370797, y_fit: -7.309138993143313}
+    - {x_value: 14.0, y_value: 2.0e-08, px: 2217.9960937499923, py: 1185.9960937499923, x: 14.0, y: -7.698970004336019,
+      x_fit: 14.00416184029002, y_fit: -7.708254187925679}
+    - {x_value: 14.0, y_value: 1.0e-08, px: 2217.0, py: 1272.0, x: 14.0, y: -8.0, x_fit: 13.999423132534163,
+      y_fit: -8.004176249355897}
+    - {x_value: 14.0, y_value: 5.0e-09, px: 2215.0039062500077, py: 1360.7480468749961, x: 14.0, y: -8.301029995663981,
+      x_fit: 13.986212543067763, y_fit: -8.309544884095946}
+    - {x_value: 14.0, y_value: 5.0e-10, px: 2213.0039062500077, py: 1650.0, x: 14.0, y: -9.301029995663981,
+      x_fit: 13.981877670746178, y_fit: -9.304796071102963}
+    - {x_value: 14.0, y_value: 1.0e-10, px: 2212.0, py: 1851.0039062500077, x: 14.0, y: -10.0, x_fit: 13.982181788959549,
+      y_fit: -9.996403684167296}
+    - {x_value: 14.0, y_value: 2.0e-11, px: 2210.0039062500155, py: 2054.0, x: 14.0, y: -10.698970004336019,
+      x_fit: 13.974047752005589, y_fit: -10.694870555999795}
+    - {x_value: 14.0, y_value: 1.0e-11, px: 2209.0, py: 2136.5, x: 14.0, y: -11.0, x_fit: 13.96908621080978,
+      y_fit: -10.978736611027546}
+    - {x_value: 15.0, y_value: 1.0e-06, px: 2334.9960937499923, py: 690.5, x: 15.0, y: -6.0, x_fit: 14.987621221240433,
+      y_fit: -6.002830558034077}
+    - {x_value: 15.0, y_value: 1.0e-07, px: 2332.5029354207495, py: 981.9999999999687, x: 15.0, y: -7.0,
+      x_fit: 14.979148127687093, y_fit: -7.0058190103741635}
+    - {x_value: 15.0, y_value: 5.0e-08, px: 2331.99609375, py: 1070.0039062500077, x: 15.0, y: -7.301029995663981,
+      x_fit: 14.978702831320934, y_fit: -7.308620264922325}
+    - {x_value: 15.0, y_value: 2.0e-08, px: 2330.5, py: 1187.0, x: 15.0, y: -7.698970004336019, x_fit: 14.971044337203736,
+      y_fit: -7.7111808419094805}
+    - {x_value: 15.0, y_value: 2.0e-10, px: 2326.5029354207495, py: 1765.9960937499923, x: 15.0, y: -9.698970004336019,
+      x_fit: 14.962421689122321, y_fit: -9.70337669315421}
+    - {x_value: 15.0, y_value: 5.0e-11, px: 2325.9960937499923, py: 1938.0039062500077, x: 15.0, y: -10.301029995663981,
+      x_fit: 14.965709062617742, y_fit: -10.295213851238438}
+    - {x_value: 15.0, y_value: 2.0e-11, px: 2323.5029354207495, py: 2054.0, x: 15.0, y: -10.698970004336019,
+      x_fit: 14.94943754431602, y_fit: -10.694338359845727}
+    - {x_value: 15.0, y_value: 1.0e-11, px: 2323.5029354207495, py: 2137.5, x: 15.0, y: -11.0, x_fit: 14.953147823365667,
+      y_fit: -10.9816404511728}
+    not_located:
+    - {x_value: 1.0, y_value: 5.0e-08}
+    - {x_value: 1.0, y_value: 2.0e-08}
+    - {x_value: 1.0, y_value: 5.0e-11}
+    - {x_value: 1.0, y_value: 1.0e-11}
+    - {x_value: 2.0, y_value: 5.0e-08}
+    - {x_value: 2.0, y_value: 2.0e-09}
+    - {x_value: 2.0, y_value: 1.0e-10}
+    - {x_value: 2.0, y_value: 5.0e-11}
+    - {x_value: 3.0, y_value: 5.0e-08}
+    - {x_value: 3.0, y_value: 1.0e-08}
+    - {x_value: 3.0, y_value: 5.0e-09}
+    - {x_value: 3.0, y_value: 1.0e-09}
+    - {x_value: 3.0, y_value: 5.0e-10}
+    - {x_value: 3.0, y_value: 2.0e-10}
+    - {x_value: 3.0, y_value: 1.0e-10}
+    - {x_value: 3.0, y_value: 5.0e-11}
+    - {x_value: 4.0, y_value: 5.0e-08}
+    - {x_value: 4.0, y_value: 1.0e-08}
+    - {x_value: 4.0, y_value: 2.0e-09}
+    - {x_value: 4.0, y_value: 1.0e-10}
+    - {x_value: 4.0, y_value: 5.0e-11}
+    - {x_value: 5.0, y_value: 5.0e-07}
+    - {x_value: 5.0, y_value: 5.0e-08}
+    - {x_value: 5.0, y_value: 1.0e-08}
+    - {x_value: 5.0, y_value: 1.0e-09}
+    - {x_value: 5.0, y_value: 5.0e-10}
+    - {x_value: 5.0, y_value: 1.0e-10}
+    - {x_value: 5.0, y_value: 5.0e-11}
+    - {x_value: 6.0, y_value: 5.0e-07}
+    - {x_value: 6.0, y_value: 1.0e-07}
+    - {x_value: 6.0, y_value: 5.0e-08}
+    - {x_value: 6.0, y_value: 1.0e-08}
+    - {x_value: 6.0, y_value: 5.0e-09}
+    - {x_value: 6.0, y_value: 2.0e-09}
+    - {x_value: 6.0, y_value: 1.0e-10}
+    - {x_value: 6.0, y_value: 5.0e-11}
+    - {x_value: 7.0, y_value: 1.0e-07}
+    - {x_value: 7.0, y_value: 5.0e-08}
+    - {x_value: 7.0, y_value: 2.0e-08}
+    - {x_value: 7.0, y_value: 2.0e-10}
+    - {x_value: 8.0, y_value: 5.0e-07}
+    - {x_value: 8.0, y_value: 1.0e-07}
+    - {x_value: 8.0, y_value: 2.0e-08}
+    - {x_value: 8.0, y_value: 1.0e-08}
+    - {x_value: 8.0, y_value: 2.0e-09}
+    - {x_value: 8.0, y_value: 1.0e-09}
+    - {x_value: 9.0, y_value: 2.0e-07}
+    - {x_value: 9.0, y_value: 1.0e-07}
+    - {x_value: 9.0, y_value: 5.0e-11}
+    - {x_value: 9.0, y_value: 2.0e-11}
+    - {x_value: 10.0, y_value: 1.0e-07}
+    - {x_value: 10.0, y_value: 2.0e-09}
+    - {x_value: 11.0, y_value: 5.0e-07}
+    - {x_value: 11.0, y_value: 2.0e-07}
+    - {x_value: 11.0, y_value: 1.0e-07}
+    - {x_value: 11.0, y_value: 5.0e-08}
+    - {x_value: 11.0, y_value: 2.0e-08}
+    - {x_value: 11.0, y_value: 1.0e-08}
+    - {x_value: 11.0, y_value: 2.0e-09}
+    - {x_value: 11.0, y_value: 2.0e-11}
+    - {x_value: 12.0, y_value: 5.0e-07}
+    - {x_value: 12.0, y_value: 2.0e-07}
+    - {x_value: 12.0, y_value: 5.0e-08}
+    - {x_value: 12.0, y_value: 5.0e-09}
+    - {x_value: 12.0, y_value: 1.0e-09}
+    - {x_value: 12.0, y_value: 2.0e-10}
+    - {x_value: 13.0, y_value: 5.0e-07}
+    - {x_value: 13.0, y_value: 2.0e-07}
+    - {x_value: 13.0, y_value: 1.0e-07}
+    - {x_value: 13.0, y_value: 5.0e-08}
+    - {x_value: 13.0, y_value: 1.0e-08}
+    - {x_value: 13.0, y_value: 5.0e-10}
+    - {x_value: 13.0, y_value: 1.0e-10}
+    - {x_value: 14.0, y_value: 5.0e-07}
+    - {x_value: 14.0, y_value: 2.0e-07}
+    - {x_value: 14.0, y_value: 1.0e-07}
+    - {x_value: 14.0, y_value: 2.0e-09}
+    - {x_value: 14.0, y_value: 1.0e-09}
+    - {x_value: 14.0, y_value: 2.0e-10}
+    - {x_value: 14.0, y_value: 5.0e-11}
+    - {x_value: 15.0, y_value: 5.0e-07}
+    - {x_value: 15.0, y_value: 2.0e-07}
+    - {x_value: 15.0, y_value: 1.0e-08}
+    - {x_value: 15.0, y_value: 5.0e-09}
+    - {x_value: 15.0, y_value: 2.0e-09}
+    - {x_value: 15.0, y_value: 1.0e-09}
+    - {x_value: 15.0, y_value: 5.0e-10}
+    - {x_value: 15.0, y_value: 1.0e-10}
+    map:
+      x: [-5.109587977259861, 0.00859381617126586, 4.4434479636487837e-05]
+      y: [-3.6379458765762966, 4.6889930068938524e-06, -0.003440743608707456]
+    residual_rms: {x: 0.016739614413107326, y: 0.007991630310673464}
+    residual_max: {x: 0.05056245568398309, y: 0.021263388972452172}
+    labeled_span: {x: 15.0, y: 5.0}
+    unusable_limit: {x: 0.075, y: 0.05}
+    floor: {x: 0.075, y: 0.015}
+    usable: true
+    axis_units: {x: linear, y: log10}
+render:
+  tool: pdftoppm
+  poppler_version: 24.02.0
+  dpi: 300
+  pages:
+  - pdf_page: 23
+    printed_page: 23
+    png: tm2315_p023.png
+    png_sha256: 4a45cfe5f44285f52c80a84163c9955c08b868ae7b98bc9728faea1dbeacfa85
+    png_size: [2566, 3316]
+    command: pdftoppm -r 300 -png -f 23 -l 23 -singlefile
+digitizer: {dark_threshold: 128, grid_band_offset_px: 10, grid_band_length_px: 40, grid_window_px: 8,
+  line_strip_px: 80, line_fraction: 0.6, line_max_thickness_px: 6, line_strip_share: 0.6, trace_window_px: 20,
+  bridge_max_px: 15, horizontal_run_cap_px: 60, ambiguous_widths: 3.0, merged_run_factor: 1.5, extremum_prominence_widths: 3.0,
+  extremum_median_widths: 2.0, dip_prominence_widths: 0.5, symbol_min_score: 0.5, symbol_search_px: 4}
+rb_settings:
+  tick_band_px: [4, 16]
+  tick_window_px: 8
+  frame_band_px: [10, 40]
+  frame_window_px: 8
+  histogram_window_px: 20
+  histogram_found_share: 0.5
+  histogram_spread_widths: 2.0
+  histogram_other_widths: 3.0
+  bar_cap_half_px: 12
+  bar_cap_window_px: 8
+  bar_column_rows_px: [4, 20]
+  bar_grid_px: 6.0
+uncertainty_rule:
+  formula: u = max(floor, 2 r_cal + w/2) per axis; r_cal the RMS calibration residual of that axis, w
+    the line width in that axis units
+  floors: {log_frequency_decade: 0.01, log_other_decade: 0.015, linear_share_of_labeled_span: 0.005}

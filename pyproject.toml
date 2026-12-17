@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "msrnoise"
+version = "0.4.0"
+description = "msrnoise: verified frequency-domain neutron-noise solvers for flowing-fuel reactors"
+authors = [{name = "Ondrej Chvala"}]
+readme = "README.md"
+license = "MPL-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "PyYAML>=6.0",
+    "jsonschema>=4.20",
+    "referencing>=0.30",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "mpmath>=1.4"]
+docs = ["reportlab>=4", "matplotlib>=3.8"]
+io = ["h5py>=3.9", "xarray>=2024.1"]
+# Test-suite coverage (TASK-20261024-02 phase cov, owner 2026-11-12 "Separate coverage
+# env"): optional, not in [test], not in CI; pinned in constraints.txt.
+coverage = ["pytest-cov>=7.1", "coverage>=7.17"]
+# Supervised learners on noise records (TASK-20261202-06 ML0, owner 2026-12-02 "Accept all
+# defaults", OQ-1): optional, imported only by tools/noise_ml.py, never by msrnoise, not in
+# [test] or CI; pinned in constraints.txt.
+ml = ["scikit-learn>=1.9", "joblib>=1.4", "threadpoolctl>=3.5", "narwhals>=2.0.1"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+msrnoise = ["schemas/*.json"]
+
+# TASK-20261013-01 P7.1 (test-author owned; see OQ-14): the only pytest
+# registration in the tree (there is no pytest.ini, setup.cfg or tox.ini,
+# card F26). No addopts, no testpaths, nothing that filters (card P7.8).
+[tool.pytest.ini_options]
+markers = [
+  "slow: a measured-costly test (>20 s at the P7 base); the inner tier deselects it with -m \"not slow\" (card F24, gate P7.2).",
+  "kernel_sensitive: a reviewed kernel-aware module; the kernel and targeted tiers cover it (card F10, gate P7.3).",
+]

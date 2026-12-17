@@ -1,0 +1,325 @@
+format: msrnoise-msre-digitized/1
+id: e2_fig12
+kind: figure
+msrnoise_values_seen: false
+source: {id: E2, file: NAT_MSREdynamicsTesting.pdf, sha256: bce9fb798f4283f7239685a0d49529e9f8e7c8f0a23e331cd54a31c9ad75fff2,
+  url: 'https://media.githubusercontent.com/media/openmsr/msr-archive/master/docs/NAT_MSREdynamicsTesting.pdf',
+  citation: 'T. W. Kerlin, S. J. Ball, R. C. Steffy, M. R. Buckner, "Experiences with Dynamic Testing
+    Methods at the Molten-Salt Reactor Experiment", Nucl. Technol. 10 (1971) 103-117'}
+figure:
+  label: Fig. 12
+  caption: MSRE natural periods of oscillation.
+  pdf_page: 11
+  printed_page: 113
+  wording:
+  - {quote: Fig. 12. MSRE natural periods of oscillation., locator: 'E2 p. 113 (PDF p. 11), Fig. 12 caption'}
+  - {quote: A measure of the adequacy of the theoretical model is its ability to predict the natural period
+      of oscillation of the power response following a reactivity perturbation. The comparison of the
+      experimental results with theoretical predictions (see Fig. 9 of Ref. 1) appears in Fig. 12., locator: 'E2
+      p. 110 (PDF p. 8), left column, within section a. 235U Fuel, Initial Operation'}
+  - {quote: EXPERIMENTAL; THEORETICAL; POWER LEVEL (MW); PERIOD OF OSCILLATION (min), locator: 'E2 p.
+      113 (PDF p. 11), Fig. 12 legend and axis labels'}
+identity: {fuel: 235U, kind: theory and measured, powers_MW: abscissa, basis: 'the figure is introduced
+    in section a (235U Fuel, Initial Operation, p. 109-110) and compared with Fig. 9 of Ref. 1, the 235U
+    period curve of E1'}
+panels:
+- id: period
+  pdf_page: 11
+  x: {quantity: power, unit: MW, label: POWER LEVEL (MW)}
+  y: {quantity: period, unit: min, label: PERIOD OF OSCILLATION (min)}
+  gridlines:
+    x:
+    - [0.02, 284.5]
+    - [0.05, 421]
+    - [0.1, 524.5]
+    - [0.2, 628]
+    - [0.5, 763]
+    - [1.0, 863]
+    - [2.0, 963]
+    - [5.0, 1097.5]
+    - [10.0, 1198]
+    y:
+    - [50.0, 212]
+    - [20.0, 347.5]
+    - [10.0, 448]
+    - [5.0, 549.5]
+    - [2.0, 683.5]
+    - [1.0, 785]
+  curves:
+  - id: theoretical
+    kind: theory
+    fuel: 235U
+    power_MW: abscissa
+    method: theory (E1 model, "Fig. 9 of Ref. 1")
+    label: THEORETICAL
+    hints:
+    - [410.0, 284.0]
+    - [425.0, 290.0]
+    - [450.0, 301.0]
+    - [470.0, 311.0]
+    - [490.0, 320.0]
+    - [510.0, 328.0]
+    - [530.0, 337.0]
+    - [550.0, 346.0]
+    - [570.0, 356.0]
+    - [590.0, 366.0]
+    - [610.0, 376.0]
+    - [630.0, 384.0]
+    - [650.0, 394.0]
+    - [670.0, 404.0]
+    - [690.0, 415.0]
+    - [710.0, 424.0]
+    - [730.0, 435.0]
+    - [770.0, 456.0]
+    - [810.0, 478.0]
+    - [840.0, 493.0]
+    - [852.0, 499.5]
+    - [876.0, 512.5]
+    - [888.0, 519.5]
+    - [900.0, 526.0]
+    - [912.0, 533.0]
+    - [930.0, 543.5]
+    - [948.0, 555.0]
+    - [960.0, 561.5]
+    - [978.0, 572.5]
+    - [990.0, 580.0]
+    - [1008.0, 591.5]
+    - [1023.0, 600.0]
+    - [1038.0, 611.0]
+    - [1053.0, 622.0]
+    - [1068.0, 632.0]
+    - [1083.0, 644.0]
+    - [1113.0, 668.0]
+    - [1128.0, 681.0]
+    - [1173.0, 725.0]
+    - [1188.0, 742.0]
+    - [1195.0, 748.0]
+    reading:
+      nodes:
+      - {node: 0.05, px: 422.3837433105763, py: 289.01843136802825, x: -1.3010299956639813, y: 1.4766801001232728,
+        power: 0.049999999999999996, period: 29.969541592462672, bridged_gap_columns: 5, ambiguous: false}
+      - {node: 0.07, px: 471.7490475376527, py: 311.0, x: -1.154901959985743, y: 1.4116558367571828, power: 0.07000000000000002,
+        period: 25.802146500357857, ambiguous: false}
+      - {node: 0.1, px: 524.0781297110486, py: 334.5, x: -1.0, y: 1.3421346683777475, power: 0.1, period: 21.985415027169243,
+        ambiguous: false}
+      - {node: 0.15, px: 583.5637829179992, py: 362.5, x: -0.8239087409443183, y: 1.2592676105635887,
+        power: 0.15000000000000016, period: 18.166347211782448, ambiguous: false}
+      - {node: 0.2, px: 625.7679134051402, py: 383.65187010771035, x: -0.698970004336019, y: 1.1966360525498099,
+        power: 0.19999999999999993, period: 15.726643879199445, ambiguous: false}
+      - {node: 0.3, px: 685.2532839154745, py: 411.87729874083215, x: -0.5228787452803373, y: 1.113096253999678,
+        power: 0.3000000000000002, period: 12.974668006113452, bridged_gap_columns: 4, ambiguous: false}
+      - {node: 0.5, px: 760.19018619026, py: 452.0633953967533, x: -0.3010299956639814, y: 0.9940425228494603,
+        power: 0.4999999999999997, period: 9.863760594287234, bridged_gap_columns: 5, ambiguous: false}
+      - {node: 0.7, px: 809.5513745340884, py: 477.3270618011326, x: -0.15490195998574313, y: 0.9192235814943039,
+        power: 0.7000000000000001, period: 8.302780974709833, ambiguous: false}
+      - {node: 1.0, px: 861.880239835994, py: 501.0, x: -1.734723475976807e-18, y: 0.8491863182001604,
+        power: 1.0, period: 7.066206390453471, ambiguous: false}
+      - {node: 1.5, px: 921.3537578456973, py: 538.6768789228486, x: 0.17609125905568138, y: 0.737440805336516,
+        power: 1.5000000000000004, period: 5.463120820605919, ambiguous: false}
+      - {node: 2.0, px: 963.5522288057967, py: 564.3417830446374, x: 0.3010299956639813, y: 0.6613411187090128,
+        power: 2.0000000000000004, period: 4.585018778433001, bridged_gap_columns: 4, ambiguous: false}
+      - {node: 3.0, px: 1023.0282075523676, py: 600.0564151047352, x: 0.4771212547196627, y: 0.5554514875065664,
+        power: 3.0000000000000018, period: 3.5929525974418994, ambiguous: false}
+      - {node: 5.0, px: 1097.9418871343094, py: 658.7608087718469, x: 0.6989700043360186, y: 0.38113409003435006,
+        power: 4.999999999999998, period: 2.4051052705661253, bridged_gap_columns: 6, ambiguous: false}
+      - {node: 7.0, px: 1147.2839394931939, py: 699.2839394931939, x: 0.8450980400142569, y: 0.26077673098583043,
+        power: 7.000000000000002, period: 1.8229582859917937, ambiguous: false}
+      extrema: []
+      extremum_prominence_floor: {px: 9.085323720006524, y: 0.02711316596518216}
+      line_width_px: 3.028441240002175
+      line_width_axis: {x: 0.008959603228546189, y: 0.009037721988394054}
+      span:
+        px: [410, 1194]
+        x: [-1.3376875808443105, 0.9834893710298591]
+      trace_columns: 720
+      uncertainty: {x: 0.015442629513494267, y: 0.015}
+  point_sets:
+  - id: experimental
+    kind: measured
+    legend: EXPERIMENTAL
+    method: measured natural period
+    fuel: 235U
+    power_MW: abscissa
+    symbol: {shape: circle, filled: true, diameter_px: 11, stroke_px: 2.5}
+    hints:
+    - [482.0, 289.0]
+    - [751.0, 438.0]
+    - [864.0, 501.0]
+    - [996.0, 573.0]
+    - [1094.0, 657.0]
+    - [1140.0, 695.0]
+    - [1154.0, 706.0]
+    points:
+    - {index: 0, px: 482.2142857142857, py: 289.72222222222223, x: -1.1240196578444706, y: 1.4752760156938862,
+      power: 0.0751588873434987, period: 29.872805807740445, match_score: 0.7960837404180562, ambiguous: false}
+    - {index: 1, px: 751.5, py: 437.4772751228903, x: -0.3267938913614769, y: 1.0374701626434577, power: 0.47120089712527585,
+      period: 10.901095959556702, match_score: 0.7424853363427493, ambiguous: false}
+    - {index: 2, px: 867.5, py: 498.5, x: 0.016616697664091837, y: 0.8567123594735653, power: 1.0390027515032223,
+      period: 7.189726326304173, match_score: 0.19013964794948898, ambiguous: true, reason: template score
+        0.19 < 0.5}
+    - {index: 3, px: 994.4, py: 574.053614192566, x: 0.3923286771736905, y: 0.6327174541914498, power: 2.4679063598618836,
+      period: 4.292570673627669, match_score: 0.8191527764029792, ambiguous: false}
+    - {index: 4, px: 1093.5, py: 657.9, x: 0.6858255568638704, y: 0.38365127902766694, power: 4.8509361339299275,
+      period: 2.419085838212321, match_score: 0.5341500201995041, ambiguous: false}
+    - {index: 5, px: 1140.5, py: 695.5, x: 0.8250138221724554, y: 0.2719900464230256, power: 6.6836518910735565,
+      period: 1.870639266771774, match_score: 0.5013482068840985, ambiguous: false}
+    - {index: 6, px: 1152.5, py: 706.6666666666666, x: 0.8605570640387253, y: 0.23880545631208028, power: 7.253657811252512,
+      period: 1.7330275082943258, match_score: 0.7163609193564474, ambiguous: false}
+    reading:
+      line_width_px: 3.028441240002175
+      line_width_axis: {x: 0.008959603228546189, y: 0.009037721988394054}
+      uncertainty: {x: 0.015442629513494267, y: 0.015}
+  calibration:
+    method: dark-pixel profile centers near each intersection, two passes (the second centered on the
+      first fit); least-squares affine map
+    points:
+    - {x_value: 0.02, y_value: 50.0, px: 285.00261096606266, py: 212.0, x: -1.6989700043360187, y: 1.6989700043360187,
+      x_fit: -1.707755676331958, y_fit: 1.7049244371240526}
+    - {x_value: 0.02, y_value: 20.0, px: 284.99738903393734, py: 347.0, x: -1.6989700043360187, y: 1.3010299956639813,
+      x_fit: -1.7072702673705815, y_fit: 1.3020493998849407}
+    - {x_value: 0.02, y_value: 10.0, px: 284.99738903393734, py: 447.8006230529632, x: -1.6989700043360187,
+      y: 1.0, x_fit: -1.7068962911109677, y_fit: 1.0012342247656079}
+    - {x_value: 0.02, y_value: 5.0, px: 284.99738903393734, py: 549.5, x: -1.6989700043360187, y: 0.6989700043360189,
+      x_fit: -1.706518980421373, y_fit: 0.6977369351727081}
+    - {x_value: 0.02, y_value: 2.0, px: 285.00261096606266, py: 683.5, x: -1.6989700043360187, y: 0.3010299956639812,
+      x_fit: -1.7060063835094794, y_fit: 0.29784627854717494}
+    - {x_value: 0.02, y_value: 1.0, px: 285.5, py: 784.6695652173947, x: -1.6989700043360187, y: 0.0,
+      x_fit: -1.7041595207519624, y_fit: -0.004064127779588311}
+    - {x_value: 0.05, y_value: 50.0, px: 420.6675324675376, py: 213.0, x: -1.3010299956639813, y: 1.6989700043360187,
+      x_fit: -1.3063894115469106, y_fit: 1.7035188241108503}
+    - {x_value: 0.05, y_value: 20.0, px: 420.50293542074945, py: 347.7968749999963, x: -1.3010299956639813,
+      y: 1.3010299956639813, x_fit: -1.3063762649827317, y_fit: 1.3012481099519388}
+    - {x_value: 0.05, y_value: 10.0, px: 420.50293542074945, py: 448.0, x: -1.3010299956639813, y: 1.0,
+      x_fit: -1.3060045054761518, y_fit: 1.0022160238254194}
+    - {x_value: 0.05, y_value: 5.0, px: 420.50293542074945, py: 550.0, x: -1.3010299956639813, y: 0.6989700043360189,
+      x_fit: -1.3056260794572911, y_fit: 0.6978215971555539}
+    - {x_value: 0.05, y_value: 2.0, px: 421.0, py: 683.5, x: -1.3010299956639813, y: 0.3010299956639812,
+      x_fit: -1.3036602287730936, y_fit: 0.29942879333137196}
+    - {x_value: 0.05, y_value: 1.0, px: 421.49706457925055, py: 784.5029354207495, x: -1.3010299956639813,
+      y: 0.0, x_fit: -1.3018149441160864, y_fit: -0.0019843502863934326}
+    - {x_value: 0.1, y_value: 50.0, px: 524.6640624999983, py: 214.0, x: -1.0, y: 1.6989700043360187,
+      x_fit: -0.998713589091347, y_fit: 1.7017447062458455}
+    - {x_value: 0.1, y_value: 20.0, px: 524.5, py: 348.5, x: -1.0, y: 1.3010299956639813, x_fit: -0.998699962502594,
+      y_fit: 1.300359950222962}
+    - {x_value: 0.1, y_value: 10.0, px: 524.5, py: 448.7968749999963, x: -1.0, y: 1.0, x_fit: -0.9983278551779821,
+      y_fit: 1.0010480898072458}
+    - {x_value: 0.1, y_value: 5.0, px: 524.3359375000017, py: 550.5, x: -1.0, y: 0.6989700043360189, x_fit: -0.9984359069307713,
+      y_fit: 0.6975377059626668}
+    - {x_value: 0.1, y_value: 2.0, px: 524.6675324675376, py: 683.6640624999983, x: -1.0, y: 0.3010299956639812,
+      x_fit: -0.9969608418604745, y_fit: 0.30014550121063444}
+    - {x_value: 0.1, y_value: 1.0, px: 525.4970645792505, py: 784.5, x: -1.0, y: 0.0, x_fit: -0.9941325767652606,
+      y_fit: -0.0007654086325628029}
+    - {x_value: 0.2, y_value: 50.0, px: 628.4970645792505, py: 214.50293542074948, x: -0.6989700043360187,
+      y: 1.6989700043360187, x_fit: -0.6915234056742433, y_fit: 1.7014520549969183}
+    - {x_value: 0.2, y_value: 20.0, px: 628.1425389754992, py: 349.2500000000039, x: -0.6989700043360187,
+      y: 1.3010299956639813, x_fit: -0.6920723445837259, y_fit: 1.2993277779612824}
+    - {x_value: 0.2, y_value: 10.0, px: 627.6675324675376, py: 449.2500000000039, x: -0.6989700043360187,
+      y: 1.0, x_fit: -0.6931066380295143, y_fit: 1.0008963421139645}
+    - {x_value: 0.2, y_value: 5.0, px: 627.9102564102571, py: 550.9960937499923, x: -0.6989700043360187,
+      y: 0.6989700043360189, x_fit: -0.6920110590182846, y_fit: 0.6972624619009808}
+    - {x_value: 0.2, y_value: 2.0, px: 628.0, py: 683.9960937499923, x: -0.6989700043360187, y: 0.3010299956639812,
+      x_fit: -0.6912521161593547, y_fit: 0.3003570478850106}
+    - {x_value: 0.2, y_value: 1.0, px: 627.8028169014103, py: 784.5029354207495, x: -0.6989700043360187,
+      y: 0.0, x_fit: -0.6914625929683417, y_fit: 0.00041629803070897253}
+    - {x_value: 0.5, y_value: 50.0, px: 763.5, py: 215.50293542074948, x: -0.3010299956639812, y: 1.6989700043360187,
+      x_fit: -0.2921156163861224, y_fit: 1.7000387388743614}
+    - {x_value: 0.5, y_value: 20.0, px: 763.5, py: 350.00390625000773, x: -0.3010299956639812, y: 1.3010299956639813,
+      x_fit: -0.2916166098476536, y_fit: 1.2986529947360048}
+    - {x_value: 0.5, y_value: 10.0, px: 763.0039062500077, py: 450.0, x: -0.3010299956639812, y: 1.0,
+      x_fit: -0.29271330406257695, y_fit: 1.0002329707719892}
+    - {x_value: 0.5, y_value: 5.0, px: 763.0, py: 551.0039062500077, x: -0.3010299956639812, y: 0.6989700043360189,
+      x_fit: -0.29235013019004114, y_fit: 0.6988111004705115}
+    - {x_value: 0.5, y_value: 2.0, px: 763.0, py: 684.0, x: -0.3010299956639812, y: 0.3010299956639812,
+      x_fit: -0.29185670683433695, y_fit: 0.3019162994277611}
+    - {x_value: 0.5, y_value: 1.0, px: 762.5029354207495, py: 784.5029354207495, x: -0.3010299956639812,
+      y: 0.0, x_fit: -0.29295439281997526, y_fit: 0.0019837173062118296}
+    - {x_value: 1.0, y_value: 50.0, px: 863.4970645792505, py: 216.49706457925052, x: 0.0, y: 1.6989700043360187,
+      x_fit: 0.00372782811194542, y_fit: 1.6982356018955471}
+    - {x_value: 1.0, y_value: 20.0, px: 863.0, py: 350.00390625000773, x: 0.0, y: 1.3010299956639813,
+      x_fit: 0.002752588566003553, y_fit: 1.2998108127069679}
+    - {x_value: 1.0, y_value: 10.0, px: 863.0, py: 450.5, x: 0.0, y: 1.0, x_fit: 0.0031254350039335464,
+      y_fit: 0.9999044319266743}
+    - {x_value: 1.0, y_value: 5.0, px: 862.9960937499923, py: 551.9960937499923, x: 0.0, y: 0.6989700043360189,
+      x_fit: 0.003490434921137471, y_fit: 0.6970137466068451}
+    - {x_value: 1.0, y_value: 2.0, px: 862.5, py: 684.9960937499923, x: 0.0, y: 0.3010299956639812, x_fit: 0.0025161871459101963,
+      y_fit: 0.3001015155757991}
+    - {x_value: 1.0, y_value: 1.0, px: 862.5, py: 785.4970645792505, x: 0.0, y: 0.0, x_fit: 0.002889051678092055,
+      y_fit: 0.00018058032739798335}
+    - {x_value: 2.0, y_value: 50.0, px: 963.5, py: 217.0, x: 0.3010299956639812, y: 1.6989700043360187,
+      x_fit: 0.29958681904528717, y_fit: 1.6978983826063467}
+    - {x_value: 2.0, y_value: 20.0, px: 963.5, py: 350.7968749999963, x: 0.3010299956639812, y: 1.3010299956639813,
+      x_fit: 0.30008321334668175, y_fit: 1.2986138428431748}
+    - {x_value: 2.0, y_value: 10.0, px: 963.4970645792505, py: 451.0, x: 0.3010299956639812, y: 1.0, x_fit: 0.30044628845674864,
+      y_fit: 0.9995817225590389}
+    - {x_value: 2.0, y_value: 5.0, px: 963.0, py: 552.0, x: 0.3010299956639812, y: 0.6989700043360189,
+      x_fit: 0.2993504466100303, y_fit: 0.6981657709510303}
+    - {x_value: 2.0, y_value: 2.0, px: 962.6675324675376, py: 684.9960937499923, x: 0.3010299956639812,
+      y: 0.3010299956639812, x_fit: 0.2988602699553876, y_fit: 0.30126710119587896}
+    - {x_value: 2.0, y_value: 1.0, px: 962.5029354207495, py: 785.5, x: 0.3010299956639812, y: 0.0, x_fit: 0.29874618758193006,
+      y_fit: 0.0013354905806965967}
+    - {x_value: 5.0, y_value: 50.0, px: 1098.0039062500077, py: 218.1971830985897, x: 0.6989700043360189,
+      y: 1.6989700043360187, x_fit: 0.6975189698744775, y_fit: 1.6958908141465767}
+    - {x_value: 5.0, y_value: 20.0, px: 1097.6640624999982, py: 351.00390625000773, x: 0.6989700043360189,
+      y: 1.3010299956639813, x_fit: 0.69700626821915, y_fit: 1.2995571894883182}
+    - {x_value: 5.0, y_value: 10.0, px: 1097.5, py: 451.00390625000773, x: 0.6989700043360189, y: 1.0,
+      x_fit: 0.6968918977721121, y_fit: 1.001129371897889}
+    - {x_value: 5.0, y_value: 5.0, px: 1097.0039062500077, py: 552.0039062500077, x: 0.6989700043360189,
+      y: 0.6989700043360189, x_fit: 0.6957989281086153, y_fit: 0.6997134315868008}
+    - {x_value: 5.0, y_value: 2.0, px: 1096.5029354207495, py: 684.9960937499923, x: 0.6989700043360189,
+      y: 0.3010299956639812, x_fit: 0.694810222585596, y_fit: 0.3028244583284452}
+    - {x_value: 5.0, y_value: 1.0, px: 1096.5029354207495, py: 785.5029354207495, x: 0.6989700043360189,
+      y: 0.0, x_fit: 0.6951831088989463, y_fit: 0.002886002967963819}
+    - {x_value: 10.0, y_value: 50.0, px: 1199.5, py: 219.0, x: 1.0, y: 1.6989700043360187, x_fit: 0.9977965590188117,
+      y_fit: 1.6946760457544126}
+    - {x_value: 10.0, y_value: 20.0, px: 1198.8028169014103, py: 352.0, x: 1.0, y: 1.3010299956639813,
+      x_fit: 0.9962273915415131, y_fit: 1.2977614747750095}
+    - {x_value: 10.0, y_value: 10.0, px: 1198.4970645792505, py: 451.5, x: 1.0, y: 1.0, x_fit: 0.9956919789355932,
+      y_fit: 1.0008241379730853}
+    - {x_value: 10.0, y_value: 5.0, px: 1197.5029354207495, py: 552.4000000000012, x: 1.0, y: 0.6989700043360189,
+      x_fit: 0.9931252082764032, y_fit: 0.6997008282504318}
+    - {x_value: 10.0, y_value: 2.0, px: 1197.0, py: 684.5, x: 1.0, y: 0.3010299956639812, x_fit: 0.9921273804718211,
+      y_fit: 0.30547435078373386}
+    - {x_value: 10.0, y_value: 1.0, px: 1196.5029354207495, py: 785.5, x: 1.0, y: 0.0, x_fit: 0.9910315386251028,
+      y_fit: 0.004058399175725924}
+    not_located: []
+    map:
+      x: [-2.5517179891018387, 0.002958484406167405, 3.710059008438046e-06]
+      y: [2.334270969729221, 1.163636151721792e-05, -0.0029842590849986804]
+    residual_rms: {x: 0.005481413949610586, y: 0.002131394109171335}
+    residual_max: {x: 0.009413385816327613, y: 0.00595443278803387}
+    unusable_limit: {x: 0.05, y: 0.05}
+    usable: true
+    axis_units: {x: log10, y: log10}
+  survey:
+    method: 'msre_digitize.py survey: every template peak, residual component and enclosed interior it
+      finds in the panel box outside exclude_px is a stored point or a not_symbols entry [px, py, reason]'
+    exclude_px:
+    - [1005, 262, 1196, 290, 'legend: symbol and EXPERIMENTAL']
+    - [912, 515, 1100, 545, label THEORETICAL and its arrow]
+    not_symbols: []
+render:
+  tool: pdftoppm
+  poppler_version: 24.02.0
+  dpi: 300
+  pages:
+  - pdf_page: 11
+    printed_page: 113
+    png: e2_p011.png
+    png_sha256: 25ce2e2297fc9cd0c040804cd610ca925b99071649c37a44fab26e2f39d7f694
+    png_size: [2550, 3300]
+    command: pdftoppm -r 300 -png -f 11 -l 11 -singlefile
+digitizer: {dark_threshold: 128, grid_band_offset_px: 10, grid_band_length_px: 40, grid_window_px: 8,
+  line_strip_px: 80, line_fraction: 0.6, line_max_thickness_px: 6, line_strip_share: 0.6, trace_window_px: 20,
+  bridge_max_px: 15, horizontal_run_cap_px: 60, ambiguous_widths: 3.0, merged_run_factor: 1.5, extremum_prominence_widths: 3.0,
+  extremum_median_widths: 2.0, dip_prominence_widths: 0.5, symbol_min_score: 0.5, symbol_search_px: 4}
+uncertainty_rule:
+  formula: u = max(floor, 2 r_cal + w/2) per axis; r_cal the RMS calibration residual of that axis, w
+    the line width in that axis units
+  floors: {omega: 0.01, gain: 0.015, phase: 2.0, period: 0.015, power: 0.01}
+extremum_rule: 'local extrema: find_peaks on the extremum trace (running median of the run centers over
+  +-ceil(extremum_median_widths w) columns, merged runs left out) with prominence >= extremum_prominence_widths
+  w px (w the curve line width in px; stored per curve as extremum_prominence_floor in px and in y axis
+  units); a local extremum of lower prominence is not recorded. Window reads peak_r2_window, dip_r3_window
+  (prominence >= dip_prominence_widths w), dip_left_max, dip_right_max. Ambiguous: another curve within
+  ambiguous_widths line widths; a merged run in a local extremum plateau; a gap of more than bridge_max_px
+  columns in the extremum trace inside or beside the plateau.'

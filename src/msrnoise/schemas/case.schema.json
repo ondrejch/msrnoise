@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "case.schema.json",
+  "title": "End-to-end case (references to typed config files)",
+  "type": "object",
+  "required": [
+    "name",
+    "material",
+    "geometry",
+    "detector",
+    "noise_case",
+    "outputs"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "material": {
+      "type": "string",
+      "pattern": "\\.yaml$"
+    },
+    "geometry": {
+      "type": "string",
+      "pattern": "\\.yaml$"
+    },
+    "detector": {
+      "type": "string",
+      "pattern": "\\.yaml$"
+    },
+    "noise_case": {
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "\\.yaml$"
+        },
+        {
+          "$ref": "noise_case.schema.json"
+        }
+      ]
+    },
+    "flowing": {
+      "type": "object",
+      "title": "Flowing-fuel case (present => material u > 0, expm reference gate)",
+      "required": [
+        "loop_time_s",
+        "return_fraction"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "loop_time_s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "External loop transit time in s; null = open inlet (H=0)."
+        },
+        "return_fraction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "outputs": {
+      "type": "object",
+      "required": [
+        "format",
+        "dir"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "enum": [
+            "npz"
+          ]
+        },
+        "dir": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rtol",
+        "max_backward_error"
+      ],
+      "properties": {
+        "rtol": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "max_backward_error": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    }
+  }
+}

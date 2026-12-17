@@ -1,0 +1,66 @@
+# 1-D model of the 235U-fueled MSRE for the comparison with the published
+# frequency responses (card TASK-20261027-03 P5c, "The 1-D MSRE model").
+# Read by scripts/msre_feedback_compare.py (unknown and missing keys are
+# refused). Source values are stored in the units they are printed in; the
+# script converts (1/degF -> 1/K: x 1.8; MW s/degF -> J/K: x 1.8e+6) and
+# records every derived value. Exponents are written signed.
+format: msrnoise-msre-model/1
+name: msre_235u
+fuel: 235U
+description: >-
+  Bare 1-D slab of the MSRE lattice height with zero-flux faces, one neutron
+  group, six delayed-neutron families (ENDF/B-VII.1 235U relative yields
+  scaled to the stationary beta of E1 Table I), salt circulating with the core
+  transit of E1 Table I and an external loop of 16.73 s (pure delay, all salt
+  returns), salt and graphite temperature nodes per cell, production-form
+  reactivity channels with the E1 Table I coefficients.
+geometry:
+  length_cm: 170.027           # deck lattice height, docs/MSRE_OPENMC_TFM.md:313 (PF6)
+  left: zero_flux
+  right: zero_flux
+  cells: 1024                  # mesh M (V5 rule start); M/2 = 512
+flow:
+  core_transit_s: 8.46         # E1 p. 122, Table I
+  loop_time_s: 16.73           # E1 p. 122, Table I (external primary transit)
+  return_fraction: 1.0
+neutronics:
+  D_cm: 1.0
+  nu_sigma_f_per_cm: 1.0e-2
+  generation_time_s: 2.4e-4    # E1 p. 122, Table I (235U)
+delayed:
+  library: ENDF/B-VII.1
+  h5_path: /opt/OpenMC_DATA/endfb-vii.1-hdf5/neutron/U235.h5
+  h5_sha256: c2f071a2cf180c5f73bb4f054eb30a6e29b1fc963d69720e7560e32eee91b4eb
+  h5_locator: /U235/reactions/reaction_018/product_1..6, attribute decay_rate; dataset yield (Tabulated1D), value at the first energy point (1e-5 eV)
+  decay_constants_per_s: [1.3335999999999999e-02, 3.2739e-02, 1.2077999999999998e-01, 3.0278e-01, 8.494900000000001e-01, 2.853e+00]
+  yields: [5.548697507304625e-04, 2.864066899610035e-03, 2.7342870801430616e-03, 6.130497204574581e-03, 2.513417297012594e-03, 1.052861767929265e-03]
+  beta_total: 6.66e-3          # E1 p. 122, Table I, stationary (235U)
+thermal:
+  core_rise_F: 40.0            # E1 p. 119: 1170 degF inlet to 1210 degF outlet at 8 MW
+  core_rise_power_MW: 8.0
+  graphite_heat_capacity_MW_s_per_F: 3.58      # E1 p. 122, Table I
+  conductance_MW_per_F: 2.0e-2                 # E1 p. 122, Table I (fuel to graphite)
+  salt_power_fraction: 0.934                   # E1 p. 122, Table I (fraction of power in the fuel)
+  salt_heat_capacity_literal_MW_s_per_F: 4.19  # E1 p. 122, Table I; sensitivity S2 only (OQ-19)
+  loop_return_fractions_T: [0.0, 0.5, 1.0]     # OQ-34: each reported, none preferred
+  nodes: cells
+channels:
+  alpha_salt_per_F: -4.84e-5      # E1 p. 122, Table I (235U fuel)
+  alpha_graphite_per_F: -3.70e-5  # E1 p. 122, Table I (235U graphite)
+sensitivities:
+  s3_channels:                    # E3 Table II (PDF p. 17, printed p. 6), 235U
+    alpha_salt_per_F: -4.1e-5
+    alpha_graphite_per_F: -4.0e-5
+  s5_D_cm: [0.5, 2.0]
+stagnant:
+  cells: 64
+powers_MW: [0.0, 1.0, 5.0, 8.0]
+period_powers_MW: [2.0e-2, 5.0e-2, 1.0e-1, 2.0e-1, 5.0e-1, 1.0, 2.0, 5.0, 8.0, 1.0e+1, 2.0e+1]
+digitized: [e1_fig08.yaml, e1_fig09.yaml, e2_fig07.yaml, e2_fig12.yaml, e2_fig13.yaml]
+r0_sources:
+  - {id: e1_table1, beta_stationary: 6.66e-3, beta_circulating: 3.62e-3, delta_rho_circ: null,
+     locator: 'E1 p. 122, Table I (235U)'}
+  - {id: e3_table2, beta_stationary: 6.66e-3, beta_circulating: 4.44e-3, delta_rho_circ: -2.22e-3,
+     locator: 'E3 Table II (PDF p. 17, printed p. 6), 235U; reactivity change due to circulation -0.222 % dk/k'}
+  - {id: robinson_fry_1969, beta_stationary: 6.66e-3, beta_circulating: 4.54e-3, delta_rho_circ: -2.12e-3,
+     locator: 'docs/kb/sources/robinson-fry-1969-ornltm2318.md:132 (zero-power measurement, loss 0.212 +- 0.004 % dk/k)'}

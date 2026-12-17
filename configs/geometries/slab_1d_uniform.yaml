@@ -1,0 +1,7 @@
+name: slab_1d_uniform
+type: slab_1d
+units:
+  length_cm: cm
+length_cm: 100.0
+n_cells: 64
+bc: reflecting

@@ -1,0 +1,159 @@
+# MSRE loop pressures, heights, densities and temperatures printed in the
+# design report ORNL-TM-728 (Robertson, 1965), and the T0/P0 sentence of
+# ORNL-TM-2318 p. 8 (card TASK-20261121-04 P1, items T1-T11).
+#
+# Transcribed from page images (pdftoppm -r 300 -png of the pinned PDFs),
+# never from the OCR text layer. Every value is the printed string with its
+# unit, the PDF page (1-based) and the printed page. `number` is the decimal
+# that occurs in `printed`; `unit` names the unit printed with it or in the
+# row or column header that `locator` names. Read by
+# scripts/msre_void_pressure.py (unknown or missing keys refused).
+#
+# Third-party material: numbers transcribed from public AEC/ORNL reports;
+# our PDF copies are not distributed (README "License").
+format: msrnoise-msre-loop-pressures/1
+msrnoise_values_seen: false
+sources:
+  TM728:
+    file: ORNL-TM-0728.pdf
+    sha256: 088d2e9f23a4f899f3bdca0635cd294dc73bb84d1438d187949e4a5bfff667cd
+    url: https://media.githubusercontent.com/media/openmsr/msr-archive/master/docs/ORNL-TM-0728.pdf
+    citation: R. C. Robertson, MSRE Design and Operations Report, Part I, Description of Reactor
+      Design, ORNL-TM-728 (January 1965)
+  TM2315:
+    file: ORNL-TM-2315.pdf
+    sha256: 44fb93dfc6d55fc486809da6ffd1b31863c64624fe0bc50d46f81060dd66d5f9
+    url: https://media.githubusercontent.com/media/openmsr/msr-archive/master/docs/ORNL-TM-2315.pdf
+    citation: D. N. Fry, R. C. Kryter, J. C. Robinson, Measurement of Helium Void Fraction in the
+      MSRE Fuel Salt Using Neutron-Noise Analysis, ORNL-TM-2315 (1968)
+  TM2318:
+    file: ORNL-TM-2318.pdf
+    sha256: 8106b54c2dff5642e1397b06859b8c73d43486153af7d93dcdbfdd23b36bb779
+    url: https://media.githubusercontent.com/media/openmsr/msr-archive/master/docs/ORNL-TM-2318.pdf
+    citation: J. C. Robinson, D. N. Fry, Determination of the Void Fraction in the MSRE Using Small
+      Induced Pressure Perturbations, ORNL-TM-2318 (1969)
+items:
+- id: T1
+  source: TM728
+  pdf_page: 99
+  printed_page: 66
+  locator: Sec. 5.2 "Flowsheet", fourth paragraph
+  quote: The base pressure in the system is 5 psig--the pressure of the helium cover gas at the
+    surface of the salt in the pump bowl.
+  values:
+  - {key: base_cover_gas, printed: 5 psig, number: '5', unit: psig, qualifier: null}
+- id: T2
+  source: TM728
+  pdf_page: 99
+  printed_page: 66
+  locator: Sec. 5.2 "Flowsheet", fourth paragraph
+  quote: At design conditions of 10 Mw power level, fuel enters the reactor at 1175°F and 35 psig,
+    flows through the reactor vessel and the reactor core, and leaves at 1225°F and 7 psig.
+  values:
+  - {key: reactor_inlet, printed: 35 psig, number: '35', unit: psig, qualifier: null}
+- id: T3
+  source: TM728
+  pdf_page: 99
+  printed_page: 66
+  locator: Sec. 5.2 "Flowsheet", fourth paragraph
+  quote: At design conditions of 10 Mw power level, fuel enters the reactor at 1175°F and 35 psig,
+    flows through the reactor vessel and the reactor core, and leaves at 1225°F and 7 psig.
+  values:
+  - {key: reactor_outlet, printed: 7 psig, number: '7', unit: psig, qualifier: null}
+- id: T4
+  source: TM728
+  pdf_page: 41
+  printed_page: 9
+  locator: Sec. 2.4.1 "Reactor", first paragraph
+  quote: Under design conditions of 10 Mw of reactor heat, the fuel salt enters the flow distributor
+    at the top of the vessel at 1175°F and 20 psig.
+  values:
+  - {key: distributor_inlet, printed: 20 psig, number: '20', unit: psig, qualifier: null}
+- id: T5
+  source: TM728
+  pdf_page: 44
+  printed_page: 12
+  locator: Sec. 2.4.1 "Reactor", paragraph beginning "Fuel leaves the top of the reactor"
+  quote: Fuel leaves the top of the reactor at 1225°F and 7 psig through the side outlet of a
+    special fitting designed as an access port for insertion of graphite and metal samples and for
+    three 2-in.-diam control rod thimbles.
+  values:
+  - {key: reactor_top_outlet, printed: 7 psig, number: '7', unit: psig, qualifier: null}
+- id: T6
+  source: TM728
+  pdf_page: 99
+  printed_page: 66
+  locator: Sec. 5.2 "Flowsheet", fourth paragraph
+  quote: The fuel enters the shell side of the heat exchanger at 1225°F and 55 psig and leaves at
+    1175°F and 35 psig.
+  values:
+  - {key: hx_shell_inlet, printed: 55 psig, number: '55', unit: psig, qualifier: null}
+  - {key: hx_shell_outlet, printed: 35 psig, number: '35', unit: psig, qualifier: null}
+- id: T7
+  source: TM728
+  pdf_page: 172
+  printed_page: 135
+  locator: Table 5.5 "Fuel-Salt Circulation Pump Design Data", rows "Head at 1200 gpm, ft",
+    "Discharge pressure, psig", "Intake pressure, psig"
+  quote: Head at 1200 gpm, ft 48.5; Discharge pressure, psig ~55; Intake pressure, psig ~ 7
+  values:
+  - {key: pump_head, printed: '48.5', number: '48.5', unit: ft, qualifier: null}
+  - {key: pump_discharge, printed: '~55', number: '55', unit: psig, qualifier: '~'}
+  - {key: pump_intake, printed: '~ 7', number: '7', unit: psig, qualifier: '~'}
+- id: T8
+  source: TM728
+  pdf_page: 41
+  printed_page: 9
+  locator: Sec. 2.4.1 "Reactor", first paragraph
+  quote: The reactor vessel is a 5-ft-diam by 8-ft-high tank that contains a 55-in.-diam by
+    64-in.-high graphite core structure.
+  values:
+  - {key: vessel_height, printed: 8-ft-high, number: '8', unit: ft, qualifier: null}
+  - {key: graphite_height, printed: 64-in.-high, number: '64', unit: in., qualifier: null}
+- id: T9
+  source: TM728
+  pdf_page: 40
+  printed_page: 8
+  locator: Table 2.1 "Composition and Physical Properties of the Fuel, Flush, and Coolant Salts",
+    row "Density, lb/ft3, at 1200°F"; columns Fuel Salt Thorium-Uranium, Highly Enriched Uranium,
+    Partially Enriched Uranium, and Flush and Coolant Salt (page printed sideways)
+  quote: Density, lb/ft3, at 1200°F 140 130 134 120
+  values:
+  - {key: thorium_uranium, printed: '140', number: '140', unit: lb/ft3, qualifier: null}
+  - {key: highly_enriched, printed: '130', number: '130', unit: lb/ft3, qualifier: null}
+  - {key: partially_enriched, printed: '134', number: '134', unit: lb/ft3, qualifier: null}
+  - {key: flush_coolant, printed: '120', number: '120', unit: lb/ft3, qualifier: null}
+- id: T10
+  source: TM2318
+  pdf_page: 8
+  printed_page: 8
+  locator: text below Eq. (13)
+  quote: The ratio of the mean temperature T0 to the mean pressure P0 is in the range of 40;
+    therefore, the last term in Eq. (13) was ignored.
+  values:
+  - {key: t0_over_p0, printed: in the range of 40, number: '40', unit: units not printed,
+     qualifier: in the range of}
+- id: T11
+  source: TM728
+  pdf_page: 99
+  printed_page: 66
+  locator: Sec. 5.2 "Flowsheet", fourth paragraph
+  quote: At design conditions of 10 Mw power level, fuel enters the reactor at 1175°F and 35 psig,
+    flows through the reactor vessel and the reactor core, and leaves at 1225°F and 7 psig.
+  values:
+  - {key: reactor_inlet, printed: 1175°F, number: '1175', unit: degF, qualifier: null}
+  - {key: reactor_outlet, printed: 1225°F, number: '1225', unit: degF, qualifier: null}
+fuel_density_column:
+  column: partially_enriched
+  basis: stand-in
+  reason: no printed locator in TM-728, TM-2315 or TM-2318 ties the fuel of the 1968 tests to a
+    Table 2.1 column; the column is a labeled stand-in (card OQ-8), the other two fuel columns
+    bound it as a sensitivity
+  context:
+    source: TM728
+    pdf_page: 39
+    printed_page: 7
+    locator: Sec. 2.3 "Fuel and Coolant Salts"
+    quote: The first experiments in the MSRE will be run with partially enriched uranium because
+      there are fewer uncertainties concerning the chemical behavior of that fuel.
+    note: a 1965 plan, not a statement about the fuel of the 1968 tests

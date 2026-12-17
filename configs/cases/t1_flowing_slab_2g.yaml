@@ -1,0 +1,29 @@
+name: t1_flowing_slab_2g
+material: ../materials/msr_2g_flowing.yaml
+geometry: ../geometries/slab_1d_flowing.yaml
+detector: ../detectors/uniform.yaml
+flowing:
+  loop_time_s: 8.0
+  return_fraction: 1.0
+noise_case:
+  frequency:
+    unit: rad/s
+    min: 1.0e-1
+    max: 1.0e+3
+    n_points: 41
+    spacing: log
+  perturbation:
+    type: sigma_a_modulation
+    units:
+      delta_sigma_a: 1/cm
+    delta_sigma_a: 1.0e-10
+outputs:
+  format: npz
+  dir: 00runs/cases/t1_flowing_slab_2g
+verification:
+  # FV-vs-expm band rationale as in t1_flowing_slab_1g; the gate compares the
+  # detector transfer of every group (max over groups). The absorption
+  # perturbation acts on the fast group (group 1), per flowing's dynamic
+  # reference.
+  rtol: 2.0e-2
+  max_backward_error: 1.0e-10

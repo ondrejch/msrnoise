@@ -1,0 +1,76 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "msrnoise: verified frequency-domain neutron-noise solvers for flowing-fuel reactors"
+version: 0.4.0
+doi: 10.5281/zenodo.25311903
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25311903
+    description: "The archived release 0.4.0 of msrnoise on Zenodo."
+date-released: "2026-12-31"
+license: MPL-2.0
+repository-code: "https://github.com/ondrejch/msrnoise"
+authors:
+  - family-names: Chvala
+    given-names: Ondrej
+    affiliation: "Walker Department of Mechanical Engineering, The University of Texas at Austin"
+abstract: >-
+  msrnoise is a Python package of frequency-domain neutron-noise solvers for reactors with flowing fuel, in
+  which the salt carries the delayed-neutron precursors through the core and an external loop. Each of its
+  finite-volume solvers is checked against an analytical or matrix-exponential reference, or against a
+  manufactured solution, and the package adds noise spectra, temperature feedback at power, a void-noise
+  model, and tools for transient fission matrices from OpenMC. This release holds the scripts and
+  configurations that reproduce a replication of the void-fraction inference of the Molten-Salt Reactor
+  Experiment and a study of born-type transient fission matrices in OpenMC.
+keywords:
+  - neutron noise
+  - molten-salt reactor
+  - flowing fuel
+  - reactor physics
+references:
+  - type: data
+    title: "Simulated homogenized two-group cross sections of advanced nuclear reactor designs for noise analysis"
+    authors:
+      - family-names: Elter
+        given-names: Zsolt
+      - family-names: Pázsit
+        given-names: Imre
+    doi: 10.17632/k9cm3m22vs.1
+    publisher:
+      name: Mendeley Data
+    year: 2025
+    license: CC-BY-4.0
+  - type: software
+    title: "IET_book"
+    authors:
+      - family-names: Pázsit
+        given-names: Imre
+    repository-code: "https://github.com/imre-chalmers-se/IET_book"
+    commit: 4c73e8281f5e2917e8ad6767561d111fe545391c
+    license: CC-BY-4.0
+  - type: software
+    title: "Two-group power reactor noise calculations"
+    authors:
+      - family-names: Pázsit
+        given-names: Imre
+    url: "https://notebookarchive.org/2025-05-7dypmeq"
+    publisher:
+      name: Wolfram Notebook Archive
+    year: 2025
+    license: CC-BY-4.0
+  - type: conference-paper
+    title: "CoreForge: A Python Library for Reactor Model Construction"
+    authors:
+      - family-names: Gentry
+        given-names: Cole A.
+      - family-names: Luciano
+        given-names: Nicholas P.
+      - family-names: Clarno
+        given-names: Kevin T.
+    collection-title: "Transactions of the American Nuclear Society"
+    volume: 132
+    issue: "1"
+    start: 1016
+    year: 2025
+    repository-code: "https://github.com/UT-Computational-NE/coreforge"

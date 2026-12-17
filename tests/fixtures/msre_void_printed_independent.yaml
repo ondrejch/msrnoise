@@ -1,0 +1,102 @@
+# Revised after first comparison (strings made page-faithful: unit suffix, qualifier, F as degree-F).
+# First hash 9b369180d746a742c315fda9ae20bd5d2529b47a30b901e6da67d89bca48e8b7, 11 convention differences, 0 numeric.
+# Independent transcription (test author) of printed strings from the page images of
+# ORNL-TM-2318 and ORNL-TM-2315 (public copies; private scratch renders only).
+# Strings are as printed; "-" is a printed dash. Format: own, not the implementer's.
+format: msrnoise-msre-void-printed-independent/1
+freq: ["0.025", "0.050", "0.075", "0.100", "0.125", "0.150"]
+table1_danalog:   # TM-2318 p. 38, Table 1: |G(f)| and coherence
+  G:   ["0.00121", "0.00088", "0.00128", "0.00085", "0.00112", "0.00013"]
+  coh: ["0.944", "0.522", "0.484", "0.340", "0.340", "0.002"]
+table2_fourco:    # p. 38, Table 2: |G(f)|, four rows
+  G:   ["0.00126", "0.00080", "0.00220", "0.00104"]
+table3_cabs:      # p. 38, Table 3: |G(f)| and coherence
+  G:   ["0.00117", "0.00103", "0.00130", "0.00105", "0.00102", "0.00099"]
+  coh: ["0.61", "0.31", "0.27", "0.10", "0.12", "0.13"]
+table4_calc:      # p. 40, Table 4, VF_ref = 0.064 %
+  VF_ref: "0.064"
+  A: ["0.00176", "0.00163", "0.00146", "0.000596", "0.000496", "0.000710"]
+  B: ["0.00343", "0.00530", "0.00185", "0.00406", "0.00503", "0.00279"]
+table5_vact:      # p. 40, Table 5, V_act (%), rows 0.025 .. 0.125, "-" a printed dash
+  analog_A:   ["0.045", "-", "-", "-", "-"]
+  analog_B:   ["0.024", "-", "-", "-", "-"]
+  danalog_A:  ["0.044", "0.035", "0.056", "0.091", "0.144"]
+  danalog_B:  ["0.023", "0.011", "0.044", "0.013", "0.014"]
+  fourco_A:   ["0.046", "0.031", "0.096", "0.111", "-"]
+  fourco_B:   ["0.024", "0.010", "0.076", "0.016", "-"]
+  cabs_A:     ["0.042", "0.040", "0.057", "-", "-"]
+  cabs_B:     ["0.022", "0.012", "0.045", "-", "-"]
+text:  # (report, page or pages, string as printed, qualifier included)
+  - [2318, 31, "0.0045"]
+  - [2318, 31, "0.0050"]
+  - [2318, 31, "10%"]
+  - [2318, 33, "1.652 x 10^-8"]
+  - [2318, 33, "8.26 x 10^-9"]
+  - [2318, 33, "5.0 x 10^-3"]
+  - [2318, 33, "0.00128"]
+  - [2318, 40, "0.064%"]
+  - [2318, 39, "0.045%"]
+  - [2318, 39, "0.023%"]
+  - [2318, 39, "about 25 sec"]
+  - [2318, 39, "0.05 cps"]
+  - [2318, 22, "about 0.3 psi"]
+  - [2318, 22, "about 40 sec"]
+  - [2318, 22, "+-2%"]
+  - [2318, 17, "0.212 +- 0.004"]
+  - [2318, 17, "0.00666"]
+  - [2318, 18, "0.00454"]
+  - [2318, 18, "0.00443"]
+  - [2318, 18, "0.00444"]
+  - [2318, 21, "9 to 5 psi"]
+  - [2318, 21, "2 to 3%"]
+  - [2318, 21, "2.5%"]
+  - [2318, 21, "1.6%"]
+  - [2318, 42, "approximately 10"]
+  - [2318, 42, "0.023 and 0.045%"]
+  - [2315, 4, "-0.18%"]
+  - [2315, 4, "0.1 and 0.15 vol %"]
+  - [2315, 4, "50 and 100%"]
+  - [2315, 8, "60 samples/sec"]
+  - [2315, 8, "30 min"]
+  - [2315, 8, "108,000"]
+  - [2315, 8, "0.117 cps"]
+  - [2315, 8, "128"]
+  - [2315, 8, "+-4%"]
+  - [2315, 15, "0.01 to 0.05 psi"]
+  - [2315, 15, "about one decade"]
+  - [2315, 15, "about three decades"]
+  - [2315, 15, "0.2 to 1 cps"]
+  - [2315, 15, "below 4 cps"]
+  - [2315, [16, 18], "+-5%"]
+  - [2315, [16, 18], "+-1%"]
+  - [2315, 16, "0.5 to 2.0 cps"]
+  - [2315, 19, "almost 50"]
+  - [2315, 19, "15"]
+  - [2315, 19, "1225 to 1180°F"]
+  - [2315, 19, "9 psig"]
+  - [2315, 19, "5 psig"]
+  - [2315, 24, "about 1.5 vol %"]
+  - [2315, 24, "about 0.3 vol %"]
+  - [2315, 26, "approximately +-50%"]
+  - [2315, 27, "4.34 x 10^-6"]
+  - [2315, 27, "1.17 x 10^-6"]
+  - [2315, 27, "3.7 x 10^-6"]
+  - [2315, 27, "0.1"]
+  - [2315, 27, "0"]
+  - [2315, 17, "0.095"]
+  - [2315, 17, "0.30"]
+fig2_legend_p11:   # TM-2315 Fig. 2 legend
+  - "REACTOR POWER=7.3 Mw"
+  - "KNET=-0.070 % Δk/k"
+  - "FUEL TANK LEVEL=56%"
+  - "FUEL TEMPERATURE=1210°F"
+  - "PRESSURE=5 psig"
+  - "STANDARD DEVIATION OF HISTOGRAM (+-4%)"
+fig8_legend_p23:   # TM-2315 Fig. 8 legend
+  - "OUTLET TEMPERATURE=1180°F"
+  - "PRESSURE=9.2 psig"
+  - "MAXIMUM CIRCULATING VOID"
+  - "OUTLET TEMPERATURE=1225°F"
+  - "PRESSURE=3 psig"
+  - "MINIMUM CIRCULATING VOID"
+fig9_knet_axis_p25: ["0", "-0.04", "-0.08", "-0.12", "-0.16", "-0.20", "-0.24", "-0.28"]

@@ -1,0 +1,172 @@
+# TFM-C P5 (card TASK-20261002-02): TRIGA K(omega) on mesh A from the TFM-B
+# P3 reprov exports (the TRIGA input of record; seeds 1-5, no transport),
+# bound to the TFM-B P2 fixed-source check (binned kernels on mesh A) and
+# linked to it by both gates_v2 records. Solid-fuel, zero-flow workflow
+# verification (applicability solid_fuel_workflow_verification); no MSR
+# claim. Run with 12 threads (OMP_NUM_THREADS = OPENBLAS_NUM_THREADS = 12,
+# as gates_v2): python -m msrnoise.workflows.run_tfm configs/tfm/triga_p3_A.yaml
+# --output-dir 00runs/tfm_c/<date>/<fresh>. Paths are relative to this file
+# (repository root = ../..). YAML exponents are signed.
+#
+# Thresholds are the card's preregistered P5 values (V6): parameters 1e-10,
+# k 1e-12 (relative) and k/sum M - 1 1e-12 (absolute), residue delay part
+# 1e-12 and flight part 1e-10 (complex step h = 1e-8 rad/s, split by part,
+# verifier note O2), Lambda conventions 1e-6 on A, TFM against PK 2e-3 for
+# omega <= 10 rad/s, the mesh-A kernel check 1e-4 (omega <= 10) and 2e-3
+# (omega <= 100), additivity 1e-13, backward error 1e-12, no-kernel share
+# 1e-3. Absorption modes: none (OD-2 (a)).
+name: triga_p3_A
+description: >-
+  TRIGA K(omega) on mesh A (8 x 8 x 4 bins, 22.5 x 22.5 x 20 cm): pooled
+  grouping, binned_moment>two_moment (pooled shapes on the fallback
+  elements); diagnostic variants raw binned, binned_shift, two_moment and
+  exponential kernels and the family and blind groupings; uniform and
+  axial-half regional nu modes and the x0-shaped prompt-born source;
+  births, production and absorption detectors.
+source:
+  kind: exports
+  mesh: A
+  replicas:
+    - id: seed1
+      path: ../../00runs/tfm_b_p3/2026-10-02/reprov/eig_seed1/export
+      sha256: d6e4da7e2dc6b4cf22cf1cb163a29566853681481d01117a1c44b6b662cf9ddf
+    - id: seed2
+      path: ../../00runs/tfm_b_p3/2026-10-02/reprov/eig_seed2/export
+      sha256: 14b16077c85f9015761eed48be50506d6966844b07df29dfcb9c364196c28cfe
+    - id: seed3
+      path: ../../00runs/tfm_b_p3/2026-10-02/reprov/eig_seed3/export
+      sha256: 0b7a89b8738e9335462d0d12d3f7883d3cc96bfea6d3bb97831b0c524aa153b6
+    - id: seed4
+      path: ../../00runs/tfm_b_p3/2026-10-02/reprov/eig_seed4/export
+      sha256: 48ba983701343cf9e826d67e62e68c0df93eb91fcc9a11981dd0386d89acab7a
+    - id: seed5
+      path: ../../00runs/tfm_b_p3/2026-10-02/reprov/eig_seed5/export
+      sha256: 8d27008259e96a8bbfbc086d95d5551afc310849e18b2dce37f1d019d5fdb1fd
+  fixed_source:
+    id: p2_fixed_source
+    path: ../../00runs/tfm_b_p2/2026-10-02/analysis_run/fixed_source_check
+    sha256: 2af84610a1717bfd4e6225c2b5fb034212b00842cca7f3453ee536b6dd2e9d76
+    mesh: A
+  gate_records:
+    - id: gates_v2_p2
+      path: ../../00runs/tfm_b_p2/2026-10-02/gates_v2/manifest.json
+      sha256: e5e68d6321d0a25b82eed42413f7923b338d43f2c1b366c6526a1f100d42a6dd
+    - id: gates_v2_p3
+      path: ../../00runs/tfm_b_p3/2026-10-02/gates_v2/manifest.json
+      sha256: c2865f0e312fc25fe93f3d0eb7ba3433fc07561466ad3ca664a72e9244ed9dbc
+frequency:
+  unit: rad/s
+  min: 1.0e-2
+  max: 1.0e+4
+  n_points: 61
+  spacing: log
+threads: 12
+operator:
+  grouping: pooled
+  normalization: critical
+  kernel_policy: binned_moment>two_moment
+  delayed_kernel: element
+  shape_source: pooled
+  absorption_kernel: two_moment
+variants:
+  - id: binned
+    kernel_policy: binned>two_moment
+  - id: binned_shift
+    kernel_policy: binned_shift>two_moment
+  - id: two_moment
+    kernel_policy: two_moment
+  - id: exponential
+    kernel_policy: exponential
+    shape_source: own
+  - id: family
+    grouping: family
+  - id: blind
+    grouping: blind
+regions:
+  - id: lower
+    bin_range: [0, 128]          # z in [-40, 0) cm (layers iz = 0, 1)
+  - id: upper
+    bin_range: [128, 256]        # z in [0, 40) cm (layers iz = 2, 3)
+modes:
+  - id: nu
+    kind: production_scaling
+  - id: nu_lower
+    kind: production_scaling
+    region: lower
+  - id: nu_upper
+    kind: production_scaling
+    region: upper
+  - id: src
+    kind: source
+detectors:
+  - id: births
+    kind: births
+  - id: production
+    kind: production
+  - id: absorption
+    kind: absorption
+verification:
+  max_backward_error: 1.0e-12
+  identity:
+    gate_record: gates_v2_p3
+    parameters_rtol: 1.0e-10
+    k_rtol: 1.0e-12
+    k_over_sum_M_atol: 1.0e-12
+    residue:
+      h: 1.0e-8
+      delay_rtol: 1.0e-12
+      flight_rtol: 1.0e-10
+    lambda_conventions:
+      rtol: 1.0e-6
+      eigen_variant: two_moment
+    pk:
+      modes: [nu, src]
+      detectors: [births, production]
+      omega_max: 1.0e+1
+      rtol: 2.0e-3
+    kernel_check:
+      bands:
+        - {omega_max: 1.0e+1, rtol: 1.0e-4}
+        - {omega_max: 1.0e+2, rtol: 2.0e-3}
+    additivity:
+      rtol: 1.0e-13
+      partitions:
+        - {total: nu, parts: [nu_lower, nu_upper]}
+    no_kernel_share_max: 1.0e-3
+reporting:
+  statistics:
+    pooled_estimate: true
+    loo: true
+    # owner decision 2026-10-04: the replica mean stays the point estimate; the
+    # band half-width is 2 se plus |pooled - mean| (added linearly) above 100 rad/s
+    band: {k_stat: 2.0, pooled_bias_above_rad_s: 1.0e+2}
+  pk:
+    modes: [nu, src]
+    detectors: [births, production]
+    regional_modes: [nu_lower, nu_upper]
+    ifp: true
+    floor: {eps_rel: 2.0e-3}
+  systematics:
+    - id: kernel_form
+      variants: [binned, binned_shift, two_moment, exponential]
+    - id: tilt_vs_shift
+      variants: [binned_shift]
+    - id: grouping
+      variants: [family, blind]
+  spatial:
+    modes: [nu, src]
+  static_products: true
+  # TFM-C P8 (owner 2026-10-04; card P8 addendum 2026-10-10): WP5 comparability,
+  # RAPID-comparable scalars and the RAPID-slow variant, reported only
+  wp5:
+    modes: [nu, src]
+    detectors: [births, production]
+    informative_rule: {gain_max: 2.0e-2, phase_max_rad: 2.0e-2}
+    overflow_bin_s: [1.0e-3, 1.0e+0]
+  register:
+    path: registers/triga_p3.yaml
+    sha256: 48fc20ea31a1f47adf6f67d6deedbc6028ee2f512d216f2b2b2e1ffa92b72c7f
+    require_registered: true
+outputs:
+  format: npz
+  dir: 00runs/tfm_c/triga_p3_A

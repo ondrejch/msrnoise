@@ -1,0 +1,306 @@
+format: msrnoise-msre-digitized/1
+id: e3_tables_3_5
+kind: tables
+msrnoise_values_seen: false
+source: {id: E3, file: ORNL-TM-2823.pdf, sha256: 058b16ababca2b1773be851ac00e7b291e1e3df354f4c0430d04dbdea48f392a,
+  url: 'https://media.githubusercontent.com/media/openmsr/msr-archive/master/docs/ORNL-TM-2823.pdf', citation: 'R.
+    C. Steffy, "Frequency-Response Testing of the MSRE", ORNL-TM-2823 (1970)'}
+figure:
+  label: Tables III, IV and V
+  caption: RESULTS OF DIFFERENT ANALYSIS TECHNIQUES ... WHEN APPLIED TO EIGHT PERIODS OF DATA (at 0.016491,
+    0.49474 and 0.98947 RAD/SEC)
+  pdf_page: 51
+  printed_page: 40
+  wording:
+  - {quote: 'To determine the effect of varying the periods of data which were analyzed, eight periods
+      of a 127-bit PRBS with a 3-sec bit time (this will be written as 127 x 3 in the remainder of this
+      text) were analyzed several different ways. All eight periods were analyzed as one period -- giving
+      a very narrow filter -- then four periods were analyzed as one period and the two answers averaged.
+      This was repeated using two periods and one period of data at a time. The results are shown in Tables
+      III, IV, and V for different analysis frequencies.', locator: E3 pp. 38-39 (PDF pp. 49-50)}
+  - {quote: '27341  U-233  8 Mw  rod-demand  127 x 3 PRBS  8  Fig. 13 and 26(c)  CABS (a) Two periods
+      analyzed then averaged results; 27341 (continued)  Tables III, IV,V,VI, VII  (b) Four periods analyzed,
+      then averaged results (c) Regular; CPSD ...; FOURCO (a) Regular (b) Two periods analyzed then averaged
+      results (c) Four periods analyzed then averaged results (d) Same as a,b,c except analysis at non-harmonic
+      frequencies', locator: 'E3 Table VIII (continued), pp. 114-115 (PDF pp. 125-126)'}
+identity:
+  fuel: 233U
+  kind: measured
+  powers_MW: [8.0]
+  test: '27341'
+  test_method: rod-demand
+  test_signal: 127 x 3 PRBS
+  periods: 8
+  basis: 'E3 Table VIII lists Tables III to VII under tape 27341: U-233, 8 Mw, rod-demand, 127 x 3 PRBS,
+    8 periods; the text on pp. 38-39 introduces Tables III to V for eight periods of a 127 x 3 PRBS'
+transcription: {method: every printed number read from the 300 dpi page images (not from the text layer),
+  convention: 'values as printed, as strings; internal spaces removed (Table IV "- 9" is "-9"); a leading
+    decimal point is kept (".95"); an empty string marks a column the row does not print (the one-period
+    rows print FOURCO only)', row_labels: 'the "No. of Periods Analyzed As One" group (8, 4, 2, 1); "Avg."
+    and "Std. Dev." rows carry their group number'}
+pages: [49, 50, 51, 52, 53, 105, 108, 109, 110, 112, 113, 125, 126]
+tables:
+- id: III
+  title: RESULTS OF DIFFERENT ANALYSIS TECHNIQUES AT 0.016491 RAD/SEC WHEN APPLIED TO EIGHT PERIODS OF
+    DATA
+  omega_rad_s: 0.016491
+  pdf_page: 51
+  printed_page: 40
+  columns: &id001 [CABS M.R., CABS Phase (Deg.), CABS Coh., FOURCO M.R., FOURCO Phase (Deg.)]
+  coherence_header_as_printed: COH
+  rows:
+  - label: '8'
+    values: ['356', '69', '.95', '360', '70']
+  - label: '4'
+    values: ['373', '63', '.96', '374', '64']
+  - label: '4'
+    values: ['357', '71', '.98', '352', '78']
+  - label: 4 Avg.
+    values: ['365', '67', '.97', '363', '71']
+  - label: 4 Std. Dev.
+    values: ['11', '6', '.14', '16', '10']
+  - label: '2'
+    values: ['430', '49', '.91', '361', '69']
+  - label: '2'
+    values: ['435', '52', '1.00', '393', '49']
+  - label: '2'
+    values: ['361', '61', '.99', '395', '72']
+  - label: '2'
+    values: ['284', '67', '.88', '310', '77']
+  - label: 2 Avg.
+    values: ['378', '60', '.94', '365', '69']
+  - label: 2 Std. Dev.
+    values: ['71', '6', '.06', '40', '8']
+  - label: '1'
+    values: ['', '', '', '530', '59']
+  - label: '1'
+    values: ['', '', '', '235', '99']
+  - label: '1'
+    values: ['', '', '', '461', '52']
+  - label: '1'
+    values: ['', '', '', '333', '69']
+  - label: '1'
+    values: ['', '', '', '336', '80']
+  - label: '1'
+    values: ['', '', '', '451', '77']
+  - label: '1'
+    values: ['', '', '', '312', '66']
+  - label: '1'
+    values: ['', '', '', '319', '86']
+  - label: 1 Avg.
+    values: ['', '', '', '372', '74']
+  - label: 1 Std. Dev.
+    values: ['', '', '', '98', '15']
+  footnotes: [a Magnitude Ratio, b Coherence Function, c Average, d Standard Deviation]
+- id: IV
+  title: RESULTS OF DIFFERENT ANALYSIS TECHNIQUES AT 0.49474 RAD/SEC WHEN APPLIED TO EIGHT PERIODS OF
+    DATA
+  omega_rad_s: 0.49474
+  pdf_page: 52
+  printed_page: 41
+  columns: *id001
+  coherence_header_as_printed: Coh.
+  rows:
+  - label: '8'
+    values: ['671', '-26', '1.00', '670', '-26']
+  - label: '4'
+    values: ['694', '-28', '1.02', '667', '-27']
+  - label: '4'
+    values: ['663', '-21', '1.01', '672', '-24']
+  - label: 4 Avg.
+    values: ['679', '-25', '1.02', '670', '-26']
+  - label: 4 Std. Dev.
+    values: ['22', '5', '.01', '4', '2']
+  - label: '2'
+    values: ['650', '-27', '1.01', '492', '-22']
+  - label: '2'
+    values: ['775', '-29', '1.01', '747', '-31']
+  - label: '2'
+    values: ['585', '-21', '1.02', '600', '-23']
+  - label: '2'
+    values: ['750', '-30', '1.00', '745', '-24']
+  - label: 2 Avg.
+    values: ['690', '-27', '1.01', '671', '-25']
+  - label: 2 Std. Dev.
+    values: ['88', '4', '.01', '87', '4']
+  - label: '1'
+    values: ['', '', '', '645', '-9']
+  - label: '1'
+    values: ['', '', '', '574', '-37']
+  - label: '1'
+    values: ['', '', '', '768', '-28']
+  - label: '1'
+    values: ['', '', '', '729', '-35']
+  - label: '1'
+    values: ['', '', '', '575', '-20']
+  - label: '1'
+    values: ['', '', '', '624', '-25']
+  - label: '1'
+    values: ['', '', '', '748', '-22']
+  - label: '1'
+    values: ['', '', '', '743', '-27']
+  - label: 1 Avg.
+    values: ['', '', '', '676', '-25']
+  - label: 1 Std. Dev.
+    values: ['', '', '', '80', '9']
+  footnotes: [a Magnitude Ratio, b Coherence Function, c Average, d Standard Deviation]
+- id: V
+  title: RESULTS OF DIFFERENT ANALYSIS TECHNIQUES AT 0.98947 RAD/SEC WHEN APPLIED TO EIGHT PERIODS OF
+    DATA
+  omega_rad_s: 0.98947
+  pdf_page: 53
+  printed_page: 42
+  columns: *id001
+  coherence_header_as_printed: Coh.
+  rows:
+  - label: '8'
+    values: ['509', '-46', '1.02', '536', '-46']
+  - label: '4'
+    values: ['511', '-43', '.99', '512', '-45']
+  - label: '4'
+    values: ['514', '-50', '.97', '549', '-48']
+  - label: 4 Avg.
+    values: ['513', '-47', '.98', '531', '-47']
+  - label: 4 Std. Dev.
+    values: ['2', '5', '.01', '26', '2']
+  - label: '2'
+    values: ['510', '-46', '.93', '539', '-43']
+  - label: '2'
+    values: ['533', '-43', '1.04', '485', '-47']
+  - label: '2'
+    values: ['472', '-63', '.97', '513', '-48']
+  - label: '2'
+    values: ['524', '-60', '.95', '582', '-48']
+  - label: 2 Avg.
+    values: ['510', '-53', '.97', '530', '-47']
+  - label: 2 Std. Dev.
+    values: ['27', '10', '.04', '41', '2']
+  - label: '1'
+    values: ['', '', '', '580', '-42']
+  - label: '1'
+    values: ['', '', '', '500', '-43']
+  - label: '1'
+    values: ['', '', '', '500', '-48']
+  - label: '1'
+    values: ['', '', '', '470', '-47']
+  - label: '1'
+    values: ['', '', '', '487', '-45']
+  - label: '1'
+    values: ['', '', '', '548', '-51']
+  - label: '1'
+    values: ['', '', '', '566', '-44']
+  - label: '1'
+    values: ['', '', '', '603', '-52']
+  - label: 1 Avg.
+    values: ['', '', '', '532', '-47']
+  - label: 1 Std. Dev.
+    values: ['', '', '', '49', '4']
+  footnotes: [a Magnitude Ratio, b Coherence Function, c Average, d Standard Deviation]
+normalization_statements:
+- {quote: The magnitude ratio results were normalized by multiplying by 1.75. Normalization was usually
+    necessary when a PRBS was used with the rod-demand technique. The reason for this normalization will
+    be discussed more fully later in this section., locator: E3 p. 94 (PDF p. 105); the zero-power 127
+    x 5 PRBS rod-demand test of Fig. 26a}
+- {quote: (c) Results from eight periods of a 127 x 3 PRBS with the reactor at 8 Mw. Magnitude ratio normalized
+    by multiplying by 1.30., locator: 'E3 p. 97 (PDF p. 108), caption of Fig. 26(c), the figure Table
+    VIII gives for test 27341'}
+- {quote: (d) Normalized results from five periods of a 127 x 5 PRBS with the reactor at 8 Mw. Magnitude
+    ratio normalized by multiplying by 1.36., locator: 'E3 p. 98 (PDF p. 109), caption of Fig. 26(d)'}
+- {quote: 'The results of two tests performed with the reactor at full power are shown in Figures 26c
+    and 26d. The results in Figure 26c are from analysis of five periods of a 127 x 5 PRBS, and those
+    in Figure 26d are from analysis of eight cycles of a 127 x 3 PRBS. The magnitude ratio results were
+    normalized to agree with the theoretical curve at 0.4 rad/sec. Normalization factors were 1.30 and
+    1.36 respectively.', locator: 'E3 p. 99 (PDF p. 110); the text assigns the signals of Figs. 26c and
+    26d the other way round from their captions (26c caption: eight periods of 127 x 3, factor 1.30; 26d
+    caption: five periods of 127 x 5, factor 1.36)'}
+- {quote: 'When a PRBS test pattern was used, the results from the rod-demand technique were very encouraging.
+    Normalization factors were often necessary to get the experimental results to agree with the theoretical
+    predictions, but the shapes of the two were in accord.', locator: 'E3 p. 101 (PDF p. 112), Discussion'}
+- {quote: This certainly fits with the results of the PRBS tests when used with the rod-demand technique
+    and explains the necessity of use of a normalization factor., locator: E3 p. 102 (PDF p. 113)}
+normalization_note: No statement on Tables III to V themselves says whether their magnitude ratios are
+  normalized; the statements above concern the figures of the same test (Fig. 26c) and the rod-demand
+  PRBS tests in general. The record quotes them; P5c applies its rule.
+render:
+  tool: pdftoppm
+  poppler_version: 24.02.0
+  dpi: 300
+  pages:
+  - pdf_page: 49
+    printed_page: 38
+    png: e3_p049.png
+    png_sha256: 462a9f751c6f94bee0ae025d36c86083dd4c8e6a3de04f36f9aaf80c2c2c60ec
+    png_size: [2552, 3300]
+    command: pdftoppm -r 300 -png -f 49 -l 49 -singlefile
+  - pdf_page: 50
+    printed_page: 39
+    png: e3_p050.png
+    png_sha256: 7c6a1b43b5008889ff81941fa7a59b099c661e7b456efeff9fa11ed8620a273c
+    png_size: [2552, 3300]
+    command: pdftoppm -r 300 -png -f 50 -l 50 -singlefile
+  - pdf_page: 51
+    printed_page: 40
+    png: e3_p051.png
+    png_sha256: 141e4c2c3c47bcb3bc02a0fcd9b6f1c60020ca44b304917940436acfc0887cd3
+    png_size: [2552, 3300]
+    command: pdftoppm -r 300 -png -f 51 -l 51 -singlefile
+  - pdf_page: 52
+    printed_page: 41
+    png: e3_p052.png
+    png_sha256: b620f57408d9aaf4dc5613f125c936dfeedbb79ec4586a716da5502de326d588
+    png_size: [2552, 3300]
+    command: pdftoppm -r 300 -png -f 52 -l 52 -singlefile
+  - pdf_page: 53
+    printed_page: 42
+    png: e3_p053.png
+    png_sha256: 83d03b8c045f9019060411674c027d7362c0c8c76b6bc11b571dffa81a7db9fb
+    png_size: [2552, 3300]
+    command: pdftoppm -r 300 -png -f 53 -l 53 -singlefile
+  - pdf_page: 105
+    printed_page: 94
+    png: e3_p105.png
+    png_sha256: 6e395133a567cee5839c3e0787089e13b9801b6c921ea5a4fdf9744aca710057
+    png_size: [2552, 3300]
+    command: pdftoppm -r 300 -png -f 105 -l 105 -singlefile
+  - pdf_page: 108
+    printed_page: 97
+    png: e3_p108.png
+    png_sha256: 194adae62d1bd6e5379b92da9c95109af6c137fbc6bca66579897b51586b9bb0
+    png_size: [2552, 3300]
+    command: pdftoppm -r 300 -png -f 108 -l 108 -singlefile
+  - pdf_page: 109
+    printed_page: 98
+    png: e3_p109.png
+    png_sha256: e4a5d5480914a3f1f597b1d272ce97bf38f1d9f14f23d92f7616026cffb621de
+    png_size: [2552, 3300]
+    command: pdftoppm -r 300 -png -f 109 -l 109 -singlefile
+  - pdf_page: 110
+    printed_page: 99
+    png: e3_p110.png
+    png_sha256: e71ac3eadbbbe445446a939bb9dd75e44154f015d919b043206bbda2eec334ec
+    png_size: [2552, 3300]
+    command: pdftoppm -r 300 -png -f 110 -l 110 -singlefile
+  - pdf_page: 112
+    printed_page: 101
+    png: e3_p112.png
+    png_sha256: 33ecc52d8246f18cd9eb89db687d5fb379025c5367adb4a9384dfacb3c72e144
+    png_size: [2552, 3300]
+    command: pdftoppm -r 300 -png -f 112 -l 112 -singlefile
+  - pdf_page: 113
+    printed_page: 102
+    png: e3_p113.png
+    png_sha256: afabe6da1898e319c15767d3bf14c95f96850d3cb53d30489e076459a905e099
+    png_size: [2552, 3300]
+    command: pdftoppm -r 300 -png -f 113 -l 113 -singlefile
+  - pdf_page: 125
+    printed_page: 114
+    png: e3_p125.png
+    png_sha256: 5b631ffaac13d83f93a3da1763ebc5072eae4bbf57f9115a09d53bef733aa54b
+    png_size: [3300, 2552]
+    command: pdftoppm -r 300 -png -f 125 -l 125 -singlefile
+  - pdf_page: 126
+    printed_page: 115
+    png: e3_p126.png
+    png_sha256: acbc389fadf46946123816a46c718c6494942d48ffaea040a6cea5f9024940d4
+    png_size: [3300, 2552]
+    command: pdftoppm -r 300 -png -f 126 -l 126 -singlefile

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "detector.schema.json",
+  "title": "Detector functional",
+  "type": "object",
+  "required": ["name", "type"],
+  "additionalProperties": false,
+  "properties": {
+    "name": {"type": "string", "minLength": 1},
+    "type": {"enum": ["uniform"]},
+    "normalization": {"enum": ["volume_average"], "default": "volume_average"}
+  }
+}

@@ -1,0 +1,82 @@
+# Noise-output example 2 (card TASK-20261003-02 P2): the shipped 1-G flowing
+# slab (base case t1_flowing_slab_1g: msr_1g_flowing, u = 20 cm/s, 100 cm,
+# 512 cells, 8 s loop) seen by two window detectors, upstream [0, 25] cm and
+# downstream [75, 100] cm ('own': delta y / y0), driven by two independent
+# relative absorption modes (delta sigma_a / sigma_a; the critical sigma_a):
+# a uniform one and one advected with the salt, exp(-i omega x/u). White
+# sources and white detector noise, one-sided per Hz.
+#
+# Flags: the grid starts a decade below the base case's verified band
+# [0.1, 1e3] rad/s, so its first ten points carry below_verified_band; the
+# advected mode is verified (card N5) only up to omega_res =
+# sqrt(2 lambda u eps/dx) = 0.567 rad/s (eps = 2e-2, lambda = 0.0784 /s,
+# dx = 100/512 cm), and every omega above it carries
+# advected_above_omega_res for that mode. Band variances: one below
+# omega_res inside the verified band (no flag), one to 10 Hz (advected
+# flag), one reaching below the verified band (below_band: flag). YAML
+# exponents are signed.
+name: flowing_slab_1g_windows
+description: >-
+  1-G flowing slab, upstream and downstream window detectors (own), uniform
+  and advected relative absorption modes, white sources and detector noise.
+base_case: ../cases/t1_flowing_slab_1g.yaml
+frequency:
+  unit: rad/s
+  min: 1.0e-2
+  max: 1.0e+3
+  n_points: 51
+  spacing: log
+modes:
+  - name: A_uniform
+    description: uniform relative absorption (delta sigma_a / sigma_a)
+    terms:
+      - kind: absorption
+        shape:
+          kind: uniform
+  - name: A_advected
+    description: relative absorption carried by the salt from the inlet x = 0
+    terms:
+      - kind: absorption
+        shape:
+          kind: advected
+detectors:
+  - name: upstream
+    kind: window
+    x_lo_cm: 0.0
+    x_hi_cm: 25.0
+    normalization: own
+  - name: downstream
+    kind: window
+    x_lo_cm: 75.0
+    x_hi_cm: 100.0
+    normalization: own
+source_csd:
+  # independent modes: (delta sigma_a / sigma_a)^2 per Hz, one-sided
+  kind: white
+  unit:
+    per: Hz
+    sides: one
+  level: [1.0e-6, 1.0e-6]
+detector_noise:
+  # (delta y / y0)^2 per Hz, one-sided
+  kind: white
+  unit:
+    per: Hz
+    sides: one
+  levels:
+    upstream: 1.0e-8
+    downstream: 1.0e-8
+band_variances:
+  - name: below_omega_res
+    band_hz: [1.6e-2, 9.0e-2]
+  - name: to_10_hz
+    band_hz: [1.6e-2, 1.0e+1]
+  - name: from_below_band
+    band_hz: [1.0e-3, 1.0e-1]
+    below_band: flag
+output_convention:
+  per: Hz
+  sides: one
+outputs:
+  format: npz
+  dir: 00runs/noise/flowing_slab_1g_windows

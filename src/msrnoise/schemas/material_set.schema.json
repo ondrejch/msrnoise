@@ -1,0 +1,194 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "material_set.schema.json",
+  "title": "Material set (multigroup cross sections and precursors)",
+  "type": "object",
+  "required": [
+    "name",
+    "groups",
+    "units",
+    "medium",
+    "precursors"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "groups": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 12
+    },
+    "units": {
+      "type": "object",
+      "required": [
+        "D",
+        "v",
+        "sigma_a",
+        "nu_sigma_f",
+        "u"
+      ],
+      "properties": {
+        "D": {
+          "const": "cm"
+        },
+        "v": {
+          "const": "cm/s"
+        },
+        "sigma_a": {
+          "const": "1/cm"
+        },
+        "nu_sigma_f": {
+          "const": "1/cm"
+        },
+        "u": {
+          "const": "cm/s"
+        },
+        "lambda": {
+          "const": "1/s"
+        },
+        "beta": {
+          "const": "dimensionless"
+        }
+      },
+      "additionalProperties": false
+    },
+    "medium": {
+      "type": "object",
+      "required": [
+        "D",
+        "v",
+        "sigma_a",
+        "nu_sigma_f",
+        "u"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "D": {
+          "$ref": "#/$defs/group_value"
+        },
+        "v": {
+          "$ref": "#/$defs/group_value"
+        },
+        "sigma_a": {
+          "$ref": "#/$defs/group_value"
+        },
+        "nu_sigma_f": {
+          "$ref": "#/$defs/group_value"
+        },
+        "u": {
+          "type": "number",
+          "minimum": 0
+        },
+        "scatter": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        "chi_prompt": {
+          "description": "Prompt fission spectrum: one value per group, nonnegative, summing to 1 (within 1e-12, checked by config.validate); required for groups >= 2, optional and exactly [1.0] for one group.",
+          "$ref": "#/$defs/group_array"
+        }
+      }
+    },
+    "precursors": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "required": [
+          "beta",
+          "lambda"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "beta": {
+            "$ref": "#/$defs/group_value_nonnegative"
+          },
+          "lambda": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "chi": {
+            "$ref": "#/$defs/group_array"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "group_value": {
+      "oneOf": [
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "minItems": 1,
+          "maxItems": 12
+        }
+      ]
+    },
+    "group_value_nonnegative": {
+      "oneOf": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 1
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMaximum": 1
+          },
+          "minItems": 1,
+          "maxItems": 12
+        }
+      ]
+    },
+    "group_array": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": 0
+      },
+      "minItems": 1,
+      "maxItems": 12
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "precursors": {
+            "minItems": 1
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "units": {
+            "required": [
+              "beta",
+              "lambda"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "noise_case.schema.json",
+  "title": "Noise calculation case (frequency grid and perturbation)",
+  "type": "object",
+  "required": [
+    "frequency",
+    "perturbation"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "frequency": {
+      "type": "object",
+      "required": [
+        "unit",
+        "min",
+        "max",
+        "n_points",
+        "spacing"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "unit": {
+          "const": "rad/s"
+        },
+        "min": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "max": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "n_points": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "spacing": {
+          "enum": [
+            "log",
+            "linear"
+          ]
+        }
+      }
+    },
+    "perturbation": {
+      "type": "object",
+      "required": [
+        "type",
+        "units",
+        "delta_sigma_a"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "sigma_a_modulation"
+        },
+        "units": {
+          "type": "object",
+          "properties": {
+            "delta_sigma_a": {
+              "const": "1/cm"
+            }
+          },
+          "required": [
+            "delta_sigma_a"
+          ],
+          "additionalProperties": false
+        },
+        "delta_sigma_a": {
+          "type": "number"
+        }
+      }
+    }
+  }
+}

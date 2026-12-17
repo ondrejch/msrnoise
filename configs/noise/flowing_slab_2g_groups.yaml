@@ -1,0 +1,64 @@
+# Noise-output example 3 (card TASK-20261003-02 P2): the shipped 2-G flowing
+# slab (base case t1_flowing_slab_2g: msr_2g_flowing, the TASK-20261004-01
+# medium, prompt and delayed neutrons born fast, u = 20 cm/s, 100 cm, 512
+# cells, 8 s loop) seen by a fast-group and a thermal-group detector (slab
+# volume averages, 'own'; the thermal one with first-order electronics,
+# 1 ms). Two correlated relative modes: fast-group absorption (delta sigma_a
+# / sigma_a, group 0) and thermal-group fission (delta nu_sigma_f /
+# nu_sigma_f of the fissioning thermal group, group 1: born with the
+# medium's prompt spectrum, the delayed part through the precursors). The
+# low-pass source CSD is given per rad/s (converted on input, S_f = 2 pi
+# S_omega) with a correlation of 0.5 between the modes. The grid is in Hz,
+# inside the base case's verified band [0.1, 1e3] rad/s. YAML exponents are
+# signed.
+name: flowing_slab_2g_groups
+description: >-
+  2-G flowing slab, fast and thermal detectors (own; thermal with
+  electronics), correlated fast absorption and thermal fission modes,
+  low-pass source given per rad/s.
+base_case: ../cases/t1_flowing_slab_2g.yaml
+frequency:
+  unit: Hz
+  min: 1.6e-2
+  max: 1.5e+2
+  n_points: 41
+  spacing: log
+modes:
+  - name: A_fast
+    description: fast-group relative absorption, uniform
+    terms:
+      - kind: absorption
+        groups: 0
+  - name: F_thermal
+    description: thermal-group relative fission (nu_sigma_f of group 1), uniform
+    terms:
+      - kind: fission
+        groups: 1
+detectors:
+  - name: fast
+    kind: uniform
+    groups: 0
+    normalization: own
+  - name: thermal
+    kind: uniform
+    groups: 1
+    normalization: own
+    electronics:
+      gain: 1.0
+      time_constant_s: 1.0e-3
+source_csd:
+  # (delta X / X)^2 per rad/s, one-sided; correlation 0.5 between the modes
+  kind: lowpass
+  unit:
+    per: rad/s
+    sides: one
+  level:
+    - [1.0e-7, 5.0e-8]
+    - [5.0e-8, 1.0e-7]
+  corner_hz: 1.0
+output_convention:
+  per: Hz
+  sides: one
+outputs:
+  format: npz
+  dir: 00runs/noise/flowing_slab_2g_groups
