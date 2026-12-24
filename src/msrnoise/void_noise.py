@@ -130,8 +130,18 @@ set B (the channel; k = 0, no carried speed pattern):
   (A_B/A_R)(D_R x0) (the second term for 'conserved' only), D_S =
   fv2d.block_velocity_derivative(sys2, 0.0, S), x0 = sys2.pack(phi0, c0):
   precursor rows only, the linearized upwind product delta_u C about the
-  static state with the loop time held and the loop transit unmodulated
-  (a mixed inlet includes the change of the outlet mixing weights).
+  static state with the loop time held and the loop transit unmodulated.
+  A mixed inlet adds (corrected 2026-12-21, TASK-20261221-02)
+  (u_i/dz_0) [h_c(omega) - h_c(0)] sum_j dw_j C0_(c,j,out) to the inlet
+  rows, dw_j = (c_j A_j - w_j sum_l c_l A_l)/Q, w_j = u_j A_j/Q, Q = sum_k
+  u_k A_k, h_c = transport.loop_transfer: the salt that enters now carries
+  h_c(0) (the static inlet concentration), and the change of the outlet
+  mixing weights reaches the inlet one loop time later, so it carries
+  h_c(omega) in total, and b = b(omega). Under 'none' the total flow
+  changes, and the change of the loop transit that a loop of fixed volume
+  would then have is omitted; under 'conserved' the total flow, and so that
+  transit, is unchanged. A channel inlet (one loop per column) holds its
+  loop times under both.
 * V9-M3 transfer: h_d(omega) = E_d(omega) N_d y_d(omega)^T b, y_d =
   A(omega)^{-T} r_d (fv2d.importance; method 'adjoint', default) or r_d^T
   x, x = fv2d.solve(sys2, omega, source_c=<b's precursor part>)['x']
@@ -160,11 +170,12 @@ msrnoise.fv2d r-z system, by azimuthal orders m = 0..m_max):
   The static state is the system's own (axisymmetric).
 * V9c-M2 forcing per order m: b_c,m = -sum_i w_c,m,i D_i^(m) x0 (b_s,m
   likewise), D_i^(m) = fv2d.block_velocity_derivative(sys2, 0.0, [i],
-  order=m) (a mixed inlet's weight term at order 0 only, its static inflow
-  at every order: + w_m,i C0_in/dz_0 on the inlet rows at m >= 1, amended
-  2026-11-20; a channel inlet's loop term at every order); a ring at order 0 in P2c's set form -(D_B x0) +
-  (A_B/A_R)(D_R x0). Precursor rows only; orders whose weights are all zero
-  are not solved.
+  order=m) (a mixed inlet's weight term at order 0 only, there with
+  h_c(omega) by the addition of V9-M2 with c = w_c,0, its static inflow
+  with h_c(0) at every order: + w_m,i C0_in/dz_0 on the inlet rows at m >=
+  1, amended 2026-11-20; a channel inlet's loop term at every order); a
+  ring at order 0 in P2c's set form -(D_B x0) + (A_B/A_R)(D_R x0). Precursor
+  rows only; orders whose weights are all zero are not solved.
 * V9c-M3 transfer: h_d = E_d N_d sum_m [c_d,m y_d,m^T b_c,m + s_d,m y_d,m^T
   b_s,m], y_d,m = A_m(omega)^{-T} r_d,m (splu of sys2.block(omega,
   order=m), transposed solve; 'adjoint', default) or r_d,m^T x per cos and
@@ -2112,9 +2123,12 @@ _FLOW_TRANSPORT_LAW = (
     'the upwind precursor rows of the fv2d block are linear in the column '
     'speed u_j (fv2d.block_velocity_derivative: diagonal 1/dz_k, '
     'subdiagonal -1/dz_k, a channel inlet -h_j/dz_0, the mixed inlet\'s '
-    'outlet weights w_j = u_j A_j/sum_k u_k A_k); the loop time is held and '
-    'the loop transit unmodulated; fission, the neutron rows and the '
-    'transverse coupling do not depend on u')
+    'outlet weights w_j = u_j A_j/sum_k u_k A_k, whose change reaches the '
+    'inlet one loop time later, h_c(omega)); the loop time is held and '
+    'the loop transit unmodulated: where the total flow changes (\'none\'), '
+    'the change of the loop transit of a loop of fixed volume is omitted; '
+    'fission, the neutron rows and the transverse coupling do not depend '
+    'on u')
 
 _FLOW_MODEL = (
     'delta u_j(t) = c_j delta_u(t) in every column j, uniform along z (k = '
@@ -2122,20 +2136,38 @@ _FLOW_MODEL = (
     'real scalar process delta_u (cm/s); c_j = 1 on the channel B; '
     '\'none\': 0 elsewhere; \'conserved\': -A_B/A_R on the rest R')
 
+_FLOW_WEIGHT_TERM = (
+    '(u_i/dz_0) [h_c(omega) - h_c(0)] sum_j dw_j C0_(c,j,out) on the inlet '
+    'row of column i and family c, dw_j = (c_j A_j - w_j sum_l c_l A_l)/Q, '
+    'w_j = u_j A_j/Q, Q = sum_k u_k A_k, h_c(omega) = '
+    'transport.loop_transfer(omega, lambda_c, loop_time_s, '
+    'return_fraction): the salt entering now carries h_c(0), the change of '
+    'the outlet mixing weights reaches the inlet one loop time later and '
+    'carries h_c(omega) in total')
+
+_FLOW_LOOP_TIME_NOTE = (
+    'the loop time is held; under \'none\' the total flow changes, and the '
+    'change of the loop transit that a loop of fixed volume would then have '
+    'is omitted (a channel inlet, one loop per column, holds its loop times '
+    'under both redistributions)')
+
 _FLOW_FORCING_DEFINITION = (
     'b = -sum_j c_j (dA/du_j)|_(omega = 0) x0 = -(D_B x0) + (A_B/A_R)(D_R '
     'x0) (the second term for \'conserved\' only), D_S = '
     'fv2d.block_velocity_derivative(sys2, 0.0, S), x0 = sys2.pack(phi0, '
     'c0); precursor rows only (the linearized product delta_u C of the '
     'upwind rows about the static state at its own speeds, the steady inlet '
-    'C0_in = h(0) C0_out)')
+    'C0_in = h(0) C0_out); a mixed inlet adds ' + _FLOW_WEIGHT_TERM +
+    ', so b = b(omega) there; ' + _FLOW_LOOP_TIME_NOTE)
 
 _FLOW_TRANSFER_DEFINITION = (
-    'h_d(omega) = E_d(omega) N_d y_d(omega)^T b, y_d = A(omega)^{-T} r_d '
-    '(fv2d.importance, transpose, not conjugate transpose; method '
+    'h_d(omega) = E_d(omega) N_d y_d(omega)^T b(omega), y_d = '
+    'A(omega)^{-T} r_d (fv2d.importance, transpose, not conjugate transpose; method '
     '\'adjoint\') or r_d^T x, x = fv2d.solve(sys2, omega, source_c=<b\'s '
     'precursor part>)[\'x\'] (method \'forward\'); N_d = 1/y0_d for \'own\' '
-    'detectors, else 1; E_d the electronics; per unit delta_u (cm/s)')
+    'detectors, else 1; E_d the electronics; per unit delta_u (cm/s); b '
+    'depends on omega for a mixed inlet only (its weight term carries '
+    'h_c(omega), all else h_c(0)); ' + _FLOW_LOOP_TIME_NOTE)
 
 
 def _flow_columns(columns, name: str) -> tuple:
@@ -2224,7 +2256,9 @@ class FlowSource:
         pointers."""
         status = 'labeled assumption'
         red_note = ('c_j = 1 on the channel, 0 elsewhere (the total flow '
-                    'changes)' if self.redistribution == 'none' else
+                    'changes; the loop time is held, so the change of the '
+                    'loop transit of a loop of fixed volume is omitted)'
+                    if self.redistribution == 'none' else
                     'c_j = 1 on the channel, -A_B/A_R on the rest (the total '
                     'volumetric flow held)')
         return dict(
@@ -2336,23 +2370,66 @@ def channel_flow_weights(sys2, source) -> np.ndarray:
     return c
 
 
-def channel_flow_forcing(sys2, source) -> dict:
-    """The forcing of a channel flow source per unit delta_u (V9-M2):
+def _flow_omega(omega_rad_s, needed: bool, what: str):
+    """omega_rad_s of a flow forcing as a float >= 0 (rad/s), or None when it
+    is not given and not needed. needed: the forcing holds the weight term of
+    a mixed inlet, which depends on omega (no silent default)."""
+    if omega_rad_s is None:
+        if needed:
+            raise ValueError(f"{what}: omega_rad_s is required on a 'mixed' "
+                             'inlet: the change of the outlet mixing weights '
+                             'reaches the inlet one loop time later, so the '
+                             'forcing depends on omega (h_c(omega))')
+        return None
+    return _nonnegative_real(omega_rad_s, f'{what}: omega_rad_s')
 
-        b = -(D_B x0) + (A_B/A_R)(D_R x0)   (second term 'conserved' only),
 
-    D_S = fv2d.block_velocity_derivative(sys2, 0.0, S) (the exact sum of
-    dA/du_j over S at omega = 0), x0 = sys2.pack(sys2.phi0, sys2.c0). sys2
-    an x-z fv2d System2D with its critical state and a precursor family
-    (ValueError naming the input otherwise).
+def _mixed_weight_rows(sys2, c):
+    """None unless the inlet is 'mixed'; else (C, n_x) (u_i/dz_0) sum_j dw_j
+    C0_(c,j,out), the change of a mixed inlet's flow-weighted outlet
+    concentration per unit delta_u, before the loop: dw_j = (c_j A_j - w_j
+    sum_l c_l A_l)/Q for column speed changes c (n_x,) (order 0), w =
+    sys2.mixed_weights(), Q = sum_k u_k A_k, C0_out the last axial cell of
+    sys2.c0. The loop's factor is not applied here."""
+    if sys2.inlet != 'mixed':
+        return None
+    u = np.asarray(sys2.profile, dtype=float)
+    A = np.asarray(sys2.grid.column_areas(), dtype=float)
+    dq = np.asarray(c, dtype=float)*A
+    dw = (dq-sys2.mixed_weights()*np.sum(dq))/np.sum(u*A)
+    out = np.asarray(sys2.c0, dtype=float)[:, :, -1]
+    dz0 = float(sys2.grid.z_mesh.cell_widths[0])
+    return (out@dw)[:, None]*(u/dz0)
 
-    Returns b (N,) complex, source_c (C, n_x, n_z) complex (b's precursor
-    part, for fv2d.solve), weights (n_x,) (channel_flow_weights), columns
-    (B), rest_columns (R), areas (n_x,), area_set A_B, area_rest A_R,
-    conserved_coefficient (A_B/A_R, or None for 'none'), redistribution,
-    max_abs_b and definition. fv2d is imported here only."""
-    fv2d = _flow_system(sys2, 'channel_flow_forcing', state=True)
-    source = _check_flow_source(source, 'channel_flow_forcing')
+
+def _delayed_weight_forcing(sys2, b, weight_rows, omega: float) -> np.ndarray:
+    """The order-0 forcing at omega from its omega = 0 part b (N,), which
+    holds the weight term with h_c(0): b + [h_c(omega) - h_c(0)]
+    weight_rows on the inlet rows (weight_rows of _mixed_weight_rows, h_c =
+    transport.loop_transfer), because the outlet weights of one loop time ago
+    set the inlet concentration now. b itself (unchanged, not copied) without
+    weight rows and at omega = 0."""
+    if weight_rows is None or omega == 0.0:
+        return b
+    import msrnoise.transport as transport
+    out = np.array(b, dtype=complex)
+    F, nz = sys2.G+sys2.C, sys2.nz
+    for c, pre in enumerate(sys2.precursors):
+        h, h0 = (complex(transport.loop_transfer(w, float(pre['lambda']),
+                                                 float(sys2.loop_time_s),
+                                                 sys2.return_fraction))
+                 for w in (omega, 0.0))
+        rows = np.arange(sys2.nx)*F*nz+(sys2.G+c)*nz
+        out[rows] = out[rows]+(h-h0)*weight_rows[c]
+    if not np.all(np.isfinite(out)):
+        raise FloatingPointError(f'non-finite flow forcing at omega = {omega}')
+    return out
+
+
+def _channel_static_forcing(fv2d, sys2, source) -> tuple:
+    """(b, sets, weights, coefficient) of a channel flow source: b (N,)
+    complex the forcing with every term at omega = 0, sets of _flow_sets,
+    weights (n_x,) c_j, coefficient A_B/A_R (None for 'none')."""
     sets = _flow_sets(sys2, source)
     x0 = sys2.pack(sys2.phi0, sys2.c0)
     b = -(fv2d.block_velocity_derivative(sys2, 0.0, sets['B'])@x0)
@@ -2363,22 +2440,66 @@ def channel_flow_forcing(sys2, source) -> dict:
     b = np.asarray(b, dtype=complex)
     if not np.all(np.isfinite(b)):
         raise FloatingPointError('non-finite channel flow forcing')
-    phi_part, c_part = sys2.unpack(b)
-    if np.any(phi_part != 0.0):
+    if np.any(sys2.unpack(b)[0] != 0.0):
         raise RuntimeError('channel flow forcing has a nonzero neutron row (the '
                            'velocity derivative acts on the precursor rows only)')
     weights = np.zeros(sys2.nx)
     weights[sets['B']] = 1.0
     if coef is not None:
         weights[sets['R']] = -coef
-    return dict(b=b, source_c=c_part, weights=weights,
-                columns=tuple(int(c) for c in sets['B']),
+    return b, sets, weights, coef
+
+
+def _channel_forcing_summary(source, sets: dict, weights, coef,
+                             max_abs_b: float) -> dict:
+    return dict(weights=weights, columns=tuple(int(c) for c in sets['B']),
                 rest_columns=tuple(int(c) for c in sets['R']),
                 areas=sets['areas'], area_set=sets['area_set'],
                 area_rest=sets['area_rest'], conserved_coefficient=coef,
-                redistribution=source.redistribution,
-                max_abs_b=float(np.abs(b).max()),
+                redistribution=source.redistribution, max_abs_b=max_abs_b,
                 definition=_FLOW_FORCING_DEFINITION)
+
+
+def channel_flow_forcing(sys2, source, omega_rad_s=None) -> dict:
+    """The forcing of a channel flow source per unit delta_u (V9-M2):
+
+        b = -(D_B x0) + (A_B/A_R)(D_R x0)   (second term 'conserved' only),
+
+    D_S = fv2d.block_velocity_derivative(sys2, 0.0, S) (the exact sum of
+    dA/du_j over S at omega = 0), x0 = sys2.pack(sys2.phi0, sys2.c0). A mixed
+    inlet adds
+
+        (u_i/dz_0) [h_c(omega) - h_c(0)] sum_j dw_j C0_(c,j,out)
+
+    to the inlet row of column i and family c, dw_j = (c_j A_j - w_j sum_l
+    c_l A_l)/Q, w_j = u_j A_j/Q, Q = sum_k u_k A_k, h_c(omega) =
+    transport.loop_transfer(omega, lambda_c, loop_time_s, return_fraction):
+    the salt that enters now carries the static inlet concentration, so
+    h_c(0); the change of the outlet mixing weights reaches the inlet one
+    loop time later, so h_c(omega) in total. The loop time is held: under
+    'none' the total flow changes, and the change of the loop transit that a
+    loop of fixed volume would then have is omitted.
+
+    sys2 an x-z fv2d System2D with its critical state and a precursor family.
+    omega_rad_s: a finite real scalar >= 0 (rad/s; bool refused). Required
+    for a mixed inlet, no default; for an open or a channel inlet optional,
+    without effect on b. ValueError naming the input otherwise.
+
+    Returns b (N,) complex, source_c (C, n_x, n_z) complex (b's precursor
+    part, for fv2d.solve), omega_rad_s (None if not given), weights (n_x,)
+    (channel_flow_weights), columns (B), rest_columns (R), areas (n_x,),
+    area_set A_B, area_rest A_R, conserved_coefficient (A_B/A_R, or None for
+    'none'), redistribution, max_abs_b and definition. fv2d is imported here
+    only."""
+    what = 'channel_flow_forcing'
+    fv2d = _flow_system(sys2, what, state=True)
+    source = _check_flow_source(source, what)
+    b, sets, weights, coef = _channel_static_forcing(fv2d, sys2, source)
+    w = _flow_omega(omega_rad_s, sys2.inlet == 'mixed', what)
+    b = _delayed_weight_forcing(sys2, b, _mixed_weight_rows(sys2, weights), w)
+    return dict(b=b, source_c=sys2.unpack(b)[1], omega_rad_s=w,
+                **_channel_forcing_summary(source, sets, weights, coef,
+                                           float(np.abs(b).max())))
 
 
 def channel_flow_transfers(sys2, detectors, source, omega_rad_s, *,
@@ -2387,9 +2508,14 @@ def channel_flow_transfers(sys2, detectors, source, omega_rad_s, *,
     at the omega axis (rad/s, a nonempty 1-D array, each finite and > 0)
     (V9-M3):
 
-        h_d(omega) = E_d(omega) N_d y_d(omega)^T b,  y_d = A(omega)^{-T} r_d,
+        h_d(omega) = E_d(omega) N_d y_d(omega)^T b(omega),
+        y_d = A(omega)^{-T} r_d,
 
-    b = channel_flow_forcing(sys2, source)['b'], y_d by fv2d.importance
+    b(omega) = channel_flow_forcing(sys2, source, omega)['b'] at each omega
+    of the axis (it depends on omega for a mixed inlet only: h_c(omega) on
+    the change of the outlet mixing weights, h_c(0) on all else; the loop
+    time held, the loop-transit change of a loop of fixed volume omitted
+    under 'none'), y_d by fv2d.importance
     (method 'adjoint', default) or h_d = E_d N_d r_d^T x with x =
     fv2d.solve(sys2, omega, source_c=<b's precursor part>)['x'] (method
     'forward'); r_d = fv2d.detector_rows, N_d = 1/y0_d for 'own' detectors
@@ -2404,7 +2530,8 @@ def channel_flow_transfers(sys2, detectors, source, omega_rad_s, *,
     fv2d.advected_omega_res, every omega when that bound is None; reported,
     not refused) with advected_omega_res (the record), exact_route_checked
     (F,) all False with exact_route_note, forcing (the summary of
-    channel_flow_forcing without b and source_c), the source, detector and
+    channel_flow_forcing without b, source_c and omega_rad_s; max_abs_b the
+    maximum over the omega axis), the source, detector and
     system descriptions, method, units and definition. fv2d and modal are
     imported here only."""
     fv2d = _flow_system(sys2, 'channel_flow_transfers', state=True)
@@ -2415,8 +2542,9 @@ def channel_flow_transfers(sys2, detectors, source, omega_rad_s, *,
     import msrnoise.modal as modal
     detectors = modal._check_detectors(detectors)
     f, omega = spectra.frequency_axes(omega_rad_s)
-    forcing = channel_flow_forcing(sys2, source)
-    b = forcing['b']
+    b0, sets, weights, coef = _channel_static_forcing(fv2d, sys2, source)
+    weight_rows = _mixed_weight_rows(sys2, weights)
+    max_b = 0.0
     rows = fv2d.detector_rows(sys2, detectors)
     y0 = rows@sys2.pack(sys2.phi0, sys2.c0)
     own = np.array([d.normalization == 'own' for d in detectors])
@@ -2430,12 +2558,14 @@ def channel_flow_transfers(sys2, detectors, source, omega_rad_s, *,
         np.empty(omega.size)
     for i, w in enumerate(omega):
         w = float(w)
+        b = _delayed_weight_forcing(sys2, b0, weight_rows, w)
+        max_b = max(max_b, float(np.abs(b).max()))
         if method == 'adjoint':
             imp = fv2d.importance(sys2, detectors, w)
             raw = imp['importance']@b
             be[i] = imp['backward_error']
         else:
-            sol = fv2d.solve(sys2, w, source_c=forcing['source_c'])
+            sol = fv2d.solve(sys2, w, source_c=sys2.unpack(b)[1])
             raw = rows@sol['x']
             be[i] = sol['backward_error']
         raw = np.array(raw, dtype=complex)
@@ -2453,7 +2583,7 @@ def channel_flow_transfers(sys2, detectors, source, omega_rad_s, *,
     above = (np.ones(omega.size, dtype=bool) if bound is None
              else omega > bound)
     flags = spectra.band_flags(omega, sys2.verified_band_rad_s)
-    summary = {k: v for k, v in forcing.items() if k not in ('b', 'source_c')}
+    summary = _channel_forcing_summary(source, sets, weights, coef, max_b)
     units = [f'({d.unit()}) per cm/s of delta_u' for d in detectors]
     return dict(h=h, y0=y0, backward_error=be,
                 backward_error_axes=(('f', 'detector') if method == 'adjoint'
@@ -2507,8 +2637,9 @@ _RZ_FLOW_FORCING_DEFINITION = (
     'on the inlet row of column i and family c, C0_in,c = h_c(0) sum_j W_j '
     'C0_(c,j,out), W = sys2.mixed_weights()), a channel inlet\'s loop '
     'term at every order; precursor rows only (the linearized upwind product '
-    'delta_u C about the static state, the loop time held, the loop transit '
-    'unmodulated)')
+    'delta_u C about the static state); a mixed inlet adds at order 0, with '
+    'c = w_c,0, ' + _FLOW_WEIGHT_TERM + ', so b_c,0 = b_c,0(omega) there; ' +
+    _FLOW_LOOP_TIME_NOTE)
 
 _RZ_FLOW_TRANSFER_DEFINITION = (
     'h_d(omega) = E_d(omega) N_d sum_(m=0)^(m_max) [c_d,m y_d,m^T b_c,m + '
@@ -2519,7 +2650,9 @@ _RZ_FLOW_TRANSFER_DEFINITION = (
     '[\'x\'] per cos and sin (method \'forward\'); r_d,m, c_d,m, s_d,m and y0 '
     '(order 0) from fv2d.rz_detector_rows(sys2, detectors, m, m_max=m_max); '
     'N_d = 1/y0_d for \'own\' detectors, else 1; E_d the electronics; orders '
-    'whose weights are all zero are not solved; per unit delta_u (cm/s)')
+    'whose weights are all zero are not solved; per unit delta_u (cm/s); '
+    'b_c,0 depends on omega for a mixed inlet only (its weight term carries '
+    'h_c(omega), all else h_c(0)); ' + _FLOW_LOOP_TIME_NOTE)
 
 
 @dataclasses.dataclass(frozen=True, eq=False)
@@ -2585,7 +2718,9 @@ class DiskFlowSource:
         literature pointers."""
         status = 'labeled assumption'
         red_note = ('the speed changes by delta_u inside the section, 0 '
-                    'elsewhere (the total flow changes)'
+                    'elsewhere (the total flow changes; the loop time is '
+                    'held, so the change of the loop transit of a loop of '
+                    'fixed volume is omitted)'
                     if self.redistribution == 'none' else
                     'the speed changes by delta_u inside the section and by '
                     '-(A_S/A_R) delta_u on the rest of the cross-section (the '
@@ -2776,10 +2911,14 @@ def _rz_mixed_inflow(sys2) -> np.ndarray:
 
 def _rz_order_forcing(fv2d, sys2, source, wts: dict, m: int,
                       x0: np.ndarray) -> tuple:
-    """(b_cos, b_sin) (N,) complex of order m (V9c-M2, amended 2026-11-20);
-    zeros when the order's weights are all zero. A mixed inlet at m >= 1
-    adds the static inflow w_m,i C0_in,c/dz_0 on the inlet row of each
-    column and family (_rz_mixed_inflow)."""
+    """(b_cos, b_sin) (N,) complex of order m with every term at omega = 0
+    (V9c-M2, amended 2026-11-20); zeros when the order's weights are all
+    zero. A mixed inlet at m >= 1 adds the static inflow w_m,i C0_in,c/dz_0
+    on the inlet row of each column and family (_rz_mixed_inflow): salt
+    entering now, h_c(0) at every omega. At order 0 the weight term of a
+    mixed inlet is here with h_c(0); _delayed_weight_forcing turns that into
+    h_c(omega). The loop time is held: under 'none' the loop-transit change
+    of a loop of fixed volume is omitted."""
     N = sys2.n_unknowns
     bc = np.zeros(N, dtype=complex)
     bs = np.zeros(N, dtype=complex)
@@ -2855,7 +2994,7 @@ def rz_flow_weights(sys2, source, *, m_max) -> dict:
                 definition=_RZ_FLOW_WEIGHTS_DEFINITION)
 
 
-def rz_flow_forcing(sys2, source, order, *, m_max) -> dict:
+def rz_flow_forcing(sys2, source, order, *, m_max, omega_rad_s=None) -> dict:
     """The order-m forcing of a flow source on an r-z fv2d system per unit
     delta_u (V9c-M2):
 
@@ -2870,12 +3009,26 @@ def rz_flow_forcing(sys2, source, order, *, m_max) -> dict:
     + w_m,i C0_in,c/dz_0 on the inlet row of column i and family c, C0_in,c
     = h_c(0) sum_j W_j C0_(c,j,out) (h_c(0) =
     transport.loop_transfer(0.0, lambda_c, loop_time_s, return_fraction), W
-    = sys2.mixed_weights()); its mixing-weight term stays order 0 only.
+    = sys2.mixed_weights()): salt entering now, h_c(0) at every omega. Its
+    mixing-weight term stays order 0 only (the outlet averages are
+    azimuthal) and reaches the inlet one loop time later, so it carries
+    h_c(omega): with c = w_c,0, b_c,0 gains
+
+        (u_i/dz_0) [h_c(omega) - h_c(0)] sum_j dw_j C0_(c,j,out),
+
+    dw_j = (c_j A_j - W_j sum_l c_l A_l)/Q, Q = sum_k u_k A_k (as
+    channel_flow_forcing). The loop time is held: under 'none' the total flow
+    changes, and the change of the loop transit that a loop of fixed volume
+    would then have is omitted.
+
     sys2 an r-z System2D with its critical state and a precursor family;
-    0 <= order <= m_max.
+    0 <= order <= m_max. omega_rad_s: a finite real scalar >= 0 (rad/s; bool
+    refused). Required at order 0 of a mixed inlet when the order's weights
+    are not all zero, no default; elsewhere optional, without effect on b.
 
     Returns b_cos, b_sin (N,) complex, source_c_cos, source_c_sin (C, n_r,
-    n_z) (their precursor parts, for fv2d.solve), order, m_max, solved
+    n_z) (their precursor parts, for fv2d.solve), omega_rad_s (None if not
+    given), order, m_max, solved
     (False when the order's weights are all zero), weights_cos and
     weights_sin (n_r,) of the order, form, redistribution, areas, area_set,
     area_rest, conserved_coefficient, max_abs_b (over both) and definition.
@@ -2885,10 +3038,17 @@ def rz_flow_forcing(sys2, source, order, *, m_max) -> dict:
     m_max = _nonnegative_int(m_max, 'm_max')
     m = _rz_order(order, m_max)
     wts = _rz_weights(fv2d, sys2, source, m_max)
+    delayed = m == 0 and _rz_solved(wts, 0)
+    w = _flow_omega(omega_rad_s, delayed and sys2.inlet == 'mixed',
+                    'rz_flow_forcing')
     x0 = sys2.pack(sys2.phi0, sys2.c0)
     bc, bs = _rz_order_forcing(fv2d, sys2, source, wts, m, x0)
+    if delayed:
+        bc = _delayed_weight_forcing(sys2, bc,
+                                     _mixed_weight_rows(sys2, wts['cos'][0]), w)
     return dict(b_cos=bc, b_sin=bs, source_c_cos=sys2.unpack(bc)[1],
-                source_c_sin=sys2.unpack(bs)[1], order=m, m_max=m_max,
+                source_c_sin=sys2.unpack(bs)[1], omega_rad_s=w, order=m,
+                m_max=m_max,
                 solved=_rz_solved(wts, m), weights_cos=wts['cos'][m].copy(),
                 weights_sin=wts['sin'][m].copy(), form=wts['form'],
                 redistribution=source.redistribution, areas=wts['areas'],
@@ -2919,7 +3079,11 @@ def rz_flow_transfers(sys2, detectors, source, omega_rad_s, *, m_max,
                                                + s_d,m y_d,m^T b_s,m],
         y_d,m = A_m(omega)^{-T} r_d,m,
 
-    b of rz_flow_forcing, A_m = sys2.block(omega, order=m) factored by
+    b of rz_flow_forcing at each omega of the axis (it depends on omega at
+    order 0 of a mixed inlet only: h_c(omega) on the change of the outlet
+    mixing weights, h_c(0) on all else; the loop time held, the loop-transit
+    change of a loop of fixed volume omitted under 'none'), A_m =
+    sys2.block(omega, order=m) factored by
     scipy splu (permc_spec fv2d.PERMC_SPEC) and solved transposed (method
     'adjoint', default), or r_d,m^T x with x = fv2d.solve(sys2, omega,
     source_c=<b's precursor part>, order=m)['x'] per cos and sin (method
@@ -2942,7 +3106,8 @@ def rz_flow_transfers(sys2, detectors, source, omega_rad_s, *, m_max,
     every omega when that bound is None; reported, not refused) with
     advected_omega_res, exact_route_checked (F,) all False with
     exact_route_note, forcing (the weights and areas, max_abs_b per solved
-    order), the source, detector and system descriptions, method, solver,
+    order, the maximum over the omega axis), the source, detector and system
+    descriptions, method, solver,
     units, conventions and definition. fv2d is imported here only."""
     fv2d = _rz_flow_system(sys2, 'rz_flow_transfers', state=True)
     source = _check_rz_flow_source(source, 'rz_flow_transfers')
@@ -2971,20 +3136,25 @@ def rz_flow_transfers(sys2, detectors, source, omega_rad_s, *, m_max,
     for m in range(M1):
         if _rz_solved(wts, m):
             solved.append(m)
-            bc, bs = _rz_order_forcing(fv2d, sys2, source, wts, m, x0)
-            max_b.append(float(max(np.abs(bc).max(), np.abs(bs).max())))
+            bc0, bs = _rz_order_forcing(fv2d, sys2, source, wts, m, x0)
+            weight_rows = (_mixed_weight_rows(sys2, wts['cos'][0]) if m == 0
+                           else None)
+            top = float(np.abs(bs).max())
             rr = first if m == 0 else fv2d.rz_detector_rows(sys2, dets, m,
                                                              m_max=m_max)
             rows = rr['rows']
             cf = np.asarray(rr['cos'], dtype=float)
             sf = np.asarray(rr['sin'], dtype=float)
-            has_c, has_s = bool(np.any(bc != 0.0)), bool(np.any(bs != 0.0))
+            has_s = bool(np.any(bs != 0.0))
             if method == 'adjoint':
                 R = np.ascontiguousarray(rows.T.astype(complex))
             else:
-                src_c, src_s = sys2.unpack(bc)[1], sys2.unpack(bs)[1]
+                src_s = sys2.unpack(bs)[1]
             for k, w in enumerate(omega):
                 w = float(w)
+                bc = _delayed_weight_forcing(sys2, bc0, weight_rows, w)
+                top = max(top, float(np.abs(bc).max()))
+                has_c = bool(np.any(bc != 0.0))
                 if method == 'adjoint':
                     A = sys2.block(w, order=m)
                     lu = spla.splu(A, permc_spec=fv2d.PERMC_SPEC)
@@ -2998,7 +3168,8 @@ def rz_flow_transfers(sys2, detectors, source, omega_rad_s, *, m_max,
                     rs = np.zeros(nd, dtype=complex)
                     e = 0.0
                     if has_c:
-                        sol = fv2d.solve(sys2, w, source_c=src_c, order=m)
+                        sol = fv2d.solve(sys2, w, source_c=sys2.unpack(bc)[1],
+                                         order=m)
                         rc = rows@sol['x']
                         e = max(e, float(sol['backward_error']))
                     if has_s:
@@ -3011,6 +3182,7 @@ def rz_flow_transfers(sys2, detectors, source, omega_rad_s, *, m_max,
                         not np.all(np.isfinite(be[k, m])):
                     raise FloatingPointError(f'non-finite r-z flow transfer at '
                                              f'omega = {w}, order {m}')
+            max_b.append(top)
         if m in cps:
             raw_cp[cps.index(m)] = acc
 

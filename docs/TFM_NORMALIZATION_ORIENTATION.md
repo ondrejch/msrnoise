@@ -1,5 +1,8 @@
 # TFM normalization, orientation, and phase conventions (WP0)
 
+> The MSRE cases with a 9.4 s core transit correspond to 981 gpm on the
+> model's core salt, not to the reactor's 1200 gpm.
+
 Status: revised 2026-10-02 (TASK-20261001-03, handoff review
 `wf_b637f9f4-dc3`; TASK-20261001-02, TFM-B P2 and P3) and 2026-10-04
 (TASK-20261002-02, TFM-C P5: section 12). The exchange anchors of
@@ -895,7 +898,10 @@ G^(t)[:, b]` (`normalization_basis`, `derived`).
   production such as (n,xn) secondaries; dropped as in P2).
   `bt_column_rel_error` is `sqrt(sum_d std^2) / sum_d mean` of the
   nu-fission column, without covariance, and -1 where nothing was tallied.
-  `expected_histories` is `s^(t)_b x n_particles x n_realizations`.
+  `expected_histories` is
+  `s^(t)_b x n_particles x n_realizations x generations_per_batch`. The last
+  factor is 1 in all runs so far; the text in the export manifest leaves it
+  out.
 
 Seed-1 column status (sampled / empty; `born_type.<mesh>.column_statistics`,
 no dropped columns; 26 and 627 columns with births on A and R1):

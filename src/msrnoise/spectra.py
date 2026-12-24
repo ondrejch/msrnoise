@@ -6,6 +6,27 @@ _DBL_MAX = float(np.finfo(float).max)
 _BOUND_SCALE = 2.0**-1021       # exact; a part up to DBL_MAX scales below 8
 
 
+def _holds_bool(value) -> bool:
+    """True when ``value`` is a bool or np.bool_, an array of dtype bool, or
+    an object array or a (nested) sequence holding any of these. A cast to
+    float reads True as 1.0 and False as 0.0, and numpy gives a list mixing
+    bools and numbers a numeric dtype, so the test looks at the elements.
+    Only the test: nothing is converted, and an input that is no array is
+    left to the caller's own cast and message."""
+    if isinstance(value, (bool, np.bool_)):
+        return True
+    if not isinstance(value, np.ndarray):
+        try:
+            value = np.asarray(value, dtype=object)     # keeps each element's type
+        except (TypeError, ValueError):
+            return False
+    if value.dtype != object:
+        return value.dtype == bool
+    return any(isinstance(v, (bool, np.bool_))
+               or (isinstance(v, np.ndarray) and v is not value and _holds_bool(v))
+               for v in value.flat)
+
+
 def _check_bounded(s: np.ndarray, name: str) -> None:
     """Refuse (ValueError) at the smallest frequency of a finite (F, m, m)
     stack that holds an entry over b_m = DBL_MAX/(4m), m = s.shape[1], the
@@ -133,7 +154,10 @@ def conventions() -> dict:
 
 
 def _positive_axis(values, name: str) -> np.ndarray:
-    """A nonempty 1-D real array of finite values > 0 (a copy)."""
+    """A nonempty 1-D real array of finite values > 0 (a copy); bools are
+    refused, also inside a list or an object array."""
+    if _holds_bool(values):
+        raise ValueError(f'{name} must hold real numbers, not bool values')
     a = np.asarray(values)
     if np.iscomplexobj(a) or a.ndim != 1 or a.size < 1:
         raise ValueError(f'{name} must be a nonempty 1-D real array')
@@ -241,7 +265,7 @@ def lowpass_csd(f_hz, level, corner_hz: float, per: str = 'Hz',
     one-sided per-Hz level checked as there after the conversion (every
     entry of modulus at most b_M (1 + 2^-51))."""
     f = _positive_axis(f_hz, 'f_hz')
-    if not np.isfinite(corner_hz) or corner_hz <= 0:
+    if _holds_bool(corner_hz) or not np.isfinite(corner_hz) or corner_hz <= 0:
         raise ValueError('corner_hz must be finite and positive')
     m = _level_matrix(level, 'low-pass level', per, sides)
     return m[None]/(1.0+(f/float(corner_hz))**2)[:, None, None]
@@ -327,7 +351,7 @@ def band_flags(omega_rad_s, verified_band_rad_s) -> dict:
 
 def _band(band, name: str) -> tuple[float, float]:
     b = np.asarray(band, dtype=float)
-    if b.shape != (2,) or not np.all(np.isfinite(b)) or not 0 < b[0] <= b[1]:
+    if _holds_bool(band) or b.shape != (2,) or not np.all(np.isfinite(b)) or not 0 < b[0] <= b[1]:
         raise ValueError(f'{name} must be (lo, hi) with 0 < lo <= hi, finite')
     return float(b[0]), float(b[1])
 
@@ -408,8 +432,8 @@ def band_variance(f_hz, density, band_hz=None, verified_min_hz=None,
     if sel.sum() < 2:
         raise ValueError('the band holds fewer than two grid points')
     fs, ds = f[sel], d[sel]
-    if verified_min_hz is not None and not (np.isfinite(verified_min_hz)
-                                            and verified_min_hz > 0):
+    if verified_min_hz is not None and (_holds_bool(verified_min_hz) or not (
+            np.isfinite(verified_min_hz) and verified_min_hz > 0)):
         raise ValueError('verified_min_hz must be finite and positive')
     checked = verified_min_hz is not None
     below = bool(fs[0] < float(verified_min_hz)) if checked else None

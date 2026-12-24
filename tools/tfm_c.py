@@ -4014,7 +4014,8 @@ def _v8(ctx) -> dict:
 def mg_gates(campaign_dir, config, out_dir, argv=()) -> tuple[Path, bool]:
     """Score the V7 or V8 gates of one campaign's exports (no transport):
     gates.json + gates_arrays.npz + manifest.json (written last). Returns
-    (manifest path, every gate passed). The input paths take the form of
+    (manifest path, every gate passed). A campaign whose budget or seeds are
+    not the config's is refused. The input paths take the form of
     ``campaign_dir`` and ``config``."""
     import platform as _pf
     t0 = time.time()
@@ -4036,6 +4037,14 @@ def mg_gates(campaign_dir, config, out_dir, argv=()) -> tuple[Path, bool]:
     campaign = cfg['content']['campaign']
     _require(camp['campaign'] == campaign and campaign in ('V7', 'V8'),
              f'campaign {camp["campaign"]!r} vs config {campaign!r}: V7 or V8 required')
+    eig = cfg['content']['eigenvalue']
+    want = {'particles': eig['particles'], 'inactive': eig['inactive'], 'active': eig['active'],
+            'batches': eig['inactive'] + eig['active']}
+    have = camp.get('budget') or {}
+    _require(camp.get('budget_source') == 'config' and camp.get('seeds') == eig['seeds']
+             and all(have.get(k) == v for k, v in want.items()),
+             f'{camp_path}: budget {camp.get("budget_source")!r} {have}, seeds '
+             f'{camp.get("seeds")}: not the budget of the config ({want}, seeds {eig["seeds"]})')
     const = material_constants(cfg['material']['content'])
     model = json.loads((campaign_dir / 'deck' / MODEL).read_text())
     dc = model.get('constants') or {}
@@ -9197,7 +9206,8 @@ def inject_export_arrays(raw: dict, tallies: dict, inj: dict, n_bins: int,
     """The common injection export arrays and the identity checks (means; abs-max
     denominators): (a) column tally vs sum over dest of M0 nu-fission, (b) global vs the sum
     of the column tally, (c) nu - prompt - sum delayed per moment, (d) every born column
-    outside the source bins exactly 0 (birth inheritance keeps a secondary's MeshBorn)."""
+    (nu-fission, prompt, absorption, and delayed per family) outside the source bins exactly 0
+    (birth inheritance keeps a secondary's MeshBorn)."""
     sizes = {'b': n_bins, 'd': n_bins, 'm': N_MOMENTS, 'f': INJECT_FAMILIES}
     arrays = {}
     for name, t in tallies.items():
@@ -9215,6 +9225,14 @@ def inject_export_arrays(raw: dict, tallies: dict, inj: dict, n_bins: int,
     arrays['edges_eV'] = np.asarray(inj['edges_eV'], dtype=float)
     arrays['spectrum_edges_eV'] = np.asarray(inj['spectrum']['edges_eV'], dtype=float)
     arrays['spectrum_probabilities'] = np.asarray(inj['spectrum']['probabilities'], dtype=float)
+    return arrays, inject_identities(arrays, share)
+
+
+def inject_identities(arrays: dict, share) -> dict:
+    """Identities (a)-(d) of :func:`inject_export_arrays` from its arrays and the site share
+    (outside the source bins: share == 0). The folds over moments and over the born columns
+    propagate a NaN (``np.max``), and ``pass`` requires finite (a)-(d)."""
+    share = np.asarray(share, dtype=float)
 
     def rel(x, ref):
         den = float(np.max(np.abs(ref))) if np.size(ref) else 0.0
@@ -9227,17 +9245,23 @@ def inject_export_arrays(raw: dict, tallies: dict, inj: dict, n_bins: int,
     outside = share == 0
     ident = {'a_column_vs_sum_dest_M0': rel(nu[0].sum(axis=0), col),
              'b_global_vs_sum_column': rel(col.sum(), arrays['inj_nu_fission_global_mean']),
-             'c_nu_minus_prompt_minus_delayed': max(rel(rest[m], nu[m]) for m in range(N_MOMENTS)),
-             'd_outside_source_bins_max_abs': float(max(
-                 np.max(np.abs(arrays[k][..., outside])) if outside.any() else 0.0
-                 for k in ('inj_nu_fission_mom_mean', 'inj_prompt_nu_fission_mom_mean',
-                           'inj_absorption_mom_mean'))),
+             'c_nu_minus_prompt_minus_delayed': float(np.max(np.array(
+                 [rel(rest[m], nu[m]) for m in range(N_MOMENTS)]))),
+             'd_outside_source_bins_max_abs': float(np.max(np.array(
+                 [np.max(np.abs(arrays[k][..., outside])) if outside.any() else 0.0
+                  for k in ('inj_nu_fission_mom_mean', 'inj_prompt_nu_fission_mom_mean',
+                            'inj_absorption_mom_mean')]
+                 + [np.max(np.abs(arrays['inj_delayed_nu_fission_mom_mean'][:, :, outside, :]))
+                    if outside.any() else 0.0]))),          # delayed (m, d, b, f): born axis b
              'rtol': INJECT_IDENTITY_RTOL, 'rtol_c': INJECT_IDENTITY_C_RTOL}
-    ident['pass'] = bool(ident['a_column_vs_sum_dest_M0'] <= INJECT_IDENTITY_RTOL
+    keys = ('a_column_vs_sum_dest_M0', 'b_global_vs_sum_column',
+            'c_nu_minus_prompt_minus_delayed', 'd_outside_source_bins_max_abs')
+    ident['pass'] = bool(all(math.isfinite(ident[k]) for k in keys)
+                         and ident['a_column_vs_sum_dest_M0'] <= INJECT_IDENTITY_RTOL
                          and ident['b_global_vs_sum_column'] <= INJECT_IDENTITY_RTOL
                          and ident['c_nu_minus_prompt_minus_delayed'] <= INJECT_IDENTITY_C_RTOL
                          and ident['d_outside_source_bins_max_abs'] == 0.0)
-    return arrays, ident
+    return ident
 
 
 def inject_write_export(out_dir: Path, arrays: dict, ident: dict, base: dict,

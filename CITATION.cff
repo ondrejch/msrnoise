@@ -2,15 +2,11 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 type: software
 title: "msrnoise: verified frequency-domain neutron-noise solvers for flowing-fuel reactors"
-version: 0.4.0
-doi: 10.5281/zenodo.25311903
-identifiers:
-  - type: doi
-    value: 10.5281/zenodo.25311903
-    description: "The archived release 0.4.0 of msrnoise on Zenodo."
-date-released: "2026-12-31"
+version: 0.4.1
+date-released: "2026-12-24"
 license: MPL-2.0
 repository-code: "https://github.com/ondrejch/msrnoise"
+url: "https://github.com/ondrejch/msrnoise/releases/tag/v0.4.1"
 authors:
   - family-names: Chvala
     given-names: Ondrej

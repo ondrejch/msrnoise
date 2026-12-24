@@ -1862,7 +1862,8 @@ CARRIER_SPEEDS_CM_S = (10.0, 40.0)
 DECORRELATION_LENGTHS_CM = (5.0, 20.0, 100.0)
 ZONE_EDGES_CM = (0.0, 20.0, 40.0, 60.0, 80.0, 100.0)
 EXACT_ROUTE_RTOL = 1e-12
-TERM_CLASSES = ('abs', 'void0', 'void')
+TERM_CLASSES = ('abs', 'void0', 'void', 'fissile0.6')
+FISSILE_ROUTE_SHARE = 0.6     # R9 (card TASK-20261202-07 C2b): C1.4's absorption share
 
 # Owner decisions of 2026-10-19 (card P2b, post-results). (1) R8 never claims
 # a fission-void term class (void0, void) on a reflecting slab, any mesh and
@@ -1912,6 +1913,9 @@ EXACT_ROUTE_DOMAINS = (
          covariance=('local_white',), terms=('abs', 'void0', 'void'),
          omega_rad_s=(0.1, 30.0), fission_void_systems='ZF4', gated_omega_rad_s=None,
          failed_points=()),
+    dict(row='R9', backed_by='C1.4 (TASK-20261202-07)', systems='C8', n_cells=(1024,),
+         covariance=('rank1(u)',), terms=('fissile0.6',), omega_rad_s=(0.1, 0.8),
+         fission_void_systems=None, gated_omega_rad_s=None, failed_points=()),
 )
 
 EXACT_ROUTE_RULE = (
@@ -1939,7 +1943,14 @@ EXACT_ROUTE_RULE = (
     'two consecutive gated frequencies only when both passed (a point within 1e-12 '
     'relative of a gated frequency is that frequency; originally the whole closed '
     'interval). Any detector noise S_e is added as given and is not part of the '
-    'check. propagating_unverified (P2) is a separate flag and unchanged.')
+    'check. propagating_unverified (P2) is a separate flag and unchanged. Card '
+    'TASK-20261202-07 C2b (owner 2026-12-15, OQ-20): R9 adds the term class fissile0.6, '
+    'a nonzero real multiple, within 1e-12 relative, of the absolute amplitudes of a '
+    'relative absorption of weight 0.6 on every group with sigma_a > 0 plus a relative '
+    'fission of weight 1 on every group with nu_sigma_f > 0 (C1.4\'s composition set, '
+    'composition.fissile_terms(system, 0.6)), at rank1(u) on the C8 configurations at '
+    '1024 cells, 0.1 to 0.8 rad/s (the closed interval from C1.4\'s three points, as '
+    'R1).')
 
 EXACT_ROUTE_BASIS = {
     'narrowing': ('owner 2026-10-19, post-results: (1) R8 without the fission-void term '
@@ -1967,6 +1978,14 @@ EXACT_ROUTE_BASIS = {
     'R8': ('G2b.3: field_csd against exact_local_white_csd on Omega_P+, sigma^2 = 1 and '
            'the five zone indicators, e_pair <= 2e-2 at 512, 1024 and 2048 cells and '
            'e_pair(2048) < e_pair(512) per (configuration, terms, sigma^2, omega)'),
+    'R9': ('C1.4 (TASK-20261202-07): rank 1 at u_p = u on {0.1, 0.3, 0.8} rad/s, e = '
+           '||m_FV - y_ex||/||y_ex|| (the FV rank1_factor against '
+           'exact_propagating_csd responses) <= 2e-2 and e(1024) < e(256) per '
+           '(configuration, detector, omega) on the eight C8 configurations, '
+           'composition.fissile_terms(system, 0.6); record '
+           '00runs/c1-checks-2026-12-04b/outputs/checks.json sha256 '
+           'f67c8951d5d20acb954c38d08f7fbd3b8788853a73cbbcecf2ce6e295d1f4267, e(1024) at '
+           'most 0.008215497428378583'),
     'metrics': ('e_pair(S, R) = max_ij |S_ij - R_ij|/sqrt(R_ii R_jj) over the D x D '
                 'matrix at one omega (unchanged by a detector\'s scaling, normalization, '
                 'electronics or weights, or by dropping a detector)'),
@@ -2144,17 +2163,35 @@ def _amplitude_vector(system, terms) -> np.ndarray | None:
     return a
 
 
+def _fissile_reference(system) -> np.ndarray:
+    """The absolute amplitudes of term class fissile0.6 (R9, card
+    TASK-20261202-07 C2b): relative absorption of weight FISSILE_ROUTE_SHARE
+    on every group with sigma_a > 0, relative fission of weight 1 on every
+    group with nu_sigma_f > 0, no removal (composition.fissile_terms(system,
+    0.6), C1.4's set)."""
+    G = system.G
+    sa = np.asarray(system.group_values('sigma_a'), dtype=float)
+    nsf = np.asarray(system.group_values('nu_sigma_f'), dtype=float)
+    a = np.zeros(2*G+G*G)
+    a[:G] = np.where(sa > 0, FISSILE_ROUTE_SHARE, 0.0)*sa
+    a[G:2*G] = np.where(nsf > 0, 1.0, 0.0)*nsf
+    return a
+
+
 def _term_class(system, terms) -> tuple:
     a = _amplitude_vector(system, terms)
     if a is None:
         return None, 'a source term'
-    for name, kw in zip(TERM_CLASSES, (dict(c_f=0.0, c_r=0.0), dict(c_r=0.0), {})):
-        ref = _amplitude_vector(system, void_terms(system, **kw))
+    refs = [lambda kw=kw: _amplitude_vector(system, void_terms(system, **kw))
+            for kw in (dict(c_f=0.0, c_r=0.0), dict(c_r=0.0), {})]
+    refs.append(lambda: _fissile_reference(system))
+    for name, build in zip(TERM_CLASSES, refs):      # lazily, in order, as before R9
+        ref = build()
         c = float(a@ref)/float(ref@ref)
         if c != 0 and np.isfinite(c) and \
                 float(np.abs(a-c*ref).max()) <= EXACT_ROUTE_RTOL*float(np.abs(c*ref).max()):
             return name, None
-    return None, 'not a multiple of abs, void0 or void'
+    return None, 'not a multiple of abs, void0, void or fissile0.6'
 
 
 def _gated_claims(grid, failed, om: np.ndarray) -> np.ndarray:

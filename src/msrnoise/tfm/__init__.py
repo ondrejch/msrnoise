@@ -85,6 +85,13 @@ tallies by the ratio rule, emitter families on the flow network, rule GF,
 the nu-mode readings and the closure-B direct terms), run through
 :func:`.frequency.solve` unchanged.
 
+Ex-core detector (card TASK-20261202-03 X7, :mod:`.excore`): a detector
+whose row over the birth states is the X6 per-birth chamber response with
+its flight-time transform (:class:`.excore.ExcoreDetector`), bound to the
+pinned X6 kernel (:class:`.excore.ExcoreKernel`,
+:func:`.readers.read_excore_kernel`), run through :func:`.frequency.solve`
+unchanged.
+
 Package boundaries: imports numpy and scipy only; h5py is imported lazily
 inside the HDF5 readers (the ``[io]`` extra); the P4 discrepancy register
 YAML is read lazily through :mod:`msrnoise.config` (as the case loader);
@@ -159,6 +166,13 @@ except ModuleNotFoundError as _exc:
         globals().pop(_name, None)
     del _name
     _ENERGY_ALL = []
+try:        # the ex-core detector is optional: absent from a release without it
+    from .excore import ExcoreDetector, ExcoreKernel
+    _EXCORE_ALL = ['ExcoreDetector', 'ExcoreKernel']
+except ModuleNotFoundError as _exc:
+    if _exc.name != 'msrnoise.tfm.excore':
+        raise
+    _EXCORE_ALL = []
 from .frequency import (CONVENTION, REPORTING_OMEGA, Response, backward_error, check_omega,
                         fallback_sensitivity, k_change, record_fallback_sensitivity, solve,
                         to_mpact_layout)
@@ -256,5 +270,7 @@ __all__ = [
     'KERNEL_TERM_JACKKNIFE', 'kernel_jackknife_se', 'half_splits', 'kt2_halves',
     # TASK-20261207-02 E2 energy-resolved continuation (only when msrnoise.tfm.energy is present)
     *_ENERGY_ALL,
+    # TASK-20261202-03 X7 ex-core detector (only when msrnoise.tfm.excore is present)
+    *_EXCORE_ALL,
 ]
-del _GAMMA_ALL, _ENERGY_ALL
+del _GAMMA_ALL, _ENERGY_ALL, _EXCORE_ALL

@@ -1,3 +1,5 @@
+![msrnoise: molten salt reactor with two neutron detectors](docs/logo/msrnoise-banner.svg)
+
 # msrnoise
 
 msrnoise is a Python package of verified frequency-domain neutron-noise
@@ -5,7 +7,7 @@ solvers for flowing-fuel reactors, with the scripts and tools that
 reproduce two papers (below). Its solvers are finite-volume discretizations
 of the noise equations of a reactor with fuel that carries its delayed-neutron
 precursors; each is checked against an analytical or matrix-exponential
-reference, or against a manufactured solution. This is release 0.4.0.
+reference, or against a manufactured solution. This is release 0.4.1.
 
 The harmonic convention is exp(+i omega t) throughout. A noise operator
 uses prompt-only fission, (1 - beta) nu_sigma_f; the delayed part is
@@ -18,8 +20,8 @@ carried by the precursor coupling.
    frequency-domain noise simulation (`noise_sim`, `noise_field`,
    `spectra`, `synthesis`, `modal`, `fv2d`), the transient fission-matrix
    (TFM) kernel tools (`msrnoise.tfm`), temperature feedback
-   (`feedback`, `at_power`, `decay_heat`), and the void-noise model
-   (`void_noise`). Case schemas are in `src/msrnoise/schemas/`.
+   (`feedback`, `at_power`, `decay_heat`, and density and void feedback in
+   `density_void`), and the void-noise model (`void_noise`). Case schemas are in `src/msrnoise/schemas/`.
 2. `configs/`: case, noise, TFM, feedback, void, material, and geometry
    definitions.
 3. `scripts/` and `tools/`: the commands listed below.
@@ -29,8 +31,11 @@ carried by the precursor coupling.
    `VOID_NOISE.md`, `FEEDBACK.md`, `AT_POWER.md`, `TIME_DOMAIN.md`,
    `TRIGA_OPENMC_TFM.md`, `MSRE_OPENMC_TFM.md`,
    `TFM_NORMALIZATION_ORIENTATION.md`, and `DIFFUSION_SURROGATE.md`) and
-   `docs/kb/sources/`, one card per cited source.
+   `docs/kb/sources/`, the source cards that the code, the configurations, or
+   these manuals name. The manuals also refer to some development pages that
+   are not in the release.
 6. `tests/`: the tests of the shipped parts.
+7. `docs/logo/`: the msrnoise logo (banner, badge, and icon), our own work.
 
 The documents cite commit identifiers and run-record paths from the
 development history of msrnoise. That history is not public: those
@@ -48,17 +53,21 @@ python3.12 -m venv .venv
 .venv/bin/python -m pip install -e '.[test]' -c constraints.txt
 ```
 
-The `test` extra installs pytest and mpmath. Two optional extras exist:
-`io` (h5py and xarray, for `python -m msrnoise.tfm --compare-h5` and the
-HDF5 readers) and `docs` (reportlab and matplotlib). The OpenMC tools
+The `test` extra installs pytest and mpmath; `constraints.txt` pins it and the
+core dependencies. The optional extras `io` (h5py and xarray) and `docs`
+(reportlab and matplotlib) are not pinned. h5py serves
+`python -m msrnoise.tfm --compare-h5` and the HDF5 readers; nothing in this
+release imports xarray. The extras `coverage` and `ml` serve development parts
+that are not in the release. The OpenMC tools
 (`tools/`) import `openmc` and run its executable; the package itself never
 imports `openmc`. OpenMC and its cross-section library are not installed by
 msrnoise.
 
 ## Commands
 
-Every command takes a fresh `--output-dir`; outputs are never overwritten.
-Run `--help` on each for its options and exit codes.
+Every command writes to a fresh directory, given by `--output-dir`, or by
+`--out-dir` or `--out` in some tools (see `--help`); outputs are never
+overwritten. Run `--help` on each for its options and exit codes.
 
 - Case workflows (four cases in `configs/cases/`):
   `.venv/bin/python -m msrnoise.workflows.run_case configs/cases/t1_flowing_slab_1g.yaml --output-dir out/case`
@@ -93,14 +102,14 @@ The software supports two papers. Both are in preparation; cite the
 software release as in `CITATION.cff` and the papers by title once they
 appear.
 
-- Paper B: O. Chvala, S. Gudala, and K. Clarno, "Replication of the
-  void-fraction inference of the Molten-Salt Reactor Experiment from its
-  published reports". Scripts: `scripts/msre_void_replication.py`,
+- Paper B: O. Chvala, S. Gudala, K. Clarno, and C. Gentry, "Helium void
+  fraction in the Molten-Salt Reactor Experiment: replication of the
+  published inference". Scripts: `scripts/msre_void_replication.py`,
   `msre_void_pressure.py`, `msre_void_digitize.py`, and the
   `msre_feedback_*.py` scripts. Manual: `docs/VOID_NOISE.md`,
   `docs/FEEDBACK.md`, `docs/AT_POWER.md`. The run records that the paper
-  cites are published as a separate data deposit; the scripts read them to
-  reproduce the paper's readings.
+  cites are files of the GitHub release ("Run records of paper B"); the
+  scripts read them to reproduce the paper's readings.
 - Paper H: O. Chvala, S. Gudala, K. Clarno, and C. Gentry, "Open born-type
   transient fission matrices in OpenMC: kinetics parameters, mesh
   convergence, and frequency-domain noise kernels". Tools: `tools/tfm_*.py`
@@ -108,6 +117,26 @@ appear.
   `docs/MSRE_OPENMC_TFM.md`, `docs/TFM_NORMALIZATION_ORIENTATION.md`,
   `docs/DIFFUSION_SURROGATE.md`. The OpenMC runs behind the paper are not
   part of this release.
+
+## Run records of paper B
+
+The release page
+<https://github.com/ondrejch/msrnoise/releases/tag/v0.4.1> carries the run
+records that paper B cites: one uncompressed tar per record, the lists
+`ARCHIVES.sha256`, `SHA256SUMS`, and `MD5SUMS`, `MANIFEST.json`, and a
+`README.md` with the contents of each tar, the licenses, and the commands that
+reproduce the readings. Download the files into a directory of their own, for
+example `records/`, at the root of a checkout of this release:
+
+```bash
+gh release download v0.4.1 --repo github.com/ondrejch/msrnoise --dir records
+(cd records && sha256sum -c ARCHIVES.sha256)
+mkdir -p 00runs && for t in records/*.tar; do tar -xf "$t" -C 00runs; done
+```
+
+The record files are offered under the Creative Commons Attribution 4.0
+International license (CC BY 4.0), except for third-party values inside them,
+as their `README.md` states.
 
 ## Tests
 
@@ -122,18 +151,45 @@ six, as the verification runs did, set `OPENBLAS_NUM_THREADS`,
 double-precision roundoff; the shipped tolerances were verified on two
 OpenBLAS kernels (Haswell and SkylakeX).
 
+### Continuous integration
+
+GitHub runs the tests on its own machines (`ubuntu-24.04`, Python 3.12) on a
+push to `main` or to a `check/` branch, on a pull request, and by hand. The
+workflow, `.github/workflows/ci.yml`, has three parts:
+
+1. `fast`: the shorter test modules.
+2. `full`: the other modules, in seven jobs; not run on pull requests.
+3. `cases`: the four `run_case` cases, the two manufactured TFM cases, one
+   noise case, and a built wheel installed into an empty environment, from
+   which every module is imported.
+
+The first two together hold every test module of this repository. Some tests
+are skipped, and each log names the reasons at its end: most need stored run
+records, `h5py`, OpenMC, private source PDFs, or opt-in variables that the
+machines do not have.
+
+To run the tests with the settings of the workflow, which put OpenBLAS and
+NumPy on their AVX2 code on any processor (without `OPENBLAS_L2_SIZE`, that
+code of OpenBLAS 0.3.34 crashes on AMD processors with AVX-512):
+
+```bash
+export OPENBLAS_NUM_THREADS=4 OMP_NUM_THREADS=4 MKL_NUM_THREADS=4
+export NUMEXPR_NUM_THREADS=4 VECLIB_MAXIMUM_THREADS=4 BLIS_NUM_THREADS=4
+export OPENBLAS_CORETYPE=Haswell OPENBLAS_L2_SIZE=512
+export NPY_DISABLE_CPU_FEATURES="X86_V4 AVX512_ICL AVX512_SPR"
+.venv/bin/python -m pytest tests/ -q -rfEs
+```
+
 ## Citation
 
 `CITATION.cff` holds the citation of this software (GitHub shows it under
 "Cite this repository") and the references for the third-party data and
 decks named below.
 
-- Software, msrnoise v0.4.0: <https://doi.org/10.5281/zenodo.25311903>.
-- Data, the run records that paper B cites: <https://doi.org/10.5281/zenodo.25311982>.
-  The data record is a supplement to the software record (relation
-  `isSupplementTo`).
-
-Publication date of both records: 2026-12-31.
+- Software, msrnoise v0.4.1:
+  <https://github.com/ondrejch/msrnoise/releases/tag/v0.4.1>.
+- Data, the run records that paper B cites: files of the same release ("Run
+  records of paper B").
 
 ## License
 
@@ -150,7 +206,8 @@ Copyright (c) 2026 Ondrej Chvala
 listed under "Not offered under MPL-2.0". Files carry no per-file license
 headers; this section, beside the root `LICENSE`, is the notice location
 that Exhibit A allows. `pyproject.toml` names the license
-(`license = "MPL-2.0"`), so a built wheel carries it too.
+(`license = "MPL-2.0"`), so a built wheel carries it too. The logo in
+`docs/logo/` is our own work and is covered by MPL-2.0 too.
 
 **Not offered under MPL-2.0.** Values, parameters, equations, and quoted
 phrases taken from third-party sources stay under their sources' terms,

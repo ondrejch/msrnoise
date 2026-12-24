@@ -647,8 +647,11 @@ def _positive(v, what):
 def _null_residual(k0, k, v, left=False):
     """Componentwise null residual of v against I - k0/k: max_i |r_i| /
     (|I - k0/k| |v|)_i with r = (I - k0/k) v (the right vector), or the
-    same for v^T (I - k0/k) (left); 0/0 counts as 0."""
+    same for v^T (I - k0/k) (left); 0/0 counts as 0. inf for a
+    non-finite entry of v, which a sparse matrix with an empty column would not see."""
     from scipy import sparse
+    if not np.isfinite(v).all():
+        return float('inf')
     n = v.size
     if sparse.issparse(k0):
         a = (sparse.identity(n, format='csr') - sparse.csr_matrix(k0) / k)
@@ -664,7 +667,8 @@ def _null_residual(k0, k, v, left=False):
         den = np.abs(a) @ np.abs(v)
     num = np.abs(r)
     with np.errstate(divide='ignore', invalid='ignore'):
-        q = np.where(den > 0, num / np.where(den > 0, den, 1.0), np.where(num > 0, np.inf, 0.0))
+        q = np.where(den > 0, num / np.where(den > 0, den, 1.0),
+                     np.where((num == 0) & (den <= 0), 0.0, np.inf))
     return float(np.max(q))
 
 

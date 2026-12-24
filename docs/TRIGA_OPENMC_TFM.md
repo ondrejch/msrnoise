@@ -6910,6 +6910,9 @@ campaign"):
 - The campaign record `campaign.json` must be a TFM-C P6 production
   campaign of V7 or V8, and its config sha256 must equal the given
   config's.
+- Its `budget_source` must be `config`, and its seeds, particles, inactive,
+  active, and batches must be the config's (TASK-20261223-01), else exit 2
+  with nothing written.
 - The constants in the deck's `mg_model.json` must equal the material's.
   The references need one family and k_inf = 1 (`msr_1g_baseline`).
 - The ten eigenvalue exports are opened and checked as a replica set

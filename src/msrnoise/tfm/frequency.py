@@ -157,12 +157,17 @@ def _abs_matvec(a, x):
 
 def backward_error(a, x, b) -> float:
     """Componentwise (Oettli-Prager) backward error of A x = b over all
-    columns: max_i |b - A x|_i / (|A||x| + |b|)_i (0/0 counts as 0)."""
+    columns: max_i |b - A x|_i / (|A||x| + |b|)_i (0/0 counts as 0,
+    a row whose residual or scale is NaN never does); inf for a
+    non-finite entry of x, which a sparse A with an empty column would not see."""
+    if not np.isfinite(x).all():
+        return float('inf')
     r = b - a @ x
     den = _abs_matvec(a, x) + np.abs(b)
     num = np.abs(r)
     with np.errstate(divide='ignore', invalid='ignore'):
-        q = np.where(den > 0, num / np.where(den > 0, den, 1.0), np.where(num > 0, np.inf, 0.0))
+        q = np.where(den > 0, num / np.where(den > 0, den, 1.0),
+                     np.where((num == 0) & (den <= 0), 0.0, np.inf))
     return float(np.max(q)) if q.size else 0.0
 
 

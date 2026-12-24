@@ -815,3 +815,84 @@ def test_tfm_c_kernel_through_detector_spectra():
     ratio = out['apsd'][:, 1]/out['apsd'][:, 0]
     np.testing.assert_allclose(ratio, 4.0/(1+(omega*0.01)**2), rtol=1e-13, atol=0)
     assert np.nanmax(out['coherence']) <= 1+1e-12
+
+
+# ---- TASK-20261222-01 F4 (REV-75d63c6-60): a bool is no frequency, corner or band edge
+
+def _bool_forms(good, at, flag=True):
+    """The list ``good`` with element ``at`` a bool, in each container, and an
+    all-bool array."""
+    lst = list(good)
+    lst[at] = flag
+    obj = np.empty(len(lst), dtype=object)
+    obj[:] = lst
+    npb = obj.copy()
+    npb[at] = np.bool_(flag)
+    return [lst, tuple(lst), obj, npb, npb.tolist(), np.full(len(lst), flag),
+            np.full(len(lst), flag).astype(object)]
+
+
+BOOL_AXES = {
+    'frequency_axes': lambda v: spectra.frequency_axes(v)[1],
+    'omega_from_hz': spectra.omega_from_hz,
+    'white_csd': lambda v: spectra.white_csd(v, 2.0),
+    'lowpass_csd': lambda v: spectra.lowpass_csd(v, 2.0, 3.0),
+    'explicit_csd': lambda v: spectra.explicit_csd(v, np.ones(3)),
+    'white_detector_noise': lambda v: spectra.white_detector_noise(v, [1.0]),
+    'band_flags': lambda v: spectra.band_flags(v, (0.5, 2.0))['above_verified_band'],
+    'band_variance': lambda v: spectra.band_variance(v, np.ones(3))['variance'],
+}
+
+
+@pytest.mark.parametrize('name', sorted(BOOL_AXES))
+def test_f4_bool_on_a_frequency_axis_refused(name):
+    """Every public function that reads a frequency grid through
+    ``_positive_axis``: a bool at the first or the last place of a list, a
+    tuple or an object array, or a bool array, is refused by name (read as 1
+    before); 1.0 at that place is accepted, with the same bits as an array, a
+    list and an object array."""
+    call = BOOL_AXES[name]
+    for good, at in (([1.0, 1.5, 2.5], 0), ([0.25, 0.5, 1.0], 2)):
+        want = np.asarray(call(np.array(good)))
+        for same in (good, tuple(good), np.array(good, dtype=object)):
+            assert np.array_equal(np.asarray(call(same)), want)
+        for v in _bool_forms(good, at):
+            with pytest.raises(ValueError, match='must hold real numbers, not bool values'):
+                call(v)
+    with pytest.raises(ValueError):
+        call(True)
+
+
+def test_f4_bool_corner_and_band_edges_refused():
+    f, d = np.array([0.5, 1.0, 2.0]), np.ones(3)
+    assert spectra.lowpass_csd(f, 1.0, 1).tolist() == spectra.lowpass_csd(f, 1.0, 1.0).tolist()
+    for v in (True, np.bool_(True), np.array(True), np.array(True, dtype=object)):
+        with pytest.raises(ValueError, match='corner_hz'):
+            spectra.lowpass_csd(f, 1.0, v)
+        with pytest.raises(ValueError, match='verified_min_hz'):
+            spectra.band_variance(f, d, verified_min_hz=v, below_band='flag')
+    for v in _bool_forms([1.0, 2.0], 0):
+        with pytest.raises(ValueError, match='verified_band_rad_s'):
+            spectra.band_flags(f, v)
+        with pytest.raises(ValueError, match='band_hz'):
+            spectra.band_variance(f, d, band_hz=v)
+    assert spectra.band_variance(f, d, band_hz=(1, 2))['variance'] \
+        == spectra.band_variance(f, d, band_hz=[1.0, 2.0])['variance']
+
+
+@pytest.mark.parametrize('value, want', [
+    (True, True), (np.False_, True), (np.array(True), True), (np.array(False, dtype=object), True),
+    ([1.0, False], True), ((1, np.True_), True), ([[1.0, 2.0], [3.0, True]], True),
+    ([[[0.5], [0.0]], [[True], [0.0]]], True),
+    ([np.array([1.0, 2.0]), np.array([True, False])], True),
+    (np.array([[1.0, 2], [3, False]], dtype=object), True), (np.zeros((2, 2), dtype=bool), True),
+    ([np.array(True), 2.0], True),
+    (1, False), (1.0, False), (0, False), (None, False), ('True', False), (1j, False), ([], False),
+    ([1, 0], False), (np.array([1, 0]), False), (np.array([1.0, 0], dtype=object), False),
+    (np.array([1, 0], dtype=np.int8), False), ([[1, 2], [3]], False), (['a', 1.0], False),
+    (np.float64(1.0), False),
+])
+def test_f4_holds_bool(value, want):
+    """The one test behind these refusals: a bool of either kind at any depth
+    of a rectangular nesting, never an int, a float or a text."""
+    assert spectra._holds_bool(value) is want

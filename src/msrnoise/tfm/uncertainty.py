@@ -788,10 +788,11 @@ def replica_kernels(datasets, mesh: str = 'A', omega=None, modes=None, detectors
 # ------------------------------------------------------------ the record
 
 def _safe_max_ratio(num, den) -> float:
-    """max(num/den) with 0/0 = 0 and x/0 = inf."""
+    """max(num/den) with 0/0 = 0 and x/0 = inf (a NaN never reads as 0)."""
     num, den = np.asarray(num, dtype=float), np.asarray(den, dtype=float)
     with np.errstate(divide='ignore', invalid='ignore'):
-        r = np.where(den > 0, num / np.where(den > 0, den, 1.0), np.where(num > 0, np.inf, 0.0))
+        r = np.where(den > 0, num / np.where(den > 0, den, 1.0),
+                     np.where((num == 0) & (den <= 0), 0.0, np.inf))
     return float(r.max()) if r.size else 0.0
 
 

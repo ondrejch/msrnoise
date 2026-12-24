@@ -49,7 +49,20 @@ The run computes, with the P1 library (:mod:`msrnoise.noise_sim`,
   with t_out[f, m] = dT_outlet[f, m] and t_in[f, m] = H_T dT_outlet[f, m]
   + [m an inlet-temperature mode], H_T = r_T exp(-i omega tau_L) on a
   loop and 0 on an open inlet (S_T_outlet, S_T_inlet; they join the
-  finiteness gate).
+  finiteness gate);
+* density and void feedback (card TASK-20261211-02 DV5; opt-in): channel
+  forms expansion (density_void.SaltExpansion: salt thermal expansion with
+  leakage and removal), void (density_void.VoidChannels, the temperature
+  part of ``feedback.void_law``, the ideal-gas law) and set
+  (density_void.ChannelSet, one part per effect); a mode of kind pressure
+  (density_void.PressureMode, dP/P0 through the void law) and an optional
+  ``effect`` on a mode with terms (density_void.attributed). The loader
+  applies density_void.accounting's rules (a refusal is a ConfigError,
+  exit 2); with any of these objects the manifest's kernel record holds
+  ``accounting`` (each effect once with its role) and the applicability
+  is APPLICABILITY_DENSITY_VOID, its summary naming only the salt
+  expansion and void that the feedback channels carry (PL2-D6). Without
+  them every output is as before.
 
 Stored conventions: every density one-sided per Hz (variance = integral_0^inf
 S(f) df), S_ij = E[Y_i conj(Y_j)], harmonic exp(+i omega t), both frequency
@@ -102,6 +115,7 @@ from pathlib import Path
 import numpy as np
 
 from .. import __version__, config, spectra
+from .. import density_void as dv
 from .. import feedback as fb
 from .. import noise_sim as ns
 from .run_case import _source_hash
@@ -142,6 +156,23 @@ APPLICABILITY_FEEDBACK = dict(
                      'self-consistent at-power steady state, a leakage channel, void, pressure '
                      'and flow-rate feedback; the upwind salt temperature rows are verified '
                      'only up to thermal_omega_res (feedback D7, a single-pass estimate)'))
+# card TASK-20261211-02 DV5: a model with density and void objects (density_void.needs_record)
+APPLICABILITY_DENSITY_VOID = dict(
+    APPLICABILITY_FEEDBACK,
+    summary=('temperature reactivity feedback with salt expansion and void (closed loop); ideal '
+             'in-core detectors; not watts'),
+    feedback_limits=('not modeled: decay heat, heat-exchanger and secondary-loop dynamics '
+                     '(the loop is a pure delay with a temperature return fraction), a '
+                     'self-consistent at-power steady state, the salt speed change of the '
+                     'expansion (u held: constant volumetric flow), the transported gas mass, '
+                     'graphite expansion, pressure as a state (a pressure mode is a prescribed '
+                     'driver, uniform in the core and quasi-static) and flow-rate feedback; the '
+                     'upwind salt temperature rows are verified only up to thermal_omega_res '
+                     '(feedback D7, a single-pass estimate)'),
+    accounting=('one accounting of each effect (density_void.accounting, card '
+                'TASK-20261211-02 D6): the kernel record\'s accounting lists each effect once '
+                'with its role; a mode attributed to an effect that a channel or a driver '
+                'already carries is refused at load'))
 FEEDBACK_ROUTE = 'augmented'    # feedback.kernel's route of record (the default)
 INLET_UNIT_TEXT = 'K (inlet salt temperature deviation dT_in)'
 # card TASK-20261027-03 P2b (IS-D5): temperature APSDs, flowing base cases with a feedback block
@@ -232,11 +263,23 @@ def _groups(value):
 def build_modes(case: dict) -> list:
     """ns.Mode per resolved mode, in case order; a mode of kind
     inlet_temperature is feedback.inlet_temperature_mode (1 K of inlet
-    salt temperature per unit amplitude)."""
-    return [fb.inlet_temperature_mode(m['name']) if m.get('kind') == config.NOISE_INLET_KIND
-            else ns.Mode(m['name'], tuple(
+    salt temperature per unit amplitude); a mode of kind pressure is
+    density_void.PressureMode (dP/P0 per unit amplitude, the case's void law
+    and the mode's shares; card TASK-20261211-02 DV5); a mode with an
+    effect is density_void.attributed(mode, effect)."""
+    law = config.noise_void_law(case.get('feedback'))
+    out = []
+    for m in case['modes']:
+        if m.get('kind') == config.NOISE_INLET_KIND:
+            out.append(fb.inlet_temperature_mode(m['name']))
+        elif m.get('kind') == config.NOISE_PRESSURE_KIND:
+            out.append(dv.PressureMode(m['name'], law, config.noise_share_dict(m)))
+        else:
+            mode = ns.Mode(m['name'], tuple(
                 ns.Term(t['kind'], build_shape(t['shape']), _groups(t['groups']), t['unit'],
-                        t['coefficient']) for t in m['terms'])) for m in case['modes']]
+                        t['coefficient']) for t in m['terms']))
+            out.append(dv.attributed(mode, m['effect']) if 'effect' in m else mode)
+    return out
 
 
 def build_detectors(case: dict) -> list:
@@ -249,8 +292,11 @@ def build_detectors(case: dict) -> list:
 
 def build_feedback(case: dict, system):
     """feedback.FeedbackModel of the resolved ``feedback`` block, or None
-    without it. A density form is built on the critical system
-    (feedback.density_channels: the system's sigma_a and nu_sigma_f)."""
+    without it. A density form (or part) is built on the critical system
+    (feedback.density_channels: the system's sigma_a and nu_sigma_f); the
+    forms expansion, void and set (card TASK-20261211-02 DV5) are
+    density_void.SaltExpansion, VoidChannels (the case's void law) and
+    ChannelSet of the parts in order (config.noise_channels)."""
     ns.refuse_cell_system(system, 'workflows.run_noise.build_feedback')
     block = case.get('feedback')
     if block is None:
@@ -259,16 +305,7 @@ def build_feedback(case: dict, system):
     if isinstance(th['nodes'], list):
         th['nodes'] = tuple(th['nodes'])
     thermal = fb.ThermalModel(**th)
-    ch = block['channels']
-    if ch['form'] == 'production':
-        channels = fb.ProductionChannels(ch['alpha_salt_per_K'], ch['alpha_graphite_per_K'])
-    elif ch['form'] == 'derivative':
-        channels = fb.DerivativeChannels(**{k: ch[k] for k in
-                                            config.NOISE_FEEDBACK_DERIVATIVE_KEYS})
-    else:
-        channels = fb.density_channels(ch['beta_V_per_K'],
-                                       {'sigma_a': ch['salt_share_sigma_a'],
-                                        'nu_sigma_f': ch['salt_share_nu_sigma_f']}, system)
+    channels = config.noise_channels(block['channels'], config.noise_void_law(block), system)
     return fb.FeedbackModel(thermal, channels)
 
 
@@ -341,7 +378,7 @@ def mode_forcing_record(system, modes, omega, feedback=None) -> dict:
             if m.name in thermal:
                 thermal[m.name].append(q)
                 continue
-            b_n, b_c = m.forcing(system, w)
+            b_n, b_c = dv.unwrap(m).forcing(system, w)
             if not np.any(b_n) and (b_c is None or not np.any(b_c)):
                 raise ValueError(f'mode {m.name!r}: the assembled forcing (neutron and '
                                  'precursor parts) is exactly zero at omega = '
@@ -379,8 +416,9 @@ def compute_kernel(system, modes, detectors, omega, feedback=None,
     """noise_sim.kernel on the whole grid, or with a feedback model
     feedback.kernel (route: 'augmented', the default, or 'loop'); if a
     solve fails
-    (ArithmeticError, e.g. a non-finite solve, or RuntimeError, e.g. an
-    exactly singular factorization) the grid is solved omega by omega and
+    (ArithmeticError, e.g. a non-finite solve, RuntimeError, e.g. an
+    exactly singular factorization, or numpy.linalg.LinAlgError, e.g. a
+    singular dense solve of route 'loop') the grid is solved omega by omega and
     each failing omega gets a NaN row of K and backward_error,
     solve_failed True, its band flags (spectra.band_flags) and
     advected_above_omega_res True for every advected mode (unverified);
@@ -399,7 +437,7 @@ def compute_kernel(system, modes, detectors, omega, feedback=None,
 
     try:
         kr = solve(omega)
-    except (ArithmeticError, RuntimeError):
+    except (ArithmeticError, RuntimeError, np.linalg.LinAlgError):
         pass
     else:
         return dict(kr, solve_failed=np.zeros(F, dtype=bool), solve_errors=[])
@@ -407,7 +445,7 @@ def compute_kernel(system, modes, detectors, omega, feedback=None,
     for k in range(F):
         try:
             rows.append(solve(omega[k:k+1]))
-        except (ArithmeticError, RuntimeError) as exc:
+        except (ArithmeticError, RuntimeError, np.linalg.LinAlgError) as exc:
             rows.append(None)
             errors.append({'omega_rad_s': float(omega[k]), 'error': f'{type(exc).__name__}: {exc}'})
     good = [r for r in rows if r is not None]
@@ -415,7 +453,7 @@ def compute_kernel(system, modes, detectors, omega, feedback=None,
         raise RuntimeError(f'every noise solve failed (first: {errors[0]["error"]})')
     kr = dict(good[0])
     D, M = len(detectors), len(modes)
-    adv = np.array([m.advected for m in modes])
+    adv = np.array([dv.unwrap(m).advected for m in modes])
     K = np.full((F, D, M), np.nan+0j)
     be = np.full((F, M), np.nan)
     below, above = np.zeros(F, dtype=bool), np.zeros(F, dtype=bool)
@@ -761,8 +799,9 @@ def _units(result) -> dict:
     kr, case = result['kernel'], result['case']
     det_units = [d['unit'] for d in kr['detectors']]
     inlet = [m.get('kind') == config.NOISE_INLET_KIND for m in kr['modes']]
-    mode_units = [INLET_UNIT_TEXT if i else ns.UNIT_TEXT[m['amplitude_unit']]
-                  for i, m in zip(inlet, kr['modes'])]
+    mode_units = [INLET_UNIT_TEXT if i else
+                  dv.PRESSURE_UNIT_TEXT if m.get('kind') == config.NOISE_PRESSURE_KIND else
+                  ns.UNIT_TEXT[m['amplitude_unit']] for i, m in zip(inlet, kr['modes'])]
     # an inlet mode's K and K_open entries carry INLET_UNIT_TEXT, the text of its S_q,
     # temperature and power entries and mode record (feedback.kernel words it otherwise);
     # the other entries are the kernel's own, as noise_sim words them
@@ -808,11 +847,21 @@ def _units(result) -> dict:
     return out
 
 
-def _mode_records(kr) -> list:
+def _mode_records(kr, case=None) -> list:
     """The kernel's mode records for the manifest; an inlet mode's
-    amplitude_unit_text is INLET_UNIT_TEXT, the text of its array units."""
-    return [dict(m, amplitude_unit_text=INLET_UNIT_TEXT)
-            if m.get('kind') == config.NOISE_INLET_KIND else m for m in kr['modes']]
+    amplitude_unit_text is INLET_UNIT_TEXT, the text of its array units; a
+    mode with an effect (card TASK-20261211-02 DV5) adds effect and role
+    'prescribed' (no key otherwise)."""
+    effects = ({} if case is None else
+               {m['name']: m['effect'] for m in case['modes'] if 'effect' in m})
+    out = []
+    for m in kr['modes']:
+        if m.get('kind') == config.NOISE_INLET_KIND:
+            m = dict(m, amplitude_unit_text=INLET_UNIT_TEXT)
+        elif m.get('name') in effects:
+            m = dict(m, effect=effects[m['name']], role='prescribed')
+        out.append(m)
+    return out
 
 
 AXES = dict(f_hz=['f'], omega_rad_s=['f'], K=list(K_AXES), S_q=['f', 'mode', 'mode'],
@@ -834,6 +883,37 @@ AXES = dict(f_hz=['f'], omega_rad_s=['f'], K=list(K_AXES), S_q=['f', 'mode', 'mo
 NPZ_CORE = ('f_hz', 'omega_rad_s', 'K', 'S_q', 'S_e', 'S_y', 'apsd', 'coherence', 'phase',
             'y0', 'backward_error', 'below_verified_band', 'above_verified_band',
             'advected_above_omega_res', 'solve_failed')
+
+
+def _applicability(result) -> dict:
+    """The manifest's applicability: APPLICABILITY without a feedback
+    block, APPLICABILITY_FEEDBACK with one, and APPLICABILITY_DENSITY_VOID
+    when the model or the modes carry the density and void objects of card
+    TASK-20261211-02 (the kernel record holds accounting exactly then,
+    density_void.needs_record: a ChannelSet, SaltExpansion or VoidChannels,
+    an attributed mode or a pressure mode). Its summary names only what the
+    feedback channels hold (PL2-D6, REV-70f9a37-53): _density_void_summary."""
+    if result.get('feedback') is None:
+        return APPLICABILITY
+    record = result['kernel']['record']
+    if 'accounting' in record:
+        return dict(APPLICABILITY_DENSITY_VOID,
+                    summary=_density_void_summary(record['accounting']))
+    return APPLICABILITY_FEEDBACK
+
+
+def _density_void_summary(acc) -> str:
+    """The applicability summary of a run with an accounting record: "salt
+    expansion" when a role-'feedback' effect has form 'expansion', "void"
+    when one has form 'void' (a part with every coefficient 0.0 carries no
+    effect; prescribed and driver modes name nothing), else
+    APPLICABILITY_FEEDBACK's summary."""
+    forms = {e['form'] for e in acc['effects'].values() if e.get('role') == 'feedback'}
+    held = [w for f, w in (('expansion', 'salt expansion'), ('void', 'void')) if f in forms]
+    if not held:
+        return APPLICABILITY_FEEDBACK['summary']
+    return ('temperature reactivity feedback with ' + ' and '.join(held)
+            + ' (closed loop); ideal in-core detectors; not watts')
 
 
 def _flag_summary(result) -> dict:
@@ -1040,7 +1120,7 @@ def write_outputs(result: dict, output_dir=None) -> Path:
                                               float(a['omega_rad_s'][-1])]),
             arrays=arrays,
             amplitude_unit_convention=AMPLITUDE_UNIT_CONVENTION,
-            modes=_mode_records(kr), detectors=kr['detectors'],
+            modes=_mode_records(kr, case), detectors=kr['detectors'],
             source_csd=dict(s, stored='one-sided per Hz',
                             conversion_factor_to_stored=float(spectra.to_one_sided_per_hz(
                                 1.0, s['unit']['per'], s['unit']['sides'])),
@@ -1068,7 +1148,7 @@ def write_outputs(result: dict, output_dir=None) -> Path:
             advected_omega_res=res,
             band_variances=bands, band_variance_semantics=BAND_VARIANCE_SEMANTICS,
             uncertainty=UNCERTAINTY,
-            applicability=APPLICABILITY_FEEDBACK if with_feedback else APPLICABILITY,
+            applicability=_applicability(result),
             verification=dict(case['verification'], gates=result['gates'],
                               coherence_atol=COHERENCE_ATOL, csd_rtol=spectra.CSD_RTOL),
             verification_passed=gate_passed(result),
@@ -1121,6 +1201,10 @@ def main(argv: list[str] | None = None) -> int:
                      'of the inlet salt temperature, and its source_csd level (K^2 per\n'
                      'frequency unit) is the inlet-temperature noise source; on a flowing\n'
                      'base case the outputs add S_T_outlet and S_T_inlet (K^2/Hz).\n'
+                     'Density and void feedback (opt-in): channel forms expansion, void\n'
+                     '(with feedback.void_law) and set (one part per effect), a mode of\n'
+                     'kind pressure (dP/P0 through the void law) and a mode key effect;\n'
+                     'an effect counted twice is refused at load (exit 2).\n'
                      '\n'
                      'exit codes:\n'
                      '  0 pass\n'

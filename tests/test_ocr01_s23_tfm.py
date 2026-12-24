@@ -13,6 +13,8 @@ readings of msrnoise.tfm, items T1-T9 of the card.
   nonzero (production scaling and absorption).
 * T6 a return fraction on a loopless emitter network is refused.
 * T7 ``kt2_halves`` takes 0/0 as 0 and x/0 as inf.
+* F9 (TASK-20261223-01) the five error ratios of ``msrnoise.tfm``: the same rule
+  for a scale that is zero or NaN, and no NaN read as 0.
 * T8 ``kernel_form_report`` refuses any model that is not a stagnant
   ``ManufacturedTFM``.
 * T9 the Dulla branch of ``_msre_source`` names only the core and circuit
@@ -36,11 +38,12 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from scipy import sparse
 
 from msrnoise import config, tfm
 from msrnoise.mesh import slab_1d
 from msrnoise.tfm import flow, frequency, manufactured as mf, modes as md, realization
-from msrnoise.tfm import uncertainty
+from msrnoise.tfm import operator, uncertainty, verification
 from msrnoise.tfm.layout import TFMDataError
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -414,6 +417,170 @@ def test_t7_kt2_positive_se_bitwise_base(base):
     _equal_tree(a, b)
     on = W_KT2 > 100.0
     assert _same(a['max_ratio_above'], (np.abs(k1 - k2) / se)[on].max(axis=0))
+
+
+# ============================================ ratios over a zero or NaN scale
+#
+# TASK-20261223-01 F9: where the scale is not > 0, the ratio is 0 only for an
+# exactly zero error, else inf; a NaN error over a positive scale stays NaN; no
+# input with a NaN reads as 0.0 (REV-dccc277-400, REV-a0853c3-401).
+
+NAN, INF = float('nan'), float('inf')
+
+
+@pytest.mark.parametrize('num, den, want', [
+    ([0.0], [0.0], 0.0), ([1e-300], [0.0], INF), ([0.0, 3.0], [0.0, 2.0], 1.5),
+    ([3.0, 1e-9], [2.0, 0.0], INF), ([NAN], [0.0], INF), ([NAN], [NAN], INF),
+    ([0.0], [NAN], INF), ([1.0], [NAN], INF), ([NAN], [2.0], NAN), ([0.0, 1.0], [NAN, 4.0], INF),
+    ([], [], 0.0), ([0.0], [3.0], 0.0)])
+def test_f9_safe_max_ratio(num, den, want):
+    assert np.array_equal(uncertainty._safe_max_ratio(num, den), want, equal_nan=True)
+
+
+#: K and ref over four omegas, two trailing entries: both zero; a finite
+#: error over a zero and over a nonzero reference; a plain row
+F9_REF = np.array([[0.0, 0.0], [0.0, 2.0], [4.0, 8.0], [1.0, 2.0j]], dtype=complex)
+F9_K = np.array([[0.0, 0.0], [0.0, 3.0], [5.0, 8.0], [1.0, 4.0j]], dtype=complex)
+
+
+def test_f9_relative_error_zero_rows():
+    """K = ref = 0 at one omega: that row reads 0 in both forms and the
+    maxima are those of the other rows. An error over an all-zero row is inf in
+    both; one over a single zero entry is inf pointwise only."""
+    r = verification.relative_error(F9_K, F9_REF)
+    assert np.array_equal(r['pointwise'], [[0, 0], [0, 0.5], [0.25, 0], [0, 1.0]])
+    assert np.array_equal(r['per_omega_rel_absmax'], [0, 0.5, 0.125, 1.0])
+    assert (r['max_rel'], r['max_rel_absmax']) == (1.0, 1.0)
+    k = F9_K.copy()
+    k[0, 1] = 1e-30
+    r = verification.relative_error(k, F9_REF)
+    assert np.array_equal(r['per_omega_rel_absmax'], [INF, 0.5, 0.125, 1.0])
+    assert np.array_equal(r['pointwise'][0], [0, INF])
+    assert (r['max_rel'], r['max_rel_absmax'], r['argmax_index']) == (INF, INF, [0, 1])
+    k = F9_K.copy()
+    k[1, 0] = 0.5
+    r = verification.relative_error(k, F9_REF)
+    assert (r['max_rel'], r['argmax_index']) == (INF, [1, 0])
+    assert np.array_equal(r['per_omega_rel_absmax'], [0, 0.5, 0.125, 1.0])
+
+
+def _f9_compare(k, ref):
+    """``compare`` on [omega, detector, mode], one mode, without warnings."""
+    with warnings.catch_warnings():
+        warnings.simplefilter('error')
+        return mf.compare(np.asarray(k)[:, :, None], np.asarray(ref)[:, :, None])
+
+
+def test_f9_compare_zero_columns():
+    """The same rule with the abs-max form over omega, per detector: a
+    detector that both sides leave at zero reads 0, not NaN; an error on it
+    reads inf."""
+    c = _f9_compare(F9_K.T, F9_REF.T)                 # detectors are F9's rows
+    assert np.array_equal(c['pointwise'][:, :, 0], [[0, 0, 0.25, 0], [0, 0.5, 0, 1.0]])
+    assert np.array_equal(c['pointwise_max'][:, 0], [0, 0.5, 0.25, 1.0])
+    assert np.array_equal(c['absmax'][:, 0], [0, 0.5, 0.125, 1.0])
+    assert (c['max_rel'], c['max_rel_absmax']) == (1.0, 1.0)
+    k = F9_K.T.copy()
+    k[1, 0] = 1e-30
+    c = _f9_compare(k, F9_REF.T)
+    assert np.array_equal(c['absmax'][:, 0], [INF, 0.5, 0.125, 1.0])
+    assert (c['max_rel'], c['max_rel_absmax']) == (INF, INF)
+
+
+@pytest.mark.parametrize('k, ref, want', [
+    ([NAN, 1.0], [0.0, 1.0], INF),          # an undefined K over a zero reference
+    ([1.0, 1.0], [NAN, 1.0], INF),          # an undefined reference
+    ([NAN, 1.0], [2.0, 1.0], NAN)])         # over a positive one the error stays NaN
+def test_f9_no_nan_reads_as_agreement(k, ref, want):
+    k, ref = np.array(k)[:, None], np.array(ref)[:, None]
+    r = verification.relative_error(k, ref)
+    assert np.array_equal(r['pointwise'][:, 0], [want, 0], equal_nan=True)
+    assert np.array_equal(r['per_omega_rel_absmax'], [want, 0], equal_nan=True)
+    assert not np.isfinite(r['max_rel']) and not np.isfinite(r['max_rel_absmax'])
+    c = _f9_compare(k.T, ref.T)                       # one omega, two detectors
+    assert np.array_equal(c['pointwise'][0, :, 0], [want, 0], equal_nan=True)
+    assert np.array_equal(c['absmax'][:, 0], [want, 0], equal_nan=True)
+    assert not np.isfinite(c['max_rel']) and not np.isfinite(c['max_rel_absmax'])
+
+
+F9_FORMS = [np.asarray, sparse.csr_matrix, sparse.csc_matrix]
+
+
+@pytest.mark.parametrize('form', F9_FORMS)
+def test_f9_backward_error(form):
+    """|b - A x|/(|A||x| + |b|) by hand, one vector and two columns; a zero
+    row is 0; a NaN in x, b or A is never a small error, also where a sparse
+    A has no entry in the column of the NaN."""
+    a = form(np.array([[2.0, 0.0], [0.0, 0.0]]))
+    err = frequency.backward_error
+    assert err(a, np.array([1.0, 1.0]), np.array([2.0, 0.0])) == 0.0
+    assert err(a, np.array([1.0, 1.0]), np.array([4.0, 0.0])) == 2.0/6.0
+    assert err(a, np.array([1.0, 1.0]), np.array([2.0, 1e-9])) == 1.0
+    two = np.array([[1.0, 1.0], [5.0, 7.0]])
+    assert err(a, two, np.array([[2.0, 3.0], [0.0, 0.0]])) == 1.0/5.0
+    eye = form(np.eye(2))
+    assert err(eye, np.array([NAN, 1.0]), np.array([1.0, 1.0])) == INF
+    assert err(eye, np.array([1.0, 1.0]), np.array([NAN, 1.0])) == INF
+    assert err(form(np.diag([NAN, 1.0])), np.ones(2), np.ones(2)) == INF
+    assert err(a, np.array([1.0, NAN]), np.array([2.0, 0.0])) == INF      # empty column
+    assert err(a, np.array([1.0, complex(0, NAN)]), np.array([2.0, 0.0])) == INF
+    two[1, 1] = NAN
+    assert err(a, two, np.array([[2.0, 2.0], [0.0, 0.0]])) == INF
+    assert err(a, np.zeros((2, 0)), np.zeros((2, 0))) == 0.0
+
+
+@pytest.mark.parametrize('left', [False, True])
+@pytest.mark.parametrize('form', F9_FORMS)
+def test_f9_null_residual(form, left):
+    """max |r|/(|I - K/k||v|) by hand for K = [[1, 1], [0, 1]], k = 2:
+    I - K/2 = [[1/2, -1/2], [0, 1/2]]; K = I, k = 1 leaves zero rows (0); a
+    NaN in v or K is never a small residual."""
+    res = operator._null_residual
+    k0 = form(np.array([[1.0, 1.0], [0.0, 1.0]]))
+    v = np.array([3.0, 1.0])                          # right 1/2, 1; left 1, 1/2
+    assert res(k0, 2.0, v, left=left) == 1.0
+    k1 = form(np.array([[1.0, 1.0], [1.0, 1.0]]))     # rows (1, -1)/2: |3 - 1|/(3 + 1)
+    assert res(k1, 2.0, v, left=left) == 0.5
+    assert res(k1, 2.0, np.ones(2), left=left) == 0.0
+    eye = form(np.eye(2))
+    assert res(eye, 1.0, v, left=left) == 0.0
+    assert res(eye, 1.0, np.array([NAN, 1.0]), left=left) == INF
+    assert res(k1, 2.0, np.array([1.0, NAN]), left=left) == INF
+    assert res(form(np.diag([NAN, 1.0])), 1.0, np.ones(2), left=left) == INF
+
+
+F9_NONFINITE = [INF, -INF, NAN] + [complex(*p) for x in (INF, -INF, NAN)
+                                   for p in ((x, 0.0), (0.0, x))]
+
+
+@pytest.mark.parametrize('bad', F9_NONFINITE, ids=str)
+@pytest.mark.parametrize('form', F9_FORMS)
+def test_f9_a_non_finite_entry_is_never_a_zero_error(form, bad):
+    """An infinite or NaN entry (real, or in one part of a complex one) gives
+    inf, also where it meets only an empty column of a sparse matrix, so that
+    neither the residual nor the scale sees it. The finite entry in its place
+    gives 0, and so does the other column alone."""
+    a, b = form(np.array([[2.0, 0.0], [0.0, 0.0]])), np.array([2.0, 0.0])
+    eye = form(np.eye(2))                             # I - K/k = 0: every column empty
+    err, res = frequency.backward_error, operator._null_residual
+    assert err(a, np.array([1.0, 7.0]), b) == 0.0
+    assert err(a, np.array([1.0, bad]), b) == INF
+    two = np.array([[1.0, 1.0], [7.0, bad]])
+    assert err(a, two[:, :1], b[:, None]) == 0.0
+    assert err(a, two, np.column_stack([b, b])) == INF
+    for left in (False, True):
+        assert res(eye, 1.0, np.array([7.0, 1.0]), left=left) == 0.0
+        assert res(eye, 1.0, np.array([bad, 1.0]), left=left) == INF
+        assert res(eye, 1.0, np.array([1.0, bad]), left=left) == INF
+
+
+def test_f9_a_scale_that_overflows_is_not_a_zero_error():
+    """0 * |v| with |v| past the largest double is NaN while the residual is
+    exactly 0: the row's scale is undefined, so it does not read 0."""
+    v = np.array([complex(1.5e308, 1.5e308)])
+    with np.errstate(over='ignore', invalid='ignore'):
+        assert frequency.backward_error(np.zeros((1, 1)), v, np.zeros(1)) == INF
+        assert operator._null_residual(np.eye(1), 1.0, v) == INF
 
 
 # ======================================================================= T8

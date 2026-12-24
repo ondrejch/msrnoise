@@ -2077,6 +2077,11 @@ NOISE_FEEDBACK_THERMAL_DEFAULTS = {'loop_return_fraction_T': 0.0, 'nodes': 1}
 
 
 NOISE_INLET_KIND = 'inlet_temperature'
+# card TASK-20261211-02 DV5: density and void feedback in run_noise
+NOISE_PRESSURE_KIND = 'pressure'
+NOISE_SHARE_KEYS = ('salt_share_sigma_a', 'salt_share_nu_sigma_f', 'salt_share_D',
+                    'salt_share_scatter')
+NOISE_VOID_LAW_KEYS = ('mean_void_fraction', 'gas_temperature_K', 'beta_V_per_K')
 
 
 def _noise_per_group(value, G: int, what: str):
@@ -2087,6 +2092,134 @@ def _noise_per_group(value, G: int, what: str):
                               'scalar for every group or one value per group)')
         return [float(v) for v in value]
     return float(value)
+
+
+def _noise_shares(item: dict, G: int, what: str) -> dict:
+    """The four resolved salt shares of an expansion or void part or a
+    pressure mode (salt_share_sigma_a required by the schema; the others
+    default 1.0), each a float or one float per group."""
+    return {k: _noise_per_group(item.get(k, 1.0), G, f'{what}.{k}') for k in NOISE_SHARE_KEYS}
+
+
+def noise_share_dict(item: dict) -> dict:
+    """The density_void shares mapping (sigma_a, nu_sigma_f, D, scatter) of
+    a resolved expansion or void part or pressure mode."""
+    return {k[len('salt_share_'):]: item[k] for k in NOISE_SHARE_KEYS}
+
+
+def noise_void_law(feedback: dict | None):
+    """density_void.ideal_gas_void_law of a resolved feedback block's
+    void_law, or None without one."""
+    if feedback is None or feedback.get('void_law') is None:
+        return None
+    from . import density_void as dv
+    law = feedback['void_law']
+    return dv.ideal_gas_void_law(*(law[k] for k in NOISE_VOID_LAW_KEYS))
+
+
+def _density_stand_in():
+    """feedback.DerivativeChannels named 'density' (its form), so a rule A
+    or rule B message at load names the part as the YAML does
+    (REV-70f9a37-01); the loader's stand-in only."""
+    from . import feedback as fb
+
+    class DensityStandIn(fb.DerivativeChannels):
+        form = 'density'
+    return DensityStandIn
+
+
+def noise_channels(ch: dict, law, system=None):
+    """The feedback channel object of a resolved ``feedback.channels`` entry
+    (card TASK-20261211-02 DV5; one builder for the loader and run_noise):
+    production and derivative (salt_effect passed only when given),
+    density (feedback.density_channels on the critical system; with system
+    None a stand-in DerivativeChannels with the same effects, the loader's
+    accounting), expansion (density_void.SaltExpansion), void
+    (density_void.VoidChannels with law), set (density_void.ChannelSet of
+    its parts in order; rule A). ValueError from the library classes."""
+    from . import density_void as dv
+    from . import feedback as fb
+    form = ch['form']
+    effect = {'salt_effect': ch['salt_effect']} if 'salt_effect' in ch else {}
+    if form == 'production':
+        return fb.ProductionChannels(ch['alpha_salt_per_K'], ch['alpha_graphite_per_K'],
+                                     **effect)
+    if form == 'derivative':
+        return fb.DerivativeChannels(*(ch[k] for k in NOISE_FEEDBACK_DERIVATIVE_KEYS), **effect)
+    if form == 'density':
+        if system is None:            # stand-in: X > 0 in a material YAML, so the effects agree
+            import numpy as np
+            bv = ch['beta_V_per_K']
+            return _density_stand_in()(
+                sigma_a_salt_per_cm_K=-bv*np.asarray(ch['salt_share_sigma_a'], dtype=float),
+                nu_sigma_f_salt_per_cm_K=-bv*np.asarray(ch['salt_share_nu_sigma_f'],
+                                                        dtype=float))
+        return fb.density_channels(ch['beta_V_per_K'],
+                                   {'sigma_a': ch['salt_share_sigma_a'],
+                                    'nu_sigma_f': ch['salt_share_nu_sigma_f']}, system)
+    if form == 'expansion':
+        return dv.SaltExpansion(ch['beta_V_per_K'], noise_share_dict(ch))
+    if form == 'void':
+        return dv.VoidChannels(law, noise_share_dict(ch))
+    return dv.ChannelSet(tuple(noise_channels(p, law, system) for p in ch['parts']))
+
+
+def _noise_channels(ch: dict, G: int, has_law: bool, what: str) -> dict:
+    """The resolved ``feedback.channels`` entry (or one part of a set):
+    every value a float or one float per group, defaults resolved; a
+    salt_effect only when given (absent: the hashes of a case without it
+    are unchanged). A void part without feedback.void_law is refused."""
+    form = ch['form']
+    effect = {'salt_effect': ch['salt_effect']} if 'salt_effect' in ch else {}
+    if form == 'production':
+        return dict({'form': form, 'alpha_salt_per_K': float(ch['alpha_salt_per_K']),
+                     'alpha_graphite_per_K': float(ch['alpha_graphite_per_K'])}, **effect)
+    if form == 'derivative':
+        out = {'form': form}
+        for k in NOISE_FEEDBACK_DERIVATIVE_KEYS:
+            out[k] = _noise_per_group(ch.get(k, 0.0), G, f'{what}.{k}')
+        return dict(out, **effect)
+    if form == 'density':                             # built on the critical system
+        out = {'form': form, 'beta_V_per_K': float(ch['beta_V_per_K'])}
+        for k, default in (('salt_share_sigma_a', None), ('salt_share_nu_sigma_f', 1.0)):
+            out[k] = _noise_per_group(ch.get(k, default), G, f'{what}.{k}')
+        return out
+    if form == 'expansion':
+        return dict({'form': form, 'beta_V_per_K': float(ch['beta_V_per_K'])},
+                    **_noise_shares(ch, G, what))
+    if form == 'void':
+        if not has_law:
+            raise ConfigError(f'{what}: a void part needs feedback.void_law (the ideal-gas void '
+                              'law: mean_void_fraction, gas_temperature_K, beta_V_per_K)')
+        return dict({'form': form}, **_noise_shares(ch, G, what))
+    return {'form': form, 'parts': [_noise_channels(p, G, has_law, f'{what}.parts[{i}]')
+                                    for i, p in enumerate(ch['parts'])]}
+
+
+def _noise_accounting(feedback: dict, modes: list) -> None:
+    """The accounting rules of density_void.accounting (card
+    TASK-20261211-02 D6: A, B, C, D, F) on the resolved feedback channels
+    and modes at load, each refusal a ConfigError. The modes are stand-ins
+    that carry what the rules read (name, effect, role, void law): a mode
+    with terms is a one-term noise_sim.Mode, attributed when it has an
+    effect; the drivers are the library's own objects."""
+    from . import density_void as dv
+    from . import feedback as fb
+    from . import noise_sim as ns
+    law = noise_void_law(feedback)
+    objs = []
+    for m in modes:
+        if m.get('kind') == NOISE_INLET_KIND:
+            objs.append(fb.inlet_temperature_mode(m['name']))
+        elif m.get('kind') == NOISE_PRESSURE_KIND:
+            objs.append(dv.PressureMode(m['name'], law, noise_share_dict(m)))
+        else:
+            stand_in = ns.Mode(m['name'], (ns.Term('absorption'),))
+            objs.append(dv.attributed(stand_in, m['effect']) if 'effect' in m else stand_in)
+    try:
+        dv.accounting(noise_channels(feedback['channels'], law), objs)
+    except ValueError as exc:
+        raise ConfigError(f'feedback: {exc}') from None
 
 
 def _noise_feedback(block: dict, G: int, n_cells: int, length: float, flowing: bool) -> dict:
@@ -2124,30 +2257,30 @@ def _noise_feedback(block: dict, G: int, n_cells: int, length: float, flowing: b
         fb._partition(slab_1d(length, n_cells), model.nodes)
     except ValueError as exc:
         raise ConfigError(f'feedback.thermal: {exc}') from None
-    ch = block['channels']
-    form = ch['form']
-    if form == 'production':
-        channels = {'form': form, 'alpha_salt_per_K': float(ch['alpha_salt_per_K']),
-                    'alpha_graphite_per_K': float(ch['alpha_graphite_per_K'])}
-        args = (channels['alpha_salt_per_K'], channels['alpha_graphite_per_K'])
-        build = fb.ProductionChannels
-    elif form == 'derivative':
-        channels = {'form': form}
-        for k in NOISE_FEEDBACK_DERIVATIVE_KEYS:
-            channels[k] = _noise_per_group(ch.get(k, 0.0), G, f'feedback.channels.{k}')
-        args = tuple(channels[k] for k in NOISE_FEEDBACK_DERIVATIVE_KEYS)
-        build = fb.DerivativeChannels
-    else:                                             # density: built on the critical system
-        channels = {'form': form, 'beta_V_per_K': float(ch['beta_V_per_K'])}
-        for k, default in (('salt_share_sigma_a', None), ('salt_share_nu_sigma_f', 1.0)):
-            channels[k] = _noise_per_group(ch.get(k, default), G, f'feedback.channels.{k}')
-        args, build = None, None
-    if build is not None:
+    void_law = None
+    if 'void_law' in block:               # card TASK-20261211-02 DV5; absent: not hashed
+        void_law = {k: float(block['void_law'][k]) for k in NOISE_VOID_LAW_KEYS}
         try:
-            build(*args)
+            noise_void_law({'void_law': void_law})
         except ValueError as exc:
-            raise ConfigError(f'feedback.channels: {exc}') from None
+            raise ConfigError(f'feedback.void_law: {exc}') from None
+    channels = _noise_channels(block['channels'], G, void_law is not None, 'feedback.channels')
+    # each part checked alone here (density: built on the critical system); the set's
+    # rule A is applied with rules B and F in _noise_accounting (one prefix, 'feedback:')
+    law = noise_void_law({'void_law': void_law})
+    parts = (list(enumerate(channels['parts'])) if channels['form'] == 'set'
+             else [(None, channels)])
+    for i, part in parts:
+        if part['form'] == 'density':
+            continue
+        try:
+            noise_channels(part, law)
+        except ValueError as exc:
+            where = 'feedback.channels' if i is None else f'feedback.channels.parts[{i}]'
+            raise ConfigError(f'{where}: {exc}') from None
     out = {'thermal': thermal, 'channels': channels}
+    if void_law is not None:
+        out['void_law'] = void_law
     if 'route' in block:                  # absent: the default 'augmented', not hashed
         out['route'] = block['route']
     return out
@@ -2192,6 +2325,22 @@ def load_noise_sim(path: str | Path) -> dict:
     diagonal, K x the unit of mode j off it) follow the rules of every
     other mode (P2's level-0 rule is lifted). ``feedback.route`` (augmented
     or loop) is hashed only when given (absent: augmented).
+
+    Density and void feedback (card TASK-20261211-02 DV5): channel forms
+    expansion (density_void.SaltExpansion), void (density_void.VoidChannels)
+    and set (density_void.ChannelSet of production, derivative, density,
+    expansion and void parts), an optional salt_effect on production and
+    derivative channels, an optional ``feedback.void_law`` (the ideal-gas
+    law), a mode of kind pressure (density_void.PressureMode, no terms) and
+    an optional ``effect`` on a mode with terms (density_void.attributed).
+    Refused (ConfigError): a void part or a pressure mode without
+    feedback.void_law (a pressure mode without a feedback block included);
+    an effect key without a feedback block or naming no registry effect;
+    an invalid void law; and every refusal of density_void.accounting's
+    rules A, B and F on the channels and the modes (stand-ins that carry
+    the names, effects, roles and the void law). salt_effect, void_law and
+    effect are resolved and hashed only when given; expansion, void and
+    pressure shares default to 1.0 (salt_share_sigma_a required).
 
     Defaults resolved (and hashed): a term's unit (relative for cross
     sections, OD-3; n/(cm^3 s) for a source), shape (uniform), coefficient
@@ -2247,6 +2396,27 @@ def load_noise_sim(path: str | Path) -> dict:
                               **({'description': m['description']} if 'description' in m
                                  else {})))
             continue
+        if m.get('kind') == NOISE_PRESSURE_KIND:  # card TASK-20261211-02 DV5
+            what = f'mode {m["name"]}'
+            if 'feedback' not in case or 'void_law' not in case['feedback']:
+                raise ConfigError(f'{what}: a pressure mode needs a feedback block with '
+                                  'feedback.void_law (dP/P0 acts through the void law on the '
+                                  'salt cross sections; density_void.PressureMode)')
+            modes.append(dict({'name': m['name'], 'kind': NOISE_PRESSURE_KIND},
+                              **_noise_shares(m, G, what),
+                              **({'description': m['description']} if 'description' in m
+                                 else {})))
+            continue
+        if 'effect' in m:                         # card TASK-20261211-02 DV5 (rule B, D6)
+            from .density_void import EFFECTS
+            what = f'mode {m["name"]}'
+            if 'feedback' not in case:
+                raise ConfigError(f'{what}: an effect key needs a feedback block (an attributed '
+                                  'mode is checked against the feedback channels; '
+                                  'noise_sim.kernel does not take it)')
+            if m['effect'] not in EFFECTS:
+                raise ConfigError(f'{what}: unknown effect {m["effect"]!r}: the registry names '
+                                  f'are {", ".join(EFFECTS)}')
         terms = []
         for k, t in enumerate(m['terms']):
             what = f'mode {m["name"]} term {k}'
@@ -2275,6 +2445,7 @@ def load_noise_sim(path: str | Path) -> dict:
             raise ConfigError(f'mode {m["name"]}: its terms must share one amplitude unit '
                               f'(one scalar process); units {sorted({t["unit"] for t in terms})}')
         modes.append(dict({'name': m['name'], 'terms': terms},
+                          **({'effect': m['effect']} if 'effect' in m else {}),
                           **({'description': m['description']} if 'description' in m else {})))
     M = len(modes)
 
@@ -2375,6 +2546,8 @@ def load_noise_sim(path: str | Path) -> dict:
 
     feedback = (None if 'feedback' not in case else
                 _noise_feedback(case['feedback'], G, n_cells, length, flowing))
+    if feedback is not None:                  # card TASK-20261211-02 DV5: rules A, B, C, D, F
+        _noise_accounting(feedback, modes)
 
     resolved = {'name': case['name'],
                 'base_case': {'path': case['base_case'], 'name': base['name'],
@@ -2388,7 +2561,9 @@ def load_noise_sim(path: str | Path) -> dict:
     if 'description' in case:
         resolved['description'] = case['description']
     physics = {'base_case_physics_sha256': base['physics_sha256'], 'frequency': dict(freq),
-               'modes': [({'terms': m['terms']} if 'terms' in m else {'kind': m['kind']})
+               'modes': [(dict({'terms': m['terms']},
+                               **({'effect': m['effect']} if 'effect' in m else {}))
+                          if 'terms' in m else _strip(m, ('name', 'description')))
                          for m in modes],
                'detectors': [_strip(d, ('name', 'description')) for d in detectors],
                'source_csd': src,

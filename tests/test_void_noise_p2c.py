@@ -11,12 +11,15 @@ test or the implementer's drivers:
   ones, delta_u 1.0, the column's u_i, s nu_sigma_f, the column's phi0
   and c0) packed in this file's own layout; for a mixed inlet the inlet
   rows' extra term written here from the outlet weights w_j = u_j A_j/Q:
-  (h_c(0)/dz_0) u_i sum_j dw_j C0_(c,j,out), dw_j = ([j in B] A_j - w_j
-  A_B)/Q, h_c(0) = r exp(-lambda_c tau). FL1 (c): -(D_B x0) and the
-  conserved combination b_none(B) - (A_B/A_R) b_none(R), D_S from
-  ``fv2d.block_velocity_derivative(sys2, 0.0, S)``, the column areas from
-  the test's own edges. FL1 (d): c_j from the own edges.
-* FL2: an own forward route: the forcing built here at omega = 0, its
+  (h_c(omega)/dz_0) u_i sum_j dw_j C0_(c,j,out), dw_j = ([j in B] A_j - w_j
+  A_B)/Q, h_c(omega) = r exp(-(lambda_c + i omega) tau): the weights formed
+  at the outlet reach the inlet one loop time later (corrected 2026-12-21,
+  TASK-20261221-02; the reference held h_c(0) before). FL1 (c): -(D_B x0)
+  and the conserved combination b_none(B) - (A_B/A_R) b_none(R), D_S from
+  ``fv2d.block_velocity_derivative(sys2, 0.0, S)`` for the part that does
+  not depend on omega, the own closed form for the rest, the column areas
+  from the test's own edges. FL1 (d): c_j from the own edges.
+* FL2: an own forward route: the forcing built here at each omega, its
   precursor part through ``fv2d.solve``, the detector rows of
   ``fv2d.detector_rows``, the own y0 = r_d . x0, 1/y0 for 'own' and the own
   electronics E = gain exp(-i omega delay)/(1 + i omega tau).
@@ -296,16 +299,23 @@ def own_unpack_c(sys2, b):
     return X[:, :G, :].transpose(1, 0, 2), X[:, G:, :].transpose(1, 0, 2)
 
 
-def own_forcing(spec: Spec, redistribution, columns):
-    """b = -(D_B x0) + (A_B/A_R)(D_R x0) (the second term 'conserved' only),
-    D_S at omega = 0, own sets, own areas, own x0."""
+def own_forcing(spec: Spec, redistribution, columns, omega):
+    """b(omega) = -(D_B x0) + (A_B/A_R)(D_R x0) (the second term 'conserved'
+    only), D_S at omega = 0, own sets, own areas, own x0; a mixed inlet's
+    weight term moved from h_c(0) to h_c(omega) by the own closed form
+    (mixed_inlet_term), all other terms at h_c(0)."""
     sys2 = build(spec)
     B, R_, A, AB, AR = own_sets(spec, columns)
     x0 = own_x0(sys2)
     b = -(fv2d.block_velocity_derivative(sys2, 0.0, B) @ x0)
     if redistribution == 'conserved':
         b = b - (AB / AR) * (-(fv2d.block_velocity_derivative(sys2, 0.0, R_) @ x0))
-    return np.asarray(b, dtype=complex)
+    b = np.array(b, dtype=complex)
+    if spec.inlet == 'mixed':
+        term = (mixed_inlet_term(spec, columns, omega, redistribution)
+                - mixed_inlet_term(spec, columns, 0.0, redistribution))
+        b[precursor_rows(sys2, 0)] += term.T.ravel()       # ordered (column, family)
+    return b
 
 
 def per_column_forcing(spec: Spec, columns):
@@ -323,24 +333,23 @@ def per_column_forcing(spec: Spec, columns):
     return X.ravel()
 
 
-def mixed_inlet_term(spec: Spec, columns):
+def mixed_inlet_term(spec: Spec, columns, omega, redistribution='none'):
     """(C, n_x) the closed form of the mixed inlet rows' extra term:
-    (h_c(0)/dz_0) u_i sum_j dw_j C0_(c,j,out)."""
+    (h_c(omega)/dz_0) u_i sum_j dw_j C0_(c,j,out), dw_j = (c_j A_j - w_j
+    sum_l c_l A_l)/Q, c_j the column speed changes (own_weights)."""
     sys2 = build(spec)
     _, pre = medium(spec.groups)
-    B, R_, A, AB, AR = own_sets(spec, columns)
+    c_j, A, _ = own_weights(spec, redistribution, columns)
     u = spec.speeds()
     Q = float(np.sum(u * A))
     w = u * A / Q
-    inb = np.zeros(spec.nx)
-    inb[B] = 1.0
-    dw = (inb * A - w * AB) / Q
+    dw = (c_j * A - w * float(np.sum(c_j * A))) / Q
     dz0 = H / spec.n_z
-    out = np.zeros((len(pre), spec.nx))
+    out = np.zeros((len(pre), spec.nx), dtype=complex)
     for c, p in enumerate(pre):
-        h0 = spec.return_fraction() * math.exp(-p['lambda'] * TAU)
+        h = spec.return_fraction() * np.exp(-(p['lambda'] + 1j * float(omega)) * TAU)
         cout = sys2.c0[c, :, -1]
-        out[c] = (h0 / dz0) * u * float(np.sum(dw * cout))
+        out[c] = (h / dz0) * u * float(np.sum(dw * cout))
     return out
 
 
@@ -354,12 +363,11 @@ def precursor_rows(sys2, k_slice):
 def own_forward(spec: Spec, detectors, redistribution, columns, omega):
     """(F, D) the own forward route on the own forcing."""
     sys2 = build(spec)
-    b = own_forcing(spec, redistribution, columns)
-    _, c_part = own_unpack_c(sys2, b)
     rows = fv2d.detector_rows(sys2, detectors)
     y0 = rows @ own_x0(sys2)
     out = np.empty((len(omega), len(detectors)), dtype=complex)
     for i, w in enumerate(omega):
+        _, c_part = own_unpack_c(sys2, own_forcing(spec, redistribution, columns, float(w)))
         x = fv2d.solve(sys2, float(w), source_c=np.ascontiguousarray(c_part))['x']
         raw = rows @ x
         for j, d in enumerate(detectors):
@@ -408,20 +416,22 @@ def test_fl1a_two_group_channel():
 def test_fl1b_mixed_rows_and_inlet_closed_form(spec):
     sys2 = build(spec)
     for cols in _sets(spec):
-        b = vn.channel_flow_forcing(sys2, flw('none', cols))['b']
         bb = per_column_forcing(spec, cols)
         interior = precursor_rows(sys2, slice(1, None))
-        e_int = float(np.abs(b[interior] - bb[interior]).max() / np.abs(bb[interior]).max())
         inlet = precursor_rows(sys2, 0)            # ordered (column, family)
-        diff = (b - bb)[inlet].reshape(sys2.nx, sys2.C).T
-        closed = mixed_inlet_term(spec, cols)
-        e_in = float(np.abs(diff - closed).max() / np.abs(b).max())
-        emit(f'FL1 (b) {sys2.name} G={spec.groups} B={cols}: rows k>=1 e = {e_int:.3e}, '
-              f'inlet rows {e_in:.3e} of max|b| (term max {np.abs(closed).max():.3e})')
-        assert e_int <= 1e-12, e_int
-        assert e_in <= 1e-12, e_in
-        # the inlet term is not negligible: the mixed weights' change is in b
-        assert np.abs(closed).max() > 1e-6 * np.abs(b).max()
+        for w in OMEGA_FOUR:
+            b = vn.channel_flow_forcing(sys2, flw('none', cols), w)['b']
+            e_int = float(np.abs(b[interior] - bb[interior]).max() / np.abs(bb[interior]).max())
+            diff = (b - bb)[inlet].reshape(sys2.nx, sys2.C).T
+            closed = mixed_inlet_term(spec, cols, w)
+            e_in = float(np.abs(diff - closed).max() / np.abs(b).max())
+            emit(f'FL1 (b) {sys2.name} G={spec.groups} B={cols} omega={w:g}: rows k>=1 e = '
+                 f'{e_int:.3e}, inlet rows {e_in:.3e} of max|b| (term max '
+                 f'{np.abs(closed).max():.3e})')
+            assert e_int <= 1e-12, e_int
+            assert e_in <= 1e-12, e_in
+            # the inlet term is not negligible: the mixed weights' change is in b
+            assert np.abs(closed).max() > 1e-6 * np.abs(b).max()
 
 
 @pytest.mark.parametrize('spec', [sys_v(32, 'mixed'), sys_v(32, 'channel'), sys_v(32, 'open'),
@@ -432,16 +442,29 @@ def test_fl1c_none_bitwise_and_conserved_combination(spec):
     assert np.array_equal(x0, own_x0(sys2))
     for cols in _sets(spec):
         B, R_, A, AB, AR = own_sets(spec, cols)
-        none = vn.channel_flow_forcing(sys2, flw('none', cols))
+        # the omega-independent part: a mixed inlet at omega = 0 (omega is required there)
+        om0 = (0.0,) if spec.inlet == 'mixed' else ()
+        none = vn.channel_flow_forcing(sys2, flw('none', cols), *om0)
         ref_none = -(fv2d.block_velocity_derivative(sys2, 0.0, B) @ x0)
         assert none['b'].dtype == complex and none['b'].shape == (sys2.n_unknowns,)
         assert np.array_equal(none['b'], ref_none)
         b_r = -(fv2d.block_velocity_derivative(sys2, 0.0, R_) @ x0)
-        cons = vn.channel_flow_forcing(sys2, flw('conserved', cols))
+        cons = vn.channel_flow_forcing(sys2, flw('conserved', cols), *om0)
         ref = ref_none - (AB / AR) * b_r
         e = _e(cons['b'], ref)
         emit(f'FL1 (c) {sys2.name} B={cols}: conserved e = {e:.3e}')
         assert e <= 1e-14, e
+        # the same combination and the own forcing at omega > 0
+        for w in OMEGA_FOUR if spec.inlet == 'mixed' else ():
+            none_w, rest_w, cons_w = (
+                vn.channel_flow_forcing(sys2, src, w)['b']
+                for src in (flw('none', cols), flw('none', tuple(R_.tolist())),
+                            flw('conserved', cols)))
+            e_w = max(_e(cons_w, none_w - (AB / AR) * rest_w),
+                      _e(none_w, own_forcing(spec, 'none', cols, w)),
+                      _e(cons_w, own_forcing(spec, 'conserved', cols, w)))
+            emit(f'FL1 (c) {sys2.name} B={cols} omega={w:g}: conserved e = {e_w:.3e}')
+            assert e_w <= 1e-14, (w, e_w)
         # neutron rows exactly zero; source_c is b's precursor part
         phi_part, c_part = own_unpack_c(sys2, cons['b'])
         assert np.all(phi_part == 0.0)
@@ -597,11 +620,11 @@ def test_fl3_one_dimensional_reduction(inlet):
     src = flw('none', tuple(range(32)))
     om = np.array(OMEGA_FL)
     res = vn.channel_flow_transfers(sys2, [u50()], src, om)
-    f = vn.channel_flow_forcing(sys2, src)
     ov = overlap(32)
     phi0 = sys2.phi0[0, 0, :]
     den = ov @ phi0
     for i, w in enumerate(om):
+        f = vn.channel_flow_forcing(sys2, src, float(w))
         phi = one_d_solve(sys2, inlet, w, f['source_c'][:, 0, :].ravel())
         h1 = (ov @ phi) / den
         e = abs(res['h'][i, 0] - h1) / abs(h1)
@@ -1010,13 +1033,15 @@ def test_fl9_transfer_record_contents():
     dets = dv(spec)
     src = flw('conserved', (16,))
     res = vn.channel_flow_transfers(sys2, dets, src, np.array([1.0, 2.0]))
-    f = vn.channel_flow_forcing(sys2, src)
+    f, f2 = (vn.channel_flow_forcing(sys2, src, w) for w in (1.0, 2.0))
+    assert 'omega_rad_s' not in res['forcing']
     assert 'b' not in res['forcing'] and 'source_c' not in res['forcing']
     for k in ('weights', 'areas'):
         assert np.array_equal(res['forcing'][k], f[k]), k
     for k in ('columns', 'rest_columns', 'area_set', 'area_rest', 'conserved_coefficient',
-              'redistribution', 'max_abs_b', 'definition'):
+              'redistribution', 'definition'):
         assert res['forcing'][k] == f[k], k
+    assert res['forcing']['max_abs_b'] == max(f['max_abs_b'], f2['max_abs_b'])
     assert res['source'] == src.describe()
     assert [d['name'] for d in res['detectors']] == ['b25', 'b75', 'f75', 'R75']
     assert res['system'] == sys2.describe()

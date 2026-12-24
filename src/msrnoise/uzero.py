@@ -61,7 +61,7 @@ from .flowing import (_MS_MAX_SEGS, _NULL_EST_FACTOR, _NULL_TOL,
                       _face_component, _fill_source_n, _green_form,
                       _group_arrays, _growth_rate, _ms_layout, _ms_matrix,
                       _ms_points, _neutron_block, _precursor_arrays,
-                      _probe_x, _source_kind)
+                      _precursor_source_entries, _probe_x, _source_kind)
 
 __all__ = ['coupled_block', 'solve_coupled', 'point_source_response',
            'green_function']
@@ -240,9 +240,12 @@ def solve_coupled(mesh: Mesh1D, medium: dict, precursors: list[dict],
                   left: str = 'reflecting', right: str = 'reflecting',
                   gamma_left=None, gamma_right=None, loop_time_s=None) -> tuple:
     """Solve the u = 0 block. source_n follows flowing._source_layout.
-    source_c is the local precursor source, one entry per family (a
-    scalar or one value per cell), on the right-hand side of
-    (lambda_i + i omega) C_i - sum_h beta_ih nu_sigma_f,h phi_h.
+    source_c is the local precursor source, a sequence of exactly C
+    entries, one per family (each a scalar or one value per cell), on the
+    right-hand side of (lambda_i + i omega) C_i - sum_h beta_ih
+    nu_sigma_f,h phi_h; any other layout raises ValueError
+    (flowing._precursor_source_entries). A 1-D array of length n = C is
+    read as one scalar per family.
 
     Returns (phi, C): phi a length-n array for one group, else a list of
     G such arrays; C a list of C length-n arrays.
@@ -257,8 +260,8 @@ def solve_coupled(mesh: Mesh1D, medium: dict, precursors: list[dict],
         b = np.zeros(n*(G+C), dtype=complex)
         _fill_source_n(b, G, n, source_n)
         if source_c is not None:
-            for k, src in enumerate(source_c):
-                b[n*(G+k):n*(G+k+1)] = np.asarray(src, dtype=complex)
+            for k, src in enumerate(_precursor_source_entries(source_c, C, n)):
+                b[n*(G+k):n*(G+k+1)] = src
         x = spsolve(coupled_block(mesh, medium, precursors, omega, left=left,
                                    right=right, gamma_left=gamma_left,
                                    gamma_right=gamma_right), b)

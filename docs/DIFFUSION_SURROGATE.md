@@ -1,5 +1,8 @@
 # Diffusion surrogate: the artifact contract
 
+> The MSRE cases with a 9.4 s core transit correspond to 981 gpm on the
+> model's core salt, not to the reactor's 1200 gpm.
+
 Status: P1 of card TASK-20261015-01 (library only, no OpenMC),
 code commits `a524815`, `b18da95`, `69e7df1`, `8511252`, and `04334bd`
 on branch `wp2-p1`, merged into master at `35a3500`. Source:

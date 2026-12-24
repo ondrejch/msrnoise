@@ -556,15 +556,15 @@ def _child(threads, coretype):
 @pytest.mark.skipif(platform.machine() != 'x86_64',
                     reason='forced OpenBLAS core type needs x86_64 Linux')
 def test_e4_ctypes_reads_the_thread_count_and_core_of_every_openblas_in_a_child():
-    """In a child with OPENBLAS_NUM_THREADS 3 (then 5) and OPENBLAS_CORETYPE
-    Haswell: route 'ctypes', one pool per mapped OpenBLAS, each [name, 3,
-    'Haswell'] (then 5); the records differ only in the counts, so two chunks
+    """In a child with OPENBLAS_NUM_THREADS 2 (then 3) and OPENBLAS_CORETYPE
+    Haswell: route 'ctypes', one pool per mapped OpenBLAS, each [name, 2,
+    'Haswell'] (then 3); the records differ only in the counts, so two chunks
     run with different effective pools differ in numerics. (The /proc probe
     runs inside the test, never at import: tests/test_path_probe.py P6.)"""
     if not Path('/proc/self/maps').is_file():
         pytest.skip('no /proc/self/maps (forced OpenBLAS core type needs x86_64 Linux)')
-    a, b = _child(3, 'Haswell'), _child(5, 'Haswell')
-    for rec, n in ((a, 3), (b, 5)):
+    a, b = _child(2, 'Haswell'), _child(3, 'Haswell')
+    for rec, n in ((a, 2), (b, 3)):
         tp = rec['tp']
         assert tp['route'] == 'ctypes'
         assert [p[0] for p in tp['pools']] == rec['maps'] and len(rec['maps']) >= 1

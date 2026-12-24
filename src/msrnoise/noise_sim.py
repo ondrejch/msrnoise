@@ -171,7 +171,9 @@ class NoiseSystem:
     flowing_system or system_from_case. phi0: (G, n) real cell averages
     (unit-production normalization); medium: the solver's medium dict (a
     flowing medium carries the critical sigma_a); faces: (left, right),
-    'reflecting' (default) or, flowing only, 'zero_flux' per face."""
+    'reflecting' (default) or, flowing only, 'zero_flux' per face; steady:
+    the steady path of phi0's static reference, 'single_shooting' (default)
+    or, flowing only, 'multiple_shooting' (flowing_system's steady)."""
     kind: str
     mesh: Mesh1D
     medium: dict
@@ -182,12 +184,16 @@ class NoiseSystem:
     return_fraction: float = 1.0
     name: str | None = None
     faces: tuple = REFLECTING_FACES
+    steady: str = 'single_shooting'
     _groups: dict = field(default=None, init=False, repr=False)
 
     def __post_init__(self):
         if self.kind not in SYSTEM_KINDS:
             raise ValueError(f'system kind must be one of {SYSTEM_KINDS}')
         object.__setattr__(self, 'faces', _check_faces(self.faces, self.kind))
+        if flowing._steady_arg(self.steady) != 'single_shooting' and self.kind != 'flowing':
+            raise ValueError(f"steady={self.steady!r} is a flowing system's steady path; "
+                             "a stagnant system takes steady='single_shooting'")
         if self.kind == 'stagnant':
             operators.check_stagnant_medium(self.medium)
             g = dict(sigma_a=np.array([float(self.medium['sigma_a'])]),
@@ -255,7 +261,7 @@ class NoiseSystem:
     def describe(self) -> dict:
         med = {k: (v.tolist() if isinstance(v, np.ndarray) else v)
                for k, v in self.medium.items()}
-        return dict(
+        out = dict(
             name=self.name, kind=self.kind, n_cells=self.n,
             length_cm=float(self.mesh.length), groups=self.G,
             precursor_families=self.C,
@@ -275,6 +281,9 @@ class NoiseSystem:
                     'precursors), one splu per omega (as solve_coupled, '
                     'run_case); backward error against the same block'),
             response='first-order linear response; no feedback')
+        if self.steady != 'single_shooting':
+            out['steady'] = self.steady      # the static reference's steady path (opt-in)
+        return out
 
 
 def _check_faces(faces, kind: str) -> tuple:
@@ -314,14 +323,27 @@ def flowing_system(mesh: Mesh1D, medium: dict, precursors: list[dict],
                    loop_time_s: float | None, return_fraction: float = 1.0, *,
                    verified_band_rad_s, sigma_a=None,
                    name: str | None = None, left: str = 'reflecting',
-                   right: str = 'reflecting') -> NoiseSystem:
+                   right: str = 'reflecting',
+                   steady: str = 'single_shooting') -> NoiseSystem:
     """Flowing-fuel critical system (uniform medium): sigma_a (scanned to
     criticality unless supplied) and phi0 from
     flowing.static_reference_cell_averages, as run_case's flowing path.
     left / right: 'reflecting' (default) or 'zero_flux' faces, for the
-    static reference and every noise solve (vacuum and robin refused)."""
+    static reference and every noise solve (vacuum and robin refused).
+    steady: the static reference's steady path, 'single_shooting' (default,
+    unchanged) or 'multiple_shooting' (opt-in, multigroup only, for long or
+    stiff slabs whose single-shooting state is refused as undetermined;
+    passed to static_reference_cell_averages with its reach refusals; one
+    group raises ValueError under it, never a fallback; recorded as
+    NoiseSystem.steady). The noise solves are the FV solves either way."""
     faces = _check_faces((left, right), 'flowing')
+    steady = flowing._steady_arg(steady)
+    if steady == 'multiple_shooting':
+        flowing._ms_multigroup_only(flowing._group_arrays(medium)['G'],
+                                    'noise_sim.flowing_system')
     kw = {} if faces == REFLECTING_FACES else dict(left=faces[0], right=faces[1])
+    if steady != 'single_shooting':
+        kw['steady'] = steady
     static = flowing.static_reference_cell_averages(
         medium, precursors, mesh.length, loop_time_s, return_fraction, mesh,
         sigma_a=sigma_a, **kw)
@@ -329,7 +351,7 @@ def flowing_system(mesh: Mesh1D, medium: dict, precursors: list[dict],
     phi0 = np.real(np.asarray(static['phi0']))
     return NoiseSystem('flowing', mesh, med, list(precursors), phi0,
                        verified_band_rad_s, loop_time_s, float(return_fraction),
-                       name=name, faces=faces)
+                       name=name, faces=faces, steady=steady)
 
 
 def system_from_case(case: dict) -> NoiseSystem:

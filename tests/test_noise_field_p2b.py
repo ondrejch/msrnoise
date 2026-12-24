@@ -217,12 +217,16 @@ TABLE = (
      ('abs', 'void0'), (0.1, 30.0)),
     ('R8', 'G2b.3', 'C8', (512, 1024, 2048), ('local_white',), ('abs', 'void0', 'void'),
      (0.1, 30.0)),
+    # card TASK-20261202-07 C2b (OQ-20): the composition set of C1.4
+    ('R9', 'C1.4 (TASK-20261202-07)', 'C8', (1024,), ('rank1(u)',), ('fissile0.6',),
+     (0.1, 0.8)),
 )
 
 
 def test_g2b7a_domains_table():
     """Gate G2b.7 (a): EXACT_ROUTE_DOMAINS equals card C's table (written
-    out here), with the owner's narrowing of 2026-10-19: R8's
+    out here; R9 added by card TASK-20261202-07 C2b, OQ-20, R1-R8
+    unchanged), with the owner's narrowing of 2026-10-19: R8's
     fission_void_systems 'ZF4' (None elsewhere); R3-R5 gated on Omega_Q (14
     points, built here) with the failed points of FAILED_POINTS (none
     elsewhere); the system sets C8, ZF4 and ZF-loop; the record's text

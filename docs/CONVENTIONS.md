@@ -158,9 +158,11 @@ Fixed by code at `05b9d3d` (2026-10-03); the source layout and the
   row g is group g's source. The two layouts have the same shape there, so
   a transposed `(n_cells, G)` array cannot be refused and is read as
   `(G, n)`; build the array as `(G, n)` (`flowing._source_layout`).
-  The precursor source `source_c` is checked by one rule in the FV solves
-  and in `steady_source_cell_averages` (`_precursor_source_entries`): exactly one entry
-  per family, each a scalar or of length `n_cells`, else `ValueError`.
+  The precursor source `source_c` is checked by one rule in the FV solves,
+  `uzero.solve_coupled` included, and in `steady_source_cell_averages`
+  (`_precursor_source_entries`): exactly one entry per family, each a scalar
+  or of length `n_cells`, else `ValueError`. A 1-D array of length
+  `n_cells = C` is read as one scalar per family.
 
 ## Fission spectrum (multigroup prompt fission)
 
@@ -543,7 +545,10 @@ source is refused. The comparison on the ten IET systems is in
   the FV convention (the conservative-row source `b_C`, one entry per
   family) and carries its ODE form `b_C/u` in the state equation;
   `shooting.harmonic_source_cell_averages` still takes a neutron source
-  only.
+  only. With regions, each of its segments must lie inside one region; the
+  default segment count does not look at the regions, so pass `n_segments`
+  if a segment crosses a boundary (`mesh.n_cells` always works when every
+  cell lies inside one region).
 - Propagating (fuel-carried) perturbations (since `255d531`,
   `flowing.propagating_reference_cell_averages`):
   `dX(x, omega) = dX*exp(-i*k*x)`, `k = omega/u` by default, with the

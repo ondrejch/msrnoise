@@ -1100,14 +1100,18 @@ class FluxDetector(Detector):
 def compare(k_got, k_ref) -> dict:
     """TFM against a reference ``[omega, detector, mode]``: per (detector,
     mode) the pointwise relative error ``|d|/|ref|`` (abs denominators) and
-    the abs-max form ``max_omega |d| / max_omega |ref|``; ``max_rel`` is the
-    larger of the pointwise maxima (the gated value)."""
+    the abs-max form ``max_omega |d| / max_omega |ref|`` (both 0/0 = 0, x/0 =
+    inf); ``max_rel`` is the larger of the pointwise maxima (the gated
+    value)."""
     k_got, k_ref = np.asarray(k_got), np.asarray(k_ref)
     d = np.abs(k_got - k_ref)
     den = np.abs(k_ref)
     with np.errstate(divide='ignore', invalid='ignore'):
-        point = np.where(den > 0, d / np.where(den > 0, den, 1.0), np.where(d > 0, np.inf, 0.0))
-    absmax = d.max(axis=0) / np.abs(k_ref).max(axis=0)
+        point = np.where(den > 0, d / np.where(den > 0, den, 1.0),
+                         np.where((d == 0) & (den <= 0), 0.0, np.inf))
+        top, low = d.max(axis=0), den.max(axis=0)
+        absmax = np.where(low > 0, top / np.where(low > 0, low, 1.0),
+                          np.where((top == 0) & (low <= 0), 0.0, np.inf))
     return {'pointwise': point, 'pointwise_max': point.max(axis=0), 'absmax': absmax,
             'max_rel': float(point.max()), 'max_rel_absmax': float(absmax.max())}
 

@@ -1,5 +1,8 @@
 # Void-fraction continuum noise (`msrnoise.void_noise`)
 
+> The MSRE cases with a 9.4 s core transit correspond to 981 gpm on the
+> model's core salt, not to the reactor's 1200 gpm.
+
 Card TASK-20261025-07 P1 (branch `oc/void-noise-p1`, tip `42a3be8`,
 merged into master at `9f53b13`). The
 module adds a void-fraction continuum on a 1-D flowing slab: a mean helium
@@ -817,6 +820,293 @@ failures, the declared site rows S4 and S8; the S021 record of the landed
 source is `00runs/benchmarks/2026-11-19/void-p2c-d2`. Reviews:
 `.collab/reviews/2026-11-19-void-p2c-claude__claude-opus-5-5-r1.md` and
 `.collab/reviews/2026-11-19-void-p2c-claude__claude-opus-5-5-r2.md`.
+The mixed-inlet values among them were replaced on 2026-12-21 by those of
+the corrected code (next section).
+
+### Correction (TASK-20261221-02)
+
+Dated 2026-12-21; implementation commit `14ee9cf1` (base `e4b809e5`). It
+applies to P2c and to P2d.
+
+**Defect.** The earlier form (up to `e4b809e5`) multiplied the change of
+the outlet mixing weights of a `'mixed'` inlet by the static loop factor
+`h_c(0)`. The weights are formed at the core outlet, so their change
+reaches the inlet one loop time later, and the factor is `h_c(omega)`.
+
+**Corrected forcing.** The inlet row of column i and family c holds two
+terms:
+
+    b_i = -(c_i/dz_0) [C0_i,0 - C0_in]
+          + (u_i/dz_0) h_c(omega) sum_j dw_j C0_(c,j,out)
+
+    C0_in = h_c(0) sum_j w_j C0_(c,j,out)
+    dw_j  = (c_j A_j - w_j sum_l c_l A_l)/Q
+    w_j = u_j A_j/Q,  Q = sum_k u_k A_k
+    h_c(omega) = r exp(-(lambda_c + i omega) tau_L)
+
+with `r` the return fraction, `tau_L` the loop time, and `C0_i,0` the
+static value in the first axial cell. The first term is salt that enters
+now and keeps `h_c(0)`. The second takes `h_c(omega)`, so `b = b(omega)`.
+`|h_c(omega)| = h_c(0)`: the delay changes the phase only.
+
+**API.** `channel_flow_forcing` and `rz_flow_forcing` take
+`omega_rad_s` (a finite real scalar >= 0, rad/s). It is required, with no
+default, on a mixed inlet (for `rz_flow_forcing`, at order 0 with nonzero
+weights); elsewhere it is optional and changes nothing. Both return it.
+The transfer functions keep their signatures and use `b(omega)` at each
+frequency; their `forcing['max_abs_b']` is the maximum over the frequency
+axis.
+
+**Affected:** flow sources on a `'mixed'` inlet, order 0, `omega > 0`
+(the x-z channel, the ring, and the localized section at order 0).
+**Not affected:** `omega = 0` (bitwise unchanged); `'channel'` and
+`'open'` inlets; orders `m >= 1`; a speed change proportional to the
+static speeds (`dw = 0`, for example all columns of a uniform-speed
+system, hence the reductions FL3, FL5, and CF4); the functions of P1, P1s,
+P2a, and P2b; and the inverse studies P6a and P6b (P6b uses a channel
+inlet). A plenum inlet still refuses flow sources.
+
+**Size of the error.** `max_d |h_new - h_old| / max_d |h_new|` over the
+detectors `d`, in percent, `h_new` the corrected transfer. These are
+readings, not judged and not of record; the command under "Regenerating the
+readings" below gives them. SYS-V is at 32^2 with column 16 and the DV
+detectors; SYS-R is at (15, 32) with the three in-core detectors, the ring
+on ring 3 (`m_max = 0`), and CHAN (`m_max = 1`, a truncated order sum).
+
+| Source, redistribution | 0.1 | 0.2 | 0.4 | 1 | 3 | 10 | 30 rad/s |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| SYS-V, `'none'` | 14.19 | 19.84 | 30.06 | 30.88 | 6.09 | 2.80 | 1.43 |
+| SYS-V, `'conserved'` | 17.15 | 22.67 | 33.64 | 41.12 | 8.68 | 3.88 | 1.97 |
+| SYS-R ring, `'none'` | 4.12 | 7.99 | 10.28 | 12.61 | 1.98 | 0.92 | 0.47 |
+| SYS-R ring, `'conserved'` | 6.91 | 16.66 | 1.96 | 1.08 | 0.24 | 0.12 | 0.06 |
+| SYS-R CHAN, `'none'` | 3.15 | 5.74 | 7.61 | 9.24 | 1.46 | 0.67 | 0.30 |
+| SYS-R CHAN, `'conserved'` | 12.05 | 16.13 | 6.07 | 3.63 | 0.75 | 0.37 | 0.17 |
+
+**Loop time.** The model holds `tau_L`. With `'none'` the total flow `Q`
+changes by `dQ = sum_j c_j A_j`, so a loop of fixed volume would also change
+its transit time, and the model does not. With `'conserved'` `Q` is held,
+so on a mixed inlet (one loop) there is no such term. The term **omitted**
+under `'none'` would add to the inlet row
+
+    (u_i/dz_0) lambda_c (dQ/Q) E C0_in,
+    E = (1 - exp(-i omega tau_L))/(i omega).
+
+It scales with `dQ/Q`, so the thin column of SYS-V understates it for a wide
+ring. Size on a mixed inlet with `'none'`, `max_d |h_om,d/h_d|` in percent,
+`h_om` the transfer of the omitted row alone and `h` the model's:
+
+| Source | 0.1 | 0.2 | 0.4 | 1 | 3 | 10 | 30 rad/s |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| SYS-V, column 16 of 32 | 11.4 | 8.0 | 6.0 | 2.5 | 0.2 | 0.02 | 0.00 |
+| SYS-R ring 3 | 67.5 | 66.9 | 42.2 | 20.7 | 1.1 | 0.15 | 0.03 |
+| SYS-R CHAN | 69.8 | 72.3 | 42.9 | 21.3 | 1.2 | 0.16 | 0.03 |
+
+SYS-V has the DV detectors. SYS-R has all the DR detectors, `m_max = 0` for
+the ring and 1 for CHAN; at `m_max = 8` CHAN reads 68.9, 69.7, 42.3, and
+20.8 % at 0.1 to 1 rad/s.
+
+So for a loop of fixed volume, a low-frequency reading (1 rad/s and below)
+on a mixed inlet is meaningful with `'conserved'`, not with `'none'` on a
+wide ring or channel.
+
+**Channel inlet.** A channel inlet has one loop per column, and the model
+holds each loop time. A loop of fixed volume per column would change its
+transit by `-(c_i/u_i) E` under **both** redistributions, adding `(c_i/dz_0)
+lambda_c E C0_in` to the inlet row of column i at every order. This limit
+predates the correction. It presumes one fixed-volume loop per column, with
+a speed that follows the column. With `'conserved'` and columns that return
+through common external piping at a constant total flow, the transit time
+does not change: the term is zero and the held loop time is consistent. This
+holds for the loop time alone: common piping would also mix the columns'
+precursors, which a channel inlet returns unmixed to their own column, so
+the inlet combines the loop time of common piping with the return of
+separate loops, and neither piping gives exactly this model. For separate
+column loops the size of the omitted term, `max_d |h_om| / max_d |h|` in
+percent (SYS-V as above; SYS-R with the DR detectors, CHAN at `m_max = 8`),
+is:
+
+| Source, redistribution | 0.1 | 0.2 | 0.4 | 1 | 3 | 10 | 30 rad/s |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| SYS-V, `'none'` | 84.8 | 93.1 | 37.6 | 4.1 | 0.4 | 0.1 | 0.0 |
+| SYS-R ring, `'none'` | 83.9 | 90.1 | 36.2 | 3.9 | 0.4 | 0.1 | 0.0 |
+| SYS-R CHAN, `'none'` | 77.6 | 74.7 | 33.0 | 4.7 | 0.6 | 0.2 | 0.1 |
+| SYS-V, `'conserved'` | 82.5 | 88.5 | 38.5 | 3.3 | 0.2 | 0.1 | 0.0 |
+| SYS-R ring, `'conserved'` | 123.5 | 89.5 | 64.6 | 21.4 | 1.5 | 0.2 | 0.0 |
+| SYS-R CHAN, `'conserved'` | 56.5 | 41.2 | 55.3 | 21.4 | 1.5 | 0.3 | 0.1 |
+
+Hence, for separate column loops, neither redistribution removes the term,
+and a reading at 1 rad/s and below holds only under the model's assumption
+of a fixed loop time per column. The tables are readings of these test
+systems, not of record.
+
+#### Regenerating the readings
+
+From the repository root (about 35 s on owl). It prints the size table above
+(`table ring`, `table CHAN`, and `SYS-V` rows of `old-new`) and the two
+tables of the omitted term (`omitted` rows). The earlier form is the
+forcing at `omega_rad_s = 0` used at `omega`.
+
+```
+.venv/bin/python - <<'END'
+import sys
+import numpy as np
+sys.path.insert(0, 'tests')
+import test_void_noise_p2c as C, test_void_noise_p2d as D
+from msrnoise import fv2d, void_noise as vn
+
+OM = np.array([.1, .2, .4, 1, 3, 10, 30])
+
+def run(s, dets, src, mm=None):
+    """% per omega: (old - new, omitted loop-transit term)"""
+    mixed = s.inlet == 'mixed'
+    if mm is None:                                  # x-z
+        res = vn.channel_flow_transfers(s, dets, src, OM)
+        W = [(vn.channel_flow_weights(s, src), 1.0,
+              fv2d.detector_rows(s, dets), {})]
+    else:                                           # r-z, by order
+        res = vn.rz_flow_transfers(s, dets, src, OM, m_max=mm)
+        w = vn.rz_flow_weights(s, src, m_max=mm)
+        W = []
+        for m in range(mm + 1):
+            r = fv2d.rz_detector_rows(s, dets, m, m_max=mm)
+            W.append((w['cos'][m], np.asarray(r['cos']), r['rows'],
+                      dict(order=m)))
+    N = 1/np.asarray(res['y0'])                     # all 'own' detectors
+    dz = s.grid.z_mesh.cell_widths[0]
+    out = np.asarray(s.c0)[:, :, -1]
+    u, A = np.asarray(s.profile, float), np.asarray(s.grid.column_areas())
+    old_new, omitted = [], []
+    for k, om in enumerate(OM):
+        E = (1 - np.exp(-1j*om*s.loop_time_s))/(1j*om)
+        h, d, x = res['h'][k], 0, 0
+        for m, (c, cs, rows, kw) in enumerate(W):
+            def resp(q):
+                return cs*(rows @ fv2d.solve(s, om, source_c=q, **kw)['x'])*N
+            if mixed and m == 0:
+                if mm is None:
+                    f = lambda o: vn.channel_flow_forcing(
+                        s, src, o)['source_c']
+                else:
+                    f = lambda o: vn.rz_flow_forcing(
+                        s, src, 0, m_max=mm, omega_rad_s=o)['source_c_cos']
+                d = resp(f(0.0) - f(om))
+            if mixed and m > 0:
+                continue
+            e = np.zeros(s.c0.shape, complex)
+            for i, p in enumerate(s.precursors):
+                lam = p['lambda']
+                g = s.return_fraction*np.exp(-lam*s.loop_time_s)
+                if mixed:       # one loop: (u/dz) lam (dQ/Q) E C0_in
+                    Q = u @ A
+                    cin = g*np.sum(u*A/Q*out[i])
+                    e[i, :, 0] = u/dz*lam*(c @ A)/Q*E*cin
+                else:           # one loop per column
+                    e[i, :, 0] = c/dz*lam*E*g*out[i]
+            x = x + resp(e)
+        old_new.append(100*np.abs(d).max()/np.abs(h).max())
+        omitted.append(100*(np.abs(x/h).max() if mixed
+                            else np.abs(x).max()/np.abs(h).max()))
+    return np.array(old_new), np.array(omitted)
+
+for red in ('none', 'conserved'):
+    for inlet in ('mixed', 'channel'):
+        v = C.sys_v(32, inlet)
+        r = D.build(D.sys_r(inlet))
+        ring = D.ring(red, (10, 11, 12))
+        cases = [('SYS-V', C.build(v), C.dv(v), C.flw(red, (16,)), None),
+                 ('ring', r, D.dr(), ring, 0),
+                 ('CHAN', r, D.dr(), D.chan(red),
+                  1 if inlet == 'mixed' else 8)]
+        if inlet == 'mixed':                        # table: in-core only
+            cases += [('table ring', r, D.dr()[-3:], ring, 0),
+                      ('table CHAN', r, D.dr()[-3:], D.chan(red), 1)]
+        for name, s, dets, src, mm in cases:
+            a, b = run(s, dets, src, mm)
+            if inlet == 'mixed':
+                print(red, inlet, name, 'old-new', np.round(a, 2))
+            if not name.startswith('table'):
+                print(red, inlet, name, 'omitted', np.round(b, 2))
+END
+```
+
+#### Checks of the correction
+
+`tests/test_void_noise_mixed_inlet.py` holds M0 to M4 of the card, with
+references that never call `fv2d.block_velocity_derivative`, on non-uniform
+speeds. The bounds were fixed on 2026-12-21 before any product result, with
+planning-probe values in view. Worst values are from the full-mode run on
+the corrected code (`00runs/void/2026-12-21/p1-mixed-inlet-full/`, class c02,
+native SkylakeX):
+
+| Check | Reads | Bound | Worst |
+| --- | --- | --- | --- |
+| M0 | every row of `b` against the closed form | 1e-12 of `max abs(b)` | 4.8e-15 |
+| M1 | weight term against the first harmonic of the nonlinear time-dependent mixing | 1e-6 | 1.4e-8 |
+| M2 | state against an own dense FV solve, x-z and r-z | 1e-9 | 6.7e-12 |
+| M3 | first harmonic of the nonlinear time-domain residual | 1e-6 of `max abs(b)` | 1.9e-8 |
+| M4, (48, 48) | flux L2 error against a continuous r-z collocation reference | 0.06 at 0.1 and 0.3 rad/s, 0.10 at 1 rad/s | 0.0435, 0.0841 |
+| M4, (96, 96), full mode | same; error ratio per mesh halving at least 1.5 | 0.03 and 0.06 | 0.0219, 0.0438; ratios 1.92 to 1.99 |
+
+The same module holds the refusals (M6) and the uniform-speed reductions
+(M7). In default mode it gives 86 passed and 1 skipped, the corrected P2c
+module 64 passed and 9 skipped, and the P2d module 112 passed and 10
+skipped. A cross-run of the new module
+with the kernel-aware set gave 603 tests and no failures on both the Haswell
+and the SkylakeX leg (class c02; `00runs/void/2026-12-21/p1-ta-cross1/`; run
+on a temporary commit, as a check).
+
+**Superseded values.** The mixed-inlet flow values from the record
+directories `00runs/necluster_pytest_2026-11-19_void-p2c-full/`,
+`00runs/necluster_pytest_2026-11-19_void-p2c-full-s/`,
+`00runs/necluster_pytest_2026-11-19_void-p2c-v1-fl7/`, and
+`00runs/necluster_pytest_2026-11-20_void-p2d-ta2-runs/` were superseded:
+FL1b, FL1c, FL2, FL4, FL7, and FL8 (i), (ii), (iv), and (vii); CF1, CF2,
+CF3, CF5, CF6a (mixed), and CF7 (i), (ii), (iv), and (vii); and the
+mixed-inlet, order-0 values of CF1 (f) (the upwind rows by hand) and of the
+two per-column precursor balances (forcing and response) of the P2d module.
+The references of the last two held `h_c(0)` on the weight term too, so
+those checks agreed with the defect. The records are kept unchanged.
+
+#### Values from the corrected code
+
+The full-mode run of the three test modules on the corrected code replaced
+them (`00runs/void/2026-12-21/p1-mixed-inlet-full/`): 87 passed (mixed
+inlet), 73 (P2c), and 125 (P2d), on class c02 with the native SkylakeX
+kernel. The new values are SkylakeX only; the values they replace were from
+Haswell runs. **No check changed its verdict: all pass, at unchanged
+bounds.** Residuals of the judged checks stay at roundoff. The transfers
+themselves change by up to the percentages of the size table above. Of the
+recorded readings, examples of those that moved by more than 10 % are
+(mixed inlet; value before the correction, then after):
+
+| Reading | Before | After |
+| --- | --- | --- |
+| FL8 (iv) band variance, `'none'`, first of four detectors | 1.5141e-06 | 2.5702e-06 |
+| FL8 (iv) band variance, `'conserved'`, first of four detectors | 1.0224e-06 | 1.9467e-06 |
+| FL8 (i) spread, `'conserved'`, 32^2, 0.562 rad/s | 2.776e-02 | 1.730e-02 |
+| FL8 (ii) phase, `'conserved'`, 32^2, 0.1 rad/s | +0.0076 | +0.0049 |
+| CF5 `d(16)`, (15, 32) | 1.29e-4 | 1.16e-4 |
+| CF5 `d(64)`, (30, 64) | 4.47e-11 | 3.97e-11 |
+| CF7 (i) `l = 0`, CHAN `'conserved'`, 0.1 rad/s | 3.531e-05 | 3.104e-05 |
+| CF7 (ii) phase, CHAN `'none'`, 1 rad/s | -0.0061 | -0.0031 |
+| CF7 (ii) phase, CHAN `'conserved'`, 0.3 rad/s | +0.2870 | +0.1874 |
+
+FL8 (i) spreads move by -39 to +23 %, and CF7 (i) standoff spreads by -38
+to +45 %. Run times, FL8 (vii) and CF7 (vii), differ with the machine and
+load and say nothing about the correction.
+
+The FL8 (iv) variance follows the transfer's change of 20 to 41 % at 0.2 to
+1 rad/s: the corrected term alone gives the factors 1.70 and 1.90, and 89 %
+of the added variance lies in that range.
+
+Two values have no printed number in the new log: CF6a on a mixed inlet (a
+bitwise test, which passed) and FL2's `method='forward'` (the 1.85e-15 above
+is the worst of the comparison with the test's own forward route). The FL8
+(iv) full-band rectangle sum was not rerun by the test module; a separate
+solve at all 4873 bins puts it 2.94 to 2.97 % (`'none'`) and 3.48 to
+3.52 % (`'conserved'`) above the trapezoid value.
+
+**Public release.** `msrnoise` v0.4.0 contains the earlier form.
 
 ### Model (V9-M1 to V9-M5)
 
@@ -831,7 +1121,9 @@ source is `00runs/benchmarks/2026-11-19/void-p2c-d2`. Reviews:
    over B and over the rest R, so that `sum_j c_j A_j = 0`: the total
    volumetric flow is held and the rest takes up the change as one
    common speed shift. `'conserved'` with R empty is refused.
-2. **Forcing.** `b = -sum_j c_j (dA/du_j)|_(omega=0) x0`, computed as
+2. **Forcing.** `b = -sum_j c_j (dA/du_j)|_(omega=0) x0`, plus, on a
+   mixed inlet, the delay of the outlet-weight term (see the correction
+   above). The first part is computed as
    `-(D_B @ x0) + (A_B/A_R)(D_R @ x0)` (the second term for `'conserved'`
    only), with `D_S = fv2d.block_velocity_derivative(sys2, 0.0, S)` and
    `x0 = sys2.pack(sys2.phi0, sys2.c0)`. Only the precursor rows are
@@ -839,10 +1131,15 @@ source is `00runs/benchmarks/2026-11-19/void-p2c-d2`. Reviews:
    static state at its own speeds, with the loop time held and the
    steady inlet `C0_in = h(0) C0_out` (the unmodulated loop transit of
    NRH 31). For a mixed inlet the change of the outlet mixing weights is
-   included (a faster column weighs more). On open and channel inlets
+   included (a faster column weighs more); it reaches the inlet one loop
+   time later, which adds `(u_i/dz_0) [h_c(omega) - h_c(0)] sum_j dw_j
+   C0_(c,j,out)` to the inlet rows (corrected 2026-12-21). On open and
+   channel inlets
    the rows equal `perturbations.velocity_forcing` per column at the FV
-   steady state.
-3. **Transfer.** `h_d(omega) = E_d(omega) N_d y_d(omega)^T b` with
+   steady state. A channel inlet holds each column's loop time, which
+   separate column loops of fixed volume would not (see "Correction
+   (TASK-20261221-02)").
+3. **Transfer.** `h_d(omega) = E_d(omega) N_d y_d(omega)^T b(omega)` with
    `y_d = A(omega)^{-T} r_d` from `fv2d.importance` (method `'adjoint'`,
    the default; NRH 35), or `r_d^T x` with `x = fv2d.solve(sys2, omega,
    source_c=...)['x']` (method `'forward'`). `N_d = 1/y0_d` for `'own'`
@@ -870,7 +1167,7 @@ source is `00runs/benchmarks/2026-11-19/void-p2c-d2`. Reviews:
 | `FLOW_REDISTRIBUTIONS = ('none', 'conserved')` | the two stated redistributions |
 | `flow_source(name, *, psd, columns, redistribution)` | frozen `FlowSource`; `redistribution` is keyword-only with no default; `columns` a nonempty sequence of distinct nonnegative integers, stored sorted |
 | `channel_flow_weights(sys2, source)` | the `c_j`, shape `(n_x,)` |
-| `channel_flow_forcing(sys2, source)` | `b`, `source_c`, `weights`, `columns`, `areas`, `definition` |
+| `channel_flow_forcing(sys2, source, omega_rad_s=None)` | `b`, `source_c`, `omega_rad_s`, `weights`, `columns`, `areas`, `definition` |
 | `channel_flow_transfers(sys2, detectors, source, omega_rad_s, *, method='adjoint')` | `h` (F, D), `y0`, `backward_error`, the band flags, `advected_above_omega_res`, `advected_omega_res`, `exact_route_checked`, `exact_route_note`, the descriptions |
 
 `describe()` lists every input with its grounding: the transport law is
@@ -880,7 +1177,8 @@ channel, and the redistribution are `'labeled assumption'`.
 input): a system that is not `System2D`; an r-z system; no critical state
 (`phi0` None, a supplied `nu_scale`); a column outside `[0, n_x)`, a
 duplicated, non-integer, or boolean column, or an empty set; an unknown
-redistribution; `'conserved'` with every column in B; detectors that are
+redistribution; `omega_rad_s` missing on a mixed inlet, or not a finite
+real scalar >= 0; `'conserved'` with every column in B; detectors that are
 not modal x-z detectors; an unknown method; omega not finite or <= 0;
 the P2a refusals of `psd`. The module also refuses a system with no
 precursor family and a bare integer for `columns`, and does not check
@@ -904,16 +1202,19 @@ uniform-speed reductions (RED32 has 32 columns, all at 20.0 cm/s, and FL3 reads 
 
 | Check | Reads | Bound | Value of record |
 | --- | --- | --- | --- |
-| FL1 | forcing against the test's per-column `velocity_forcing` and closed forms; weights and conservation | 1e-12 (a, b); 1e-14 (c); 1e-15 (d) | worst 3.78e-14 (a, the test log); (c), (d) 0.0, bitwise |
-| FL2 | adjoint against forward route, and `method='forward'` | 1e-12 per omega | worst 1.61e-15 |
+| FL1 | forcing against the test's per-column `velocity_forcing` and closed forms; weights and conservation | 1e-12 (a, b); 1e-14 (c); 1e-15 (d) | worst 3.78e-14 (a, the test log); (c), (d) 0.0, bitwise; mixed inlet after the correction: (b) rows `k >= 1` 3.83e-14, inlet rows 7.36e-15, (c) 3.30e-16 with omega, 0.0 without |
+| FL2 | adjoint against forward route, and `method='forward'` | 1e-12 per omega | worst 1.85e-15 after the correction |
 | FL3 | 1-D reduction RED32 against the 1-D FV solve | max(1e-12, 10 kappa_1 eps) | worst 2.78e-11; smallest margin 736 (open, 0.1 rad/s) |
-| FL4 | linearity in the columns, term scale | 1e-13 | worst 1.11e-15 |
+| FL4 | linearity in the columns, term scale | 1e-13 | worst 1.16e-15 after the correction |
 | FL5 | REDZ against the exact 1-D reference, three inlets, six omegas | e(512) <= 2e-2 and e(512) < e(256) < e(128) | worst e(512) 1.694e-2 (channel and mixed, 1 rad/s), margin 1.18; ratios at most 0.580; order 0.79 to 1.10 (reported) |
 | FL6 | `localized_csd` and `localized_records` against a `LocalizedSource` stand-in | bitwise | passes; 4873 bins; channel `'q:blk'`, unit `'cm/s'` |
-| FL7 | statistical family on F-S records (full) | the P1s readings | L7 max\|t\| 1.4792 against t_crit 4.2719 (m = 15); L8 4.1949 against 5.9450 (m = 7600); pass |
-| FL8 | readings: local against global, phase of `h_b75/h_b25`, static blockage, band variance, `advected_omega_res`, FL5 order | reported, not judged | readings (i) to (vii) in `p2c-full.log` (path above); (iv) sums every 16th band bin by the trapezoid rule, a full-band rectangle sum is 1.10 % to 1.56 % higher (review r1) |
+| FL7 | statistical family on F-S records (full) | the P1s readings | L7 max\|t\| 1.4792 against t_crit 4.2719 (m = 15); L8 4.1947 against 5.9450 (m = 7600); pass (after the correction) |
+| FL8 | readings: local against global, phase of `h_b75/h_b25`, static blockage, band variance, `advected_omega_res`, FL5 order | reported, not judged | readings (i) to (vii) in `p2c-full.log` (old and corrected records); (iv) sums every 16th band bin by the trapezoid rule, a full-band rectangle sum was 1.06 % to 1.56 % higher before the correction (review r1); (i), (ii), (iv), and (vii) after the correction are in the record below; the corrected rectangle sum is under "Values from the corrected code" |
 | FL9 | every refusal; `advected_above_omega_res` against `fv2d.advected_omega_res`; import rule | tested | passes |
 | FL10 | P1, P2a, P2b functions bitwise; `fv2d.py` unchanged | bitwise | 367 workflow arrays bitwise equal to the base (review r1) |
+
+Mixed-inlet values marked "after the correction" are from
+`00runs/void/2026-12-21/p1-mixed-inlet-full/outputs/p2c-full.log` (SkylakeX).
 
 FL5 is a deterministic first-order discretization difference between two
 critical systems (the FV at its own eigenvalue, the reference at the exact
@@ -950,10 +1251,19 @@ chosen with that value in view.
 3. The speed change is uniform along the channel: a carried speed pattern
    is not modeled (dropped by the owner's decision of 2026-11-20, OQ-E4;
    see P2d, judgment call 6).
-4. The loop time is held fixed (SPACE_TIME_NOISE.md 68, item 5) and the
-   loop transit is unmodulated. Under `'conserved'` this agrees with the
-   held total flow; under `'none'` the total flow changes by
-   `A_B delta_u` while the loop time stays fixed, an extra approximation.
+4. The loop time is held fixed (SPACE_TIME_NOISE.md 68, item 5) and the loop
+   transit is unmodulated. On a mixed inlet `'conserved'` holds the total
+   flow, so this is exact there; `'none'` changes it by `A_B delta_u`, and
+   the transit term of a loop of fixed volume is omitted: up to 11 % of the
+   transfer on the thin column of SYS-V, and up to 72 % on a ring or channel
+   of SYS-R. On a channel inlet with a separate loop per column the term
+   arises under both redistributions (up to 124 %); with common external
+   piping at a constant total flow (`'conserved'`) it is zero. This holds
+   for the loop time alone: common piping would also mix the columns'
+   precursors, which a channel inlet returns unmixed to their own column, so
+   the inlet combines the loop time of common piping with the return of
+   separate loops, and neither piping gives exactly this model. Readings,
+   with norms and frequencies, under "Correction (TASK-20261221-02)".
 5. The static state at the blocked speed is prescribed, not computed
    from a flow resistance.
 6. No void, no temperature, and no change of D.
@@ -1290,6 +1600,14 @@ decay, of the forcing and of the response. The review's reruns are
 entered with the review. CF7 (readings) is reported by the full-mode
 run only.
 
+**Corrected values (2026-12-21).** The mixed-inlet values from these
+records used `h_c(0)` on the mixing-weight term (see "Correction
+(TASK-20261221-02)" under P2c). Those below are from the full-mode run of
+the corrected code, `00runs/void/2026-12-21/p1-mixed-inlet-full/outputs/p2d-full.log`
+(125 passed, class c02, native SkylakeX only). The statements above that a
+second run or both kernels gave the same values hold for the old record
+only.
+
 **Amendment after results (owner, 2026-11-20, "Amend V9c-M2 and fix").**
 The review (REV-2cf6fb5-01) found that the first implementation left the
 static inflow term out of the mixed inlet at orders `m >= 1`. The
@@ -1342,10 +1660,15 @@ amended rule, not a preregistered one.
    it); the mixing-weight term (the change of `W_j` with the speeds)
    enters at order 0 only. The original rule had no inlet-row term at
    `m >= 1`. A channel inlet's loop term enters at every order
-   (SPACE_TIME_NOISE.md 59.2); an open inlet has no inlet term. A ring
+   (SPACE_TIME_NOISE.md 59.2), with each column's loop time held (see
+   "Correction (TASK-20261221-02)" under P2c); an open inlet has no inlet
+   term. A ring
    is order 0 only and uses P2c's set
    form `-(D_B x0) + (A_B/A_R)(D_R x0)`, the second term for `'conserved'`.
-   Orders whose weights are all zero are not solved.
+   Orders whose weights are all zero are not solved. At order 0 of a mixed
+   inlet the mixing-weight term carries `h_c(omega)`, the loop delay, with
+   `c = w^c_0` (corrected 2026-12-21): `b_(c,0)` depends on omega, and the
+   inflow term keeps `h_c(0)`.
 3. **Transfer.** The ring is the azimuthal average of the source: only
    order 0 enters. The localized channel is a sum over orders,
    `h_d(omega) = E_d N_d sum_(m=0)^(m_max) [c_(d,m) y_(d,m)^T b_(c,m) +
@@ -1374,7 +1697,7 @@ amended rule, not a preregistered one.
 | `DiskFlowSource` | frozen; `name`, `psd`, `shape` (a `modal.DiskShape` of kind `'channel'`), `redistribution`; `psd_column(omega)`, `describe()` |
 | `disk_flow_source(name, *, psd, shape, redistribution)` | validated constructor; `redistribution` has no default |
 | `rz_flow_weights(sys2, source, *, m_max)` | `cos`, `sin` `(m_max + 1, n_r)`, `areas`, `area_set`, `area_rest`, `conserved_coefficient`, `source_weights` (None for a ring) |
-| `rz_flow_forcing(sys2, source, order, *, m_max)` | `b_cos`, `b_sin` `(N,)`, `source_c_cos`, `source_c_sin`, `max_abs_b`, `definition` |
+| `rz_flow_forcing(sys2, source, order, *, m_max, omega_rad_s=None)` | `b_cos`, `b_sin` `(N,)`, `source_c_cos`, `source_c_sin`, `omega_rad_s`, `max_abs_b`, `definition` |
 | `rz_flow_transfers(sys2, detectors, source, omega_rad_s, *, m_max, checkpoints=None, method='adjoint')` | `h` `(F, D)`, `h_checkpoints` `(Q, F, D)`, `orders_solved`, `y0`, `backward_error`, the band and advected flags, descriptions, `definition` |
 
 `FlowSource`, `channel_flow_*`, and every P1, P2a, P2b, and P1s function
@@ -1387,7 +1710,9 @@ critical state; no precursor family; ring columns outside `[0, n_r)`,
 duplicated, non-integer, or boolean; a shape that is not a channel section
 or lies outside the disk; an unknown redistribution or method;
 `'conserved'` with `A_R <= 0`; `m_max` not a nonnegative integer (or
-boolean); checkpoints outside `[0, m_max]`; detectors that are not disk
+boolean); `omega_rad_s` missing at order 0 of a mixed inlet with nonzero
+weights, or not a finite real scalar >= 0; checkpoints outside `[0, m_max]`;
+detectors that are not disk
 detectors; omega not finite or not positive; the L1 refusals of `psd`.
 
 ### Test systems (labeled assumptions)
@@ -1409,41 +1734,47 @@ detectors; omega not finite or not positive; the L1 refusals of `psd`.
 ### Checks CF1 to CF9
 
 Each bound is fixed before any result; a value exactly at its bound
-passes. The values are those of the full-mode test run (above). The inlets are the
-three of SYS-R unless stated.
+passes. Values that include a mixed inlet are those of the corrected code
+(record above, "Corrected values"); the others are those of the full-mode
+test run at `df3c615`. The inlets are the three of SYS-R unless stated.
 
 1. **CF1, forcing.** (a) A ring with `'none'` against the per-column
    `perturbations.velocity_forcing` of P2c's FL1: at most 1e-12 (3.75e-14
    worst at (15, 32), SYS-R2 channel inlet; 9.32e-14 worst over all
    systems, (30, 64) channel inlet). (b) Mixed inlet: rows `k >= 1` as (a),
-   at most 1e-12 (3.29e-14 worst at (15, 32); 9.79e-14 over all
-   systems); inlet rows against the closed form
-   with the annulus areas, at most 1e-12 of `max|b|` (7.16e-15 worst at (15, 32); 1.54e-14 over all systems).
+   at most 1e-12 (4.51e-14 worst at (15, 32); 6.70e-14 over all systems);
+   inlet rows against the closed form with the annulus areas, at most 1e-12
+   of `max|b|` (7.43e-15 worst at (15, 32); 1.44e-14 over all systems).
    (c) Ring `'none'` bitwise equal to `-(D_B x0)` (true), `'conserved'`
-   against `b_none(B) - (A_B/A_R) b_none(R)`, at most 1e-14 (0.0). (d)
-   Channel at `m` in {0, 1, 2, 5, 16}, three inlets, against a reference
-   that includes the inflow term for a mixed inlet, at most 1e-14
-   (2.51e-15 worst, mixed inlet; 0.0 for the channel and open inlets).
+   against `b_none(B) - (A_B/A_R) b_none(R)`, at most 1e-14 (0.0 without
+   omega; mixed inlet with omega 1.95e-15 worst). (d) Channel at `m` in
+   {0, 1, 2, 5, 16}, three inlets, against a reference that includes the
+   inflow term for a mixed inlet, at most 1e-14 (2.58e-15 worst, mixed
+   inlet; 0.0 for the channel and open inlets). (f) The upwind rows by hand,
+   CHAN and CHAN45, at most 1e-12 (4.83e-15 worst on a mixed inlet, 5.71e-15
+   over all).
    (e) Weights: `|sum_j c_j A_j| <= 1e-14 A_B` for a ring (1.05e-16), the
    same for a channel at order 0 against `A_S` (1.58e-16; the ring
    value 1.05e-16 and the order `m >= 1` value 0.0, equal to
    `(1 + A_S/A_R) w_m` within 1e-15, are from the implementer's script,
-   not in the test log).
+   not in the test log). The per-column precursor balances, at most 1e-12:
+   forcing 2.62e-16 worst (mixed and overall); response 2.26e-15 worst on a
+   mixed inlet, 5.85e-15 over all.
 2. **CF2, adjoint equals forward.** Both sources, both redistributions,
    `m_max = 16`, four omegas (0.1, 1, 10, 30 rad/s): the module's adjoint
    `h` against the test's own forward route, and `'forward'` against
-   `'adjoint'`, at most 1e-12 per omega (3.94e-14 worst, SYS-R1 mixed ring
-   `'conserved'`; 1.01e-14 in the implementer's script).
+   `'adjoint'`, at most 1e-12 per omega (6.73e-14 worst, SYS-R1 mixed ring
+   `'conserved'`).
    The default test run covers a strength-2 subset of the 18 cases (15);
    `MSRNOISE_TRIM_FULL=1` or `MSRNOISE_VOID_P2D_FULL=1` runs all 18.
 3. **CF3, symmetry and linearity** (mixed, `m_max = 16`). (a) CHAN45
    against CHAN on the standoff array with the azimuth shifted by one:
-   within 1e-12 of `max|h|` (2.8e-16). (b) The mirror `a <-> 8 - a`:
+   within 1e-12 of `max|h|` (3.9e-16). (b) The mirror `a <-> 8 - a`:
    within 1e-12 of `max|h|` (0.0). (c) The order-0 checkpoint of CHAN
    against `sum_i w^c_(0,i) h(ring {i})`: at most 1e-13 of the term scale
-   (NRH 40; 3.4e-16). (d) Ring sums, `h('none', B)` as the sum over single
+   (NRH 40; 5.2e-16). (d) Ring sums, `h('none', B)` as the sum over single
    columns and `h('conserved', B)` as `h('none', B) - (A_B/A_R)
-   h('none', R)`: at most 1e-13 of the term scale (4.8e-16).
+   h('none', R)`: at most 1e-13 of the term scale (6.5e-16).
 4. **CF4, one-dimensional reduction.** REDR against the landed P2c x-z
    twin, three inlets: at most `max(1e-12, 10 kappa_1 eps)` per omega
    (P2c's FL3 rule; 4.51e-11 worst, at 0.1 rad/s with the open inlet,
@@ -1453,10 +1784,10 @@ three of SYS-R unless stated.
    checkpoints (16, 32, 64, 128), mixed, CHAN `'conserved'`, standoff
    `d(M) = max_omega max_d |h_M - h_2M| / max_d
    |h_2M|`. Checks: `d(32) <= 1e-5`, `d(64) <= 1e-6`. Values at (15, 32): `d(16)`
-   1.29e-4 (reported), `d(32)` 2.50e-7, `d(64)` 6.76e-10; at (30, 64)
-   1.17e-4, 1.05e-7, 4.47e-11. The
+   1.16e-4 (reported), `d(32)` 2.25e-7, `d(64)` 6.09e-10; at (30, 64)
+   1.04e-4, 9.31e-8, 3.97e-11. The
    in-core detectors (reported) converge slowly, since the channel
-   contains the point: `d(16)` 8.5e-2, `d(32)` 7.7e-3, `d(64)` 8.1e-4.
+   contains the point: `d(16)` 8.1e-2, `d(32)` 7.4e-3, `d(64)` 7.8e-4.
    The `m_max` of record for channel readings is 64.
 6. **CF6, CSD and records plumbing.** `localized_csd` with CHAN is
    bitwise equal to the same call with a `LocalizedSource` stand-in of
@@ -1469,26 +1800,27 @@ three of SYS-R unless stated.
    as at `2cf6fb5` (implementer's job `20261120T135939Z-dcb4e5cd`,
    worker 6, `00runs/necluster_pytest_2026-11-20_void-p2d-impl-mods`).
 7. **CF7, readings (full mode; none judged).** The (30, 64) values
-   come first; the (15, 32) values are in the same log
-   (`00runs/necluster_pytest_2026-11-20_void-p2d-ta2-runs/outputs/p2d-full.log`, 104 CF7 lines).
+   come first; the (15, 32) values are in the same log (`p2d-full.log` of
+   the corrected-code record; items 3, 5, and 6 are unaffected and equal in
+   the old log).
    1. Localization, CHAN `'none'`, mixed, `max_k |Y_l,k|` over the
       standoff array at 0.1 rad/s: azimuthal detector `l = 0` (nearest
-      the channel) 4.761e-04 against 6.9e-06 to 1.5e-05 for `l = 1`
-      to 7; at 1 rad/s 1.221e-04 against 1.6e-06 to 3.9e-06; at 30 rad/s
-      4.024e-07 against 4.9e-08 to 1.2e-07. With `'conserved'` the
-      `l = 0` value at 0.1 rad/s is 3.531e-05.
+      the channel) 4.704e-04 against 6.9e-06 to 1.5e-05 for `l = 1`
+      to 7; at 1 rad/s 1.111e-04 against 1.6e-06 to 3.9e-06; at 30 rad/s
+      4.016e-07 against 4.9e-08 to 1.2e-07. With `'conserved'` the
+      `l = 0` value at 0.1 rad/s is 3.104e-05.
    2. Phase of the in-core transfers, `arg(h_c75/h_x75)`, CHAN
-      `'none'`: +0.2612 at 0.1 rad/s, -0.0875 at 0.3, -0.0061 at 1,
-      +0.1228 at 3 (`'conserved'`: -2.4954 at 0.1, +0.2501 at 1).
+      `'none'`: +0.2705 at 0.1 rad/s, -0.0869 at 0.3, -0.0031 at 1,
+      +0.1185 at 3 (`'conserved'`: -2.3630 at 0.1, +0.2560 at 1).
    3. Static readings against the speed of ring 3 (19.0 cm/s times
       0.75, 0.5, 0.25): `s/s(1.0) - 1` is -5.813e-05, -1.330e-04,
       -2.506e-04 at (30, 64) (-5.813e-05, -1.329e-04, -2.500e-04 at
       (15, 32)).
    4. Band variance (trapezoid on 37 omegas in 0.1 to 30 rad/s,
       Lorentzian 1.0, 1.0 s), (30, 64): RING `'conserved'` SA
-      3.5077e-06 to 3.5378e-06, c75 3.5612e-06, o75 3.5612e-06, x75
-      3.6230e-06; CHAN `'conserved'` SA 3.1890e-10 to 3.7259e-10, c75
-      5.5857e-10, o75 3.6119e-10, x75 3.6189e-10.
+      3.5680e-06 to 3.5999e-06, c75 3.6233e-06, o75 3.6233e-06, x75
+      3.6815e-06; CHAN `'conserved'` SA 3.4359e-10 to 4.0320e-10, c75
+      6.0407e-10, o75 3.7864e-10, x75 3.8079e-10.
    5. Advected bound `advected_omega_res` 0.1381 rad/s at (30, 64) with
       0.9988 of the 4873 band bins flagged (0.09764 rad/s and 1.0000 at
       (15, 32)).
@@ -1497,9 +1829,9 @@ three of SYS-R unless stated.
       2.095e-01, 6.796e-02 at 32, falling to 1.519e-02, 1.694e-02,
       4.534e-03 at 512; orders from 0.82 to 1.10 (the last step 0.97,
       0.97, 0.99 at 1 rad/s; 0.79 for the channel at 10 rad/s).
-   7. Runtimes, 37 omegas: ring 10.4 s and 9.3 s (`'none'`,
-      `'conserved'`, `m_max` 0); channel 314.3 s and 406.0 s
-      (`m_max` 64), at (30, 64).
+   7. Runtimes, 37 omegas: ring 5.7 s and 5.6 s (`'none'`,
+      `'conserved'`, `m_max` 0); channel 352.9 s and 353.9 s
+      (`m_max` 64), at (30, 64), on the corrected-code record's worker.
 8. **CF8, API and refusals.** Every refusal above raises; the advected
    flag equals the comparison with `fv2d.advected_omega_res`; a fresh
    interpreter importing `msrnoise.void_noise` loads none of `flowing`,
@@ -1519,7 +1851,8 @@ three of SYS-R unless stated.
    record is under `.../implementer/1/l12`); the diff of the
    phase is `src/msrnoise/void_noise.py` only.
 
-The implementer's native SkylakeX run of CF1 at the card's settings gave
+Before the correction, the implementer's native SkylakeX run of CF1 at the
+card's settings gave
 27 passing entries, worst 4.51e-14 (owl, scratch, at `2cf6fb5`, not
 rerun at the fix). A SkylakeX run of the whole script on c02 was not
 placed; the native leg of the test round (the cross-run's SkylakeX leg on c02
@@ -1529,8 +1862,9 @@ worker 16, 641 tests, no failures) is in the test records above.
 
 The channel's response is a sum over azimuthal orders. For the standoff
 array, the partial sums converge in `m_max` as the values of
-CF5 show (`d(M)` of 1.29e-4, 2.50e-7, and 6.76e-10 at `M` = 16, 32, and
-64). In-core detectors inside the channel converge slowly (8.1e-4 at
+CF5 show (`d(M)` of 1.16e-4, 2.25e-7, and 6.09e-10 at `M` = 16, 32, and
+64, (15, 32), corrected code, `00runs/void/2026-12-21/p1-mixed-inlet-full/`).
+In-core detectors inside the channel converge slowly (7.8e-4 at
 `M` = 64); the cause is not analyzed here. A reading from an
 in-core detector inside a localized channel is therefore truncated at
 `m_max`, and the size of the truncation is reported with the reading
@@ -1565,7 +1899,8 @@ in-core detector inside a localized channel is therefore truncated at
    comparison of the old and new code, not of record, job
    `20261120T163742Z-dab76444`, `script/transfers_cmp.log`; open and
    channel inlets and a ring are
-   bitwise unchanged.
+   bitwise unchanged. These shifts compare two states of the code that
+   both predate the correction of 2026-12-21.
 6. **Carried speed pattern dropped (OQ-E4, owner, 2026-11-20).** A
    speed pattern carried with the salt would need a density change that
    single-phase salt does not allow; the model keeps `delta_u` uniform
@@ -1580,7 +1915,10 @@ in-core detector inside a localized channel is therefore truncated at
 1. The static state is axisymmetric: a static localized blockage is not
    representable, only a localized fluctuation about the ring's state.
 2. The speed change is uniform along the channel; the loop time is held
-   and the loop transit is unmodulated (P2c limit 4).
+   and the loop transit is unmodulated. Under `'none'` on a mixed inlet the
+   omitted transit term of a loop of fixed volume reaches 67 % (ring) and
+   72 % (channel) of the transfer on SYS-R at low frequency; on a channel
+   inlet it depends on how the column loops are piped (P2c limit 4).
 3. The static ring blockage is prescribed, not computed from a flow
    resistance.
 4. The redistribution is one of two stated limits.
@@ -1986,9 +2324,10 @@ Several features are noteworthy:
 5. The curves of [ornl2315] Fig. 4 show a ratio near 10 to 12 up to
    1 cps, which is the square of the void ratio at 9.97 within 18 %,
    and a nearly flat shape (a fall of 0.01 decade between 0.2 and 1
-   cps). The text on p. 15 gives a fall of about three decades for a
-   white driver in that range. We do not reconcile the two; only the
-   curves are read.
+   cps). The fall of about three decades on p. 15, for a white driver in
+   that range, is for the three drivers the report eliminated (inlet salt
+   temperature, velocity-induced void, and gas-flow void); Fig. 4 (p. 17)
+   is the pressure driver, which was retained, so the two do not conflict.
 6. Under the quoted coefficient and the stand-in bowl pressure, Model B
    of [ornl2318] gives 19.78 psia at 0.025 cps against 19.696 psia,
    a difference of 0.4 % between the two point values, and Model A needs
@@ -2186,9 +2525,10 @@ are in `summary.json` and are not removed from any reading.
 6. **R6, shape from 0.2 to 4 cps.** The model `|K_rho|^2` normalized at 1
    cps (`r_T` = 0.5) is 1.659, 1.403, 1.213, 1.111, 1, 0.841, 0.698,
    0.473, and 0.327 at 0.2, 0.3, 0.5, 0.7, 1, 1.5, 2, 3, and 4 cps; it
-   falls by 0.22 decade from 0.2 to 1 cps. The printed falls of a white
-   driver are "about three decades" (calculated) and "about one decade"
-   (measured) ([ornl2315] p. 15). The fall of the digitized Fig. 8
+   falls by 0.22 decade from 0.2 to 1 cps. The printed falls are "about
+   three decades" (calculated for a white driver, for each of the three
+   eliminated drivers) and "about one decade" (measured) ([ornl2315]
+   p. 15). The fall of the digitized Fig. 8
    spectrum between bins 2 and 9 (the bins containing 0.2 and 1 cps) is
    0.705 decade at minimum void and -0.174 decade (a rise) at maximum
    void, and the digitized curves of Fig. 4 give 0.0096 and -0.061
@@ -3093,3 +3433,6 @@ are in [FEEDBACK.md](FEEDBACK.md), section 18.7.
 - Synthetic bubble stream (P1s): `synthesis.poisson_void_train` (B4),
   `noise_field.propagating` (B5, B6), `synthesis.welch_csd` and
   `expected_welch` (B9); the rung is VERIFICATION.md, rung 75.
+- Closed-loop form of M-C1 in the feedback kernel (TASK-20261211-02 DV3,
+  library): void law, `VoidChannels`, `PressureMode`; `docs/FEEDBACK.md`,
+  section 20.3.

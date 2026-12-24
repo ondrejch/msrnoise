@@ -1917,11 +1917,12 @@ def test_mg_gates_missing_arguments_exit_2(argv, capsys):
 
 def _syn_campaign(tmp, *, seeds=tuple(range(1, 11)), campaign='V7', label='production',
                   phase='TFM-C P6', config_sha=None, material=None, consts=None, skip=(),
-                  cfg_campaign=None):
+                  cfg_campaign=None, record=None):
     """A synthetic campaign: config YAML (the baseline material unless
-    given; no fixed source), campaign.json, deck/mg_model.json with the
-    material constants, eig_seed<s>/export synthetic MG replicas (C = 1,
-    meshes X3/Q4)."""
+    given; no fixed source), campaign.json (with the config's budget and
+    seeds, as mg-run writes them; ``record`` edits it), deck/mg_model.json
+    with the material constants, eig_seed<s>/export synthetic MG replicas
+    (C = 1, meshes X3/Q4)."""
     root = Path(tmp) / 'camp'
     root.mkdir(parents=True)
     matp = P6.MAT_BASE if material is None else P6._yaml_dump(Path(tmp) / 'mat.yaml', material)
@@ -1930,7 +1931,11 @@ def _syn_campaign(tmp, *, seeds=tuple(range(1, 11)), campaign='V7', label='produ
     del cfg['fixed_source']
     cfg_path = P6._yaml_dump(Path(tmp) / 'cfg.yaml', cfg)
     rec = {'phase': phase, 'label': label, 'campaign': campaign, 'seeds': list(seeds),
-           'config': {'path': str(cfg_path), 'sha256': config_sha or sha256(cfg_path)}}
+           'config': {'path': str(cfg_path), 'sha256': config_sha or sha256(cfg_path)},
+           'budget_source': 'config',
+           'budget': {'particles': 200, 'inactive': 2, 'active': 3, 'batches': 5}}
+    if record is not None:
+        record(rec)
     (root / 'campaign.json').write_text(json.dumps(rec))
     import yaml
     c = TC.material_constants(yaml.safe_load(Path(matp).read_text()))
@@ -1979,6 +1984,52 @@ def test_mg_gates_refusals_exit_2_and_write_nothing(tmp_path, capsys, cid, kw, m
     rc, cap = _gates(camp, cfg, out, capsys)
     assert rc == 2 and 'tfm_c failed' in cap.err and match in cap.err, cap.err
     assert not out.exists()
+
+
+def _budget(**kw):
+    return lambda r: r['budget'].update(kw)
+
+
+#: F26 (TASK-20261223-01, REV-53b2669-601): a campaign.json labeled production
+#: whose budget or seeds are not the config's.
+BUDGET_REFUSALS = {
+    'source_override': lambda r: r.update(budget_source='override (pilot)'),
+    'source_absent': lambda r: r.pop('budget_source'),
+    'source_null': lambda r: r.update(budget_source=None),
+    'particles': _budget(particles=199),
+    'inactive': _budget(inactive=1),
+    'active': _budget(active=4),
+    'batches': _budget(batches=6),
+    'fewer_batches_in_all': _budget(inactive=1, batches=4),
+    'budget_absent': lambda r: r.pop('budget'),
+    'budget_null': lambda r: r.update(budget=None),
+    'one_key_absent': lambda r: r['budget'].pop('batches'),
+    'seeds_subset': lambda r: r.update(seeds=list(range(1, 11))[:-1]),
+    'seeds_superset': lambda r: r.update(seeds=list(range(1, 12))),
+    'seeds_other': lambda r: r.update(seeds=list(range(2, 12))),
+    'seeds_repeated': lambda r: r.update(seeds=[1, 1] + list(range(3, 11))),
+    'seeds_order': lambda r: r.update(seeds=list(range(10, 0, -1))),
+    'seeds_absent': lambda r: r.pop('seeds'),
+}
+
+
+@pytest.mark.parametrize('campaign', ['V7', 'V8'])
+@pytest.mark.parametrize('case', ['control', *BUDGET_REFUSALS])
+def test_f26_mg_gates_refuses_another_budget_than_the_configs(tmp_path, capsys, monkeypatch, case, campaign):
+    """F26 (M68, M69, M70): V7 and V8 are scored only on a campaign whose
+    budget_source is 'config' and whose particles, inactive, active,
+    batches and seeds are the config's; else exit 2 with nothing written.
+    The ten exports are there in every case, so only the record differs."""
+    monkeypatch.setattr(TC, '_' + campaign.lower(),
+                        lambda ctx: {'gates': {'g': {'pass': True}}, 'reports': {}, 'arrays': {'a': np.eye(2)}})
+    camp, cfg = _syn_campaign(tmp_path, campaign=campaign, record=BUDGET_REFUSALS.get(case))
+    out = tmp_path / 'out'
+    rc, cap = _gates(camp, cfg, out, capsys)
+    if case == 'control':
+        assert rc == 0 and (out / 'manifest.json').is_file(), cap.err
+    else:
+        assert rc == 2 and 'not the budget of the config' in cap.err, cap.err
+        assert not out.exists()
 
 
 def test_mg_gates_refuses_a_missing_campaign_record(tmp_path, capsys):

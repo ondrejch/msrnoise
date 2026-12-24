@@ -975,8 +975,14 @@ def test_backward_error_bound_from_the_case(tmp_path, bound, code):
     assert 0 < r['z']['backward_error'].max() <= 1.0e-12
 
 
-def test_a_failed_solve_leaves_a_nan_row_and_exits_1(tmp_path, monkeypatch):
-    """A solve that fails at one omega (FloatingPointError from the
+#: what a failing solve raises: a non-finite solve, an exactly singular factorization, and a
+#: singular dense solve (numpy's LinAlgError, a ValueError; REV-f64435c0-304)
+SOLVE_ERRORS = [FloatingPointError, RuntimeError, np.linalg.LinAlgError]
+
+
+@pytest.mark.parametrize('error', SOLVE_ERRORS)
+def test_a_failed_solve_leaves_a_nan_row_and_exits_1(tmp_path, monkeypatch, error):
+    """A solve that fails at one omega (``error`` from the
     per-omega response) is not an abort: K and the backward error carry a
     NaN row there, solve_failed flags it (npz and manifest, with the
     error), every other row equals the clean run bit for bit, the band
@@ -991,7 +997,7 @@ def test_a_failed_solve_leaves_a_nan_row_and_exits_1(tmp_path, monkeypatch):
 
     def wrapped(system, modes, omega, *args, **kwargs):
         if float(omega) == bad:
-            raise FloatingPointError('injected non-finite solve')
+            raise error('injected failure')
         return orig(system, modes, omega, *args, **kwargs)
     monkeypatch.setattr(ns, 'mode_responses', wrapped)
     out = tmp_path/'out'
@@ -1019,7 +1025,7 @@ def test_a_failed_solve_leaves_a_nan_row_and_exits_1(tmp_path, monkeypatch):
         assert np.array_equal(z[key], z0[key]), key
     sf = man['flags']['solve_failed']
     assert sf['count'] == 1 and sf['omega_rad_s'] == [bad]
-    assert 'injected non-finite solve' in sf['errors'][0]['error']
+    assert sf['errors'] == [dict(omega_rad_s=bad, error=f'{error.__name__}: injected failure')]
     assert _failing(man['verification']['gates']) >= {'finite'}
     assert man['verification']['gates']['finite']['failing_omega_rad_s'] == [bad]
     assert man['verification_passed'] is False
@@ -1114,13 +1120,48 @@ def test_failed_rows_keep_their_flags_and_the_band_fields(tmp_path, monkeypatch)
     assert fl['advected_above_omega_res']['per_mode']['A_advected']['count'] == int(adv.sum())
 
 
-def test_every_solve_failed_is_invalid(tmp_path, monkeypatch):
+@pytest.mark.parametrize('error', SOLVE_ERRORS)
+def test_every_solve_failed_is_invalid(tmp_path, monkeypatch, capsys, error):
     def wrapped(*args, **kwargs):
-        raise FloatingPointError('injected')
+        raise error('injected')
     monkeypatch.setattr(ns, 'mode_responses', wrapped)
     out = tmp_path/'out'
     assert _main(_write(tmp_path, _small_doc()), out) == 2
     assert not out.exists()
+    err = capsys.readouterr().err
+    assert f'every noise solve failed (first: {error.__name__}: injected)' in err
+
+
+@pytest.mark.parametrize('error', [ValueError, UnicodeError, TypeError])
+def test_another_error_in_a_solve_is_not_a_failed_solve(tmp_path, monkeypatch, capsys, error):
+    """Only LinAlgError of the ValueErrors is a failed solve: any other one at one omega ends in
+    exit 2 without outputs, as an invalid input does."""
+    orig, calls = ns.mode_responses, []
+
+    def wrapped(system, modes, omega, *args, **kwargs):
+        calls.append(float(omega))
+        if len(calls) == 3:
+            raise error('injected refusal')
+        return orig(system, modes, omega, *args, **kwargs)
+    monkeypatch.setattr(ns, 'mode_responses', wrapped)
+    out = tmp_path/'out'
+    assert _main(_write(tmp_path, _small_doc()), out) == 2
+    assert not out.exists() and 'injected refusal' in capsys.readouterr().err
+    assert len(calls) == 3                      # no second, omega-by-omega pass
+
+
+def test_a_refusal_inside_the_omega_by_omega_pass_is_not_a_nan_row(monkeypatch):
+    """The whole-grid solve fails with a LinAlgError; a ValueError of a single solve after it
+    leaves compute_kernel, and is not recorded as a failed omega."""
+    monkeypatch.setattr(ns, 'refuse_cell_system', lambda *a, **k: None)
+
+    def kernel(system, modes, detectors, omega):
+        if omega.size > 1:
+            raise np.linalg.LinAlgError('Singular matrix')
+        raise ValueError('a refusal')
+    monkeypatch.setattr(ns, 'kernel', kernel)
+    with pytest.raises(ValueError, match='^a refusal$'):
+        run_noise.compute_kernel(None, [], [], np.array([1.0, 2.0]))
 
 
 @pytest.mark.parametrize('where', ['build_modes', '_units'])

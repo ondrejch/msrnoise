@@ -1,0 +1,342 @@
+# Tests of msrnoise on GitHub's machines.
+#
+# fast   the shorter test modules, on every push and pull request
+# full   the other modules, spread over 7 machines by their run time, on a push or by hand ("Run workflow")
+# cases  the example cases, and the built package installed into an empty environment
+#
+# Every test module is in exactly one list below; a new module needs a line in one of them.
+# Skipped tests name their reason at the end of each log. Most need data or programs that are
+# not part of this repository.
+name: tests
+
+on:
+  push:
+    branches: [main, "check/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# GitHub's machines have different processors. OPENBLAS_CORETYPE and NPY_DISABLE_CPU_FEATURES keep
+# OpenBLAS and NumPy on their AVX2 code everywhere, the code on which the tolerances of the tests
+# were set. OPENBLAS_L2_SIZE avoids a crash of that code in OpenBLAS 0.3.34, which NumPy 2.5.3
+# carries, on AMD processors with AVX-512 (Zen 4 and 5; OpenMathLib/OpenBLAS issue 6026).
+env:
+  OPENBLAS_NUM_THREADS: "4"
+  OMP_NUM_THREADS: "4"
+  MKL_NUM_THREADS: "4"
+  NUMEXPR_NUM_THREADS: "4"
+  VECLIB_MAXIMUM_THREADS: "4"
+  BLIS_NUM_THREADS: "4"
+  OPENBLAS_CORETYPE: "Haswell"
+  OPENBLAS_L2_SIZE: "512"
+  NPY_DISABLE_CPU_FEATURES: "X86_V4 AVX512_ICL AVX512_SPR"
+
+jobs:
+  fast:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          python -m pip install -e '.[test]' -c constraints.txt
+          python -m pip check
+      - name: Tests
+        run: >-
+          python -m pytest -q -rfEs
+          tests/test_axial_k_clause.py
+          tests/test_backlog_20261011_numerics.py
+          tests/test_backlog_20261011_run_tfm.py
+          tests/test_backlog_20261011_tailbound.py
+          tests/test_backlog_20261120.py
+          tests/test_backlog_fixes.py
+          tests/test_chi_prompt_margins.py
+          tests/test_config.py
+          tests/test_decay_heat_refine.py
+          tests/test_density_void_accounting.py
+          tests/test_feedback_heat_transport.py
+          tests/test_feedback_routes.py
+          tests/test_feedback_window.py
+          tests/test_flow_coupled.py
+          tests/test_flow_percell_scatter.py
+          tests/test_fv2d_aniso.py
+          tests/test_fv2d_cells.py
+          tests/test_literature_closed_forms.py
+          tests/test_literature_iet.py
+          tests/test_literature_p3.py
+          tests/test_literature_p3_coverage.py
+          tests/test_loop_delay.py
+          tests/test_mgxs_surrogate_p3.py
+          tests/test_mgxs_surrogate_p4c.py
+          tests/test_mgxs_surrogate_zero_flux.py
+          tests/test_mpact.py
+          tests/test_mpk_limit.py
+          tests/test_msr_finite_u.py
+          tests/test_msre_deck_c1.py
+          tests/test_msre_plant.py
+          tests/test_msre_void_pressure.py
+          tests/test_msre_void_replication_rb.py
+          tests/test_noise_sim_api.py
+          tests/test_noise_sim_cells.py
+          tests/test_noise_sim_loader.py
+          tests/test_ocr01_s1_loader.py
+          tests/test_ocr01_s1_numerics.py
+          tests/test_ocr01_s23_tfm.py
+          tests/test_ocr01_s23_tfm_checks.py
+          tests/test_ocr01_s45_msre_tools.py
+          tests/test_ocr01_s45_tfm_tools.py
+          tests/test_operators.py
+          tests/test_perturbations.py
+          tests/test_review_63043ee.py
+          tests/test_review_numerics.py
+          tests/test_review_workflow.py
+          tests/test_scan_selection.py
+          tests/test_scan_sources.py
+          tests/test_shooting.py
+          tests/test_spectra_bound.py
+          tests/test_surrogate_contract.py
+          tests/test_surrogate_flow.py
+          tests/test_surrogate_importance_record.py
+          tests/test_surrogate_kernels.py
+          tests/test_surrogate_msre.py
+          tests/test_surrogate_plane.py
+          tests/test_surrogate_refine.py
+          tests/test_surrogate_rz.py
+          tests/test_surrogate_static.py
+          tests/test_tfm_a.py
+          tests/test_tfm_b.py
+          tests/test_tfm_b_p2.py
+          tests/test_tfm_b_p3.py
+          tests/test_tfm_c_e3.py
+          tests/test_tfm_c_p4.py
+          tests/test_tfm_c_p6b.py
+          tests/test_tfm_c_p7c.py
+          tests/test_tfm_c_p7c2.py
+          tests/test_tfm_c_p8b.py
+          tests/test_tfm_c_relpath.py
+          tests/test_tfm_flow.py
+          tests/test_tfm_h60.py
+          tests/test_tfm_h60_msre.py
+          tests/test_tfm_h60_triga.py
+          tests/test_tfm_h_p1a.py
+          tests/test_tfm_h_p5.py
+          tests/test_tfm_loader_binned_binding.py
+          tests/test_tfm_locate_dm7b.py
+          tests/test_tfm_msre_p10a.py
+          tests/test_tfm_msre_p10a_h.py
+          tests/test_tfm_msre_p10b.py
+          tests/test_tfm_msre_p11_pool.py
+          tests/test_tfm_msre_p11a.py
+          tests/test_tfm_msre_p12c.py
+          tests/test_tfm_msre_p3.py
+          tests/test_tfm_msre_p8.py
+          tests/test_tfm_msre_p8a.py
+          tests/test_tfm_msre_p9.py
+          tests/test_tfm_packed_preflight.py
+          tests/test_tfm_provenance.py
+          tests/test_tfm_transposition_p3mf.py
+          tests/test_uinf_low_omega.py
+          tests/test_verification_1g.py
+          tests/test_void_noise_p2b.py
+          tests/test_void_train_zero_sum.py
+          tests/test_workflow_exit_codes.py
+
+  full:
+    if: github.event_name != 'pull_request'
+    name: full (${{ matrix.shard }} of 7)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: 1
+            tests: >-
+              tests/test_density_void_at_power.py
+              tests/test_mgxs_surrogate_rz.py
+              tests/test_modal_p6a.py
+              tests/test_solver_limits.py
+              tests/test_surrogate_tfm_counterfactual.py
+              tests/test_tfm_h_p1d.py
+              tests/test_tfm_h_p5t.py
+              tests/test_void_noise_mixed_inlet.py
+          - shard: 2
+            tests: >-
+              tests/test_at_power_state.py
+              tests/test_chi_prompt.py
+              tests/test_fv2d_mixing.py
+              tests/test_mgxs_surrogate_tool.py
+              tests/test_msre_void_replication_rd.py
+              tests/test_noise_field_p2.py
+              tests/test_noise_field_p2b.py
+              tests/test_tfm_c_p2a.py
+              tests/test_tfm_c_p3.py
+              tests/test_tfm_c_p7b4.py
+              tests/test_tfm_c_p8.py
+              tests/test_tfm_msre_h_p1b.py
+              tests/test_tfm_msre_p2.py
+              tests/test_void_noise_p2d.py
+          - shard: 3
+            tests: >-
+              tests/test_decay_heat.py
+              tests/test_ms_steady.py
+              tests/test_msre_feedback_physics.py
+              tests/test_msre_void_digitized.py
+              tests/test_review_2ee6378.py
+              tests/test_run_noise_density_void.py
+              tests/test_tfm_c_p1.py
+              tests/test_tfm_flow_cases.py
+              tests/test_tfm_msre_p4.py
+              tests/test_tfm_msre_p7.py
+              tests/test_time_domain_feedback.py
+              tests/test_time_domain_flow.py
+              tests/test_uinf.py
+              tests/test_void_noise_p2a.py
+          - shard: 4
+            tests: >-
+              tests/test_density_void_void.py
+              tests/test_fv2d_p7b.py
+              tests/test_fv2d_p8api.py
+              tests/test_msre_digitized.py
+              tests/test_msre_feedback_compare.py
+              tests/test_msre_feedback_plant.py
+              tests/test_noise_field_p1.py
+              tests/test_noise_inlet_source.py
+              tests/test_ocr01_s45_void.py
+              tests/test_record_2g.py
+              tests/test_run_noise_feedback.py
+              tests/test_synthesis.py
+              tests/test_tfm_msre_h60.py
+              tests/test_void_noise_p1s.py
+          - shard: 5
+            tests: >-
+              tests/test_at_power_kernel.py
+              tests/test_face_conductance.py
+              tests/test_feedback_plant.py
+              tests/test_fv2d_p7c.py
+              tests/test_modal_p4b.py
+              tests/test_ms_precursor_reach.py
+              tests/test_msre_feedback_residence.py
+              tests/test_ocr01_s45_feedback.py
+              tests/test_scan_dominance.py
+              tests/test_scan_pairs.py
+              tests/test_surrogate_xz.py
+              tests/test_tfm_msre_p7b.py
+              tests/test_time_domain_nonlinear.py
+              tests/test_velocity_forms.py
+          - shard: 6
+            tests: >-
+              tests/test_feedback.py
+              tests/test_fv2d_regions.py
+              tests/test_msre_void_replication_ra.py
+              tests/test_msre_void_replication_rc.py
+              tests/test_msre_void_replication_rd2.py
+              tests/test_surrogate_tfm.py
+              tests/test_surrogate_tfm_attribution.py
+              tests/test_tfm_c_p6.py
+              tests/test_tfm_c_p7b3.py
+              tests/test_tfm_h_p1c.py
+              tests/test_tfm_msre_p1.py
+              tests/test_tfm_msre_p3a.py
+              tests/test_time_domain_cells.py
+              tests/test_void_noise_p1.py
+              tests/test_void_noise_p2c.py
+          - shard: 7
+            tests: >-
+              tests/test_density_void_expansion.py
+              tests/test_feedback_window_mesh.py
+              tests/test_fv2d_p7a.py
+              tests/test_literature_p2.py
+              tests/test_modal_p4a.py
+              tests/test_noise_sim_gates.py
+              tests/test_noise_sim_run_noise.py
+              tests/test_review_g1_fixes.py
+              tests/test_root_aware.py
+              tests/test_tfm_c_p2b.py
+              tests/test_tfm_c_p5.py
+              tests/test_tfm_msre_p11c.py
+              tests/test_tfm_msre_p12a.py
+              tests/test_time_domain.py
+              tests/test_time_domain_velocity.py
+              tests/test_workflow_flowing.py
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          python -m pip install -e '.[test]' -c constraints.txt
+          python -m pip check
+      - name: Tests
+        run: python -m pytest -q -rfEs ${{ matrix.tests }}
+
+  cases:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          python -m pip install -e '.[test]' -c constraints.txt
+          python -m pip check
+      - name: Infinite medium, one group
+        run: python -m msrnoise.workflows.run_case configs/cases/t1_infinite_medium_1g.yaml --output-dir 00runs/ci/t1_infinite_medium_1g
+      - name: Flowing slab, one group
+        run: python -m msrnoise.workflows.run_case configs/cases/t1_flowing_slab_1g.yaml --output-dir 00runs/ci/t1_flowing_slab_1g
+      - name: Loop delay, one group
+        run: python -m msrnoise.workflows.run_case configs/cases/t1_loop_delay_1g.yaml --output-dir 00runs/ci/t1_loop_delay_1g
+      - name: Flowing slab, two groups
+        run: python -m msrnoise.workflows.run_case configs/cases/t1_flowing_slab_2g.yaml --output-dir 00runs/ci/t1_flowing_slab_2g
+      - name: Transient fission matrix, stagnant
+        run: python -m msrnoise.workflows.run_tfm configs/tfm/v5_fv_manufactured_1g.yaml --output-dir 00runs/ci/v5_fv_manufactured_1g
+      - name: Transient fission matrix, flowing
+        run: python -m msrnoise.workflows.run_tfm configs/tfm/v9_fv_manufactured_flow_1g.yaml --output-dir 00runs/ci/v9_fv_manufactured_flow_1g
+      - name: Noise spectra
+        run: python -m msrnoise.workflows.run_noise configs/noise/flowing_slab_1g_windows.yaml --output-dir 00runs/ci/flowing_slab_1g_windows
+      - name: Build the package and install it into an empty environment
+        run: |
+          python -m pip wheel --no-deps -w 00runs/ci/wheel .
+          python -m venv 00runs/ci/env
+          00runs/ci/env/bin/python -m pip install 00runs/ci/wheel/msrnoise-*.whl -c constraints.txt
+          00runs/ci/env/bin/python -m pip check
+      - name: Import every module of the installed package
+        run: |
+          00runs/ci/env/bin/python -I - <<'EOF'
+          import importlib
+          import pathlib
+          import sys
+
+          src = pathlib.Path('src').resolve()
+          files = sorted(p.relative_to(src) for p in (src / 'msrnoise').rglob('*') if p.suffix in ('.py', '.json'))
+          installed = pathlib.Path(importlib.import_module('msrnoise').__file__).resolve().parents[1]
+          assert installed.is_relative_to(pathlib.Path(sys.prefix).resolve()), installed
+          missing = [str(p) for p in files if not (installed / p).is_file()]
+          assert not missing, missing
+          modules = ['.'.join(p.with_suffix('').parts).removesuffix('.__init__') for p in files
+                     if p.suffix == '.py' and p.name != '__main__.py']
+          for name in modules:
+              importlib.import_module(name)
+          print(len(modules), 'modules imported from the installed package')
+          EOF

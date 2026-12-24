@@ -219,6 +219,7 @@ import scipy.sparse as sp
 from scipy.sparse.linalg import splu
 
 from . import flowing, noise_sim, operators, spectra
+from . import density_void as _dv
 from . import feedback as _fbm
 from . import perturbations as _perturbations
 from .mesh import Mesh1D
@@ -598,7 +599,11 @@ def from_noise_system(system: NoiseSystem, *, base: str = 'system',
     (``FeedbackModel.decay_heat``, card TASK-20261111-01 P4) is refused:
     ValueError; so is one with a plant (card TASK-20261027-03 P6b) or a
     separate heat transport (``ThermalModel.heat_speed_cm_s``,
-    ``heat_loop_time_s``; card TASK-20261027-03 P7, D13).
+    ``heat_loop_time_s``; card TASK-20261027-03 P7, D13), and one with salt
+    expansion, void feedback (``density_void.VoidChannels``) or a
+    ``density_void.ChannelSet`` (card TASK-20261211-02 DV1, DV2, DV3,
+    OQ-6); an attributed mode (``density_void.AttributedMode``) and a
+    pressure mode (``density_void.PressureMode``) are refused by every run.
     """
     noise_sim.refuse_cell_system(system, 'time_domain.from_noise_system')
     if base not in ('system', 'fv_critical'):
@@ -608,7 +613,7 @@ def from_noise_system(system: NoiseSystem, *, base: str = 'system',
     if feedback is not None and not isinstance(feedback, _fbm.FeedbackModel):
         raise ValueError('feedback must be a msrnoise.feedback.FeedbackModel '
                          f'or None, got {feedback!r}')
-    _refuse_decay_heat(feedback)
+    _refuse_frequency_domain_feedback(feedback)
     ns = system
     k_fv = 1.0
     medium = ns.medium
@@ -1321,10 +1326,29 @@ def _build_augmented(td: TimeDomainSystem, fb) -> AugmentedSystem:
                            bool(fb.is_zero))
 
 
-def _refuse_decay_heat(feedback) -> None:
-    """Card TASK-20261111-01 P4: a feedback model with decay heat is
-    refused (the time-domain solver has no emitter state; the plug-flow
-    cell transfer of salt-carried families has no finite-state time form)."""
+def _refuse_frequency_domain_feedback(feedback) -> None:
+    """Refuse a feedback model that is frequency domain only: salt
+    expansion (density_void.SaltExpansion; card TASK-20261211-02 DV1,
+    OQ-6), void feedback (density_void.VoidChannels; DV3, OQ-6), a
+    density_void.ChannelSet (DV2, OQ-6), and decay heat (card
+    TASK-20261111-01 P4: the time-domain solver has no emitter state; the
+    plug-flow cell transfer of salt-carried families has no finite-state
+    time form)."""
+    if feedback is not None and isinstance(getattr(feedback, 'channels', None),
+                                           _dv.VoidChannels):
+        raise ValueError('msrnoise.time_domain refuses a feedback model with void feedback '
+                         '(density_void.VoidChannels): frequency domain only (card '
+                         'TASK-20261211-02 DV3, OQ-6)')
+    if feedback is not None and isinstance(getattr(feedback, 'channels', None),
+                                           _dv.SaltExpansion):
+        raise ValueError('msrnoise.time_domain refuses a feedback model with salt expansion '
+                         '(density_void.SaltExpansion): frequency domain only (card '
+                         'TASK-20261211-02 DV1, OQ-6)')
+    if feedback is not None and isinstance(getattr(feedback, 'channels', None),
+                                           _dv.ChannelSet):
+        raise ValueError('msrnoise.time_domain refuses a feedback model with a '
+                         'density_void.ChannelSet: frequency domain only (card '
+                         'TASK-20261211-02 DV2, OQ-6)')
     if feedback is not None and getattr(feedback, 'decay_heat', None) is not None:
         raise ValueError('msrnoise.time_domain refuses a feedback model with decay heat '
                          '(FeedbackModel.decay_heat): the time-domain solver has no '
@@ -1345,7 +1369,7 @@ def _resolve_feedback(td: TimeDomainSystem, feedback):
     if not isinstance(feedback, _fbm.FeedbackModel):
         raise ValueError('feedback must be a msrnoise.feedback.FeedbackModel '
                          f'or None, got {feedback!r}')
-    _refuse_decay_heat(feedback)
+    _refuse_frequency_domain_feedback(feedback)
     if td.feedback is not None and feedback is not td.feedback:
         raise ValueError('this TimeDomainSystem was built with another feedback '
                          'model: pass feedback=None to use its own, or build '
@@ -1492,12 +1516,28 @@ def _term_weights(term, G: int) -> np.ndarray:
     return noise_sim._weights(term.groups, G, f'{term.kind} term')
 
 
+def _refuse_attributed(mode) -> None:
+    """Card TASK-20261211-02 DV2 (OQ-6): an attributed mode
+    (density_void.AttributedMode) is frequency domain only; DV3: so is a
+    pressure mode (density_void.PressureMode)."""
+    if isinstance(mode, _dv.PressureMode):
+        raise ValueError('msrnoise.time_domain refuses a pressure mode '
+                         f'(density_void.PressureMode {mode.name!r}): frequency domain only '
+                         '(card TASK-20261211-02 DV3, OQ-6)')
+    if isinstance(mode, _dv.AttributedMode):
+        raise ValueError('msrnoise.time_domain refuses an attributed mode '
+                         f'(density_void.AttributedMode {mode.name!r}): frequency domain only '
+                         '(card TASK-20261211-02 DV2, OQ-6); pass the wrapped noise_sim.Mode')
+
+
 def _plan(td: TimeDomainSystem, mode: Mode, forcing) -> tuple:
     """Build the per-cell amplitude plan of one mode with one amplitude law
     (card D5, the R-1 refusals), returning ``(_ModePlan, ns)``. A per-cell
     system takes a :class:`CellMode` (``ns`` is then None; card
     TASK-20261025-03 D-P3.2). A :class:`VelocityMode` (card P4a) gives the
-    plan of :func:`_velocity_plan` (its refusals first)."""
+    plan of :func:`_velocity_plan` (its refusals first). An attributed mode
+    (card TASK-20261211-02 DV2) is refused."""
+    _refuse_attributed(mode)
     if isinstance(mode, VelocityMode):
         return _velocity_plan(td, mode, forcing), td.noise_system
     if td.cells is not None or isinstance(mode, CellMode):
@@ -2156,6 +2196,7 @@ def integrate(td: TimeDomainSystem, mode, forcing, *, dt: float | None = None,
     _started = time.perf_counter()
     if not isinstance(_step_residuals, (bool, np.bool_)):
         raise ValueError(f'_step_residuals must be a bool, got {_step_residuals!r}')
+    _refuse_attributed(mode)            # card TASK-20261211-02 DV2
     fb = _resolve_feedback(td, feedback)
     if isinstance(mode, VelocityMode):
         # card TASK-20261025-03 D-P4.2: per-cell, stagnant, feedback, a law,
@@ -3544,6 +3585,7 @@ def discrete_kernel(td: TimeDomainSystem, mode: Mode, detectors: object,
     ``record['velocity']``.
     """
     _started = time.perf_counter()
+    _refuse_attributed(mode)            # card TASK-20261211-02 DV2
     w = _positive_omega(omega, 'discrete_kernel')
     dtf = float(dt)
     if not (math.isfinite(dtf) and dtf > 0):

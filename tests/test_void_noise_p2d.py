@@ -12,10 +12,13 @@ test or the implementer's drivers:
   ones, delta_u 1.0, the column's own speed u_i, s nu_sigma_f, the column's
   phi0 and c0) packed in this file's own layout; for a mixed inlet the inlet
   rows' extra term written here with the own annulus areas A_j = pi
-  (r_(j+1)^2 - r_j^2): (h_c(0)/dz_0) u_i sum_j dw_j C0_(c,j,out), dw_j =
-  ([j in B] A_j - w_j A_B)/Q, w_j = u_j A_j/Q, h_c(0) = r exp(-lambda_c
-  tau). CF1 (c): -(D_B x0), D_S from ``fv2d.block_velocity_derivative(sys2,
-  0.0, S)``, and b_none(B) - (A_B/A_R) b_none(R) with the own areas. CF1
+  (r_(j+1)^2 - r_j^2): (h_c(omega)/dz_0) u_i sum_j dw_j C0_(c,j,out), dw_j =
+  ([j in B] A_j - w_j A_B)/Q, w_j = u_j A_j/Q, h_c(omega) = r exp(-(lambda_c
+  + i omega) tau): the weights formed at the outlet reach the inlet one loop
+  time later (corrected 2026-12-21, TASK-20261221-02; the references of CF1,
+  CF2 and the balances held h_c(0) before, which stays the factor of the
+  static inlet concentration). CF1 (c), at omega = 0: -(D_B x0), D_S from
+  ``fv2d.block_velocity_derivative(sys2, 0.0, S)``, and b_none(B) - (A_B/A_R) b_none(R) with the own areas. CF1
   (d): -sum_i w_(m,i) D_i^(m) x0 with D_i^(m) the order-m single-column
   derivative and the own weights (``fv2d.rz_source_weights`` and the
   card's 'conserved' transform written here), plus, for a mixed inlet at m
@@ -377,7 +380,7 @@ def own_static_inlet(spec: Spec) -> np.ndarray:
     return cin
 
 
-def own_order_forcing(spec: Spec, wc_m, ws_m, m):
+def own_order_forcing(spec: Spec, wc_m, ws_m, m, omega):
     """(b_cos, b_sin) = -sum_i w_(m,i) D_i^(m) x0 (own sum over columns), plus,
     for a mixed inlet at m >= 1, the static inflow + w_(m,i) C0_in,c/dz_0 on
     the inlet row of column i and family c (V9c-M2 as amended 2026-11-20).
@@ -386,7 +389,9 @@ def own_order_forcing(spec: Spec, wc_m, ws_m, m):
     local speed delta_u it gives (delta_u/dz_0)(C0_(i,0) - C0_in) +
     (u_i/dz_0)(delta C_(i,0) - delta C_in): the product delta_u_m C0_in is of
     order m, while delta C_in (the plenum: the weights and the outlet mean)
-    is of order 0 only. D_i^(m) of a mixed inlet at m >= 1 is the open
+    is of order 0 only, and its weight part, formed at the outlet one loop
+    time ago, carries h_c(omega): the omega = 0 derivative's h_c(0) is
+    replaced there (own_mixing_term). D_i^(m) of a mixed inlet at m >= 1 is the open
     inlet's (C0_(i,0)/dz_0 on the inlet row), so the inflow is added here."""
     sys2 = build(spec)
     N_ = sys2.n_unknowns
@@ -406,12 +411,31 @@ def own_order_forcing(spec: Spec, wc_m, ws_m, m):
             rows = np.array([own_index(spec, G + c, i, 0, G, C) for i in range(spec.nr)])
             bc[rows] = bc[rows] + np.asarray(wc_m) * cin[c] / dz0
             bs[rows] = bs[rows] + np.asarray(ws_m) * cin[c] / dz0
+    if spec.inlet == 'mixed' and m == 0:
+        term = own_mixing_term(spec, wc_m, omega) - own_mixing_term(spec, wc_m, 0.0)
+        for c in range(sys2.C):
+            rows = np.array([own_index(spec, sys2.G + c, i, 0, sys2.G, sys2.C)
+                             for i in range(spec.nr)])
+            bc[rows] = bc[rows] + term[c]
     return bc, bs
 
 
-def own_mixing_term(spec: Spec, w) -> np.ndarray:
+def module_forcing(spec: Spec, src, m, m_max, omega):
+    """rz_flow_forcing of the module; omega_rad_s is passed only where it is
+    required (order 0 of a mixed inlet)."""
+    kw = dict(omega_rad_s=float(omega)) if spec.inlet == 'mixed' and m == 0 else {}
+    return vn.rz_flow_forcing(build(spec), src, m, m_max=m_max, **kw)
+
+
+def forcing_omegas(spec: Spec, m) -> tuple:
+    """The omegas at which an order's forcing is checked: the four of the
+    default suite where it depends on omega, else one."""
+    return OMEGA_FOUR if spec.inlet == 'mixed' and m == 0 else (0.0,)
+
+
+def own_mixing_term(spec: Spec, w, omega) -> np.ndarray:
     """(C, n_r): the order-0 mixing-weight term of a mixed inlet on the inlet
-    rows, (h_c(0)/dz_0) u_i sum_j dW_j C0_(c,j,out), dW_j = (w_j A_j - W_j
+    rows, (h_c(omega)/dz_0) u_i sum_j dW_j C0_(c,j,out), dW_j = (w_j A_j - W_j
     sum_l w_l A_l)/Q (the derivative of W_j = u_j A_j/Q along the speed
     pattern w), Q = sum_l u_l A_l; own speeds and areas."""
     sys2 = build(spec)
@@ -422,19 +446,19 @@ def own_mixing_term(spec: Spec, w) -> np.ndarray:
     w = np.asarray(w, dtype=float)
     dW = (w * A - W * float(np.sum(w * A))) / Q
     out = np.asarray(sys2.c0, dtype=float)[:, :, -1]
-    term = np.zeros((len(pre), spec.nr))
+    term = np.zeros((len(pre), spec.nr), dtype=complex)
     for c, p in enumerate(pre):
-        h0 = R_INLET[spec.inlet] * math.exp(-p['lambda'] * TAU)
-        term[c] = (h0 / (H / spec.nz)) * u * float(np.sum(dW * out[c]))
+        h = R_INLET[spec.inlet] * np.exp(-(p['lambda'] + 1j * float(omega)) * TAU)
+        term[c] = (h / (H / spec.nz)) * u * float(np.sum(dW * out[c]))
     return term
 
 
-def own_upwind_forcing(spec: Spec, w, m) -> np.ndarray:
+def own_upwind_forcing(spec: Spec, w, m, omega=0.0) -> np.ndarray:
     """(N,) complex, row by row from the upwind precursor rows (u_i/dz)(C_k
     - C_(k-1)), C_(-1) = C_in, linearized in delta_u_m = w (n_r,) per unit
     amplitude about the static state: -w_i (C0_k - C0_(k-1))/dz on every
     precursor row, C0_(-1) = C0_in (own_static_inlet), plus the mixing-weight
-    term (own_mixing_term) on the inlet rows of a mixed inlet at order 0
+    term at omega (own_mixing_term) on the inlet rows of a mixed inlet at order 0
     only; zero on the neutron rows."""
     sys2 = build(spec)
     G, C, nr, nz = sys2.G, sys2.C, spec.nr, spec.nz
@@ -447,7 +471,7 @@ def own_upwind_forcing(spec: Spec, w, m) -> np.ndarray:
         prev = np.concatenate([cin[c][:, None], c0[c][:, :-1]], axis=1)
         X[:, G + c, :] = -w[:, None] * (c0[c] - prev) / dz
     if spec.inlet == 'mixed' and m == 0:
-        X[:, G:, 0] += own_mixing_term(spec, w).T
+        X[:, G:, 0] += own_mixing_term(spec, w, omega).T
     return X.ravel()
 
 
@@ -467,8 +491,8 @@ def per_column_forcing(spec: Spec, columns):
     return X.ravel()
 
 
-def mixed_inlet_term(spec: Spec, columns):
-    """(C, n_r): (h_c(0)/dz_0) u_i sum_j dw_j C0_(c,j,out), annulus areas."""
+def mixed_inlet_term(spec: Spec, columns, omega):
+    """(C, n_r): (h_c(omega)/dz_0) u_i sum_j dw_j C0_(c,j,out), annulus areas."""
     sys2 = build(spec)
     _, pre = medium(spec.groups, spec.families)
     B, R_, A, AB, AR = own_sets(spec, columns)
@@ -479,10 +503,10 @@ def mixed_inlet_term(spec: Spec, columns):
     inb[B] = 1.0
     dw = (inb * A - w * AB) / Q
     dz0 = H / spec.nz
-    out = np.zeros((len(pre), spec.nr))
+    out = np.zeros((len(pre), spec.nr), dtype=complex)
     for c, p in enumerate(pre):
-        h0 = R_INLET[spec.inlet] * math.exp(-p['lambda'] * TAU)
-        out[c] = (h0 / dz0) * u * float(np.sum(dw * sys2.c0[c, :, -1]))
+        h = R_INLET[spec.inlet] * np.exp(-(p['lambda'] + 1j * float(omega)) * TAU)
+        out[c] = (h / dz0) * u * float(np.sum(dw * sys2.c0[c, :, -1]))
     return out
 
 
@@ -522,10 +546,11 @@ def own_forward(spec: Spec, key: str, red: str, omegas, m_max: int = M_MAX, cps=
     parts = np.zeros((len(cps), om.size, len(dets)), dtype=complex)
     for m in range(m_max + 1):
         if np.any(wc[m] != 0.0) or np.any(ws[m] != 0.0):
-            bc, bs = own_order_forcing(spec, wc[m], ws[m], m)
             rr = own_rows(spec, spec.groups, with_elec, m, m_max)
             rows = rr['rows']
             for k, w in enumerate(om):
+                if k == 0 or (spec.inlet == 'mixed' and m == 0):
+                    bc, bs = own_order_forcing(spec, wc[m], ws[m], m, float(w))
                 for b, fac in ((bc, rr['cos']), (bs, rr['sin'])):
                     if not np.any(b):
                         continue
@@ -600,19 +625,20 @@ CF1_MIXED = [sys_r('mixed'), pytest.param(sys_r('mixed', 30, 64), marks=full_onl
 def test_cf1b_mixed_rows_and_inlet_closed_form(spec):
     sys2 = build(spec)
     for cols in _ring_sets(spec):
-        b = vn.rz_flow_forcing(sys2, ring('none', cols), 0, m_max=3)['b_cos']
         bb = per_column_forcing(spec, cols)
         interior = precursor_rows(sys2, slice(1, None))
-        e_int = float(np.abs(b[interior] - bb[interior]).max() / np.abs(bb[interior]).max())
         inlet = precursor_rows(sys2, 0)
-        diff = (b - bb)[inlet].reshape(sys2.nx, sys2.C).T
-        closed = mixed_inlet_term(spec, cols)
-        e_in = float(np.abs(diff - closed).max() / np.abs(b).max())
-        emit(f'CF1 (b) {sys2.name} B={cols}: rows k>=1 e = {e_int:.3e}, inlet rows '
-             f'{e_in:.3e} of max|b| (term max {np.abs(closed).max():.3e})')
-        assert e_int <= 1e-12, e_int
-        assert e_in <= 1e-12, e_in
-        assert np.abs(closed).max() > 1e-6 * np.abs(b).max()
+        for w in OMEGA_FOUR:
+            b = vn.rz_flow_forcing(sys2, ring('none', cols), 0, m_max=3, omega_rad_s=w)['b_cos']
+            e_int = float(np.abs(b[interior] - bb[interior]).max() / np.abs(bb[interior]).max())
+            diff = (b - bb)[inlet].reshape(sys2.nx, sys2.C).T
+            closed = mixed_inlet_term(spec, cols, w)
+            e_in = float(np.abs(diff - closed).max() / np.abs(b).max())
+            emit(f'CF1 (b) {sys2.name} B={cols} omega={w:g}: rows k>=1 e = {e_int:.3e}, inlet '
+                 f'rows {e_in:.3e} of max|b| (term max {np.abs(closed).max():.3e})')
+            assert e_int <= 1e-12, e_int
+            assert e_in <= 1e-12, e_in
+            assert np.abs(closed).max() > 1e-6 * np.abs(b).max()
 
 
 @pytest.mark.parametrize('spec', [sys_r('mixed'), sys_r('channel'), sys_r('open'), SYS_R2],
@@ -622,14 +648,26 @@ def test_cf1c_ring_none_bitwise_and_conserved_combination(spec):
     x0 = sys2.pack(sys2.phi0, sys2.c0)
     for cols in _ring_sets(spec):
         B, R_, A, AB, AR = own_sets(spec, cols)
-        none = vn.rz_flow_forcing(sys2, ring('none', cols), 0, m_max=0)
+        none = module_forcing(spec, ring('none', cols), 0, 0, 0.0)
         ref_none = -(fv2d.block_velocity_derivative(sys2, 0.0, B) @ x0)
         assert np.array_equal(none['b_cos'], ref_none)
         b_r = -(fv2d.block_velocity_derivative(sys2, 0.0, R_) @ x0)
-        cons = vn.rz_flow_forcing(sys2, ring('conserved', cols), 0, m_max=0)
+        cons = module_forcing(spec, ring('conserved', cols), 0, 0, 0.0)
         e = _e(cons['b_cos'], ref_none - (AB / AR) * b_r)
         emit(f'CF1 (c) {sys2.name} B={cols}: conserved e = {e:.3e}')
         assert e <= 1e-14, e
+        # the same combination and the own forcing at omega > 0
+        for w in OMEGA_FOUR if spec.inlet == 'mixed' else ():
+            none_w, rest_w, cons_w = (
+                module_forcing(spec, src, 0, 0, w)['b_cos']
+                for src in (ring('none', cols), ring('none', tuple(R_.tolist())),
+                            ring('conserved', cols)))
+            c_w = np.full(spec.nr, -AB / AR)
+            c_w[B] = 1.0
+            own_w = own_order_forcing(spec, c_w, np.zeros(spec.nr), 0, w)[0]
+            e_w = max(_e(cons_w, none_w - (AB / AR) * rest_w), _e(cons_w, own_w))
+            emit(f'CF1 (c) {sys2.name} B={cols} omega={w:g}: conserved e = {e_w:.3e}')
+            assert e_w <= 1e-14, (w, e_w)
         phi_part, c_part = own_unpack(sys2, cons['b_cos'])
         assert np.all(phi_part == 0.0)
         assert cons['source_c_cos'].shape == (sys2.C, sys2.nx, sys2.nz)
@@ -667,9 +705,9 @@ def test_cf1d_channel_orders_against_own_sum(inlet, key):
     for red in REDISTRIBUTIONS:
         src = source_of(spec, key, red)
         wc, ws = own_weights(spec, key, red, M_MAX)
-        for m in CF1D_ORDERS:
-            f = vn.rz_flow_forcing(sys2, src, m, m_max=M_MAX)
-            bc, bs = own_order_forcing(spec, wc[m], ws[m], m)
+        for m, om in [(m, om) for m in CF1D_ORDERS for om in forcing_omegas(spec, m)]:
+            f = module_forcing(spec, src, m, M_MAX, om)
+            bc, bs = own_order_forcing(spec, wc[m], ws[m], m, om)
             # each part relative to the order's forcing scale (at 45 deg one of
             # cos(m theta0), sin(m theta0) is roundoff-small for even m)
             den = max(np.abs(bc).max(), np.abs(bs).max())
@@ -692,7 +730,7 @@ def test_cf1d_channel_orders_against_own_sum(inlet, key):
     # rows of the columns outside the section); m >= 1 does not, and its
     # static inflow sits on the section's columns only
     if inlet == 'mixed':
-        f0 = vn.rz_flow_forcing(sys2, chan('none'), 0, m_max=1)['b_cos']
+        f0 = vn.rz_flow_forcing(sys2, chan('none'), 0, m_max=1, omega_rad_s=1.0)['b_cos']
         inl = precursor_rows(sys2, 0)
         cols = [i for i in range(spec.nr) if i not in (10, 11, 12)]
         rows_out = np.array([sys2.index(sys2.G, i, 0) for i in cols])
@@ -785,7 +823,8 @@ def test_two_family_systems():
 def test_cf1f_upwind_rows_by_hand(spec):
     """Every precursor row of the module's forcing against the own row-by-row
     linearization of the upwind rows (own_upwind_forcing), CHAN and CHAN45,
-    both redistributions, m in CF1D_ORDERS; each part relative to the order's
+    both redistributions, m in CF1D_ORDERS (order 0 of a mixed inlet at the
+    four omegas); each part relative to the order's
     scale (max over cos and sin)."""
     sys2 = build(spec)
     worst = 0.0
@@ -793,9 +832,10 @@ def test_cf1f_upwind_rows_by_hand(spec):
         for red in REDISTRIBUTIONS:
             src = source_of(spec, key, red)
             wc, ws = own_weights(spec, key, red, M_MAX)
-            for m in CF1D_ORDERS:
-                f = vn.rz_flow_forcing(sys2, src, m, m_max=M_MAX)
-                rc, rs = own_upwind_forcing(spec, wc[m], m), own_upwind_forcing(spec, ws[m], m)
+            for m, om in [(m, om) for m in CF1D_ORDERS for om in forcing_omegas(spec, m)]:
+                f = module_forcing(spec, src, m, M_MAX, om)
+                rc = own_upwind_forcing(spec, wc[m], m, om)
+                rs = own_upwind_forcing(spec, ws[m], m, om)
                 den = max(np.abs(rc).max(), np.abs(rs).max())
                 assert den > 0.0
                 for b, ref in ((f['b_cos'], rc), (f['b_sin'], rs)):
@@ -816,8 +856,9 @@ def test_balance_a_forcing_per_column(spec):
     """Column balance of the forcing (the upwind rows telescope): per column
     i and family c, sum_k dz_k b[i, c, k] = -w_i (C0_(c,i,out) - C0_(c,i,in))
     (the change of the static outflow less that of the static inflow), plus
-    u_i h_c(0) sum_j dW_j C0_(c,j,out) for a mixed inlet at order 0 (the
-    plenum's weights); every order 0..M_MAX, both parts."""
+    u_i h_c(omega) sum_j dW_j C0_(c,j,out) for a mixed inlet at order 0 (the
+    plenum's weights of one loop time ago); every order 0..M_MAX, both
+    parts, order 0 of a mixed inlet at the four omegas."""
     sys2 = build(spec)
     dz = np.full(spec.nz, H / spec.nz)
     out = np.asarray(sys2.c0, dtype=float)[:, :, -1]
@@ -827,8 +868,8 @@ def test_balance_a_forcing_per_column(spec):
         for red in REDISTRIBUTIONS:
             src = source_of(spec, key, red)
             wc, ws = own_weights(spec, key, red, M_MAX)
-            for m in range(M_MAX + 1):
-                f = vn.rz_flow_forcing(sys2, src, m, m_max=M_MAX)
+            for m, om in [(m, om) for m in range(M_MAX + 1) for om in forcing_omegas(spec, m)]:
+                f = module_forcing(spec, src, m, M_MAX, om)
                 parts = []
                 for b, w in ((f['b_cos'], wc[m]), (f['b_sin'], ws[m])):
                     phi_b, c_b = own_unpack(sys2, b)
@@ -836,7 +877,7 @@ def test_balance_a_forcing_per_column(spec):
                     lhs = c_b @ dz                                   # (C, n_r)
                     rhs = -w[None, :] * (out - cin)
                     if spec.inlet == 'mixed' and m == 0:
-                        rhs = rhs + own_mixing_term(spec, w) * (H / spec.nz)
+                        rhs = rhs + own_mixing_term(spec, w, om) * (H / spec.nz)
                     scale = np.abs(w)[None, :] * (np.abs(out) + np.abs(cin))
                     parts.append((lhs, rhs, float(scale.max())))
                 den = max(p[2] for p in parts)
@@ -875,8 +916,9 @@ def test_balance_b_response_per_column(spec):
 
     production beta s nu_sigma_f delta phi, outflow delta(u C)_out = w_i
     C0_out + u_i delta C_out, inflow delta(u C)_in = w_i C0_in + u_i delta C_in
-    (+ the order-0 mixing-weight term, at h_c(0) as the card's derivative at
-    omega = 0); delta C_in = 0 (open), h_c(omega) delta C_(i,out) (channel),
+    (+ the order-0 mixing-weight term, at h_c(omega): the weights leave the
+    outlet one loop time before the salt enters, as delta C_out does); delta
+    C_in = 0 (open), h_c(omega) delta C_(i,out) (channel),
     h_c(omega) sum_j W_j delta C_(j,out) (mixed, order 0; zero at m >= 1).
     The static state's own balance anchors the production and inflow."""
     sys2 = build(spec)
@@ -899,7 +941,7 @@ def test_balance_b_response_per_column(spec):
             src = source_of(spec, key, red)
             wc, ws = own_weights(spec, key, red, M_MAX)
             for m, om in BAL_CASES:
-                f = vn.rz_flow_forcing(sys2, src, m, m_max=M_MAX)
+                f = module_forcing(spec, src, m, M_MAX, om)
                 for part, w in (('cos', wc[m]), ('sin', ws[m])):
                     if not np.any(w):
                         assert not np.any(f['source_c_' + part])
@@ -921,7 +963,7 @@ def test_balance_b_response_per_column(spec):
                             dcin = np.zeros(spec.nr, dtype=complex)
                         inflow = w * cin0[c] + u * dcin
                         if spec.inlet == 'mixed' and m == 0:
-                            inflow = inflow + own_mixing_term(spec, w)[c] * (H / spec.nz)
+                            inflow = inflow + own_mixing_term(spec, w, om)[c] * (H / spec.nz)
                         outflow = w * out0[c] + u * dout[c]
                         decay = (lam + 1j * om) * (dc[c] @ dz)
                         scale = max(float(np.abs(t).max()) for t in (dP[c], inflow, outflow, decay))
@@ -1513,8 +1555,9 @@ def test_cf8_transfer_record_contents():
         assert fo[k] == w[k], k
     assert fo['orders_solved'] == [0, 1, 2, 3] and len(fo['max_abs_b']) == 4
     for m in range(4):
-        f = vn.rz_flow_forcing(sys2, src, m, m_max=3)
-        assert fo['max_abs_b'][m] == f['max_abs_b']
+        assert fo['max_abs_b'][m] == max(module_forcing(spec, src, m, 3, w)['max_abs_b']
+                                         for w in (1.0, 2.0))
+    assert 'omega_rad_s' not in fo
     assert res['source'] == src.describe()
     assert [d['name'] for d in res['detectors']] == [d.name for d in dr()]
     assert res['system'] == sys2.describe()

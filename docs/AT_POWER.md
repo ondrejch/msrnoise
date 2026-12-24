@@ -24,6 +24,10 @@ and `tests/at_power_exact.py` (the tests' own references), commit
 `2bfc34d`. The module has no command, schema, or YAML case. The noise
 kernel linearized about the state is section 2.
 
+Salt expansion, void, and the pressure mode (card TASK-20261211-02 DV4)
+extend D1 to `D` and `scatter` and are described in `docs/FEEDBACK.md`,
+section 20.4.
+
 ### 1.1 Definitions (D1 to D4, fixed in the card before any result)
 
 Temperatures are differences, in K, from the reference temperature at
@@ -1451,6 +1455,12 @@ recomputed from stored values. Summary options and rules:
    only when a parent key is present and a nested key is not, for example
    `state_k_hot` without `state_inlet_K`. V7 lists `dh_balance` and
    `state_last_change_K`, not `state_inlet_K`.
+
+What `summary` does not fail on: V7 lists run ids outside the plan
+(`checks.V7.unplanned_run_ids`), and V1 passes a driver record with no
+`endf_h5` block (`checks.V1.endf_h5` shows the blocks read). Read both fields.
+In the record of record no run id is unplanned, and 8 of 8 driver records hold
+the block, all `match` (TASK-20261223-01).
 
 The bounds below are unchanged. V1 to V7 are P5c's with
 its thresholds (V5 over each set's (M, M/2) pair), V8 is P6c's check of the

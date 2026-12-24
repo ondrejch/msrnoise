@@ -35,7 +35,11 @@ matrix out of the solve (REVIEW.md: scaled multiple shooting). Cell averages
 use the augmented-state integral of the exact within-segment solution.
 
 Per-cell sources require one segment per cell (n_segments=None with a per-cell
-source_n); region-uniform sources work for any n_segments. Faces:
+source_n); region-uniform sources work for any n_segments. With regions, every
+segment must lie inside one region: the default segment count does not look at
+the regions, so a segment may cross a region boundary that the mesh cells
+respect. That raises ValueError; pass n_segments (mesh.n_cells always works
+when every cell lies inside one region). Faces:
 reflecting and zero_flux, like flowing's expm machinery; vacuum/Robin
 boundaries are NOT implemented here (finite-volume side only).
 """
@@ -120,6 +124,15 @@ def _segment_bounds(mesh: Mesh1D, n_segments: int) -> list[tuple[int, int]]:
     return bounds
 
 
+def _cells_inside_regions(mesh: Mesh1D, reg) -> bool:
+    """True if every mesh cell lies inside one region (the segment rule of
+    harmonic_source_cell_averages with one segment per cell)."""
+    x_l = mesh.cell_centers-mesh.cell_widths/2
+    x_r = mesh.cell_centers+mesh.cell_widths/2
+    return all(any(a >= x0-1e-9 and b <= x1+1e-9 for x0, x1, _ in reg)
+               for a, b in zip(x_l, x_r))
+
+
 def harmonic_source_cell_averages(medium: dict, precursors: list[dict],
                                   length: float, mesh: Mesh1D, omega: float,
                                   loop_time_s, return_fraction: float,
@@ -168,6 +181,12 @@ def harmonic_source_cell_averages(medium: dict, precursors: list[dict],
                         (None if q_list is None else q_list[idx])
                     break
             else:
+                if _cells_inside_regions(mesh, reg):
+                    raise ValueError(
+                        'a shooting segment crosses a region boundary with '
+                        f'n_segments = {n_segments}; pass n_segments so that every '
+                        'segment lies inside one region (n_segments = '
+                        f'mesh.n_cells = {mesh.n_cells} always works)')
                 raise ValueError('mesh cells must align with region boundaries')
             if m_seg is None:
                 m_seg, q_seg = mm, (None if qk is None

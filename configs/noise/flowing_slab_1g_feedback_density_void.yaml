@@ -1,0 +1,146 @@
+# Noise-output example 6 (card TASK-20261211-02 DV5): density and void
+# feedback. The base case, grid, detectors, detector noise, band variances
+# and thermal model of example 5 (flowing_slab_1g_feedback_inlet.yaml: the
+# 1-G flowing slab msr_1g_flowing, 100 cm, 512 cells, 8 s loop, the AP-toy
+# thermal values of card TASK-20261027-03 D10, one thermal node per cell,
+# r_T = 0), with the feedback channels split into one part per physical
+# effect (a ChannelSet, density_void; each effect counted once):
+#   * production, salt_effect salt_temperature.spectral: every
+#     salt-temperature effect but the expansion (Doppler broadening,
+#     spectral shift), alpha_salt = -4.712e-5 /K (a toy split of the AP-toy
+#     total -8.712e-5 /K: the total less -0.2 beta_V = -4.0e-5 /K, the
+#     expansion's coefficient on a nearly flat reflecting 1-G slab with the
+#     shares below), and the AP-toy graphite coefficient -6.66e-5 /K;
+#   * expansion: salt thermal expansion, beta_V = 2.0e-4 /K, with leakage
+#     and removal; salt shares sigma_a 0.8 (the rest of sigma_a is taken as
+#     graphite's), nu_sigma_f 1.0, D 0.9, scatter 0.7 (scatter does not
+#     enter one group);
+#   * void: the temperature part of the void law, same shares; its
+#     coefficient on this slab is about -1.06e-6 /K, so the salt-temperature
+#     coefficient of the three parts together is about -8.82e-5 /K, 1.2%
+#     above the AP-toy total in magnitude (a toy value; the split does not
+#     include the void part).
+# The void law is the ideal-gas law (card D4): mean void fraction 6.0e-3,
+# gas at the salt temperature 922 K, salt expansion 2.0e-4 /K, so c_T =
+# alpha0 (1 - alpha0)(1/T - beta_V) and c_P = -alpha0 (1 - alpha0).
+# Modes, in source_csd order:
+#   T_inlet: the inlet salt temperature deviation dT_in (K), a driver;
+#   P_core:  the relative core pressure deviation dP/P0, uniform and
+#            quasi-static, through the void law (a driver, effect
+#            void.pressure);
+#   A_gas:   relative absorption carried by the salt from the inlet,
+#            attributed to void.gas_mass (the transported gas mass, which
+#            no channel or driver carries; a stand-in: only sigma_a).
+# An absorption mode attributed to salt_temperature.density here, for a
+# temperature-driven density change, would be refused at load (rule B):
+# the expansion part already carries it through T_inlet's column.
+# Toy source levels (no measured spectrum): dT_in 1.0e-2 K^2/Hz, dP/P0
+# 1.0e-8 /Hz, A_gas 1.0e-6 /Hz, one-sided, independent. Not a CI case.
+# YAML exponents are signed.
+name: flowing_slab_1g_feedback_density_void
+description: >-
+  1-G flowing slab at power with temperature feedback split into a
+  spectral production part, salt expansion and void (one accounting of
+  each effect): an inlet-temperature mode, a core pressure mode and a
+  salt-carried absorption mode attributed to the transported gas mass;
+  upstream and downstream window detectors (own), white detector noise.
+base_case: ../cases/t1_flowing_slab_1g.yaml
+frequency:
+  unit: rad/s
+  min: 1.0e-2
+  max: 1.0e+3
+  n_points: 51
+  spacing: log
+modes:
+  - name: T_inlet
+    description: inlet salt temperature deviation dT_in (K), white
+    kind: inlet_temperature
+  - name: P_core
+    description: relative core pressure deviation dP/P0 through the void law, white
+    kind: pressure
+    salt_share_sigma_a: 0.8
+    salt_share_nu_sigma_f: 1.0
+    salt_share_D: 0.9
+    salt_share_scatter: 0.7
+  - name: A_gas
+    description: >-
+      relative absorption carried by the salt from the inlet, standing for
+      the transported gas mass (attributed to void.gas_mass)
+    effect: void.gas_mass
+    terms:
+      - kind: absorption
+        shape:
+          kind: advected
+detectors:
+  - name: upstream
+    kind: window
+    x_lo_cm: 0.0
+    x_hi_cm: 25.0
+    normalization: own
+  - name: downstream
+    kind: window
+    x_lo_cm: 75.0
+    x_hi_cm: 100.0
+    normalization: own
+source_csd:
+  # independent modes, one-sided per Hz: T_inlet in K^2/Hz, P_core in
+  # (dP/P0)^2/Hz, A_gas in (delta sigma_a / sigma_a)^2/Hz
+  kind: white
+  unit:
+    per: Hz
+    sides: one
+  level: [1.0e-2, 1.0e-8, 1.0e-6]
+detector_noise:
+  # (delta y / y0)^2 per Hz, one-sided
+  kind: white
+  unit:
+    per: Hz
+    sides: one
+  levels:
+    upstream: 1.0e-8
+    downstream: 1.0e-8
+band_variances:
+  - name: below_omega_res
+    band_hz: [1.6e-2, 9.0e-2]
+  - name: to_10_hz
+    band_hz: [1.6e-2, 1.0e+1]
+  - name: from_below_band
+    band_hz: [1.0e-3, 1.0e-1]
+    below_band: flag
+feedback:
+  thermal:
+    power_W: 8.0e+6
+    salt_heat_capacity_J_per_K: 1.8e+6
+    graphite_heat_capacity_J_per_K: 6.444e+6
+    conductance_W_per_K: 3.6e+4
+    salt_power_fraction: 0.934
+    loop_return_fraction_T: 0.0
+    nodes: cells
+  void_law:
+    mean_void_fraction: 6.0e-3
+    gas_temperature_K: 922.0
+    beta_V_per_K: 2.0e-4
+  channels:
+    form: set
+    parts:
+      - form: production
+        alpha_salt_per_K: -4.712e-5
+        alpha_graphite_per_K: -6.66e-5
+        salt_effect: salt_temperature.spectral
+      - form: expansion
+        beta_V_per_K: 2.0e-4
+        salt_share_sigma_a: 0.8
+        salt_share_nu_sigma_f: 1.0
+        salt_share_D: 0.9
+        salt_share_scatter: 0.7
+      - form: void
+        salt_share_sigma_a: 0.8
+        salt_share_nu_sigma_f: 1.0
+        salt_share_D: 0.9
+        salt_share_scatter: 0.7
+output_convention:
+  per: Hz
+  sides: one
+outputs:
+  format: npz
+  dir: 00runs/noise/flowing_slab_1g_feedback_density_void

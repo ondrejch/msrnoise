@@ -1223,6 +1223,36 @@ FALLBACK_FORMS = [('route_absent', None, False), ('route_loop', 'loop', False),
                   ('route_loop_inlet', 'loop', True)]
 
 
+def test_a_singular_dense_solve_of_route_loop_is_a_nan_row(tmp_path, monkeypatch):
+    """REV-f64435c0-304: route 'loop' solves small dense systems with numpy.linalg.solve, whose
+    LinAlgError is a ValueError. One singular system at one omega: exit 1, the three files, a
+    NaN row there with 'LinAlgError: Singular matrix' in the manifest, and every other row that
+    of the clean run bit for bit."""
+    d = _doc(FLOW_1G, dict(_block(nodes='cells'), route='loop'))
+    p = _write(tmp_path, d)
+    assert _main(p, tmp_path/'ref') == 0
+    z0 = _read(tmp_path/'ref')['z']
+    bad = float(z0['omega_rad_s'][2])
+    orig = fb._augmented
+
+    def wrapped(st, w):
+        if float(w) == bad:
+            np.linalg.solve(np.zeros((2, 2)), np.ones(2))
+        return orig(st, w)
+    monkeypatch.setattr(fb, '_augmented', wrapped)
+    out = tmp_path/'out'
+    assert _main(p, out) == 1
+    assert {f.name for f in out.iterdir()} == OUTPUTS
+    r = _read(out)
+    z, failed = r['z'], np.arange(5) == 2
+    assert _same(z['solve_failed'], failed)
+    for key in ('K', 'backward_error') + NUMERIC_ADDED:
+        assert np.all(np.isnan(z[key][failed])), key
+        assert _same(z[key][~failed], z0[key][~failed]), key
+    assert r['man']['flags']['solve_failed']['errors'] == [
+        dict(omega_rad_s=bad, error='LinAlgError: Singular matrix')]
+
+
 @pytest.mark.parametrize('fid,route,inlet', FALLBACK_FORMS, ids=[f[0] for f in FALLBACK_FORMS])
 def test_fallback_omega_by_omega_with_a_feedback_block(tmp_path, monkeypatch, fid, route, inlet):
     """A closed-loop solve failing at two omegas (one below, one above

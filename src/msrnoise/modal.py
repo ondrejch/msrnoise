@@ -543,8 +543,8 @@ class ModalSystem:
     def axial_system(self, p: int) -> noise_sim.NoiseSystem:
         """The 1-D axial noise system of transverse mode p: p = 1 the
         fundamental; p >= 2 a flowing NoiseSystem with the mode medium and
-        the fundamental's phi0_z, loop, return fraction and faces
-        (subcritical: no criticality check)."""
+        the fundamental's phi0_z, loop, return fraction, faces and steady
+        path (subcritical: no criticality check)."""
         p = _mode_index(p)
         f = self.fundamental
         if p == 1:
@@ -552,7 +552,7 @@ class ModalSystem:
         return noise_sim.NoiseSystem('flowing', f.mesh, self.mode_medium(p),
                                      list(f.precursors), f.phi0, f.verified_band_rad_s,
                                      f.loop_time_s, f.return_fraction, name=f.name,
-                                     faces=f.faces)
+                                     faces=f.faces, steady=f.steady)
 
     def static_flux(self, x) -> np.ndarray:
         """phi0(x, z) = psi_1(x) phi0_z(z): (G, nx, n) at the points x and
@@ -2608,6 +2608,12 @@ class DiskSystem:
     def verified_band_rad_s(self) -> tuple:
         return self.fundamental.verified_band_rad_s
 
+    @property
+    def steady(self) -> str:
+        """The 1-D steady path of the criticality and phi0_z (disk_system's
+        steady)."""
+        return self.fundamental.steady
+
     def physical(self, key: str) -> np.ndarray:
         """(G,) physical sigma_a, the scaled nu_sigma_f, D (3-D medium)."""
         return flowing._group_arrays(self.medium)[key].copy()
@@ -2633,7 +2639,7 @@ class DiskSystem:
         return noise_sim.NoiseSystem('flowing', f.mesh, self.mode_medium(j),
                                      list(f.precursors), f.phi0, f.verified_band_rad_s,
                                      f.loop_time_s, f.return_fraction, name=f.name,
-                                     faces=f.faces)
+                                     faces=f.faces, steady=f.steady)
 
     def describe(self) -> dict:
         med = {k: (v.tolist() if isinstance(v, np.ndarray) else v)
@@ -2654,24 +2660,35 @@ class DiskSystem:
 def disk_system(radius_cm: float, mesh: Mesh1D, medium: dict, precursors: list[dict],
                 loop_time_s: float | None, return_fraction: float = 1.0, *,
                 verified_band_rad_s, left: str = 'zero_flux', right: str = 'zero_flux',
-                name: str | None = None) -> DiskSystem:
+                name: str | None = None, steady: str = 'single_shooting') -> DiskSystem:
     """The critical cylinder of radius R and height mesh.length:
     nu_sigma_f scaled by s = flowing.critical_nu_sigma_f on the 1-D problem
     with sigma_a + D (j_01/R)^2 (sigma_a held), then the fundamental axial
     system noise_sim.flowing_system(..., sigma_a=sigma_a + D (j_01/R)^2,
     left, right) (its static reference checks the criticality). left /
     right: the axial faces ('zero_flux' default, or 'reflecting'); r = R is
-    zero flux."""
+    zero flux. steady: the 1-D steady path, 'single_shooting' (default,
+    unchanged) or 'multiple_shooting' (opt-in, multigroup only, for axial
+    lengths whose single-shooting state is refused as undetermined),
+    passed to critical_nu_sigma_f and to noise_sim.flowing_system (their
+    reach refusals included); one group raises ValueError under it (the
+    1-group scan is the default path's), never a fallback."""
     R = _positive(radius_cm, 'radius_cm')
     if not isinstance(mesh, Mesh1D):
         raise ValueError('mesh must be a Mesh1D (the axial mesh on [0, H])')
     faces = noise_sim._check_faces((left, right), 'flowing')
+    steady = flowing._steady_arg(steady)
     g = flowing._group_arrays(medium)
     G = g['G']
+    skw = {}
+    if steady != 'single_shooting':
+        flowing._ms_multigroup_only(G, 'modal.disk_system')
+        skw['steady'] = steady
     sa_eff = g['sigma_a']+g['D']*(J01/R)**2
     med1 = dict(medium, sigma_a=_medium_value(sa_eff, G))
     crit = flowing.critical_nu_sigma_f(med1, precursors, mesh.length, loop_time_s,
-                                       return_fraction, left=faces[0], right=faces[1])
+                                       return_fraction, left=faces[0], right=faces[1],
+                                       **skw)
     if G == 1:
         nsf = np.array([float(crit)])
         s = float(crit)/float(g['nu_sigma_f'][0])
@@ -2682,7 +2699,7 @@ def disk_system(radius_cm: float, mesh: Mesh1D, medium: dict, precursors: list[d
         mesh, med1, precursors, loop_time_s, return_fraction,
         verified_band_rad_s=verified_band_rad_s,
         sigma_a=(float(sa_eff[0]) if G == 1 else sa_eff), name=name,
-        left=faces[0], right=faces[1])
+        left=faces[0], right=faces[1], **skw)
     medium3d = dict(medium, nu_sigma_f=_medium_value(nsf, G))
     return DiskSystem(R, fundamental, medium3d, s, name)
 

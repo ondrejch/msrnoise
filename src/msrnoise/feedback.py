@@ -57,6 +57,42 @@ Model (card D1-D7; harmonic convention exp(+i omega t), s = i omega):
   fission / absorption perturbation does: prompt-only fission (1 - beta_h)
   born with chi_prompt on the neutron rows, the births beta_ih on the
   precursor rows (perturbations.fission_forcing); no leakage channel.
+  Salt expansion (card TASK-20261211-02 DV1; density_void.SaltExpansion,
+  opt-in): per K of node salt temperature dsigma_a,g = -beta_V s_a,g
+  sigma_a,g, dnu_sigma_f,g = -beta_V s_f,g nu_sigma_f,g (as
+  density_channels), dD_g = +beta_V s_D,g D_g and dscatter[g, h] = -beta_V
+  s_S,h scatter[g, h] (g != h); B_T's salt columns gain on the neutron rows
+  the leakage part -L'(D_g)[dD_g 1_{N_j}] phi0_g (density_void.
+  leakage_derivative, the series-resistance face conductance) and the
+  removal part (+dscatter phi0_h on row h, -dscatter phi0_h on row g);
+  precursor rows and the direct power term unchanged; reactivity_coefficients
+  moves D and scatter too. A CellSystem and time_domain refuse it, and
+  at_power accepts it (card TASK-20261211-02 DV4); the other channel
+  classes are unchanged, bit for bit.
+  One accounting of each effect (card TASK-20261211-02 DV2; opt-in):
+  every channel class has effects (density_void.EFFECTS); a production or
+  derivative salt coefficient carries salt_temperature (the total; keyword
+  salt_effect='salt_temperature.spectral' declares it the non-density
+  rest), its graphite coefficient graphite_temperature, SaltExpansion
+  salt_temperature.density; a zero coefficient carries none.
+  density_void.ChannelSet sums parts (refusing overlapping effects, rule
+  A); a density_void.AttributedMode solves as its wrapped mode and is
+  refused when its effect overlaps a feedback part's (rule B); kernel and
+  augmented_block apply the rules on every call and record['accounting']
+  (density_void.accounting) when the model holds a ChannelSet or a
+  SaltExpansion or a mode is attributed; otherwise no key.
+  Void feedback and the pressure mode (card TASK-20261211-02 DV3; opt-in):
+  density_void.VoidChannels(law, shares) is the channel
+  SaltExpansion(c_T/(1 - alpha0), shares) of the void law's temperature
+  part (effect void.temperature), accepted alone or in a ChannelSet;
+  density_void.PressureMode is a driver mode (amplitude dP/P0, uniform,
+  quasi-static; effect void.pressure): its forcing is the negative of
+  SaltExpansion(c_P/(1 - alpha0), shares)'s one-node B_T column, its
+  direct power enters the thermal rows as a fission mode's, its K_open
+  (and, in the zero short-circuit, its K) is solved on the open-loop block
+  as noise_sim solves a mode; rule F: one void law per call (by value).
+  A CellSystem refuses both; at_power accepts them (card TASK-20261211-02
+  DV4) and time_domain refuses them.
 * **The medium as given is the at-power medium (D5):** the critical
   steady state is the system's own; P0 sets the power-to-temperature gain.
 * **Closed loop (D6).** At omega, z = (dx, theta), theta = (T, Gamma)::
@@ -120,7 +156,8 @@ Model (card D1-D7; harmonic convention exp(+i omega t), s = i omega):
   power map, Pi0, the production channels (dnu_sigma_f,g,i = nu_sigma_f,g,i
   (alpha_s T_j + alpha_g Gamma_j)), the feedback forcing B_T and a mode's
   direct power term read each cell's critical nu_sigma_f and chi_prompt.
-  DerivativeChannels, density_channels and decay heat refuse it. Every
+  DerivativeChannels, density_channels, SaltExpansion, VoidChannels, PressureMode and decay
+  heat refuse it. Every
   NoiseSystem path is unchanged, bit for bit.
 
 Units: K per unit mode amplitude for the temperatures, dP/P0 per unit
@@ -139,6 +176,7 @@ from scipy.sparse.linalg import splu
 
 from . import __version__ as _MSRNOISE_VERSION
 from . import decay_heat as _dh
+from . import density_void as _dv
 from . import flowing, noise_sim, operators, perturbations, spectra
 from .mesh import Mesh1D
 
@@ -618,26 +656,49 @@ class ThermalModel:
         return d
 
 
+SALT_EFFECTS = ('salt_temperature', 'salt_temperature.spectral')   # card TASK-20261211-02 DV2
+
+
+def _salt_effect(value) -> str:
+    if not isinstance(value, str) or value not in SALT_EFFECTS:
+        raise ValueError(f'salt_effect must be one of {SALT_EFFECTS} (card TASK-20261211-02 '
+                         f'DV2: the salt coefficient is the total, or the non-density rest '
+                         f'beside salt expansion), got {value!r}')
+    return value
+
+
 @dataclass(frozen=True, eq=False)
 class ProductionChannels:
     """Production-form channels (D4, the default): in node j every group
     and cell has dnu_sigma_f,g = nu_sigma_f,g (alpha_salt T_j +
     alpha_graphite Gamma_j), dsigma_a = 0; alpha in 1/K (d rho/dT of a
-    uniform temperature change)."""
+    uniform temperature change). salt_effect (keyword-only; card
+    TASK-20261211-02 DV2): the effect of the salt coefficient,
+    'salt_temperature' (default, the total) or 'salt_temperature.spectral'
+    (every salt-temperature effect but the expansion)."""
     alpha_salt_per_K: float
     alpha_graphite_per_K: float
+    salt_effect: str = field(default='salt_temperature', kw_only=True)
 
     def __post_init__(self):
         object.__setattr__(self, 'alpha_salt_per_K',
                            _real(self.alpha_salt_per_K, 'alpha_salt_per_K'))
         object.__setattr__(self, 'alpha_graphite_per_K',
                            _real(self.alpha_graphite_per_K, 'alpha_graphite_per_K'))
+        _salt_effect(self.salt_effect)
 
     form = 'production'
 
     @property
     def is_zero(self) -> bool:
         return self.alpha_salt_per_K == 0.0 and self.alpha_graphite_per_K == 0.0
+
+    @property
+    def effects(self) -> tuple:
+        """The effects carried (card TASK-20261211-02 DV2): salt_effect when
+        alpha_salt != 0.0, graphite_temperature when alpha_graphite != 0.0."""
+        return (((self.salt_effect,) if self.alpha_salt_per_K != 0.0 else ())
+                + (('graphite_temperature',) if self.alpha_graphite_per_K != 0.0 else ()))
 
     def derivatives(self, system: noise_sim.NoiseSystem) -> tuple[np.ndarray, np.ndarray]:
         """(dsigma_a, dnu_sigma_f) per unit temperature: arrays (2, G),
@@ -653,11 +714,14 @@ class ProductionChannels:
         return np.zeros((2, system.G)), dnf
 
     def describe(self) -> dict:
-        return dict(form='production', alpha_salt_per_K=self.alpha_salt_per_K,
-                    alpha_graphite_per_K=self.alpha_graphite_per_K,
-                    definition='dnu_sigma_f,g = nu_sigma_f,g (alpha_salt T + '
-                               'alpha_graphite Gamma) in every group and cell of a node; '
-                               'dsigma_a = 0')
+        d = dict(form='production', alpha_salt_per_K=self.alpha_salt_per_K,
+                 alpha_graphite_per_K=self.alpha_graphite_per_K,
+                 definition='dnu_sigma_f,g = nu_sigma_f,g (alpha_salt T + '
+                            'alpha_graphite Gamma) in every group and cell of a node; '
+                            'dsigma_a = 0')
+        if self.salt_effect != 'salt_temperature':     # no key at the default: records unchanged
+            d['salt_effect'] = self.salt_effect
+        return d
 
 
 def _per_group(value, G: int, name: str) -> np.ndarray:
@@ -683,11 +747,14 @@ class DerivativeChannels:
     """Derivative-form channels (D4, non-default): per group
     dsigma_a,g = a_s,g T + a_g,g Gamma and dnu_sigma_f,g = f_s,g T + f_g,g
     Gamma, in 1/(cm K); each a scalar (every group) or one value per group
-    (checked against the system's group count when used)."""
+    (checked against the system's group count when used). salt_effect
+    (keyword-only; card TASK-20261211-02 DV2): the effect of the salt rows,
+    as ProductionChannels'."""
     sigma_a_salt_per_cm_K: object = 0.0
     sigma_a_graphite_per_cm_K: object = 0.0
     nu_sigma_f_salt_per_cm_K: object = 0.0
     nu_sigma_f_graphite_per_cm_K: object = 0.0
+    salt_effect: str = field(default='salt_temperature', kw_only=True)
 
     _KEYS = ('sigma_a_salt_per_cm_K', 'sigma_a_graphite_per_cm_K',
              'nu_sigma_f_salt_per_cm_K', 'nu_sigma_f_graphite_per_cm_K')
@@ -706,12 +773,23 @@ class DerivativeChannels:
                                  'per group)')
             a.setflags(write=False)
             object.__setattr__(self, k, a)
+        _salt_effect(self.salt_effect)
 
     form = 'derivative'
 
     @property
     def is_zero(self) -> bool:
         return all(not np.any(getattr(self, k) != 0.0) for k in self._KEYS)
+
+    @property
+    def effects(self) -> tuple:
+        """The effects carried (card TASK-20261211-02 DV2): salt_effect when a
+        salt row has a nonzero value, graphite_temperature when a graphite
+        row has one."""
+        salt = any(np.any(getattr(self, k) != 0.0) for k in self._KEYS[0::2])
+        graphite = any(np.any(getattr(self, k) != 0.0) for k in self._KEYS[1::2])
+        return (((self.salt_effect,) if salt else ())
+                + (('graphite_temperature',) if graphite else ()))
 
     def derivatives(self, system: noise_sim.NoiseSystem) -> tuple[np.ndarray, np.ndarray]:
         noise_sim.refuse_cell_system(system, 'feedback.DerivativeChannels')
@@ -724,6 +802,8 @@ class DerivativeChannels:
         d.update(form='derivative',
                  definition='dsigma_a,g = a_s,g T + a_g,g Gamma, dnu_sigma_f,g = f_s,g T '
                             '+ f_g,g Gamma (1/(cm K)) in every cell of a node')
+        if self.salt_effect != 'salt_temperature':     # no key at the default: records unchanged
+            d['salt_effect'] = self.salt_effect
         return d
 
 
@@ -769,8 +849,14 @@ class FeedbackModel:
     def __post_init__(self):
         if not isinstance(self.thermal, ThermalModel):
             raise ValueError('thermal must be a ThermalModel')
-        if not isinstance(self.channels, (ProductionChannels, DerivativeChannels)):
-            raise ValueError('channels must be ProductionChannels or DerivativeChannels')
+        if not isinstance(self.channels, (ProductionChannels, DerivativeChannels,
+                                          _dv.SaltExpansion, _dv.VoidChannels,
+                                          _dv.ChannelSet)):
+            raise ValueError('channels must be ProductionChannels, DerivativeChannels, '
+                             'density_void.SaltExpansion, density_void.VoidChannels or '
+                             'density_void.ChannelSet')
+        if isinstance(self.channels, _dv.ChannelSet):   # rule A (card TASK-20261211-02 DV2)
+            _dv.check_parts(self.channels.parts)
         if self.decay_heat is not None and not isinstance(self.decay_heat, _dh.DecayHeat):
             raise ValueError('decay_heat must be a msrnoise.decay_heat.DecayHeat or None, '
                              f'got {self.decay_heat!r}')
@@ -811,6 +897,8 @@ class InletTemperatureMode:
 
     unit = INLET_UNIT
     advected = False
+    effect = 'inlet_temperature'    # card TASK-20261211-02 DV2: a driver (rule C)
+    role = 'driver'
 
     def describe(self) -> dict:
         return dict(name=self.name, amplitude_unit=INLET_UNIT,
@@ -1108,6 +1196,30 @@ def _setup(system, feedback) -> dict:
                 bt_r.append(G*n+k*n+cell)
                 bt_c.append(col)
                 bt_v.append(prec[k])
+    # card TASK-20261211-02 DV1, D3: salt expansion's leakage and removal parts (salt
+    # columns, neutron rows only; None for the other channel classes: arithmetic unchanged)
+    # DV2: a ChannelSet's expansion parts summed in part order
+    dD = dS = None
+    exp = _dv.expansion_derivatives(feedback.channels, system)
+    if exp is not None:
+        dD, dS = exp                                                # (2, G), (2, G, G)
+        if np.any(dD[0] != 0):
+            Dg = _dv.diffusion_coefficients(system)
+            for g in np.flatnonzero(dD[0]):
+                r_, j_, v_ = _dv.leakage_columns(mesh, np.full(n, Dg[g]), float(dD[0, g]),
+                                                 phi0[g], node, system.faces[0],
+                                                 system.faces[1])
+                bt_r.append(g*n+r_)
+                bt_c.append(j_)
+                bt_v.append(v_.astype(complex))
+        for g in range(G):
+            for h in range(G):
+                if g != h and dS[0, g, h] != 0:
+                    # minus RemovalTerm's forcing: +dS phi0_h on row h, -dS phi0_h on row g
+                    v_ = dS[0, g, h]*phi0[h]
+                    bt_r += [h*n+cell, g*n+cell]
+                    bt_c += [node, node]
+                    bt_v += [v_.astype(complex), (-v_).astype(complex)]
     if bt_v:
         r_, c_, v_ = (np.concatenate(bt_r), np.concatenate(bt_c), np.concatenate(bt_v))
         keep = v_ != 0
@@ -1148,7 +1260,8 @@ def _setup(system, feedback) -> dict:
         extra = dict(e_window=e_window,
                      attached=dict(mask=mask, rate_salt=rate_att, e=e_attached))
     return dict(system=system, feedback=feedback, partition=part, n_nodes=nT, N=N, G=G,
-                n=n, C=C, Pi0=Pi0, dsa=dsa, dnf=dnf, Pmat=Pmat, e=e, node_power_fraction=pi,
+                n=n, C=C, Pi0=Pi0, dsa=dsa, dnf=dnf, dD=dD, dS=dS, Pmat=Pmat, e=e,
+                node_power_fraction=pi,
                 B_T=B_T, coupling=coupling, rates=rates, Wc=Wc, loop=loop,
                 tau_L=((float(th.heat_loop_time_s) if heat else float(system.loop_time_s))
                        if loop else None),
@@ -1254,6 +1367,12 @@ def _direct_power(st: dict, mode, w: float, cell_mask=None) -> np.ndarray:
     out = np.zeros(nT, dtype=complex)
     if isinstance(mode, InletTemperatureMode):
         return out
+    if isinstance(mode, _dv.PressureMode):
+        # card TASK-20261211-02 DV3, D5: the uniform fission part of the pressure mode
+        cells = _pressure_power_cells(st, mode)
+        if cell_mask is not None:
+            cells = cells*cell_mask
+        return out+_node_sum(st['partition']['node_of_cell'], nT, cells)
     G = system.G
     dx = np.asarray(system.mesh.cell_widths, dtype=float)
     for t in mode.terms:
@@ -1304,6 +1423,17 @@ def _rhs(st: dict, mode, w: float) -> tuple[np.ndarray, np.ndarray]:
     return b, bT
 
 
+def _pressure_power_cells(st: dict, mode) -> np.ndarray:
+    """The direct fission-power fraction per cell of a density_void.
+    PressureMode (card TASK-20261211-02 DV3, D5): (1/Pi0) sum_g dnu_sigma_f,g
+    phi0_g,i dx_i, dnu_sigma_f the uniform change per unit dP/P0 (complex
+    dtype, as a fission term's)."""
+    system = st['system']
+    dx = np.asarray(system.mesh.cell_widths, dtype=float)
+    dnf = mode.fission_derivative(system)
+    return ((dnf[:, None]*system.phi0).sum(axis=0)*dx/st['Pi0']).astype(complex)
+
+
 def _direct_power_cells(st: dict, mode, w: float) -> np.ndarray:
     """dm_i (n,): the mode's direct fission-power fraction per cell (the
     per-cell form of _direct_power; decay heat, card TASK-20261111-01 P4)."""
@@ -1311,6 +1441,8 @@ def _direct_power_cells(st: dict, mode, w: float) -> np.ndarray:
     out = np.zeros(system.n, dtype=complex)
     if isinstance(mode, InletTemperatureMode):
         return out
+    if isinstance(mode, _dv.PressureMode):      # card TASK-20261211-02 DV3
+        return out+_pressure_power_cells(st, mode)
     G = system.G
     dx = np.asarray(system.mesh.cell_widths, dtype=float)
     for t in mode.terms:
@@ -1498,9 +1630,24 @@ def _masked_cell_derivatives(st: dict) -> tuple[np.ndarray, np.ndarray]:
 
 def _masked_derivatives_record(st: dict) -> dict:
     """channel_derivatives_per_cm_K of a NoiseSystem with attached cells
-    (R4a2f): the per-cell record of the masked arrays."""
+    (R4a2f): the per-cell record of the masked arrays. A
+    density_void.SaltExpansion adds its D and scatter derivatives (card
+    TASK-20261211-02 DV1) as keys D and scatter, each a {salt, graphite}
+    dict of a G list (D) or a G x G [to][from] list (scatter), not per
+    cell: they act on the salt channel, which covers every cell, and their
+    graphite entries are zero, so the window mask does not change them; no
+    keys for the other channel classes (records unchanged). With D and
+    scatter present the record also gains note_D_scatter, which states
+    their layout (REV-a7a8265-01); note keeps describing the per-cell
+    keys."""
     dsa_c, dnf_c = _masked_cell_derivatives(st)
-    return dict(_cell_derivatives_record(dsa_c, dnf_c), graphite_channel=WINDOW_GRAPHITE_CHANNEL)
+    expansion = _expansion_derivatives_record(st)
+    if expansion:
+        expansion['note_D_scatter'] = (
+            'D, scatter: not per cell; {salt, graphite} lists of G (D, cm/K) and '
+            'G x G [to][from] (scatter, 1/(cm K)); salt acts in every cell, graphite zero')
+    return dict(_cell_derivatives_record(dsa_c, dnf_c), graphite_channel=WINDOW_GRAPHITE_CHANNEL,
+                **expansion)
 
 
 def _derived_base(st: dict) -> dict:
@@ -1525,8 +1672,21 @@ def _derived_base(st: dict) -> dict:
                     _masked_derivatives_record(st) if 'attached' in st else
                     dict(sigma_a=dict(salt=st['dsa'][0].tolist(), graphite=st['dsa'][1].tolist()),
                          nu_sigma_f=dict(salt=st['dnf'][0].tolist(),
-                                         graphite=st['dnf'][1].tolist()))),
+                                         graphite=st['dnf'][1].tolist()),
+                         **_expansion_derivatives_record(st))),
                 power_definition=POWER_DEFINITION, scaling=SCALING)
+
+
+def _expansion_derivatives_record(st: dict) -> dict:
+    """The D (cm/K) and scatter (1/(cm K), [to][from]) derivatives of a
+    density_void.SaltExpansion (card TASK-20261211-02 DV1) or of a
+    density_void.VoidChannels (DV3; the expansion channel of the void law's
+    temperature part), alone or in a ChannelSet; no keys for the other
+    channel classes (records unchanged)."""
+    if st.get('dD') is None:
+        return {}
+    return dict(D=dict(salt=st['dD'][0].tolist(), graphite=st['dD'][1].tolist()),
+                scatter=dict(salt=st['dS'][0].tolist(), graphite=st['dS'][1].tolist()))
 
 
 def thermal_block(system, feedback, omega) -> dict:
@@ -1580,9 +1740,12 @@ def augmented_block(system, feedback, omega, modes=None) -> dict:
     C_1..C_C per cell), theta = (T, Gamma) in K), with its parts A (the
     open-loop block), B_T, coupling (the -P rows, 2 n_T x N), T (thermal
     rows) and power_map (n_T x N: dP_j/P0 per unit dx); with modes (a
-    sequence of noise_sim.Mode / InletTemperatureMode) also rhs (M, N +
-    2 n_T), the right sides (b_m, b_T,m). record: inputs, scaling,
-    environment."""
+    sequence of noise_sim.Mode / InletTemperatureMode /
+    density_void.PressureMode) also rhs (M, N + 2 n_T), the right sides
+    (b_m, b_T,m). record: inputs, scaling,
+    environment. A density_void.AttributedMode gives its wrapped mode's
+    right side; the accounting rules apply and record['accounting'] is
+    added as in kernel (card TASK-20261211-02 DV2)."""
     w = _check_omega(omega)
     st = _setup(system, feedback)
     if feedback.decay_heat_active:
@@ -1599,14 +1762,17 @@ def augmented_block(system, feedback, omega, modes=None) -> dict:
                            environment=_environment()))
     if feedback.decay_heat is not None:
         out['record']['decay_heat'] = _dh.zero_record(feedback.decay_heat)
+    acc = _channels_accounting(feedback.channels) if modes is None else None
     if modes is not None:
-        modes = _check_modes(modes, system)
+        modes, acc = _resolve_modes(modes, system, feedback.channels)
         rhs = []
         for m in modes:
             b, bT = _rhs(st, m, w)
             rhs.append(np.concatenate([b, bT]))
         out['rhs'] = np.array(rhs)
         out['mode_names'] = [m.name for m in modes]
+    if acc is not None:                 # card TASK-20261211-02 DV2, D7
+        out['record']['accounting'] = acc
     return out
 
 
@@ -1629,10 +1795,13 @@ def _augmented_block_decay(st: dict, w: float, modes) -> dict:
                            open_loop_block=_open_block_name(system),
                            decay_heat=_decay_record(feedback, ds),
                            environment=_environment()))
+    acc = _channels_accounting(feedback.channels) if modes is None else None
     if modes is not None:
-        modes = _check_modes(modes, system)
+        modes, acc = _resolve_modes(modes, system, feedback.channels)
         out['rhs'] = np.array([om.rhs(*_rhs_parts(st, m, w)) for m in modes])
         out['mode_names'] = [m.name for m in modes]
+    if acc is not None:                 # card TASK-20261211-02 DV2, D7
+        out['record']['accounting'] = acc
     return out
 
 
@@ -1674,18 +1843,54 @@ def thermal_omega_res(system, feedback, eps: float = THERMAL_EPS) -> dict | None
 # kernel
 # ---------------------------------------------------------------------------
 
-def _check_modes(modes, system) -> tuple:
+def _check_modes(modes, system, *, allow_pressure: bool = True) -> tuple:
     modes = tuple(modes)
-    if not modes or not all(isinstance(m, (noise_sim.Mode, InletTemperatureMode))
-                            for m in modes):
+    kinds = ((noise_sim.Mode, InletTemperatureMode, _dv.PressureMode) if allow_pressure else
+             (noise_sim.Mode, InletTemperatureMode))
+    if not modes or not all(isinstance(m, kinds) for m in modes):
         raise ValueError('modes must be a nonempty sequence of noise_sim.Mode or '
-                         'InletTemperatureMode')
+                         'InletTemperatureMode' + (' (or density_void.PressureMode)'
+                                                   if allow_pressure else ''))
     if len({m.name for m in modes}) != len(modes):
         raise ValueError('mode names must be unique')
     if system.kind != 'flowing' and any(isinstance(m, InletTemperatureMode) for m in modes):
         raise ValueError('an inlet-temperature mode needs a flowing system (a stagnant system '
                          'has no inlet)')
+    if any(isinstance(m, _dv.PressureMode) for m in modes):
+        # card TASK-20261211-02 DV3: the pressure mode acts on a uniform medium
+        noise_sim.refuse_cell_system(system, 'density_void.PressureMode (card '
+                                             'TASK-20261211-02 DV3)')
     return modes
+
+
+def _resolve_modes(modes, system, channels, *, allow_pressure: bool = True,
+                   pressure_refusal: str | None = None) -> tuple:
+    """(modes, accounting) of one call (card TASK-20261211-02 DV2): every
+    density_void.AttributedMode replaced by its wrapped mode (it solves as
+    that mode), _check_modes on the result, and the rules of
+    density_void.accounting applied to the channels and the modes as
+    given (refusals are ValueError); accounting is that record when
+    density_void.needs_record holds, else None (records unchanged). DV3:
+    a density_void.PressureMode is accepted unless allow_pressure is False
+    (then ValueError with pressure_refusal, the caller's reason)."""
+    raw = tuple(modes)
+    if not allow_pressure and any(isinstance(m, _dv.PressureMode) for m in raw):
+        raise ValueError(pressure_refusal or 'a density_void.PressureMode is refused here')
+    kinds = (noise_sim.Mode, InletTemperatureMode, _dv.AttributedMode, _dv.PressureMode)
+    if not raw or not all(isinstance(m, kinds) for m in raw):
+        raise ValueError('modes must be a nonempty sequence of noise_sim.Mode or '
+                         'InletTemperatureMode (or density_void.AttributedMode, '
+                         'density_void.PressureMode)')
+    out = _check_modes(tuple(_dv.unwrap(m) for m in raw), system,
+                       allow_pressure=allow_pressure)
+    acc = _dv.accounting(channels, raw)
+    return out, (acc if _dv.needs_record(channels, raw) else None)
+
+
+def _channels_accounting(channels):
+    """The accounting record of a call without modes (rule A only), or
+    None when no record is due (card TASK-20261211-02 DV2, D7)."""
+    return _dv.accounting(channels) if _dv.needs_record(channels) else None
 
 
 def _open_loop(system, noise_modes, detectors, omega) -> dict:
@@ -1721,8 +1926,11 @@ def _open_loop(system, noise_modes, detectors, omega) -> dict:
                 system=system.describe(), conventions=spectra.conventions())
 
 
-def _place(cols_noise, cols_inlet, a_noise, inlet_value, M: int, axis: int):
-    """Interleave noise-mode and inlet-mode columns back into mode order."""
+def _place(cols_noise, cols_inlet, a_noise, inlet_value, M: int, axis: int,
+           cols_press=None, a_press=None):
+    """Interleave noise-mode and inlet-mode columns (and, card
+    TASK-20261211-02 DV3, the pressure-mode columns a_press at cols_press)
+    back into mode order."""
     shape = list(a_noise.shape)
     shape[axis] = M
     out = np.empty(shape, dtype=a_noise.dtype)
@@ -1731,7 +1939,37 @@ def _place(cols_noise, cols_inlet, a_noise, inlet_value, M: int, axis: int):
     out[tuple(idx)] = a_noise
     idx[axis] = cols_inlet
     out[tuple(idx)] = inlet_value
+    if cols_press is not None:
+        idx[axis] = cols_press
+        out[tuple(idx)] = a_press
     return out
+
+
+def _pressure_open(system, pmodes, detectors, omega: np.ndarray, y0: np.ndarray) -> dict:
+    """The open-loop responses of density_void.PressureMode columns (card
+    TASK-20261211-02 DV3, D5), solved on the open-loop block as
+    noise_sim.kernel solves a noise mode (noise_sim's own solve: one splu
+    per omega, componentwise backward error against the open-loop block):
+    K (F, D, P), backward_error (F, P), delta_phi (F, P, G, n), delta_c
+    (F, P, C, n). The forcing is quasi-static (omega-independent)."""
+    forcings = [m.forcing(system, None) for m in pmodes]
+    solve = noise_sim._solve_stagnant if system.kind == 'stagnant' else noise_sim._solve_flowing
+    F, P, D = omega.size, len(pmodes), len(detectors)
+    K = np.empty((F, D, P), dtype=complex)
+    be = np.empty((F, P))
+    dphi = np.empty((F, P, system.G, system.n), dtype=complex)
+    dc = np.empty((F, P, system.C, system.n), dtype=complex)
+    for k, w in enumerate(omega):
+        phis, cs, b = solve(system, forcings, float(w))
+        delta_phi = np.array(phis)
+        if not np.all(np.isfinite(delta_phi)) or not np.all(np.isfinite(b)):
+            raise FloatingPointError(f'non-finite pressure-mode solve at omega = {w}')
+        dphi[k] = delta_phi
+        dc[k] = np.array(cs).reshape(P, system.C, system.n)
+        be[k] = b
+        for j, d in enumerate(detectors):
+            K[k, j] = d.apply(system, delta_phi, w, y0[j])
+    return dict(K=K, backward_error=be, delta_phi=dphi, delta_c=dc)
 
 
 def kernel(system, feedback, modes, detectors, omega_rad_s, *, route: str = 'augmented',
@@ -1739,11 +1977,21 @@ def kernel(system, feedback, modes, detectors, omega_rad_s, *, route: str = 'aug
     """Closed-loop K[omega, detector, mode] per unit mode amplitude (D6).
 
     modes: noise_sim.Mode and InletTemperatureMode (flowing only), unique
-    names; detectors: noise_sim.Detector. route: 'augmented' (A, of
-    record: one splu of the sparse augmented block per omega, every mode
-    solved with it and refined by one step of fixed-precision iterative
-    refinement on the same factors) or 'loop' (B: the loop algebra on one
-    splu of the open-loop block, X_T = A^-1 B_T and a dense S).
+    names; a density_void.PressureMode (card TASK-20261211-02 DV3) is a
+    driver whose open-loop column (K_open, and K in the zero
+    short-circuit, with its backward error) is solved on the open-loop
+    block as noise_sim solves a mode; a density_void.AttributedMode solves
+    as its wrapped mode (card
+    TASK-20261211-02 DV2: density_void.accounting's rules A, B, C, D, F
+    apply on every call, refusals are ValueError, and record['accounting']
+    is added when the model holds a ChannelSet, SaltExpansion or
+    VoidChannels, or a mode is attributed or a PressureMode; otherwise no
+    key); detectors: noise_sim.Detector.
+    route: 'augmented' (A, of record: one splu of the sparse augmented
+    block per omega, every mode solved with it and refined by one step of
+    fixed-precision iterative refinement on the same factors) or 'loop'
+    (B: the loop algebra on one splu of the open-loop block, X_T = A^-1
+    B_T and a dense S).
     With every reactivity coefficient exactly 0.0 (feedback.is_zero) the
     neutron kernel is noise_sim.kernel's, returned unchanged (bitwise; the
     inlet mode gives K = 0), and the temperatures solve T(omega) theta =
@@ -1783,11 +2031,14 @@ def kernel(system, feedback, modes, detectors, omega_rad_s, *, route: str = 'aug
         raise ValueError(f'route must be one of {ROUTES}, got {route!r}')
     st = _setup(system, feedback)
     f_hz, omega = spectra.frequency_axes(omega_rad_s)
-    modes = _check_modes(modes, system)
+    modes, acc = _resolve_modes(modes, system, feedback.channels)
     M = len(modes)
     is_inlet = np.array([isinstance(m, InletTemperatureMode) for m in modes])
-    cols_noise = np.flatnonzero(~is_inlet)
+    # card TASK-20261211-02 DV3: pressure-mode columns, solved apart from noise_sim
+    is_press = np.array([isinstance(m, _dv.PressureMode) for m in modes])
+    cols_noise = np.flatnonzero(~is_inlet & ~is_press)
     cols_inlet = np.flatnonzero(is_inlet)
+    cols_press = np.flatnonzero(is_press) if is_press.any() else None
     noise_modes = [modes[i] for i in cols_noise]
     # A3: tuple before the open loop, which may consume a generator
     detectors = tuple(detectors)
@@ -1796,8 +2047,12 @@ def kernel(system, feedback, modes, detectors, omega_rad_s, *, route: str = 'aug
     F = omega.size
     nT, N, G, n = st['n_nodes'], st['N'], st['G'], st['n']
     y0 = ko['y0']
-    K_open = (ko['K'] if not is_inlet.any() else
-              _place(cols_noise, cols_inlet, ko['K'], 0.0, M, 2))
+    po = (None if cols_press is None else
+          _pressure_open(system, [modes[i] for i in cols_press], detectors, omega, y0))
+    placed = is_inlet.any() or is_press.any()
+    K_open = (ko['K'] if not placed else
+              _place(cols_noise, cols_inlet, ko['K'], 0.0, M, 2, cols_press,
+                     None if po is None else po['K']))
     zero = feedback.is_zero and not _force_augmented
     ds = _decay_setup(st) if feedback.decay_heat_active else None
     nE = 0 if ds is None else ds['n_emitter']
@@ -1809,8 +2064,9 @@ def kernel(system, feedback, modes, detectors, omega_rad_s, *, route: str = 'aug
     states = np.empty((F, M, N+2*nT+nE), dtype=complex) if return_states else None
     if zero:
         K = K_open.copy()                      # bitwise K_open, not the same array
-        be = (ko['backward_error'] if not is_inlet.any() else
-              _place(cols_noise, cols_inlet, ko['backward_error'], 0.0, M, 1))
+        be = (ko['backward_error'] if not placed else
+              _place(cols_noise, cols_inlet, ko['backward_error'], 0.0, M, 1, cols_press,
+                     None if po is None else po['backward_error']))
         for k, w in enumerate(omega):
             if ds is None:
                 T = _thermal_matrix(st, w)
@@ -1827,7 +2083,11 @@ def kernel(system, feedback, modes, detectors, omega_rad_s, *, route: str = 'aug
                 else:
                     _, bT, dm_c = _rhs_parts(st, m, w)
                 x = np.zeros(N, dtype=complex)
-                if not is_inlet[jm]:
+                if is_press[jm]:               # DV3: the open-block pressure response
+                    i_p = int(np.flatnonzero(cols_press == jm)[0])
+                    x[:G*n] = po['delta_phi'][k, i_p].ravel()
+                    x[G*n:] = po['delta_c'][k, i_p].ravel()
+                elif not is_inlet[jm]:
                     i_n = int(np.flatnonzero(cols_noise == jm)[0])
                     x[:G*n] = mr['delta_phi'][i_n].ravel()
                     x[G*n:] = mr['delta_c'][i_n].ravel()
@@ -1900,8 +2160,9 @@ def kernel(system, feedback, modes, detectors, omega_rad_s, *, route: str = 'aug
             for j, d in enumerate(detectors):
                 K[k, j] = d.apply(system, delta_phi, w, y0[j])
         used = route
-    adv = (ko['advected_above_omega_res'] if not is_inlet.any() else
-           _place(cols_noise, cols_inlet, ko['advected_above_omega_res'], False, M, 1))
+    adv = (ko['advected_above_omega_res'] if not placed else
+           _place(cols_noise, cols_inlet, ko['advected_above_omega_res'], False, M, 1,
+                  cols_press, False))
     tres = thermal_omega_res(system, feedback)
     t_above = None if tres is None else omega > tres['omega_T_rad_s']
     units = []
@@ -1909,11 +2170,14 @@ def kernel(system, feedback, modes, detectors, omega_rad_s, *, route: str = 'aug
         row, it = [], iter(ko['units'][jd])
         for m in modes:
             row.append(f'({d.unit()}) per unit mode amplitude (K of inlet salt temperature)'
-                       if isinstance(m, InletTemperatureMode) else next(it))
+                       if isinstance(m, InletTemperatureMode) else
+                       f'({d.unit()}) per unit mode amplitude ({_dv.PRESSURE_UNIT_TEXT})'
+                       if isinstance(m, _dv.PressureMode) else next(it))
         units.append(row)
     mode_desc, it = [], iter(ko['modes'])
     for m in modes:
-        mode_desc.append(m.describe() if isinstance(m, InletTemperatureMode) else next(it))
+        mode_desc.append(m.describe() if isinstance(m, (InletTemperatureMode, _dv.PressureMode))
+                         else next(it))
     out = dict(ko)
     out.update(K=K, backward_error=be, advected_above_omega_res=adv, units=units,
                modes=mode_desc, K_open=K_open, dT_salt=dT_s, dT_graphite=dT_g,
@@ -1954,7 +2218,8 @@ def kernel(system, feedback, modes, detectors, omega_rad_s, *, route: str = 'aug
                                           np.sum(ko['below_verified_band'])),
                                       above_verified_band_count=int(
                                           np.sum(ko['above_verified_band']))),
-                           environment=_environment()))
+                           environment=_environment(),
+                           **({} if acc is None else dict(accounting=acc))))
     return out
 
 
@@ -1974,7 +2239,10 @@ def reactivity_coefficients(system, feedback) -> dict:
     surrogate.lambda_mode (the system's mesh, critical medium, faces and
     loop), rho(dT) = 1 - k(0)/k(dT). Stagnant systems (uniform reflecting,
     k = nu_sigma_f/sigma_a): analytic, d ln k/dT = f/nu_sigma_f -
-    a/sigma_a. For production channels the exact value is alpha. With a
+    a/sigma_a. For production channels the exact value is alpha. A
+    density_void.SaltExpansion (card TASK-20261211-02 DV1) moves D and
+    scatter with sigma_a and nu_sigma_f in the salt channel's k_FV; on a
+    stagnant (uniform reflecting) system it has no leakage. With a
     thermal window and attached cells (card TASK-20261201-01 R4a2f) the
     graphite channel acts in the window cells only, as in the kernel, so
     its value is alpha_graphite times the window's importance-weighted
@@ -2027,10 +2295,10 @@ def reactivity_coefficients(system, feedback) -> dict:
         def cells(a):
             return np.repeat(np.asarray(a, dtype=float)[:, None], n, axis=1)
 
-        def k_of(sa_g, nf_g) -> float:
-            s = surrogate.lambda_mode(system.mesh, cells(p['D']), cells(p['v']), cells(sa_g),
+        def k_of(sa_g, nf_g, D_g=p['D'], sc=p['scatter']) -> float:
+            s = surrogate.lambda_mode(system.mesh, cells(D_g), cells(p['v']), cells(sa_g),
                                       cells(nf_g), system.precursors, u=p['u'],
-                                      scatter=p['scatter'], chi_prompt=p['chi_prompt'],
+                                      scatter=sc, chi_prompt=p['chi_prompt'],
                                       groups=G, left=system.faces[0], right=system.faces[1],
                                       loop_time_s=system.loop_time_s,
                                       return_fraction=system.return_fraction)
@@ -2055,6 +2323,12 @@ def reactivity_coefficients(system, feedback) -> dict:
                 m = att['mask'][None, :]
                 kp = k_cells(cells(sa0)+dsa[c][:, None]*m, cells(nf0)+dnf[c][:, None]*m)
                 km = k_cells(cells(sa0)-dsa[c][:, None]*m, cells(nf0)-dnf[c][:, None]*m)
+            elif st['dD'] is not None and (np.any(st['dD'][c] != 0)
+                                           or np.any(st['dS'][c] != 0)):
+                # card TASK-20261211-02 DV1: salt expansion also moves D and scatter
+                dD_c, dS_c = st['dD'][c], st['dS'][c]
+                kp = k_of(sa0+dsa[c], nf0+dnf[c], p['D']+dD_c, p['scatter']+dS_c)
+                km = k_of(sa0-dsa[c], nf0-dnf[c], p['D']-dD_c, p['scatter']-dS_c)
             else:
                 kp = k_of(sa0+dsa[c], nf0+dnf[c])
                 km = k_of(sa0-dsa[c], nf0-dnf[c])
@@ -2062,6 +2336,16 @@ def reactivity_coefficients(system, feedback) -> dict:
             table[name] = dict(k_plus_1K=kp, k_minus_1K=km)
         method = ('central differences at +-1 K of k_FV (surrogate.lambda_mode, the '
                   'dominant eigenvalue of the FV block) on the system mesh, faces and loop')
+        # PL2-D6, REV-e01157c-52; PL3-D1 N15: a clause only for a nonzero part (a zero
+        # SaltExpansion or VoidChannels moves nothing)
+        parts = _dv._parts(feedback.channels)
+        if any(isinstance(q, _dv.SaltExpansion) and not q.is_zero for q in parts):
+            method += ('; salt expansion moves sigma_a, nu_sigma_f, D and scatter by its '
+                       'configured shares (card TASK-20261211-02 DV1)')
+        if any(isinstance(q, _dv.VoidChannels) and not q.is_zero for q in parts):
+            method += ('; void feedback (density_void.VoidChannels) moves sigma_a, nu_sigma_f, '
+                       'D and scatter by the configured shares of its SaltExpansion(c_T/(1 - '
+                       'alpha0), shares) (card TASK-20261211-02 DV3)')
         if att is not None:
             method += ('; the graphite channel in the thermal window\'s cells only (card '
                        'TASK-20261201-01 R4a2f)')
@@ -2076,5 +2360,7 @@ def reactivity_coefficients(system, feedback) -> dict:
                             channel_derivatives_per_cm_K=(
                                 _cell_derivatives_record(dsa, dnf) if _cells(system) else
                                 _masked_derivatives_record(st) if 'attached' in st else
-                                dict(sigma_a=dsa.tolist(), nu_sigma_f=dnf.tolist())),
+                                dict(sigma_a=dsa.tolist(), nu_sigma_f=dnf.tolist(),
+                                     **({} if st['dD'] is None else
+                                        dict(D=st['dD'].tolist(), scatter=st['dS'].tolist())))),
                             environment=_environment()))

@@ -371,8 +371,8 @@ def relative_error(k, ref, omega=None, omega_max: float | None = None) -> dict:
     """Pointwise ``|K - ref| / |ref|`` (0/0 = 0, x/0 = inf) over K[omega,
     ...] and ref of the same shape, restricted to ``omega <= omega_max``
     when given: ``max_rel`` (the gate value), its location, the per-omega
-    abs-max form ``max |dK| / max |ref|`` over the trailing axes and its
-    maximum, and the pointwise array (restricted rows)."""
+    abs-max form ``max |dK| / max |ref|`` over the trailing axes (the same
+    0/0 and x/0 rule) and its maximum, and the pointwise array (restricted rows)."""
     k = np.asarray(k)
     r = np.asarray(ref)
     if k.shape != r.shape:
@@ -386,11 +386,12 @@ def relative_error(k, ref, omega=None, omega_max: float | None = None) -> dict:
     d = np.abs(k - r)
     a = np.abs(r)
     with np.errstate(divide='ignore', invalid='ignore'):
-        point = np.where(a > 0, d / np.where(a > 0, a, 1.0), np.where(d > 0, np.inf, 0.0))
-    den = a.reshape(a.shape[0], -1).max(axis=1)
+        point = np.where(a > 0, d / np.where(a > 0, a, 1.0),
+                         np.where((d == 0) & (a <= 0), 0.0, np.inf))
+    num, den = (v.reshape(v.shape[0], -1).max(axis=1) for v in (d, a))
     with np.errstate(divide='ignore', invalid='ignore'):
-        absmax = np.where(den > 0, d.reshape(d.shape[0], -1).max(axis=1)
-                          / np.where(den > 0, den, 1.0), np.inf)
+        absmax = np.where(den > 0, num / np.where(den > 0, den, 1.0),
+                          np.where((num == 0) & (den <= 0), 0.0, np.inf))
     idx = np.unravel_index(int(np.argmax(point)), point.shape)
     out = {'max_rel': float(point.max()), 'argmax_index': [int(i) for i in idx],
            'max_rel_absmax': float(absmax.max()), 'per_omega_rel_absmax': absmax,

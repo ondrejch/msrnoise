@@ -351,7 +351,7 @@
       }
     },
     "mode": {
-      "description": "A noise-source mode: one scalar process per unit amplitude, either the sum of its terms (terms) or, with kind inlet_temperature (no terms), the inlet salt temperature deviation dT_in of 1 K per unit amplitude (msrnoise.feedback's inlet-temperature mode: flowing base cases with a feedback block only; it enters the first salt node's row). Its source_csd entries are the inlet-temperature noise source (card TASK-20261027-03 P2b): on the diagonal the density of dT_in in K^2 per frequency unit, off the diagonal K x the unit of the other mode, under the rules of every mode (one level per mode, Hermitian positive semidefinite matrices).",
+      "description": "A noise-source mode: one scalar process per unit amplitude, either the sum of its terms (terms) or, with a kind (no terms), a driver of the feedback model. kind inlet_temperature: the inlet salt temperature deviation dT_in of 1 K per unit amplitude (msrnoise.feedback's inlet-temperature mode: flowing base cases with a feedback block only; it enters the first salt node's row). Its source_csd entries are the inlet-temperature noise source (card TASK-20261027-03 P2b): on the diagonal the density of dT_in in K^2 per frequency unit, off the diagonal K x the unit of the other mode, under the rules of every mode (one level per mode, Hermitian positive semidefinite matrices). kind pressure (card TASK-20261211-02 DV5): density_void.PressureMode, the relative core pressure deviation dP/P0 per unit amplitude, uniform in the core and quasi-static, acting through feedback.void_law (required) on the salt cross sections with the salt shares salt_share_sigma_a (required), salt_share_nu_sigma_f, salt_share_D, salt_share_scatter (default 1.0 each); a feedback block with void_law only; its source_csd diagonal is the density of dP/P0 ((dP/P0)^2 per frequency unit). effect (a mode with terms, a feedback block required): the registry effect the mode stands for (density_void.attributed; card TASK-20261211-02 D6), one of salt_temperature, salt_temperature.density, salt_temperature.spectral, graphite_temperature, void, void.temperature, void.pressure, void.gas_mass, inlet_temperature; a mode whose effect overlaps an effect the feedback channels carry or a driver mode drives is refused (rule B), an untagged mode is listed unattributed.",
       "type": "object",
       "required": [
         "name"
@@ -365,7 +365,10 @@
           "type": "string"
         },
         "kind": {
-          "const": "inlet_temperature"
+          "enum": [
+            "inlet_temperature",
+            "pressure"
+          ]
         },
         "terms": {
           "type": "array",
@@ -373,25 +376,101 @@
           "items": {
             "$ref": "#/$defs/term"
           }
+        },
+        "effect": {
+          "type": "string"
+        },
+        "salt_share_sigma_a": {
+          "$ref": "#/$defs/per_group_share"
+        },
+        "salt_share_nu_sigma_f": {
+          "$ref": "#/$defs/per_group_share"
+        },
+        "salt_share_D": {
+          "$ref": "#/$defs/per_group_share"
+        },
+        "salt_share_scatter": {
+          "$ref": "#/$defs/per_group_share"
         }
       },
-      "if": {
-        "required": [
-          "kind"
-        ]
-      },
-      "then": {
-        "not": {
-          "required": [
-            "terms"
-          ]
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "not": {
+              "required": [
+                "terms"
+              ]
+            }
+          },
+          "else": {
+            "required": [
+              "terms"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "not": {
+              "required": [
+                "effect"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "pressure"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "salt_share_sigma_a"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "salt_share_sigma_a"
+                  ]
+                },
+                {
+                  "required": [
+                    "salt_share_nu_sigma_f"
+                  ]
+                },
+                {
+                  "required": [
+                    "salt_share_D"
+                  ]
+                },
+                {
+                  "required": [
+                    "salt_share_scatter"
+                  ]
+                }
+              ]
+            }
+          }
         }
-      },
-      "else": {
-        "required": [
-          "terms"
-        ]
-      }
+      ]
     },
     "electronics": {
       "description": "Electronics E(omega) = gain exp(-i omega delay_s)/(1 + i omega time_constant_s) on the normalized response (detector.electronics_response); applied only when given. Omitted keys: gain 1, time_constant_s 0, delay_s 0.",
@@ -796,6 +875,9 @@
             "augmented",
             "loop"
           ]
+        },
+        "void_law": {
+          "$ref": "#/$defs/void_law"
         }
       }
     },
@@ -861,7 +943,7 @@
       }
     },
     "feedback_channels": {
-      "description": "Reactivity channels (feedback, D4). form production (the default form of the library): in every group and cell of node j, dnu_sigma_f,g = nu_sigma_f,g (alpha_salt_per_K T_j + alpha_graphite_per_K Gamma_j), dsigma_a = 0, alpha in 1/K (d rho/dT of a uniform temperature change, exact). form derivative: per group dsigma_a,g = a_s,g T + a_g,g Gamma and dnu_sigma_f,g = f_s,g T + f_g,g Gamma in 1/(cm K), each a scalar or one value per group (default 0.0). form density: salt thermal expansion, dX_g = -beta_V_per_K s_X,g X_g dT_salt for X in (sigma_a, nu_sigma_f) at the base case's critical values (feedback.density_channels), with the salt shares s in [0, 1] (salt_share_sigma_a required, salt_share_nu_sigma_f default 1.0; a scalar or one value per group); no graphite terms.",
+      "description": "Reactivity channels (feedback, D4). form production (the default form of the library): in every group and cell of node j, dnu_sigma_f,g = nu_sigma_f,g (alpha_salt_per_K T_j + alpha_graphite_per_K Gamma_j), dsigma_a = 0, alpha in 1/K (d rho/dT of a uniform temperature change, exact). form derivative: per group dsigma_a,g = a_s,g T + a_g,g Gamma and dnu_sigma_f,g = f_s,g T + f_g,g Gamma in 1/(cm K), each a scalar or one value per group (default 0.0). form density: salt thermal expansion, dX_g = -beta_V_per_K s_X,g X_g dT_salt for X in (sigma_a, nu_sigma_f) at the base case's critical values (feedback.density_channels), with the salt shares s in [0, 1] (salt_share_sigma_a required, salt_share_nu_sigma_f default 1.0; a scalar or one value per group); no graphite terms. form expansion (card TASK-20261211-02 DV1, density_void.SaltExpansion): salt thermal expansion with leakage and removal, per K of node salt temperature on the critical values dsigma_a,g = -beta_V s_a,g sigma_a,g, dnu_sigma_f,g = -beta_V s_f,g nu_sigma_f,g, dD_g = +beta_V s_D,g D_g, dscatter[g, h] = -beta_V s_S,h scatter[g, h] (g != h), shares salt_share_sigma_a (required), salt_share_nu_sigma_f, salt_share_D, salt_share_scatter (default 1.0 each; scalar or one value per group; scatter per source group); effect salt_temperature.density. form void (DV3, density_void.VoidChannels): the temperature part of feedback.void_law (required) on the salt cross sections, shares as expansion; effect void.temperature. form set (DV2, density_void.ChannelSet): parts, a list of production, derivative, density, expansion and void items summed in part order; two parts whose effects overlap are refused (rule A). salt_effect (production and derivative, optional): salt_temperature (the total, the default) or salt_temperature.spectral (every salt-temperature effect but the expansion, beside an expansion part).",
       "type": "object",
       "required": [
         "form"
@@ -872,7 +954,10 @@
           "enum": [
             "production",
             "derivative",
-            "density"
+            "density",
+            "expansion",
+            "void",
+            "set"
           ]
         },
         "alpha_salt_per_K": {
@@ -901,6 +986,38 @@
         },
         "salt_share_nu_sigma_f": {
           "$ref": "#/$defs/per_group_share"
+        },
+        "salt_effect": {
+          "enum": [
+            "salt_temperature",
+            "salt_temperature.spectral"
+          ]
+        },
+        "salt_share_D": {
+          "$ref": "#/$defs/per_group_share"
+        },
+        "salt_share_scatter": {
+          "$ref": "#/$defs/per_group_share"
+        },
+        "parts": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/feedback_channels"
+              },
+              {
+                "properties": {
+                  "form": {
+                    "not": {
+                      "const": "set"
+                    }
+                  }
+                }
+              }
+            ]
+          }
         }
       },
       "allOf": [
@@ -920,7 +1037,8 @@
             "properties": {
               "form": true,
               "alpha_salt_per_K": true,
-              "alpha_graphite_per_K": true
+              "alpha_graphite_per_K": true,
+              "salt_effect": true
             },
             "additionalProperties": false
           }
@@ -939,7 +1057,8 @@
               "sigma_a_salt_per_cm_K": true,
               "sigma_a_graphite_per_cm_K": true,
               "nu_sigma_f_salt_per_cm_K": true,
-              "nu_sigma_f_graphite_per_cm_K": true
+              "nu_sigma_f_graphite_per_cm_K": true,
+              "salt_effect": true
             },
             "additionalProperties": false
           }
@@ -965,8 +1084,97 @@
             },
             "additionalProperties": false
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "form": {
+                "const": "expansion"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "beta_V_per_K",
+              "salt_share_sigma_a"
+            ],
+            "properties": {
+              "form": true,
+              "beta_V_per_K": true,
+              "salt_share_sigma_a": true,
+              "salt_share_nu_sigma_f": true,
+              "salt_share_D": true,
+              "salt_share_scatter": true
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "form": {
+                "const": "void"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "salt_share_sigma_a"
+            ],
+            "properties": {
+              "form": true,
+              "salt_share_sigma_a": true,
+              "salt_share_nu_sigma_f": true,
+              "salt_share_D": true,
+              "salt_share_scatter": true
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "form": {
+                "const": "set"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "parts"
+            ],
+            "properties": {
+              "form": true,
+              "parts": true
+            },
+            "additionalProperties": false
+          }
         }
       ]
+    },
+    "void_law": {
+      "description": "The ideal-gas void law of card TASK-20261211-02 D4 (density_void.ideal_gas_void_law; owner ruling OQ-2): fixed gas moles per node, the gas an ideal gas at the salt temperature, the salt volume expanding by beta_V_per_K: d alpha_j = c_T T_j + c_P dP/P0 with c_T = alpha0 (1 - alpha0)(1/T_K - beta_V) and c_P = -alpha0 (1 - alpha0); mean_void_fraction alpha0 in [0, 1), gas_temperature_K T_K > 0 (absolute), beta_V_per_K (1/K). Used by the void channel part and by pressure modes (one void law per case, rule F).",
+      "type": "object",
+      "required": [
+        "mean_void_fraction",
+        "gas_temperature_K",
+        "beta_V_per_K"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "mean_void_fraction": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "gas_temperature_K": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "beta_V_per_K": {
+          "type": "number"
+        }
+      }
     }
   }
 }

@@ -1,5 +1,8 @@
 # MSRE-OpenMC decks and the TFM path
 
+> The MSRE cases with a 9.4 s core transit correspond to 981 gpm on the
+> model's core salt, not to the reactor's 1200 gpm.
+
 Date: 2026-10-13 (card TASK-20261012-04, phase P0); the P1 sections
 2026-10-15.
 This note records the MSRE OpenMC work of card TASK-20261012-04,

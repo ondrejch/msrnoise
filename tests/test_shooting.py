@@ -113,5 +113,63 @@ class ShootingVsFvTests(unittest.TestCase):
         self.assertLessEqual(errs[1], errs[0])  # near-flat mode: accuracy, not order
 
 
+class SegmentsAndRegionsTests(unittest.TestCase):
+    """REV-d32f9e2-200: 50 cells of 2 cm. The default is 8 segments of 7, 7 and six times 6
+    cells, with ends at 14, 28, 40, 52, 64, 76, 88 and 100 cm."""
+    CELL = 'mesh cells must align with region boundaries'
+
+    @staticmethod
+    def solve(*faces, n_segments=None):
+        other = dict(MED1, D=1.6, sigma_a=.02, nu_sigma_f=.004)
+        x = (0., *faces, L)
+        reg = [dict(x0=a, x1=b, medium=(MED1, other)[k % 2])
+               for k, (a, b) in enumerate(zip(x[:-1], x[1:]))]
+        m = mesh_mod.slab_1d(L, 50)
+        sh = shooting.harmonic_source_cell_averages(MED1, PRE1, L, m, .7, TAU, 1., 1.,
+                                                    regions=reg, n_segments=n_segments)
+        ex, _ = flowing.steady_source_cell_averages(MED1, PRE1, L, TAU, 1., m, source_n=1.,
+                                                    regions=reg, omega=.7)
+        return np.abs(sh[0]-ex).max()/np.abs(ex).max()
+
+    def message(self, *faces, n_segments=None):
+        with self.assertRaises(ValueError) as c:
+            self.solve(*faces, n_segments=n_segments)
+        return str(c.exception)
+
+    def test_a_segment_across_a_region_face_names_the_segments(self):
+        for given, used in ((None, 8), (4, 4), (2, 2), (7, 7)):
+            msg = self.message(60., n_segments=given)
+            self.assertIn('segment crosses a region boundary', msg)
+            self.assertIn(f'n_segments = {used};', msg)
+            self.assertIn('pass n_segments', msg)
+            self.assertIn('mesh.n_cells = 50 always works', msg)
+            self.assertNotIn(self.CELL, msg)
+
+    def test_the_advice_works(self):
+        for ns in (5, 10, 25, 50):
+            self.assertLess(self.solve(60., n_segments=ns), 1e-9)
+        self.assertLess(self.solve(40.), 1e-9)      # a face on a default segment end
+        self.assertLess(self.solve(10., 60., n_segments=50), 1e-9)
+
+    def test_a_cell_across_a_region_face_keeps_the_message(self):
+        for ns in (None, 4, 50):
+            self.assertEqual(self.message(61., n_segments=ns), self.CELL)
+
+    def test_a_misaligned_cell_anywhere_keeps_the_message(self):
+        # the first segment (0 to 14 cm) crosses 10 cm, where the cells do align; more segments
+        # do not help, since a cell crosses 61 cm
+        for ns in (None, 4, 50):
+            self.assertEqual(self.message(10., 61., n_segments=ns), self.CELL)
+            self.assertEqual(self.message(11., 60., n_segments=ns), self.CELL)
+
+    def test_cells_align_within_the_segments_tolerance(self):
+        for d in (5e-10, -5e-10):                   # the 1e-9 cm of the segment rule
+            self.assertIn('segment crosses', self.message(60.+d))
+            self.assertLess(self.solve(60.+d, n_segments=50), 1e-6)
+        for d in (5e-9, -5e-9):
+            self.assertEqual(self.message(60.+d), self.CELL)
+            self.assertEqual(self.message(60.+d, n_segments=50), self.CELL)
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

@@ -69,6 +69,11 @@ is ``msre_tk_spec.json`` and the build the named build ``necluster`` of
 TFM-A schema 1 (C-order scrambled inverse velocity) and every unknown triple
 are refused with :class:`~msrnoise.tfm.layout.TFMDataError`.
 
+Outside the registry (card TASK-20261202-03 X7): :func:`read_excore_kernel`
+reads the X6 MSRE ex-core detector kernel (producer ``excore_kernel_v1`` of
+``tools/excore_openmc.py check``, ``excore_kernel.npz`` with its manifest),
+pinned by the npz sha256; :mod:`msrnoise.tfm.excore` binds it as a detector.
+
 The TFM-C P7 continuous-energy (CE) fixed-source kernel is the TRIGA
 time-binned kernel on one TFM-B mesh (``mesh_key`` ``A`` or ``R1``, the
 meshes of the TFM-B P3 exports it binds to), from one fixed-source run whose
@@ -1324,3 +1329,177 @@ def read_h5(path, key: str) -> np.ndarray:
         if key not in f:
             raise TFMDataError(f'{path}: key {key!r} missing')
         return np.asarray(f[key][()])
+
+
+# ------------------------------------------------- ex-core detector kernels (X6)
+# TASK-20261202-03 X7: the reader of the X6 MSRE ex-core detector kernel
+# (``tools/excore_openmc.py check``, producer ``excore_kernel_v1``). It is not
+# a TFM export and not in :data:`PRODUCERS` (its manifest names the producer
+# in ``producer`` and carries ``schema_version``, not the
+# (phase, kind, artifact_schema_version) triple): :func:`open_artifact
+# <msrnoise.tfm.validate.open_artifact>` and the check CLI are unchanged. The
+# constants are copies of the strings the exporter writes.
+
+EXCORE_KERNEL_PRODUCER = 'excore_kernel_v1'
+EXCORE_KERNEL_KIND = 'excore kernel export'
+EXCORE_KERNEL_SCHEMA = 1
+EXCORE_KERNEL_MANIFEST = 'manifest.json'
+EXCORE_KERNEL_NPZ = 'excore_kernel.npz'
+EXCORE_KERNEL_CONVENTION = 'exp(+i omega t); a delay t is a factor exp(-i omega t)'
+EXCORE_KERNEL_MESH_KEYS = re.compile(r'^[A-Z][A-Z0-9]{0,7}$')
+EXCORE_KERNEL_MESH_ARRAYS = ('A_mean', 'M_mean', 's', 's_zero', 'G', 'r_edges', 'phi_edges',
+                             'z_edges', 'mesh_origin', 'mesh_dims')
+
+
+def read_excore_kernel(path, *, sha256: str) -> dict:
+    """Read and check one X6 ex-core detector kernel (producer
+    ``excore_kernel_v1``): ``path`` is the kernel directory or its
+    ``manifest.json``; ``sha256`` (required) pins ``excore_kernel.npz``.
+
+    Refused (:class:`~msrnoise.tfm.layout.TFMDataError`): another producer,
+    kind or schema version, another convention; an npz whose sha256 differs
+    from the pin or from the manifest's ``kernel_export.sha256``; a missing
+    or malformed array; detector names that are not unique or differ from the
+    manifest's; time edges that are not finite, from 0 and strictly
+    increasing, or differ from the manifest's ``time_edges_s``; per mesh a
+    descriptor that is not cylindrical or differs from the npz edges, origin
+    or dims, arrays of the wrong shape, non-finite values, negative ``A``,
+    ``M0``, ``M1``, ``M2`` or ``s``, ``s_zero`` other than ``s == 0``, and
+    ``G``, ``A`` or ``M0`` nonzero where ``s_zero``; a top-level
+    ``mesh_bin_order`` or a per-mesh ``flat_index`` that is missing or not
+    :data:`~msrnoise.tfm.layout.CYL_FLAT_INDEX` (``layout`` and
+    ``normalization`` are not compared).
+
+    Returns ``{'manifest', 'manifest_path', 'manifest_sha256', 'npz_path',
+    'npz_sha256', 'detector_names' (tuple), 'edges' (K + 1,), 'meshes':
+    {key: {'mesh': CylindricalMesh, 'A': (D, n, K), 'M': (3, D, n), 's': (n,),
+    's_zero': (n,), 'G': (D, n)}}}``, arrays read-only."""
+    pin = str(sha256).lower()
+    if not re.fullmatch(r'[0-9a-f]{64}', pin):
+        raise TFMDataError(f'ex-core kernel: sha256 pin {sha256!r} is not 64 hex digits')
+    p = Path(path)
+    mpath = p / EXCORE_KERNEL_MANIFEST if p.is_dir() else p
+    if not mpath.is_file():
+        raise TFMDataError(f'{p}: ex-core kernel manifest missing ({EXCORE_KERNEL_MANIFEST})')
+    try:
+        raw = mpath.read_bytes()
+        man = json.loads(raw)
+    except (OSError, ValueError) as exc:
+        raise TFMDataError(f'{mpath}: unreadable manifest: {exc}') from exc
+    if not isinstance(man, dict):
+        raise TFMDataError(f'{mpath}: manifest is not a JSON object')
+    got = (man.get('producer'), man.get('kind'), man.get('schema_version'))
+    want = (EXCORE_KERNEL_PRODUCER, EXCORE_KERNEL_KIND, EXCORE_KERNEL_SCHEMA)
+    if got != want:
+        raise TFMDataError(f'{mpath}: producer/kind/schema_version {got} is not the ex-core '
+                           f'kernel {want}')
+    if man.get('convention') != EXCORE_KERNEL_CONVENTION:
+        raise TFMDataError(f'{mpath}: convention {man.get("convention")!r} is not '
+                           f'{EXCORE_KERNEL_CONVENTION!r}')
+    ke = man.get('kernel_export')
+    if not isinstance(ke, dict) or ke.get('file') != EXCORE_KERNEL_NPZ:
+        raise TFMDataError(f'{mpath}: kernel_export.file is not {EXCORE_KERNEL_NPZ!r}')
+    npz = mpath.parent / EXCORE_KERNEL_NPZ
+    if not npz.is_file():
+        raise TFMDataError(f'{npz}: missing')
+    digest = sha256_file(npz)
+    if digest != pin:
+        raise TFMDataError(f'{npz}: sha256 {digest} differs from the pin {pin}')
+    if ke.get('sha256') != digest:
+        raise TFMDataError(f'{npz}: sha256 {digest} differs from the manifest\'s '
+                           f'kernel_export.sha256 {ke.get("sha256")!r}')
+    order = man.get('mesh_bin_order')
+    if not isinstance(order, str) or order != CYL_FLAT_INDEX:
+        raise TFMDataError(f'{mpath}: mesh_bin_order {order!r} is not {CYL_FLAT_INDEX!r}')
+    mesh_desc = man.get('meshes')
+    if not isinstance(mesh_desc, dict) or not mesh_desc:
+        raise TFMDataError(f'{mpath}: no meshes')
+    for key in mesh_desc:
+        if not EXCORE_KERNEL_MESH_KEYS.fullmatch(str(key)):
+            raise TFMDataError(f'{mpath}: mesh key {key!r} is not [A-Z][A-Z0-9]{{0,7}}')
+        fi = mesh_desc[key].get('flat_index') if isinstance(mesh_desc[key], dict) else None
+        if not isinstance(fi, str) or fi != CYL_FLAT_INDEX:
+            raise TFMDataError(f'{mpath}: mesh {key}: flat_index {fi!r} is not '
+                               f'{CYL_FLAT_INDEX!r}')
+    with np.load(npz, allow_pickle=False) as z:
+        arrays = {k: z[k] for k in z.files}
+
+    def need(key):
+        if key not in arrays:
+            raise TFMDataError(f'{npz}: key {key!r} missing')
+        return arrays[key]
+
+    def real(key, shape=None, ndim=None):
+        a = need(key)
+        if a.dtype.kind not in 'fiu' or (ndim is not None and a.ndim != ndim) \
+                or (shape is not None and a.shape != shape):
+            raise TFMDataError(f'{npz}: {key} has dtype {a.dtype} and shape {a.shape}; '
+                               f'expected real {shape if shape is not None else f"{ndim}-D"}')
+        a = np.asarray(a, dtype=float)
+        if not np.all(np.isfinite(a)):
+            raise TFMDataError(f'{npz}: {key} is not finite')
+        return a
+
+    names_a = need('detector_names')
+    if names_a.dtype.kind != 'U' or names_a.ndim != 1 or names_a.size < 1:
+        raise TFMDataError(f'{npz}: detector_names must be a nonempty 1-D string array')
+    names = tuple(str(x) for x in names_a)
+    if len(set(names)) != len(names):
+        raise TFMDataError(f'{npz}: detector names {list(names)} are not unique')
+    dets = man.get('detectors')
+    if not isinstance(dets, list) or [d.get('name') if isinstance(d, dict) else None
+                                      for d in dets] != list(names):
+        raise TFMDataError(f'{mpath}: manifest detectors differ from the npz detector_names '
+                           f'{list(names)}')
+    edges = real('edges_s', ndim=1)
+    if edges.size < 2 or edges[0] != 0.0 or not np.all(np.diff(edges) > 0):
+        raise TFMDataError(f'{npz}: edges_s must start at 0 and increase strictly')
+    me = man.get('time_edges_s')
+    if not isinstance(me, list) or len(me) != edges.size \
+            or not all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in me) \
+            or not np.array_equal(np.asarray(me, dtype=float), edges):
+        raise TFMDataError(f'{npz}: edges_s differ from the manifest\'s time_edges_s')
+    nd, nk = len(names), edges.size - 1
+    meshes = {}
+    for key, desc in mesh_desc.items():
+        mesh = _cyl_mesh_from(key, desc)
+        pre = f'{key}_'
+        for name, val in (('r_edges', mesh.r_edges), ('phi_edges', mesh.phi_edges),
+                          ('z_edges', mesh.z_edges), ('mesh_origin', mesh.origin)):
+            a = real(pre + name, ndim=1)
+            if not np.array_equal(a, np.asarray(val, dtype=float)):
+                raise TFMDataError(f'{npz}: {pre}{name} differs from the manifest mesh {key}')
+        dims = need(pre + 'mesh_dims')
+        if dims.dtype.kind not in 'iu' or tuple(int(x) for x in dims.ravel()) != mesh.dims \
+                or dims.shape != (3,):
+            raise TFMDataError(f'{npz}: {pre}mesh_dims differ from the mesh {key} dims '
+                               f'{mesh.dims}')
+        n = mesh.n_bins
+        a = real(pre + 'A_mean', (nd, n, nk))
+        m = real(pre + 'M_mean', (3, nd, n))
+        s = real(pre + 's', (n,))
+        g = real(pre + 'G', (nd, n))
+        sz = need(pre + 's_zero')
+        if sz.dtype != bool or sz.shape != (n,):
+            raise TFMDataError(f'{npz}: {pre}s_zero must be a bool array of shape ({n},)')
+        if np.any(a < 0) or np.any(m < 0) or np.any(s < 0):
+            raise TFMDataError(f'{npz}: mesh {key}: negative A, M0, M1, M2 or s')
+        if not np.array_equal(sz, s == 0):
+            raise TFMDataError(f'{npz}: {pre}s_zero is not s == 0')
+        if np.any(g[:, sz] != 0):
+            raise TFMDataError(f'{npz}: {pre}G is nonzero where s_b = 0')
+        if np.any(a[:, sz, :] != 0):
+            raise TFMDataError(f'{npz}: mesh {key}: {pre}A_mean is nonzero where s_b = 0 '
+                               f'(the response there would be dropped)')
+        if np.any(m[0][:, sz] != 0):
+            raise TFMDataError(f'{npz}: mesh {key}: {pre}M_mean moment 0 is nonzero where '
+                               f's_b = 0 (the response there would be dropped)')
+        entry = {'mesh': mesh, 'A': a, 'M': m, 's': s, 's_zero': np.array(sz), 'G': g}
+        for v in entry.values():
+            if isinstance(v, np.ndarray):
+                v.flags.writeable = False
+        meshes[key] = entry
+    edges.flags.writeable = False
+    return {'manifest': man, 'manifest_path': str(mpath),
+            'manifest_sha256': hashlib.sha256(raw).hexdigest(), 'npz_path': str(npz),
+            'npz_sha256': digest, 'detector_names': names, 'edges': edges, 'meshes': meshes}

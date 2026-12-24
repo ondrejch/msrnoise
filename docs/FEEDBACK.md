@@ -1,5 +1,8 @@
 # Reactivity feedback and the closed-loop noise kernel (`msrnoise.feedback`)
 
+> The MSRE cases with a 9.4 s core transit correspond to 981 gpm on the
+> model's core salt, not to the reactor's 1200 gpm.
+
 Card TASK-20261027-03 P1 (branch `feedback-p1`, implementation commit
 `e71c9c7`, from master `f2fb0d9`; tip `b2d1c74`; merged into master at
 landing-20261028, `513b2f9`). The module adds temperature
@@ -166,7 +169,8 @@ from a volumetric expansion coefficient `beta_V` (1/K):
 the system's critical value, `s_X,g` the salt share in [0, 1] (`'sigma_a'`
 required, `'nu_sigma_f'` default 1.0), no graphite terms.
 
-No leakage (diffusion-coefficient) channel exists.
+No leakage (diffusion-coefficient) channel exists in
+`density_channels`; `density_void.SaltExpansion` adds one (section 20).
 
 **The medium as given is the at-power medium (D5, owner default OQ-12).**
 The system's cross sections are taken as those at the at-power
@@ -329,6 +333,22 @@ loop), with `rho(dT) = 1 - k(0)/k(dT)` and
 `d ln k/dT = f/nu_sigma_f - a/sigma_a`. `surrogate` is imported inside the
 function, since the module's import list does not otherwise include it
 (section 8.2).
+
+The returned `method` text names the model's own terms. The salt
+expansion clause (section 20.1) appears only when some part of the
+channels is a `SaltExpansion` with `beta_V_per_K` not 0.0. The void
+clause (section 20.3) appears only when some part is a `VoidChannels`
+with `c_T` not 0.0; a zero part moves nothing and adds no clause (card
+TASK-20261201-01, PL3-D1, commit `a0b3c7b6`; before it, the part's type
+alone added the clause; the numbers are unchanged). The void clause names the
+four cross sections it moves: `sigma_a`, `nu_sigma_f`, `D`, and
+`scatter`. Only the flowing uniform-medium branch writes these two
+clauses; the stagnant branch (analytic text) and the `CellSystem`
+branch (per-cell text) never do. A
+production-channel-only model gets the base text of its branch, plus
+the thermal-window clause (R4a2f, graphite channel in the window's
+cells only) when a window is set, on the flowing and `CellSystem`
+branches. The coefficients are unchanged by this wording.
 
 ### 5.8 Separate heat transport (card TASK-20261027-03 P7, D13)
 
@@ -720,6 +740,7 @@ Limits of the model, as built:
 6. **Constant coefficients.** No axial variation of the steady
    temperatures in the cross sections (D5), no leakage (D) channel, no
    void, pressure, or flow-rate feedback.
+   (Salt expansion with a leakage channel: section 20, DV1.)
    (`msrnoise.at_power` solves the axial variation as a state,
    [AT_POWER.md](AT_POWER.md), section 1; the kernel does not use it.)
 7. **Near the pole.** The open-loop systems are ill conditioned near the
@@ -1818,6 +1839,10 @@ absent; `41063307` (2026-11-14) changed `tree_identity` only (a path's first
 character is kept), which no check reads. No judged value of the record
 changed.
 
+What the summary does not fail on: V7 lists run ids that are not in the plan
+(`checks.V7.unplanned_run_ids`) and still passes, so read that field. It is
+empty in the summary of record.
+
 The V3 values are per system in `checks.V3.values`; the table gives the
 largest over the six systems (coefficient 1.2e-8, salt channel of 233U;
 `rho_A` pair 2.5e-7, 235U with D = 2 cm; 1.2e-7 for 233U at 4096 cells).
@@ -2044,9 +2069,16 @@ primary view, 7 are consistent, all at `r_T` = 0.5 and between 0.47 and
 0.2 MW to 0.51 at 2.5 MW and rises to 0.77 at 10 MW. Below 0.2 MW the
 ratios at `r_T` = 0.5 are 4.3 to 5.1 (0.075 MW) and 2.0 (0.1 MW). The
 damped estimate `T_d` exists for 31 comparisons and is consistent in none.
-`T_pk` is the primary reading; E1 and E2 define the period from the
-dominant eigenvalue or the transient, not from the gain peak, and the
-comparison does not remove that difference.
+`T_pk` is the primary reading of the natural period. E1 (p. 125) says that
+the natural period may be obtained either from the transient response or from
+the location of the dominant amplitude peak of the frequency response, and
+gives its dependence on power in Fig. 9; E2 (p. 110) refers to that figure
+for its Fig. 12. `T_pk` is therefore one of E1's two definitions, and the
+source does not say which one made Fig. 9.
+
+*Note of 2026-12-23 on `T_d`.* `T_d` uses the formula for a low-pass gain,
+which does not suit this gain; do not use it. The readings on `T_pk` are not
+affected.
 
 **R5, low-frequency slope.** Unavailable on every curve (section 15.4). The
 model's log-log slope of `|K_rho|` over the five points nearest 1e-3 to
@@ -2102,8 +2134,11 @@ limit the readings say the following, at `r_T` = 0.5 unless stated:
    Fig. 9 and E2 Fig. 12 at 2 MW and above, and is consistent only between
    0.47 and 1.04 MW.
 
-E2 p. 113 ascribes the too deep theoretical dip of its 233U Fig. 14 to too
-little mixing, which this model does not have. The data support no
+E2 ascribes the too deep theoretical dip at about 0.24 rad/s to too little
+mixing for both fuels: 235U at 7.5 MW (Fig. 11, p. 109, continued on p. 110)
+and 233U (Fig. 14, p. 113). E1 (p. 129) also says that the 235U experiments
+showed a much smaller dip than a model with pure time delays predicted. This
+model has no such mixing. The data support no
 statement beyond this list: a bare-slab model with a lumped return
 fraction is not a test of the MSRE's behavior, and a difference is not
 read as a solver defect (section 15.2).
@@ -2119,8 +2154,9 @@ read as a solver defect (section 15.2).
 2. A note on E2, recorded in the card and not edited into the source (an
    earlier planning note read it otherwise): the sentence of E2 p. 113 on a
    too deep dip at 0.24 rad/s belongs to Fig. 14, which is the 233U fuel at 8
-   MW, and Figs. 14 and 15 belong to the 233U section. The E2 Fig. 12 power
-   axis ends at 10 MW (section 14.5), not at 100 MW.
+   MW, and Figs. 14 and 15 belong to the 233U section. The remark is not
+   limited to 233U: E2 p. 109 says the same of Fig. 11 (235U, 7.5 MW).
+   The E2 Fig. 12 power axis ends at 10 MW (section 14.5), not at 100 MW.
 
 ### 15.8 What this section does not claim
 
@@ -2757,8 +2793,8 @@ comparisons, none consistent; for the E1 Fig. 9 theory curve it is:
 
 (P5c at `r_T` = 0 and 1: 1.6 to 4.6 and 0.53 to 0.80.) The plant ratio is
 below 1 at every power read, and falls from 0.75 at 0.2 MW to 0.64 at 5 MW.
-`T_pk` is the primary reading; the caveat of section 15.5 on E1 and E2's
-definition of the period stands.
+`T_pk` is the primary reading; section 15.5 states how it relates to E1's
+two definitions of the natural period.
 
 **R5, low-frequency slope.** Unavailable on every curve (the rule of
 section 15.4; unchanged). The model's log-log slope of `abs(K_rho)` over the
@@ -3146,6 +3182,8 @@ ratio 0.108 decade; `p2` `T_pk` 0.167 decade (`p2__235U__P4p850936134`) and
 | `p1` | R1 points | 198 of 620 | 105 of 620 |
 | `p1` | R2 | 2 of 2 | 1 of 2 |
 | `p2` | R4 `T_pk` | 25 of 31 | 0 of 31 |
+
+`T_d` above uses the low-pass formula (note of 2026-12-23, section 15.5).
 
 **4. Headline readings** (`g` = model over measured, band medians of the
 unambiguous view; S9, baseline):
@@ -4785,3 +4823,500 @@ references, counted per class and set (agrees within 10 %, 5 degrees for
 | Y3: plant share about -0.8 | -0.809 (code); measured not formed |
 | The state below the reading floor in every class | `a1` below the reading floor in every class, set, and reference formed |
 | Decay heat second order in every class | `d2` second order in Y1, Y2, omega_pk, and B2_gain code; below the reading floor in Y3, dip_frequency, and B2_gain measured; phase above the reading floor (R5 code, RP code, RP measured) and below it (R5 measured) |
+
+## 20. Density and void feedback (card TASK-20261211-02)
+
+### 20.1 Salt expansion with leakage and removal (phase DV1)
+
+Commit 0a6416f1. The module is `msrnoise.density_void`.
+The `density_channels` of section 3 ("Derivative form") moves only `sigma_a` and `nu_sigma_f`
+with the salt density. `SaltExpansion` is the same law with the two
+terms that law omits, the diffusion coefficient and the scattering
+(removal). Nothing of record moves: `density_channels`, its records,
+and sections 1-19 are unchanged but for two pointer lines.
+
+**Model.** Per kelvin of node salt temperature, on the system's
+critical values (`beta_V` the volumetric expansion coefficient, `s_X,g`
+the salt share in [0, 1]):
+
+- `d sigma_a,g = -beta_V s_a,g sigma_a,g`;
+- `d nu_sigma_f,g = -beta_V s_f,g nu_sigma_f,g` (as `density_channels`);
+- `d D_g = +beta_V s_D,g D_g`;
+- `d scatter[g, h] = -beta_V s_S,h scatter[g, h]` for `g != h`, with the
+  share per source group `h`; `scatter[g, g]` does not enter the block.
+
+No graphite terms (row 1 of every array is zero). The salt speed is held:
+constant volumetric flow at fixed geometry (card OQ-1, default). Salt
+at constant mass flow is a velocity channel and is not modeled here.
+
+The forcing column of node `j` of `B_T` gains, on the neutron rows of
+group `g`, the leakage part `-L'(D_g)[dD_g 1_Nj] phi0_g` (the block
+carries minus the leakage), and per pair `g != h` the removal part
+`+dscatter[g, h] phi0_h` on row `h` and `-dscatter[g, h] phi0_h` on
+row `g`. Precursor rows and the direct power term are unchanged.
+
+**Leakage derivative.** `leakage_derivative(mesh, D, delta, left, right)`
+is the sparse `L'(D)[delta]`. At every interior face the conductance is
+the series resistance `K = 2 D_i D_j/(dx_i D_j + dx_j D_i)` and its
+derivative is taken as such, so on a graded mesh it is the derivative
+of the series form, not of the harmonic mean over the centre distance.
+The two are one function at equal widths; at unequal widths and equal
+`D` they agree in value but not in their partial derivatives, and
+central differences of `flowing.leakage` converge to the series form.
+A zero-flux face adds `-2 delta_b/dx_b^2` to the diagonal;
+reflecting, vacuum, and robin faces contribute nothing (their face
+currents do not depend on `D`).
+
+**API.**
+
+| Name | Role |
+| --- | --- |
+| `SaltExpansion(beta_V_per_K, shares)` | channel class for `FeedbackModel`; `shares` keys `sigma_a` (required), `nu_sigma_f`, `D`, `scatter` (default 1.0 each) |
+| `.derivatives(system)` | `(dsa, dnf)`, each (2, G), as the other classes |
+| `.leakage_derivatives(system)` | `dD`, (2, G) |
+| `.removal_derivatives(system)` | `dS`, (2, G, G) |
+| `.is_zero`, `.describe()` | true iff `beta_V == 0.0`; record entry |
+| `leakage_derivative`, `leakage_columns` | the sparse derivative and its salt columns on `phi0` |
+
+`reactivity_coefficients` moves `D` and `scatter` too in the salt
+channel's `k_FV`; the records gain `D` and `scatter` entries only for
+this class.
+
+**Refusals** (`ValueError`, each naming its cause): non-finite
+`beta_V`; a share outside [0, 1], an unknown key, or `sigma_a` missing;
+a share of the wrong length; a `CellSystem`; and
+`time_domain.from_noise_system` given a model holding `SaltExpansion`
+(card OQ-6). `at_power` refused the class in phase DV1 and takes it
+since phase DV4 (section 20.4).
+
+**Single accounting (as far as DV1 goes).** A given physical effect is
+to enter the kernel once. `SaltExpansion` carries the density effect of
+the salt in full (cross sections, leakage, removal); a production
+coefficient for the same effect must not be added beside it. DV1 does
+not enforce this; the registry that does is phase DV2 (section 20.2).
+
+**Criteria** (values recomputed independently on the committed code):
+
+1. Zero identities (DE-0) hold bitwise: `SaltExpansion(0.0, ...)`
+   against `ProductionChannels(0.0, 0.0)`, and the cross-section-only
+   share set against `density_channels`.
+2. Leakage derivative against central differences of `flowing.leakage`
+   (DE-1a): 1.37e-10 against the bound 1e-8.
+3. Uniform-temperature reactivity against the exact continuous model
+   (DE-3): worst relative difference 3.40e-7 on tZ at 1024 cells
+   against the bound 1.0e-6, a margin of a factor 2.9.
+4. Closed loop against the exact route (DE-4a, FX-D rule, bound
+   2e-2): worst 1.61e-2 on tZ2 at 256 cells, omega 0.5 rad/s, a margin
+   of a factor 1.24 only. At 512 cells the worst is 8.8e-3 (reported).
+5. Removal column (DE-5) equal in value to the forcing of
+   `noise_field.RemovalTerm` (difference 0.0; not bitwise: the
+   imaginary parts are +0.0 in the column and -0.0 in
+   `RemovalTerm`'s, zeros of opposite sign); refusals (DE-6) 14 of 14.
+
+**Limits.**
+
+1. Constant volumetric flow; no speed coupling to density (OQ-1).
+2. No graphite expansion (OQ-8).
+3. Linear, frequency domain; per-cell systems and `time_domain` refuse
+   the class (`at_power` takes it since phase DV4, section 20.4).
+4. The expansion law is linear in the temperature; the exact stretch
+   law (`D/rho`) differs from it at order `beta_V^2` (4e-8 relative at
+   `beta_V = 2e-4`, card DE-3).
+5. The closed-loop margin of item 4 is thin: a coarser mesh or a
+   higher frequency than the judged cases is not covered.
+
+### 20.2 One accounting of each effect (phase DV2)
+
+Commit a35f62cd. The module is
+`msrnoise.density_void`; `msrnoise.feedback` and `msrnoise.at_power`
+call it. A physical effect enters a kernel once. The library now checks
+this, where section 20.1 left it to the caller.
+
+**Effect registry.** `density_void.EFFECTS` names nine effects:
+`salt_temperature` (the total), `salt_temperature.density` (the salt's
+expansion, `SaltExpansion`), `salt_temperature.spectral` (every other
+salt-temperature mechanism, such as Doppler broadening and spectral
+shift), `graphite_temperature`, `void`, `void.temperature`,
+`void.pressure`, `void.gas_mass` (reserved), and `inlet_temperature`.
+`overlaps(a, b)` is a pure string rule: true when the names are equal or
+one is the other followed by "." and more, so `void` and `void_x` do not
+overlap. Every channel class has an `effects` tuple: `SaltExpansion`
+carries `salt_temperature.density`; `ProductionChannels` and
+`DerivativeChannels` carry their `salt_effect` (default
+`salt_temperature`, or `salt_temperature.spectral`) when the salt
+coefficient is not exactly 0.0, and `graphite_temperature` when the
+graphite coefficient is not. A part whose coefficients are all exactly
+0.0 carries no effect.
+
+**`salt_effect`.** A keyword-only field of the two classes above,
+`salt_effect='salt_temperature.spectral'` declares the coefficient to be
+the non-density part (the one measured or computed with the salt density
+held), so it may sit beside a `SaltExpansion`. The default describes as
+before: the record has no `salt_effect` key unless the value is not the
+default.
+
+**`ChannelSet(parts)`.** A nonempty sequence of `ProductionChannels`,
+`DerivativeChannels`, and `SaltExpansion`, accepted by `FeedbackModel`.
+Its `derivatives`, and the expansion parts' `dD` and `dscatter`, are
+summed in part order; one part gives that part's arrays bit for bit.
+A `ChannelSet` inside a `ChannelSet` is refused. `is_zero` is true when
+every part is.
+
+**`attributed(mode, effect)`.** Wraps a `noise_sim.Mode` as a prescribed
+cause of one registry effect (an exact name; others are refused).
+`feedback.kernel`, `feedback.augmented_block`, `at_power.kernel`, and
+`at_power.augmented_block` solve it as the wrapped mode, so its column
+is bitwise the wrapped mode's, on both routes. `InletTemperatureMode`
+is a driver of `inlet_temperature`.
+
+**Rules** (each refusal is a `ValueError` naming the effect and both
+parties):
+
+| Rule | Statement |
+| --- | --- |
+| A | two feedback parts with overlapping effects are refused, at `ChannelSet` and `FeedbackModel` construction |
+| B | an attributed mode whose effect overlaps a feedback part's, or a driver mode's, is refused (owner ruling 2026-12-14; see below); the message names the state-variable route, or for a driver says to drop the attributed mode or the driver |
+| C | drivers never conflict with a part or each other |
+| D | an untagged `noise_sim.Mode` is accepted and listed `unattributed` |
+| F | one void law per kernel call |
+
+The letters skip E; the card defines A, B, C, D, and F.
+
+**Rule B and drivers (owner ruling 2026-12-14).** As first committed
+(`a35f62cd`), rule B compared an attributed mode with the feedback parts
+only, and an effect that was both prescribed (attributed mode) and driven
+(driver mode, such as `InletTemperatureMode`) was accepted and recorded
+as one role. The owner ruled that rule B extends to drivers: the two
+count the effect twice. Since `a4981cf9`, an attributed mode whose effect
+overlaps a driver mode's effect (by `overlaps`) is refused with a
+`ValueError` naming both modes; the record has no merged role.
+
+**Accounting record (D7).** `density_void.accounting(channels, modes)`
+applies the rules and returns `effects` (effect -> `role` `feedback`
+with the part index and form; `prescribed` or `driver` with the mode
+names; an effect both prescribed and driven is refused by rule B), `unattributed`, `rules`, and `card`. `feedback.kernel`,
+`feedback.augmented_block`, `at_power.kernel`, and
+`at_power.augmented_block` add it as `record['accounting']` only when
+the model holds a `ChannelSet` or a `SaltExpansion` or a mode is
+attributed or a driver of another kind; otherwise the record has no new
+key and every array and record is bitwise the one before DV2.
+`SaltExpansion` records therefore gain the key. A call without modes
+(`augmented_block`) applies rule A only.
+
+**Outcomes** (P = `ProductionChannels(-8.712e-5, -6.66e-5)`, P_s the
+same with `salt_effect='salt_temperature.spectral'`, P_0 =
+`ProductionChannels(0.0, 0.0)`, Dv = `DERIV_ABS`, Dn = `density_channels`
+of section 3, E and E' = `SaltExpansion` with 2.0e-4 and 1.0e-4, m =
+`absorption_mode('m')`):
+
+| Call | Outcome |
+| --- | --- |
+| `ChannelSet((P, E))` | refused (A) |
+| `ChannelSet((P_s, E))` | accepted |
+| `ChannelSet((E, E'))` | refused (A) |
+| `ChannelSet((Dv, E))`, `ChannelSet((Dn, E))` | refused (A) |
+| `ChannelSet((P_0, E))` | accepted (the zero part has no effect) |
+| E with `attributed(m, 'salt_temperature.density')` | refused (B) |
+| P with `attributed(m, 'salt_temperature.spectral')` | refused (B; the parent covers it) |
+| P_s with `attributed(m, 'salt_temperature.density')` | accepted, role `prescribed` |
+| P_0 with `attributed(m, 'salt_temperature')` | accepted |
+| `attributed(m, 'salt')`, `attributed(m, 'salt_temperature.')` | refused (unknown effect) |
+| P with the inlet mode and the untagged m | accepted; m `unattributed` |
+
+`ChannelSet((P_s, E))` has
+`B_T` within 4 ulp of the largest entry of the sum of its parts' for the
+S-mix share set on tN2 at 32 cells and tZ at 64 (margins 1.19x and
+1.76x), bitwise equal on the four legs checked. The property depends
+on the input: another share set reads 6.62 ulp, so later phases judge
+`B_T` against the term scale. Its `reactivity_coefficients` salt value
+differs from the sum of the parts' by 6.3e-8 and 6.5e-8 relative on the
+two systems tried (development record, not of record).
+
+**Refusals outside the kernels.** `at_power.solve` and `at_power.kernel`
+accept a `ChannelSet` of production and derivative parts (rules A, B
+apply in the kernel); they refused one holding a `SaltExpansion` in
+phase DV2 and take it since phase DV4 (section 20.4). `time_domain.from_noise_system`
+refuses a model with a `ChannelSet`; `integrate`, `discrete_kernel`, and
+every plan refuse an `AttributedMode` (pass the wrapped mode).
+`noise_sim.kernel` and `noise_field` do not take an `AttributedMode`.
+
+**Limits.** An attributed mode is a label for the accounting, not a
+check of its physics: the library cannot tell that an untagged mode
+(rule D) stands for an effect the channels carry, and lists it as
+unattributed. The default `salt_effect` is a total, so a production
+salt coefficient beside `SaltExpansion` is refused until it is declared
+spectral; the numerical value of that coefficient is the caller's.
+
+### 20.3 Void feedback and the pressure mode (phase DV3)
+
+Commit e01157c1. The module is
+`msrnoise.density_void`; `msrnoise.feedback` takes the new objects,
+`msrnoise.time_domain` refuses them, and `msrnoise.at_power` refused them
+until phase DV4 (section 20.4). A void in the
+salt (bubbles of gas carried with it) changes the salt's volume fraction
+with its temperature and, in the core, with the pressure. Sections 20.1
+and 20.2 supply the cross-section change and the accounting; this section
+adds the void law that sets the change in volume fraction, the feedback
+channel that acts through the temperature, and the pressure as a
+prescribed mode. With no void object every array and record is bitwise
+the one on master (checked on a dump of 208 entries, none differing).
+
+**Void law.** Per node `j`, with `T_j` the node salt temperature (K) and
+`dP/P0` the relative core pressure deviation,
+
+    d alpha_j = c_T T_j + c_P dP/P0.
+
+The pressure is uniform in the core and quasi-static, the assumption of
+`docs/VOID_NOISE.md`, "Level c, second reading" (one scalar per
+frequency; owner ruling 2026-12-14 on card question OQ-11). The cross
+sections follow the salt volume fraction, with `alpha0` the mean void
+fraction and `s_X` the shares of section 20.1:
+
+- `d sigma_a,g = -s_a,g sigma_a,g d alpha/(1 - alpha0)`;
+- `d nu_sigma_f,g = -s_f,g nu_sigma_f,g d alpha/(1 - alpha0)`;
+- `d scatter[g, h] = -s_S,h scatter[g, h] d alpha/(1 - alpha0)`, `g != h`;
+- `d D_g = +s_D,g D_g d alpha/(1 - alpha0)`.
+
+**`ideal_gas_void_law(alpha0, gas_temperature_K, beta_V_per_K)`.** Fixed
+gas moles per node, the gas ideal at the salt temperature `T_0`, the salt
+volume `V_s = 1 + beta_V (T - T_0)`: `alpha = V_g/(V_g + V_s)` with
+`V_g = alpha0/(1 - alpha0) (T/T_0)(P_0/P)`. Its derivatives at the
+reference state are
+
+    c_T = alpha0 (1 - alpha0) (1/T_0 - beta_V),
+    c_P = -alpha0 (1 - alpha0).
+
+Check VO-1: against a 50-digit derivative of `alpha(T, P)` at
+`T_0` = 922 K, `beta_V` = 2.0e-4 per K, and `alpha0` in {1e-4, 6e-3, 0.3},
+both coefficients agree within 1e-14 relative; the worst reading is
+7.4e-17 (`tests/test_density_void_void.py`, VO-1).
+
+**API.**
+
+| Name | Role |
+| --- | --- |
+| `VoidLaw(mean_void_fraction, temperature_coefficient_per_K, pressure_coefficient)` | the three numbers; `.alpha0`, `.c_T`, `.c_P`; equal by value (rule F) |
+| `ideal_gas_void_law(alpha0, gas_temperature_K, beta_V_per_K)` | the law above, as a `VoidLaw` with its origin recorded |
+| `VoidChannels(law, shares)` | feedback channel for `FeedbackModel` or `ChannelSet`; effect `void.temperature`; `is_zero` iff `c_T == 0.0` |
+| `PressureMode(name, law, shares)` | prescribed pressure mode; effect `void.pressure`, role driver, unit `relative pressure` |
+| `expansion_forcing(channel, system)` | `(b_n, b_C)`, the forcing of a uniform salt-channel change on the neutron and precursor rows |
+| `holds_void(channels)` | true for a `VoidChannels` or a `ChannelSet` holding one |
+
+`VoidChannels` is computed as `SaltExpansion(c_T/(1 - alpha0), shares)`:
+the same double through the same code, so `derivatives`,
+`leakage_derivatives`, `removal_derivatives`, `B_T`, and every kernel
+array are that expansion's bit for bit (check VO-2: every array of the
+kernel output on tZ at 64 cells and tN2 at 32, nodes 1 and `'cells'`,
+both routes; the test compares the key sets and each array, review r01
+counts 15 arrays at nodes 1 and 16 at `'cells'`). Its record
+entry is `form 'void'` with the law, the shares, and the equivalent
+`beta_V`.
+
+**`PressureMode`.** Amplitude `dP/P0`, the same in every cell. Through
+the law it changes the salt cross sections as `SaltExpansion(c_P/(1 -
+alpha0), shares)` would per kelvin, applied in every cell at once.
+`PressureMode.forcing(system, omega)` is `expansion_forcing` of that
+expansion: the `nu_sigma_f` part through `perturbations.fission_forcing`
+(prompt births with `chi_prompt` on the neutron rows, `beta_ih` on the
+precursor rows), the `sigma_a` part through
+`perturbations.absorption_source`, and the leakage and removal parts with
+the signs of section 20.1 reversed (the forcing is minus the column of
+`B_T`). The argument `omega` is unused: the pressure is quasi-static. The
+power fraction of the mode, `(1/Pi0) sum dnu_sigma_f phi0 dx`, enters the
+thermal rows as a fission mode's direct power does (masked in the window
+path like the fission terms). `feedback.kernel` and
+`feedback.augmented_block` solve the pressure column like a noise mode,
+on the open block; in the zero short-circuit (every temperature
+coefficient exactly 0.0) the pressure column is solved on the open block
+alone, as a noise mode would be. A model with a `VoidChannels` and no
+pressure mode returns the open-block `K_open` of the zero model bit for
+bit.
+
+**Rules.** Rule F (section 20.2) now acts: two feedback parts, a part
+and a mode, or two modes, holding void laws that differ in any of the three numbers are
+refused with a `ValueError` naming both. Equal laws built twice are
+accepted. `PressureMode` is a driver of `void.pressure`, so rule B
+refuses a mode attributed to `void`, `void.pressure`, or the like beside
+it, and one attributed to `void` beside `VoidChannels` as well;
+`void.temperature` and `void.pressure` do not overlap. Rule B's message
+for `void.pressure` names the route "drive the pressure with
+`density_void.PressureMode` and let the void law carry the effect"; for
+`void.gas_mass` (the transported gas mass of `docs/VOID_NOISE.md`,
+M-C2) it says that the mass is neither a feedback channel nor a driver in
+this model, so it is prescribed by one attributed mode and no other mode
+or part carrying `void`. The latter replaces the earlier message,
+which named the salt route.
+
+**Refusals** (`ValueError`, naming the cause): `alpha0` outside [0, 1), a
+non-finite or non-real coefficient, and `gas_temperature_K <= 0`; a
+`CellSystem` (`VoidChannels` and `PressureMode`, as `SaltExpansion`); a
+`PressureMode` given to `noise_sim.kernel` (its mode type check);
+`time_domain.from_noise_system` for a model with `VoidChannels` and every
+run for a `PressureMode` (frequency domain only, owner ruling OQ-6).
+
+**Checks** (`tests/test_density_void_void.py`; readings on the owl
+kernel and, where two are given, on the Haswell kernel):
+
+1. VO-3, pressure column against `void_noise`: with every temperature
+   coefficient 0.0, `ideal_gas_void_law(6.0e-3, 922.0, 2.0e-4)`, shares 1
+   for `sigma_a`, `nu_sigma_f`, and `scatter` and 0 for `D`, the
+   `PressureMode` column of `feedback.kernel` against `(c_P/(1 - alpha0))
+   h_inf`, `h_inf` the compression factor of
+   `void_noise.slab_continuum_transfers` with `noise_field.void_terms`
+   and `propagating(system, 1.0, u_p=inf)`, uniform absolute detectors per
+   group and a point detector, at omega 1e-2 to 1e2 rad/s, within 1e-12
+   of the largest entry of the reference column `(c_P/(1 - alpha0)) h`:
+   worst 2.59e-15 (owl) and 2.73e-15 (Haswell) on tZ at 256 cells, and
+   4.52e-15 and 4.21e-15 on tN2 at 128 (with removal).
+2. VO-4, pressure forcing against the expansion column, one node: the
+   forcing of `PressureMode` against `-kappa B_T[:, salt]`, `kappa =
+   c_P/((1 - alpha0) beta_V)`, of a `SaltExpansion(2.0e-4, S-mix)`.
+   The column is a sum of terms that largely cancel. The leakage part,
+   a second difference of face fluxes, carries most of the error. The
+   bound of the card was 1e-15 of the largest entry of the reference
+   column. That reading missed it, at 1.517e-15 on tZ at 64 cells and
+   1.423e-15 on tN2 at 32, the largest entry of the reference being 0.094
+   and 0.161 of the largest term scale (section "VO-4 and the term scale"
+   below). The reading that now judges the code is stated there.
+3. VO-5, the closed loop with `ChannelSet((P_s, E, V))` (`P_s` a
+   production part with `salt_effect='salt_temperature.spectral'`, `E` a
+   `SaltExpansion`, `V` a `VoidChannels`), the pressure mode, the inlet
+   mode and the fixture modes, tZ and tN2 at 16 cells, nodes 1 and
+   `'cells'`, `r_T` 0.5: the three rules of the RT-1 check hold; route A
+   against the 50-digit route stands at 1.07e-4 of its bound at worst
+   over the cases and kernels, and the loop route against route B's
+   bound at 9.70e-5 or less. The direct power of the
+   pressure mode equals the fission part's per node to 0 ulp (bound 4).
+
+**VO-4 and the term scale (post-results decision).** The card defined the
+check as `max|b + kappa B_T[:, 0]| <= 1e-15 max|ref|`, `ref` the
+expansion column: the original definition and bound, written before the
+runs. It gave 1.517e-15 (tZ at 64 cells) and 1.423e-15 (tN2 at 32), so
+the check failed. The owner ruled on 2026-12-14, after the results, that
+it be judged on the term scale, in line with the DV2 ruling for `B_T`
+sums (card note on REV-79727a0-02): each entry's error must not exceed
+1e-15 times that entry's term scale, the sum of the magnitudes of the
+terms that make the entry, namely the fission part (neutron and
+precursor rows), the absorption part, every leakage column entry (each
+face's two partials counted separately, the zero-flux boundary entry
+included), and the removal entries `dS phi0` of the rows they touch. The
+bound is the one of the card, the denominator is not. Under it the worst
+per-entry ratio is 2.51e-16 on tZ at 64 cells and 2.31e-16 on tN2 at 32,
+so the check passes; the largest error against the largest term scale
+reads 1.43e-16 and 2.30e-16 (checked against the
+development record; the test records the per-entry ratio, VO-4; the
+readings are bitwise equal on the owl, Haswell, and SkylakeX kernels). The check is not met under the
+original definition, and the ruling is the reason it is stated this way.
+
+**Limits.** The pressure is one scalar for the whole core and
+quasi-static: no pressure wave and no time lag between the pressure and
+the void. `c_P` and `c_T` come from an ideal gas of fixed moles per node;
+a gas that dissolves or is added is not in the law (the transported gas
+mass is prescribed with an attributed mode, above). The expansion and the
+void are two effects and enter together only through
+`ChannelSet((P_s, E, V))`.
+
+The YAML forms of these objects in `run_noise` (phase DV5) are in
+NOISE_OUTPUT.md, sections 14.11 and 15.7.
+
+### 20.4 The at-power state with expansion, void, and pressure (phase DV4)
+
+Only `src/msrnoise/at_power.py` changes (the commits are in
+`docs/CAPABILITIES.md`). `at_power.solve`, `at_power.kernel`,
+and `at_power.augmented_block` now take a `SaltExpansion`, a
+`VoidChannels` (alone or in a `ChannelSet`), and a `PressureMode`. The
+refusals of sections 20.1 to 20.3 for these objects are lifted; the
+refusal of a thermal model with a separate heat transport (`ThermalModel`
+`heat_speed_cm_s`, `heat_loop_time_s`) stays (section 5.8).
+
+**State.** Rule D1 of `docs/AT_POWER.md` (section 1.1) is extended. Per
+cell `i` of thermal node `j` and group `g`, with `dD` and `dS` the
+reference-value derivatives of the model's channels
+(`density_void.expansion_derivatives`; row 0 salt, row 1 graphite, and
+row 1 is zero),
+
+    D_g,i = D_ref,g + dD[0, g] T_j + dD[1, g] Gamma_j,
+    scatter[:, :, i] = S_ref + dS[0] T_j + dS[1] Gamma_j,
+
+with `sigma_a` and `nu_sigma_f` as before. A nonpositive or non-finite
+`D`, or a negative or non-finite `scatter`, raises `ValueError`. The
+lambda mode takes the per-cell `D` and `scatter`. As in NRH 54, every
+Picard solve of this path is `lambda_mode(refine=1)`; the isothermal base
+`k_iso` and the zero-power, zero-offset short-circuit keep the unrefined
+call, so the short-circuit state is the one of
+`ProductionChannels(0.0, 0.0)` bit for bit. The new path is taken only
+when `D` or `scatter` has a nonzero law; a model whose laws are all zero
+(`SaltExpansion` with `beta_V = 0.0`, or zero shares of `D` and
+`scatter`) runs the unchanged statements.
+
+**Kernel.** The open block uses the state's per-cell `D` and `scatter`.
+In `B_T` the leakage part is `-L'(D_state)[dD_g 1_(N_j)] phi0_g` at the
+state's per-cell `D`, taken on the series-resistance conductance (the
+K form, NRH 5, `density_void.leakage_columns`), and the removal part is
+`dS[g, h] phi0_h`. These two are not divided by `k_hot`; the
+`nu_sigma_f` derivative is, as before (NRH 52), and the entries are
+appended after the existing ones. The `PressureMode` forcing about the
+state is minus the one-node column of `SaltExpansion(c_P/(1 - alpha0),
+shares)` built the same way, per unit `dP/P0`; its direct power is
+`(1/Pi0) sum_g (dnu_sigma_f,g/k_hot) phi0_g,i dx_i`, summed over the
+nodes. Both routes (A and loop) and the decay-heat path take the mode.
+
+**Judgment call: `D` and `scatter` of the state.** `AtPowerState` gains
+the read-only properties `D` (shape `(G, n)`) and `scatter` (shape
+`(G, G, n)`), `None` unless the model has a nonzero `D` or `scatter`
+law. They are init-only values (an `InitVar`), not dataclass fields, so
+the field set of the class is the one before DV4; a first version with
+two new fields changed the field list that
+`test_a1_at_power_unchanged_off_g_equals_n` compares (five failures of
+the test suite). A state rebuilt with `dataclasses.replace` therefore drops
+them. `at_power.kernel` refuses such a state when the model has a `D` or
+`scatter` law and the state's temperatures are not all zero ("solve the
+state again"); at zero temperatures the reference values are the state's.
+The record gains `definitions['D_scatter']` and a `D_scatter` block
+(refine 1, smallest and largest `D`) only on the new path; every other
+record is unchanged.
+
+**Checks** (`tests/test_density_void_at_power.py` is the test form). AP-M is the toy of `tests/at_power_exact.py`.
+
+1. AS-0, no new channel: every array and record bitwise as on the base
+   (643 arrays, 5434 record values).
+2. AS-1, zero power and offset, `SaltExpansion(2.0e-4, S-one)`: state
+   bitwise equal to the `ProductionChannels(0.0, 0.0)` state on AP-M at
+   64 and 256 cells, temperatures exactly 0.0.
+3. AS-2, uniform limit, `P0` = 0 and offset 10 K: `k_hot/k_iso - 1`
+   against `k(10 K)/k(0) - 1` of `critical_nu_sigma_f` on the medium with
+   the linear laws applied directly, relative difference at 256 cells:
+   AP-M 6.832e-6, tZ 3.495e-6, tZ2 1.122e-5.
+4. AS-3, DC: AP-M, 128 cells, nodes per cell, 8 MW, `ChannelSet((P_s,
+   E))`, omega 1e-7 rad/s, inlet mode, route A, against central
+   differences of the `control='power'` steady solve: relative difference
+   of the real parts 1.107e-10 (`power`) and 7.45e-10 (`dT_outlet`),
+   bound 1e-6; `|Im|/|Re|` 3.57e-6 and 2.20e-5, bound 1e-4.
+5. AS-4, heat balance at 8 MW on AP-M at 256 cells, nodes 1, 4, 8, and
+   per cell, with `ChannelSet((P_s, E))` and `ChannelSet((P_s, E, V))`:
+   the bounds of TASK-20261111-01 SS-3 hold; the worst reading is 0.944
+   of the last-change bound (the Picard stop is `tol_K` itself), the
+   iterations 8 of at most 12.
+6. AS-5, the three rules of RT-1 on a 16-cell state, `r_T` 0.5, `ChannelSet((P_s,
+   E, V))` plus the pressure and inlet modes, nodes 1 and `'cells'`:
+   worst reading over bound 1.2e-4 (tZ2, reported addition) and 5.3e-5
+   (AP-M); backward error 2.6e-6 of its bound.
+7. Own check, `B_T` and the pressure forcing against central differences
+   of the state's block: 1.2e-11 to 8.5e-9 and 1.5e-10 or less.
+
+**AS-2 at tZ2 (post-results decision).** The card defined AS-2 with a
+relative bound of 1e-5 for every case. tZ2 at 256 cells read 1.122e-5,
+0.89 of the bound (a fail). At 64 and 1024 cells the readings are
+1.794e-4 and 7.064e-7 (ratios 16.0 and 15.9 per halving, second order),
+and the value at 256 cells equals the finite-volume error of DE-3 on tZ2
+at 256 cells. The owner ruled on 2026-12-15, after the results, that tZ2
+at 256 cells be judged against 3.5e-5, the bound of DE-3 for tZ2; AP-M and
+tZ keep 1e-5. Under the ruling the reading passes with a margin of 3.1;
+the mutant with the scatter law dropped still fails (0.55). The original
+1e-5 reading of tZ2 stays on record as a fail; the pass is not a
+preregistered one.
+
+**Limits.** The salt speed is held and there is no graphite expansion
+(OQ-1, OQ-8). `time_domain` and a `CellSystem` still refuse these
+objects. The Picard stop is `tol_K`, so the last change in AS-4 sits at
+the stop value by construction.

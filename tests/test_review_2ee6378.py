@@ -42,6 +42,7 @@ from __future__ import annotations
 
 import dataclasses
 import functools
+import ast
 import json
 import math
 import os
@@ -619,6 +620,7 @@ for key, route, t in calls:
             plain[cid][k] = json.dumps(v, default=conv, sort_keys=True)
 consts = {n: repr(getattr(nf, n)) for n in dir(nf)
           if n.startswith(('EXACT_ROUTE_', 'C8_', 'PROPAGATING_'))}
+consts['TERM_CLASSES'] = repr(nf.TERM_CLASSES)
 consts['DEGENERATE_RTOL'] = repr(C.DEGENERATE_RTOL)
 consts['CSD_RTOL'] = repr(spectra.CSD_RTOL)
 consts['COHERENCE_ATOL'] = repr(run_noise.COHERENCE_ATOL)
@@ -649,6 +651,45 @@ with open(out + '.json', 'w') as fh:
 '''
 
 
+R9_ROW = dict(row='R9', backed_by='C1.4 (TASK-20261202-07)', systems='C8', n_cells=(1024,),
+              covariance=('rank1(u)',), terms=('fissile0.6',), omega_rad_s=(0.1, 0.8),
+              fission_void_systems=None, gated_omega_rad_s=None, failed_points=())
+R9_C14_SHA = 'f67c8951d5d20acb954c38d08f7fbd3b8788853a73cbbcecf2ce6e295d1f4267'
+R9_CHANGED = ('EXACT_ROUTE_DOMAINS', 'EXACT_ROUTE_RULE', 'EXACT_ROUTE_BASIS', 'TERM_CLASSES')
+R9_RULE_SENTENCE = (
+    'Card TASK-20261202-07 C2b (owner 2026-12-15, OQ-20): R9 adds the term class fissile0.6, '
+    'a nonzero real multiple, within 1e-12 relative, of the absolute amplitudes of a '
+    'relative absorption of weight 0.6 on every group with sigma_a > 0 plus a relative '
+    'fission of weight 1 on every group with nu_sigma_f > 0 (C1.4\'s composition set, '
+    'composition.fissile_terms(system, 0.6)), at rank1(u) on the C8 configurations at '
+    '1024 cells, 0.1 to 0.8 rad/s (the closed interval from C1.4\'s three points, as '
+    'R1).')
+
+
+def _check_consts(b: dict, t: dict) -> None:
+    """A-01.5 after card TASK-20261202-07 C2b (OQ-20): every constant
+    text equal to the base's except EXACT_ROUTE_DOMAINS (the base rows plus
+    R9 as the card writes it), EXACT_ROUTE_RULE (the base text, one space and
+    exactly R9_RULE_SENTENCE), EXACT_ROUTE_BASIS (the base entries plus 'R9', citing the
+    C1.4 record by sha256) and TERM_CLASSES (the base classes plus
+    'fissile0.6')."""
+    assert set(b) == set(t)
+    for k in b:
+        if k not in R9_CHANGED:
+            assert b[k] == t[k], k
+    bd, td = ast.literal_eval(b['EXACT_ROUTE_DOMAINS']), ast.literal_eval(t['EXACT_ROUTE_DOMAINS'])
+    assert [r['row'] for r in bd] == [f'R{i}' for i in range(1, 9)]
+    assert td == bd+(R9_ROW,)
+    br, tr = ast.literal_eval(b['EXACT_ROUTE_RULE']), ast.literal_eval(t['EXACT_ROUTE_RULE'])
+    assert tr == br+' '+R9_RULE_SENTENCE     # REV-54348a6-02: the R9 sentence exactly
+    bb, tb = ast.literal_eval(b['EXACT_ROUTE_BASIS']), ast.literal_eval(t['EXACT_ROUTE_BASIS'])
+    assert 'R9' not in bb and set(tb) == set(bb) | {'R9'}
+    assert {k: v for k, v in tb.items() if k != 'R9'} == bb
+    assert 'C1.4' in tb['R9'] and R9_C14_SHA in tb['R9']
+    bt, tt = ast.literal_eval(b['TERM_CLASSES']), ast.literal_eval(t['TERM_CLASSES'])
+    assert bt == ('abs', 'void0', 'void') and tt == bt+('fissile0.6',)
+
+
 def test_a012_a015_exact_routes_bitwise_against_the_base(tmp_path):
     """A-01.2 (S6 (a) on systems A and B): every exact-route call of
     A-01.1 at c = 1 in the base 2ee6378 and in this tree (separate
@@ -659,9 +700,11 @@ def test_a012_a015_exact_routes_bitwise_against_the_base(tmp_path):
     scaled(2)/system [absolute, own] of the audit's case, base [1, 1/4]
     (propagating) and [1, 1] (local white, absorption and source), this
     tree [4, 1], [4, 1] and [1, 1/4], within 1e-12 relative.
-    A-01.5 / Constraints: EXACT_ROUTE_*, C8_*, PROPAGATING_*,
+    A-01.5 / Constraints: EXACT_ROUTE_*, C8_*, PROPAGATING_*, TERM_CLASSES,
     DEGENERATE_RTOL, CSD_RTOL, COHERENCE_ATOL, the conventions() coherence
-    text and the compare_mc_fields definition strings are text equal."""
+    text and the compare_mc_fields definition strings are text equal,
+    except the R9 additions of card TASK-20261202-07 C2b (OQ-20; retargeted
+    from plain equality, ``_check_consts``)."""
     base = _base_src(tmp_path)
     if base is None:
         pytest.skip(f'{BASE_COMMIT[:7]} unavailable (git missing or a shallow checkout)')
@@ -685,7 +728,7 @@ def test_a012_a015_exact_routes_bitwise_against_the_base(tmp_path):
                                     ('src|ex_lw', [1.0, 1.0], [1.0, 0.25])):
         for got, want in ((b['audit'][k], want_base), (t['audit'][k], want_tree)):
             assert np.all(np.abs(np.array(got)-want) <= 1e-12*np.array(want)), (k, got, want)
-    assert b['consts'] == t['consts']
+    _check_consts(b['consts'], t['consts'])
     assert set(b['arrays']) == set(t['arrays'])
     for k, v in b['arrays'].items():
         w = t['arrays'][k]

@@ -316,7 +316,7 @@ path, and the same `tau/dt` rule for the thermal loop.
 
 - The module has no command inside the package, no YAML schema, and no
   CI step. The runs of record are the script in section 12.
-- No counting statistics: the records are deterministic driven responses,
+- No counting statistics here: the records are deterministic driven responses,
   not sample statistics. Time-domain records of a given spectrum come
   from `msrnoise.synthesis` ([SPACE_TIME_NOISE.md](SPACE_TIME_NOISE.md),
   sections 15-18).
@@ -1402,6 +1402,13 @@ F-TD.2 has 0 diverged of 6 judged, and the largest small-ladder peak
 `|dR6/R6|` is 0.0093, against the flag at 1. The rerun's `summary.json`
 files equal the stored ones apart from `code.tool_sha256`, `runs`, and
 `written`.
+
+Since TASK-20261223-01 (F34) `summary` refuses (`UsageError`, exit 2) a
+unit whose manifest names another `unit` than its directory, or whose
+`kind`, `omega`, `A`, `div`, or `linear` differs from the directory name (a
+failed unit's manifest holds `unit` only). Before, two swapped unit
+directories were accepted. The summaries of the run of record and of its
+overlap are unchanged but for times, paths, and code identity.
 
 ### 16.6 Driver command lines
 

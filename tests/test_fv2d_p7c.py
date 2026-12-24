@@ -61,6 +61,7 @@ from __future__ import annotations
 
 import functools
 import hashlib
+import io
 import json
 import math
 import os
@@ -1707,6 +1708,283 @@ def _r4b21_records(rec):
     return None
 
 
+# TASK-20261202-07 F1-0 re-binding of the P7c records (the same precedent,
+# docs/SPACE_TIME_NOISE.md 66): the opt-in steady= changed modal.py (f269f3dd... ->
+# 6352e31e...) and noise_sim.py (79cd08f2... -> 71518cb4...); the base c3747252 also
+# carries fv2d.py 1f5b598a... (TASK-20261201-01 FB-D axial-K clause, 6bc617c6), which
+# no earlier record binds. The 60 units re-ran at the F1-0 head (cc30e52c): owl native,
+# owl Haswell, and a c01 worker (head and base c3747252 in the same job), the base leg
+# binding the master changes since r4b2-1-rebind's head (fv2d.py among them).
+F10_DATE_REL = Path('00runs')/'spacetime'/'2026-12-11'
+F10 = 'f1-0-rebind'
+F10_MANIFEST = '33fcdbc31468a049af660570fdfa6f18f3ce8f5244aab9b7649803dabf4eb604'
+FV2D_F10_BLOB = '1f5b598a140d6259418a9f6761fb457f2af696dfbba585a81388a7a551d15d80'
+MODAL_F10_BLOB = '6352e31e2355a9a740ed7203632c019177b10d2b7bd85385096475430d557027'
+NOISE_SIM_F10_OLD_BLOB = '79cd08f2677b464aa187add791a8a54a68f6eeb328e8a814b684c7deb9f298ac'
+NOISE_SIM_F10_BLOB = '71518cb495964c5f060b8ba257eedf4999e37dd057fc88a03bec78baef596ae1'
+# the files in which the F1-0 base inputs (c3747252) differ from r4b2-1-rebind's head
+# inputs: master landings between the two records
+F10_BASE_VS_R4B21 = ('src/msrnoise/fv2d.py', 'src/msrnoise/surrogate.py',
+                     'src/msrnoise/tfm/__init__.py', 'src/msrnoise/tfm/energy.py',
+                     'src/msrnoise/tfm/validate.py')
+F10_LEGS = ('native', 'haswell', 'haswell-c01/head', 'haswell-c01/base')
+
+
+def _f10_records(rec):
+    """MSRNOISE_ST_F10_RECORDS (the 2026-12-11 directory), else the sibling
+    of the 2026-11-13 records, else <this checkout or its main
+    checkout>/00runs/spacetime/2026-12-11; None unless the f1-0-rebind
+    manifest is readable there."""
+    env = os.environ.get('MSRNOISE_ST_F10_RECORDS')
+    cands = [Path(env)] if env else []
+    cands += [rec.parent/'2026-12-11']+[r_/F10_DATE_REL for r_ in _roots()]
+    for c in cands:
+        if readable_dir(c) and readable_file(c/F10/'manifest.json'):
+            return c
+    return None
+
+
+# TASK-20261202-07 F2 re-binding of the P7c records (the eighth link, the
+# F1-0 precedent; docs/SPACE_TIME_NOISE.md 66): the stagnant columns, ring
+# media and ring_cells changed fv2d.py only (1f5b598a... -> 69df1ab2...,
+# additive; modal.py, noise_sim.py and flowing.py at f1-0-rebind's blobs). The
+# 60 units re-ran at the F2 head (cf481c36's fv2d.py on base 45a1beba): owl
+# native, owl Haswell, and a c01 worker (head and base 45a1beba in the same
+# job), the base leg binding the master changes since f1-0-rebind's head.
+F2_DATE_REL = Path('00runs')/'spacetime'/'2026-12-15'
+F2R = 'f2-rebind'
+F2_MANIFEST = 'a8da511344d96e99d872c9823beb2cda67e6c20fe17129c29d742a8025633baf'
+FV2D_F2_BLOB = '69df1ab2e72f6fbd5eb571ea29a9807d7ccac9042df89d31cdfefb157ed110a4'
+# the files in which the F2 base inputs (45a1beba) differ from f1-0-rebind's
+# head inputs (master landings between the two records), and the files the
+# base adds (new modules since)
+F2_BASE_VS_F10 = ('src/msrnoise/at_power.py', 'src/msrnoise/config.py',
+                  'src/msrnoise/feedback.py', 'src/msrnoise/schemas/noise_sim.schema.json',
+                  'src/msrnoise/tfm/__init__.py', 'src/msrnoise/tfm/readers.py',
+                  'src/msrnoise/time_domain.py', 'src/msrnoise/workflows/run_noise.py')
+F2_BASE_NEW = ('src/msrnoise/branching.py', 'src/msrnoise/counting.py',
+               'src/msrnoise/counting_fv.py', 'src/msrnoise/density_void.py',
+               'src/msrnoise/tfm/excore.py')
+F2_LEGS = ('native', 'haswell', 'haswell-c01/head', 'haswell-c01/base')
+
+
+def _f2_records(rec):
+    """MSRNOISE_ST_F2_RECORDS (the 2026-12-15 directory), else the sibling
+    of the 2026-11-13 records, else <this checkout or its main
+    checkout>/00runs/spacetime/2026-12-15; None unless the f2-rebind
+    manifest is readable there."""
+    env = os.environ.get('MSRNOISE_ST_F2_RECORDS')
+    cands = [Path(env)] if env else []
+    cands += [rec.parent/'2026-12-15']+[r_/F2_DATE_REL for r_ in _roots()]
+    for c in cands:
+        if readable_dir(c) and readable_file(c/F2R/'manifest.json'):
+            return c
+    return None
+
+
+# TASK-20261202-07 C2a re-binding of the P7c records (the ninth link, the F2
+# precedent; docs/SPACE_TIME_NOISE.md 66): the plenum inlet,
+# rz_column_element_kernels and column_field_csd changed fv2d.py only
+# (69df1ab2... -> f3984ab4..., additive; modal.py, noise_sim.py and flowing.py
+# at f2-rebind's blobs). The link is c2a-rebind2, made at the blob of the fix
+# 05f8f039 (REV-41d7aad-01: column_field_csd refuses a columns list that is
+# not strictly increasing); it supersedes the binding of c2a-rebind (fv2d.py
+# dde1e86e, the implementation commit 41d7aadf), which is kept as history.
+# The 60 units re-ran at the fixed head (base 193a9079): owl native, owl
+# Haswell, and a c01 worker (head and base in the same job), the base leg
+# binding the master changes since f2-rebind's head (the new module
+# feedback_rz.py, TASK-20261201-01 R4b4a). The record is pinned by its
+# SHA256SUMS, which lists every file of the record (manifest.json included);
+# everything else is re-derived from the listed files.
+C2A_DATE_REL = Path('00runs')/'spacetime'/'2026-12-16'
+C2AR = 'c2a-rebind2'
+# sha256 of 00runs/spacetime/2026-12-16/c2a-rebind2/SHA256SUMS, written by the
+# record's finish step (verdicts PASS PASS PASS); not manifest.json's sha256.
+C2A_SHA256SUMS = '4c097ca03d06d71841e4e36ff10081975e128ffbe9cff26999bdf0590699f12f'
+FV2D_C2A_BLOB = 'f3984ab44b639ef83865b5df6a323e7a4d8701db2281847a64f135d15a74a36f'
+# the blob of the superseded link-9 record c2a-rebind (41d7aadf, before
+# REV-41d7aad-01); no longer bound
+FV2D_C2A_SUPERSEDED_BLOB = 'dde1e86eb5b04a028b39b627585fce3d69182f55735a1532da80fe9fcc47b6db'
+# the files in which the C2a base inputs differ from f2-rebind's head inputs
+# (master landings between the two records), and the files the base adds
+C2A_BASE_VS_F2 = ()
+C2A_BASE_NEW = ('src/msrnoise/feedback_rz.py',)
+C2A_LEGS = ('native', 'haswell', 'haswell-c01/head', 'haswell-c01/base')
+# comparison records of the c2a-rebind2 finish step that the check re-derives
+# when the record lists them: name -> True (all arrays equal) or 'drift'
+# (equal but for the c01-vs-owl-Haswell drift set)
+C2A_A1 = {'a1-native.json': True, 'a1-haswell.json': True,
+          'a1-haswell-c01-head-vs-base.json': True,
+          'a1-haswell-c01-vs-f2-rebind-c01.json': True,
+          'a1-haswell-c01-base-vs-f2-rebind-c01.json': True,
+          'a1-haswell-c01-vs-owl-haswell.json': 'drift',
+          'a1-haswell-c01-vs-f2-owl-haswell.json': 'drift'}
+# c2a-rebind2's extra comparisons against the superseded c2a-rebind record's
+# legs (same leg, same kernel): every array equal
+C2A_CMP = ('cmp-native-vs-c2a-rebind.json', 'cmp-haswell-vs-c2a-rebind.json',
+           'cmp-haswell-c01-head-vs-c2a-rebind.json')
+
+
+def _c2a_records(rec):
+    """MSRNOISE_ST_C2A_RECORDS (the 2026-12-16 directory), else the sibling
+    of the 2026-11-13 records, else <this checkout or its main
+    checkout>/00runs/spacetime/2026-12-16; None unless the c2a-rebind2
+    SHA256SUMS is readable there."""
+    env = os.environ.get('MSRNOISE_ST_C2A_RECORDS')
+    cands = [Path(env)] if env else []
+    cands += [rec.parent/'2026-12-16']+[r_/C2A_DATE_REL for r_ in _roots()]
+    for c in cands:
+        if readable_dir(c) and readable_file(c/C2AR/'SHA256SUMS'):
+            return c
+    return None
+
+
+# TASK-20261202-07 F3a re-binding of the P7c records (the tenth link, the C2a
+# precedent; docs/SPACE_TIME_NOISE.md 66, card F3a.0(a)): increment_blocks,
+# removal_block(order=) and the ring_profile bool refusal changed fv2d.py
+# (f3984ab4... -> 8e340d3e..., additive), ModalSystem.axial_system forwards
+# steady= (OQ-30) changed modal.py (6352e31e... -> 3978b86a...), column_csd's
+# repeated-omega refusal (OQ-29) changed composition.py, and fv3d.py is new;
+# noise_sim.py and flowing.py stay at c2a-rebind2's blobs. The 60 units re-ran
+# at the F3a head (base d92fb643): owl native, owl Haswell, and a c01 worker
+# (head and base in the same job), the base leg binding the master changes
+# since c2a-rebind2's head. Pinned by its SHA256SUMS, which lists every file.
+F3A_DATE_REL = Path('00runs')/'spacetime'/'2026-12-17'
+F3AR = 'f3a-rebind'
+# sha256 of 00runs/spacetime/2026-12-17/f3a-rebind/SHA256SUMS
+F3A_SHA256SUMS = '1705615253d3c311643ef70e416efbdd582a350b5decfebcc06a1d94f9b4df7b'
+FV2D_F3A_BLOB = '8e340d3ec7e912b2622edd98ff2b116bc41c2f36e198243a3a843fde755dc888'
+MODAL_F3A_BLOB = '3978b86a1085ac82e0e05d7d9a1fdc6f7ce667f794bc61a627a7c7909f197450'
+COMPOSITION_F3A_BLOB = 'd3fddf7042e2fde0de93b02e141af2c821f0408a907e1873ba8846558dafe33f'
+FV3D_F3A_BLOB = '6e49dda85ab468ebe1b444e65d0fa5fedd4131f3d0d9f8b394a4272fa44e876d'
+# the head and base inputs differ in these files and the head adds fv3d.py
+F3A_HEAD_VS_BASE = ('src/msrnoise/composition.py', 'src/msrnoise/fv2d.py',
+                    'src/msrnoise/modal.py')
+F3A_HEAD_NEW = ('src/msrnoise/fv3d.py',)
+# the files in which the F3a base inputs (d92fb643) differ from c2a-rebind2's
+# head inputs (master landings between the two records), and the files the
+# base adds
+F3A_BASE_VS_C2A = ('src/msrnoise/composition.py', 'src/msrnoise/counting.py',
+                   'src/msrnoise/counting_fv.py', 'src/msrnoise/feedback.py',
+                   'src/msrnoise/feedback_rz.py', 'src/msrnoise/noise_field.py',
+                   'src/msrnoise/tfm/excore.py', 'src/msrnoise/tfm/readers.py',
+                   'src/msrnoise/workflows/run_noise.py')
+F3A_BASE_NEW = ('src/msrnoise/branching_fv.py',)
+F3A_LEGS = C2A_LEGS
+# the stored comparisons of f3a-rebind: name -> True (all arrays equal) or
+# 'drift' (equal but for the c01-vs-owl-Haswell drift set)
+F3A_A1 = {'a1-native-vs-c2a-rebind2.json': True, 'a1-haswell-vs-c2a-rebind2.json': True,
+          'a1-haswell-c01-head-vs-base.json': True,
+          'a1-haswell-c01-head-vs-c2a-rebind2-c01.json': True,
+          'a1-haswell-c01-base-vs-c2a-rebind2-c01.json': True,
+          'a1-haswell-c01-vs-c2a-rebind2-owl-haswell.json': 'drift'}
+
+
+def _f3a_records(rec):
+    """MSRNOISE_ST_F3A_RECORDS (the 2026-12-17 directory), else the sibling
+    of the 2026-11-13 records, else <this checkout or its main
+    checkout>/00runs/spacetime/2026-12-17; None unless the f3a-rebind
+    SHA256SUMS is readable there."""
+    env = os.environ.get('MSRNOISE_ST_F3A_RECORDS')
+    cands = [Path(env)] if env else []
+    cands += [rec.parent/'2026-12-17']+[r_/F3A_DATE_REL for r_ in _roots()]
+    for c in cands:
+        if readable_dir(c) and readable_file(c/F3AR/'SHA256SUMS'):
+            return c
+    return None
+
+
+# TASK-20261202-07 F3b1 re-binding of the P7c records (the eleventh link, the
+# F3a precedent; docs/SPACE_TIME_NOISE.md 66, card F3b1.0(a)): the opt-in
+# recirculation= and precursor_diffusion= of system_2d changed fv2d.py
+# (8e340d3e... -> afa87671..., b4fd71f0), and feedback_rz.py refuses such a
+# system (05c68021... -> fc4118c9...); modal.py stays at F3a's blob, noise_sim.py
+# and flowing.py at c2a-rebind2's. The 60 units re-ran at the F3b1 head (base
+# 7cbb1479): owl native, owl Haswell, and a c01 worker (head and base in the
+# same job), the base leg binding the master changes since f3a-rebind's head
+# (fv3d.py's later rounds among them). Pinned by its SHA256SUMS.
+F3B1_DATE_REL = Path('00runs')/'spacetime'/'2026-12-22'
+F3B1R = 'f3b1-rebind'
+# sha256 of 00runs/spacetime/2026-12-22/f3b1-rebind/SHA256SUMS
+F3B1_SHA256SUMS = '11afe25b0e6a72c3b1453391b0ca4371834a322b2699bc947c057e93793351c8'
+FV2D_F3B1_BLOB = 'afa87671bb2ead0d106d1f9100864bb70885b04da823b3501cf9b45fdf6bf2b8'
+FEEDBACK_RZ_F3B1_BLOB = 'fc4118c9257c7c24d6e51460b8f6cc4c71e214aec9d8790904fd44a25bb43bae'
+FEEDBACK_RZ_F3B1_OLD_BLOB = '05c6802175b7b71f18f900b57281b17a74705333f4428dc5b2100da9ef0b122a'
+FV3D_F3B1_BLOB = '112295608aa2962e773aa66bf3e4e8b7a64c75ccd4e47fe6f3795671843d72fd'
+# the head and base inputs hold the same files and differ in these
+F3B1_HEAD_VS_BASE = ('src/msrnoise/feedback_rz.py', 'src/msrnoise/fv2d.py')
+# the files in which the F3b1 base inputs (7cbb1479) differ from f3a-rebind's
+# head inputs (master landings between the two records), and the files the
+# base adds
+F3B1_BASE_VS_F3A = ('src/msrnoise/branching_fv.py', 'src/msrnoise/counting_fv.py',
+                    'src/msrnoise/feedback.py', 'src/msrnoise/fv3d.py',
+                    'src/msrnoise/void_noise.py')
+F3B1_BASE_NEW = ('src/msrnoise/branching_ext.py', 'src/msrnoise/critical.py',
+                 'src/msrnoise/dead_time.py', 'src/msrnoise/excore_counting.py')
+F3B1_LEGS = F3A_LEGS
+F3B1_A1 = {'a1-native-vs-f3a-rebind.json': True, 'a1-haswell-vs-f3a-rebind.json': True,
+           'a1-haswell-c01-head-vs-base.json': True,
+           'a1-haswell-c01-head-vs-f3a-rebind-c01.json': True,
+           'a1-haswell-c01-base-vs-f3a-rebind-c01.json': True,
+           'a1-haswell-c01-vs-f3a-rebind-owl-haswell.json': 'drift'}
+
+
+def _f3b1_records(rec):
+    """MSRNOISE_ST_F3B1_RECORDS (the 2026-12-22 directory), else the sibling
+    of the 2026-11-13 records, else <this checkout or its main
+    checkout>/00runs/spacetime/2026-12-22; None unless the f3b1-rebind
+    SHA256SUMS is readable there."""
+    env = os.environ.get('MSRNOISE_ST_F3B1_RECORDS')
+    cands = [Path(env)] if env else []
+    cands += [rec.parent/'2026-12-22']+[r_/F3B1_DATE_REL for r_ in _roots()]
+    for c in cands:
+        if readable_dir(c) and readable_file(c/F3B1R/'SHA256SUMS'):
+            return c
+    return None
+
+
+# TASK-20261222-01 P1 re-binding of the P7c records (the twelfth link, the
+# F3b1 precedent; docs/SPACE_TIME_NOISE.md 66, 85.6): F4 made fv2d.py refuse
+# bools in lists and object arrays (afa87671... -> f8187835..., ac79b0d3), F9
+# changed fv3d.py, and F1-F4 counting_fv.py, critical.py and spectra.py;
+# modal.py stays at F3a's blob, feedback_rz.py at F3b1's, noise_sim.py and
+# flowing.py at c2a-rebind2's. The 60 units re-ran at ac79b0d3: owl native,
+# owl Haswell, and a c01 worker (head and base in the same job). The base is
+# master e2997ca6, whose input files are f3b1-rebind's head inputs, all of
+# them. Pinned by its SHA256SUMS.
+RF1222_DATE_REL = Path('00runs')/'spacetime'/'2026-12-23'
+RF1222R = 'rf1222-rebind'
+# sha256 of 00runs/spacetime/2026-12-23/rf1222-rebind/SHA256SUMS
+RF1222_SHA256SUMS = 'ca78e0859ed826d108a8fb7cb8be4774d6d4ad2bcebd2747fa02bc8c3d98c2f9'
+FV2D_RF1222_BLOB = 'f8187835463862632709de50ef69cb8121b731e8b53a7fe77ad9263187c027ee'
+FV3D_RF1222_BLOB = '0fca924ab6ccfc8bdc47ecfea7a036cc5a9c0874642dcbfeb00d79414692bd85'
+# the head and base inputs hold the same files and differ in these; the base
+# inputs are f3b1-rebind's head inputs file for file
+RF1222_HEAD_VS_BASE = ('src/msrnoise/counting_fv.py', 'src/msrnoise/critical.py',
+                       'src/msrnoise/fv2d.py', 'src/msrnoise/fv3d.py',
+                       'src/msrnoise/spectra.py')
+RF1222_LEGS = F3B1_LEGS
+RF1222_A1 = {'a1-native-vs-f3b1-rebind.json': True, 'a1-haswell-vs-f3b1-rebind.json': True,
+             'a1-haswell-c01-head-vs-base.json': True,
+             'a1-haswell-c01-head-vs-f3b1-rebind-c01.json': True,
+             'a1-haswell-c01-base-vs-f3b1-rebind-c01.json': True,
+             'a1-haswell-c01-vs-f3b1-rebind-owl-haswell.json': 'drift'}
+
+
+def _rf1222_records(rec):
+    """MSRNOISE_ST_RF1222_RECORDS (the 2026-12-23 directory), else the sibling
+    of the 2026-11-13 records, else <this checkout or its main
+    checkout>/00runs/spacetime/2026-12-23; None unless the rf1222-rebind
+    SHA256SUMS is readable there."""
+    env = os.environ.get('MSRNOISE_ST_RF1222_RECORDS')
+    cands = [Path(env)] if env else []
+    cands += [rec.parent/'2026-12-23']+[r_/RF1222_DATE_REL for r_ in _roots()]
+    for c in cands:
+        if readable_dir(c) and readable_file(c/RF1222R/'SHA256SUMS'):
+            return c
+    return None
+
+
 def _diff_keys(a, b):
     """The keys of two unit records that are not equal bit for bit
     (NaN-aware), every key when the key sets differ."""
@@ -1825,7 +2103,76 @@ def test_records_integrity_and_binding(rec, record_property):
     flowing.py, the base inputs r4b2-0-rebind's head inputs), the chain up
     to r4b2-0-rebind checked as above, and every leg re-derived bit for bit
     as r4b2-0-rebind's, the drift set unit by unit r4b2-0-rebind's. Any
-    other pair fails with a message that names the unbound file."""
+    other pair fails with a message that names the unbound file.
+
+    TASK-20261202-07 F1-0 (the same precedent): fv2d.py may also be
+    FV2D_F10_BLOB with modal.py MODAL_F10_BLOB, named by
+    00runs/spacetime/2026-12-11/f1-0-rebind (manifest pinned; every listed
+    file at its sha256; old blobs FV2D_R4B21_BLOB, MODAL_OCR1_BLOB and
+    NOISE_SIM_F10_OLD_BLOB; head and base inputs differing only in modal.py
+    and noise_sim.py; the base inputs differing from r4b2-1-rebind's head
+    inputs only in F10_BASE_VS_R4B21; driver, unit list and comparator
+    r4b2-1-rebind's), the chain up to r4b2-1-rebind checked as above, and
+    every leg re-derived bit for bit as r4b2-1-rebind's (the c01 base leg
+    too), the drift set unit by unit r4b2-1-rebind's.
+
+    TASK-20261202-07 F2 (the eighth link, the same precedent): fv2d.py may
+    also be FV2D_F2_BLOB with modal.py MODAL_F10_BLOB, named by
+    00runs/spacetime/2026-12-15/f2-rebind (manifest pinned; every listed
+    file at its sha256; old blob FV2D_F10_BLOB; modal.py, noise_sim.py and
+    flowing.py f1-0-rebind's head blobs on both sides; head and base inputs
+    differing only in fv2d.py; the base inputs differing from f1-0-rebind's
+    head inputs only in F2_BASE_VS_F10 and adding F2_BASE_NEW; driver, unit
+    list and comparator f1-0-rebind's), the chain up to f1-0-rebind checked
+    as above, and every leg re-derived bit for bit as f1-0-rebind's (the
+    c01 base leg too), the drift set unit by unit f1-0-rebind's. The F1-0
+    pair stays bound by f1-0-rebind (history).
+
+    TASK-20261202-07 C2a (the ninth link, the same precedent): fv2d.py may
+    also be FV2D_C2A_BLOB with modal.py MODAL_F10_BLOB, named by
+    00runs/spacetime/2026-12-16/c2a-rebind2 (SHA256SUMS pinned, C2A_SHA256SUMS,
+    every line recomputed and every file of the record listed; head and base
+    inputs differing only in fv2d.py, FV2D_F2_BLOB -> FV2D_C2A_BLOB; the base
+    inputs differing from f2-rebind's head inputs only by adding
+    C2A_BASE_NEW; driver, unit list and comparator f2-rebind's), the chain
+    up to f2-rebind checked as above, and every leg re-derived bit for bit
+    as f2-rebind's (the c01 base leg too), the drift set unit by unit
+    f2-rebind's. The F2 pair stays bound by f2-rebind (history).
+
+    TASK-20261202-07 F3a (the tenth link, the same precedent): fv2d.py may
+    also be FV2D_F3A_BLOB with modal.py MODAL_F3A_BLOB, named by
+    00runs/spacetime/2026-12-17/f3a-rebind (SHA256SUMS pinned, F3A_SHA256SUMS,
+    every line recomputed and every file listed; head and base inputs
+    differing only in F3A_HEAD_VS_BASE, the head adding fv3d.py; noise_sim.py
+    and flowing.py c2a-rebind2's on both sides; the base inputs differing
+    from c2a-rebind2's head inputs only in F3A_BASE_VS_C2A and adding
+    F3A_BASE_NEW; driver, unit list and comparator c2a-rebind2's), the chain
+    up to c2a-rebind2 checked as above, and every leg re-derived bit for bit
+    as c2a-rebind2's (the c01 base leg too), the drift set unit by unit
+    c2a-rebind2's. The C2a pair stays bound by c2a-rebind2 (history).
+
+    TASK-20261202-07 F3b1 (the eleventh link, the same precedent): fv2d.py may
+    also be FV2D_F3B1_BLOB with modal.py MODAL_F3A_BLOB, named by
+    00runs/spacetime/2026-12-22/f3b1-rebind (SHA256SUMS pinned,
+    F3B1_SHA256SUMS, every line recomputed and every file listed; head and
+    base inputs differing only in F3B1_HEAD_VS_BASE, fv2d.py and
+    feedback_rz.py; the base inputs differing from f3a-rebind's head inputs
+    only in F3B1_BASE_VS_F3A and adding F3B1_BASE_NEW; driver, unit list and
+    comparator f3a-rebind's), the chain up to f3a-rebind checked as above,
+    and every leg re-derived bit for bit as f3a-rebind's (the c01 base leg
+    too), the drift set unit by unit f3a-rebind's. The F3a pair stays bound
+    by f3a-rebind (history).
+
+    TASK-20261222-01 (the twelfth link, the same precedent): fv2d.py may
+    also be FV2D_RF1222_BLOB with modal.py MODAL_F3A_BLOB, named by
+    00runs/spacetime/2026-12-23/rf1222-rebind (SHA256SUMS pinned,
+    RF1222_SHA256SUMS, every line recomputed and every file listed; head and
+    base inputs differing only in RF1222_HEAD_VS_BASE; the base inputs
+    f3b1-rebind's head inputs, every file; driver, unit list and comparator
+    f3b1-rebind's), the chain up to f3b1-rebind checked as above, and every
+    leg re-derived bit for bit as f3b1-rebind's (the c01 base leg too), the
+    drift set array by array f3b1-rebind's. The F3b1 pair stays bound by
+    f3b1-rebind (history)."""
     srcs = set()
     for run, sha in REC_RUNS.items():
         assert _sha256(rec/run/'manifest.json') == sha, run
@@ -1858,6 +2205,175 @@ def _bind_tree(rec, fv, mo, tree_fv, tree_mo, record_property):
     the blobs of the records' runs) through the re-binding chain; skips when a
     record the tree's pair needs is absent; raises AssertionError naming the
     unbound file otherwise."""
+    if (tree_fv, tree_mo) == (FV2D_RF1222_BLOB, MODAL_F3A_BLOB):
+        rb = _rebind_records(rec)
+        ob = _ocr1_records(rec)
+        qb = _r4b1_records(rec)
+        qb2 = _r4b1b_records(rec)
+        zb = _r4b20_records(rec)
+        yb = _r4b21_records(rec)
+        xb = _f10_records(rec)
+        wb = _f2_records(rec)
+        vb = _c2a_records(rec)
+        ub = _f3a_records(rec)
+        tb = _f3b1_records(rec)
+        sb = _rf1222_records(rec)
+        if (rb is None or ob is None or qb is None or qb2 is None or zb is None or yb is None
+                or xb is None or wb is None or vb is None or ub is None
+                or tb is None or sb is None):
+            pytest.skip('fv2d.py and modal.py are the TASK-20261222-01 pair and its '
+                        're-binding record (00runs/spacetime/2026-12-23/rf1222-rebind) or a '
+                        'record it chains onto (P8-api, ocr1-p1-rebind, the two R4b1 '
+                        'records, r4b2-0-rebind, r4b2-1-rebind, f1-0-rebind, f2-rebind, '
+                        'c2a-rebind2, f3a-rebind, f3b1-rebind) is absent (untracked)')
+        _check_p8api_rebind(rec, rb, fv, mo, FV2D_REBOUND_BLOB, record_property)
+        _check_ocr1_rebind(rec, rb, ob, record_property)
+        _check_r4b1_rebind(rec, ob, qb, record_property)
+        _check_r4b1b_rebind(rec, qb, qb2, fv, record_property)
+        _check_r4b20_rebind(rec, qb2, zb, fv, record_property)
+        _check_r4b21_rebind(rec, zb, yb, fv, record_property)
+        _check_f10_rebind(rec, yb, xb, fv, record_property)
+        _check_f2_rebind(rec, xb, wb, fv, record_property)
+        _check_c2a_rebind(rec, wb, vb, fv, record_property)
+        _check_f3a_rebind(rec, vb, ub, fv, record_property)
+        _check_f3b1_rebind(rec, ub, tb, fv, record_property)
+        _check_rf1222_rebind(rec, tb, sb, fv, record_property)
+        return
+    if (tree_fv, tree_mo) == (FV2D_F3B1_BLOB, MODAL_F3A_BLOB):
+        rb = _rebind_records(rec)
+        ob = _ocr1_records(rec)
+        qb = _r4b1_records(rec)
+        qb2 = _r4b1b_records(rec)
+        zb = _r4b20_records(rec)
+        yb = _r4b21_records(rec)
+        xb = _f10_records(rec)
+        wb = _f2_records(rec)
+        vb = _c2a_records(rec)
+        ub = _f3a_records(rec)
+        tb = _f3b1_records(rec)
+        if (rb is None or ob is None or qb is None or qb2 is None or zb is None or yb is None
+                or xb is None or wb is None or vb is None or ub is None
+                or tb is None):
+            pytest.skip('fv2d.py and modal.py are the TASK-20261202-07 F3b1 pair and its '
+                        're-binding record (00runs/spacetime/2026-12-22/f3b1-rebind) or a '
+                        'record it chains onto (P8-api, ocr1-p1-rebind, the two R4b1 '
+                        'records, r4b2-0-rebind, r4b2-1-rebind, f1-0-rebind, f2-rebind, '
+                        'c2a-rebind2, f3a-rebind) is absent (untracked)')
+        _check_p8api_rebind(rec, rb, fv, mo, FV2D_REBOUND_BLOB, record_property)
+        _check_ocr1_rebind(rec, rb, ob, record_property)
+        _check_r4b1_rebind(rec, ob, qb, record_property)
+        _check_r4b1b_rebind(rec, qb, qb2, fv, record_property)
+        _check_r4b20_rebind(rec, qb2, zb, fv, record_property)
+        _check_r4b21_rebind(rec, zb, yb, fv, record_property)
+        _check_f10_rebind(rec, yb, xb, fv, record_property)
+        _check_f2_rebind(rec, xb, wb, fv, record_property)
+        _check_c2a_rebind(rec, wb, vb, fv, record_property)
+        _check_f3a_rebind(rec, vb, ub, fv, record_property)
+        _check_f3b1_rebind(rec, ub, tb, fv, record_property)
+        return
+    if (tree_fv, tree_mo) == (FV2D_F3A_BLOB, MODAL_F3A_BLOB):
+        rb = _rebind_records(rec)
+        ob = _ocr1_records(rec)
+        qb = _r4b1_records(rec)
+        qb2 = _r4b1b_records(rec)
+        zb = _r4b20_records(rec)
+        yb = _r4b21_records(rec)
+        xb = _f10_records(rec)
+        wb = _f2_records(rec)
+        vb = _c2a_records(rec)
+        ub = _f3a_records(rec)
+        if (rb is None or ob is None or qb is None or qb2 is None or zb is None or yb is None
+                or xb is None or wb is None or vb is None or ub is None):
+            pytest.skip('fv2d.py and modal.py are the TASK-20261202-07 F3a pair and its '
+                        're-binding record (00runs/spacetime/2026-12-17/f3a-rebind) or a '
+                        'record it chains onto (P8-api, ocr1-p1-rebind, the two R4b1 '
+                        'records, r4b2-0-rebind, r4b2-1-rebind, f1-0-rebind, f2-rebind, '
+                        'c2a-rebind2) is absent (untracked)')
+        _check_p8api_rebind(rec, rb, fv, mo, FV2D_REBOUND_BLOB, record_property)
+        _check_ocr1_rebind(rec, rb, ob, record_property)
+        _check_r4b1_rebind(rec, ob, qb, record_property)
+        _check_r4b1b_rebind(rec, qb, qb2, fv, record_property)
+        _check_r4b20_rebind(rec, qb2, zb, fv, record_property)
+        _check_r4b21_rebind(rec, zb, yb, fv, record_property)
+        _check_f10_rebind(rec, yb, xb, fv, record_property)
+        _check_f2_rebind(rec, xb, wb, fv, record_property)
+        _check_c2a_rebind(rec, wb, vb, fv, record_property)
+        _check_f3a_rebind(rec, vb, ub, fv, record_property)
+        return
+    if (tree_fv, tree_mo) == (FV2D_C2A_BLOB, MODAL_F10_BLOB):
+        rb = _rebind_records(rec)
+        ob = _ocr1_records(rec)
+        qb = _r4b1_records(rec)
+        qb2 = _r4b1b_records(rec)
+        zb = _r4b20_records(rec)
+        yb = _r4b21_records(rec)
+        xb = _f10_records(rec)
+        wb = _f2_records(rec)
+        vb = _c2a_records(rec)
+        if (rb is None or ob is None or qb is None or qb2 is None or zb is None or yb is None
+                or xb is None or wb is None or vb is None):
+            pytest.skip('fv2d.py and modal.py are the TASK-20261202-07 C2a pair and its '
+                        're-binding record (00runs/spacetime/2026-12-16/c2a-rebind2) or a '
+                        'record it chains onto (P8-api, ocr1-p1-rebind, the two R4b1 '
+                        'records, r4b2-0-rebind, r4b2-1-rebind, f1-0-rebind, f2-rebind) is '
+                        'absent (untracked)')
+        _check_p8api_rebind(rec, rb, fv, mo, FV2D_REBOUND_BLOB, record_property)
+        _check_ocr1_rebind(rec, rb, ob, record_property)
+        _check_r4b1_rebind(rec, ob, qb, record_property)
+        _check_r4b1b_rebind(rec, qb, qb2, fv, record_property)
+        _check_r4b20_rebind(rec, qb2, zb, fv, record_property)
+        _check_r4b21_rebind(rec, zb, yb, fv, record_property)
+        _check_f10_rebind(rec, yb, xb, fv, record_property)
+        _check_f2_rebind(rec, xb, wb, fv, record_property)
+        _check_c2a_rebind(rec, wb, vb, fv, record_property)
+        return
+    if (tree_fv, tree_mo) == (FV2D_F2_BLOB, MODAL_F10_BLOB):
+        rb = _rebind_records(rec)
+        ob = _ocr1_records(rec)
+        qb = _r4b1_records(rec)
+        qb2 = _r4b1b_records(rec)
+        zb = _r4b20_records(rec)
+        yb = _r4b21_records(rec)
+        xb = _f10_records(rec)
+        wb = _f2_records(rec)
+        if (rb is None or ob is None or qb is None or qb2 is None or zb is None or yb is None
+                or xb is None or wb is None):
+            pytest.skip('fv2d.py and modal.py are the TASK-20261202-07 F2 pair and its '
+                        're-binding record (00runs/spacetime/2026-12-15/f2-rebind) or a '
+                        'record it chains onto (P8-api, ocr1-p1-rebind, the two R4b1 '
+                        'records, r4b2-0-rebind, r4b2-1-rebind, f1-0-rebind) is absent '
+                        '(untracked)')
+        _check_p8api_rebind(rec, rb, fv, mo, FV2D_REBOUND_BLOB, record_property)
+        _check_ocr1_rebind(rec, rb, ob, record_property)
+        _check_r4b1_rebind(rec, ob, qb, record_property)
+        _check_r4b1b_rebind(rec, qb, qb2, fv, record_property)
+        _check_r4b20_rebind(rec, qb2, zb, fv, record_property)
+        _check_r4b21_rebind(rec, zb, yb, fv, record_property)
+        _check_f10_rebind(rec, yb, xb, fv, record_property)
+        _check_f2_rebind(rec, xb, wb, fv, record_property)
+        return
+    if (tree_fv, tree_mo) == (FV2D_F10_BLOB, MODAL_F10_BLOB):
+        rb = _rebind_records(rec)
+        ob = _ocr1_records(rec)
+        qb = _r4b1_records(rec)
+        qb2 = _r4b1b_records(rec)
+        zb = _r4b20_records(rec)
+        yb = _r4b21_records(rec)
+        xb = _f10_records(rec)
+        if (rb is None or ob is None or qb is None or qb2 is None or zb is None or yb is None
+                or xb is None):
+            pytest.skip('fv2d.py and modal.py are the TASK-20261202-07 F1-0 pair and its '
+                        're-binding record (00runs/spacetime/2026-12-11/f1-0-rebind) or a '
+                        'record it chains onto (P8-api, ocr1-p1-rebind, the two R4b1 '
+                        'records, r4b2-0-rebind, r4b2-1-rebind) is absent (untracked)')
+        _check_p8api_rebind(rec, rb, fv, mo, FV2D_REBOUND_BLOB, record_property)
+        _check_ocr1_rebind(rec, rb, ob, record_property)
+        _check_r4b1_rebind(rec, ob, qb, record_property)
+        _check_r4b1b_rebind(rec, qb, qb2, fv, record_property)
+        _check_r4b20_rebind(rec, qb2, zb, fv, record_property)
+        _check_r4b21_rebind(rec, zb, yb, fv, record_property)
+        _check_f10_rebind(rec, yb, xb, fv, record_property)
+        return
     if (tree_fv, tree_mo) == (FV2D_R4B21_BLOB, MODAL_OCR1_BLOB):
         rb = _rebind_records(rec)
         ob = _ocr1_records(rec)
@@ -1932,10 +2448,10 @@ def _bind_tree(rec, fv, mo, tree_fv, tree_mo, record_property):
         _check_ocr1_rebind(rec, rb, ob, record_property)
         return
     # REV-4657d69-01: name the file that is unbound. With modal.py at a bound
-    # blob (bad5d50's or the OCR1 one) it is fv2d.py.
-    if tree_mo == MODAL_OCR1_BLOB:
+    # blob (bad5d50's, the OCR1 one, the F1-0 one or the F3a one) it is fv2d.py.
+    if tree_mo in (MODAL_OCR1_BLOB, MODAL_F10_BLOB, MODAL_F3A_BLOB):
         raise AssertionError(f'fv2d.py (blob {tree_fv[:8]}) is not bound with modal.py '
-                             f'{MODAL_OCR1_BLOB[:8]}: re-bind the records')
+                             f'{tree_mo[:8]}: re-bind the records')
     if tree_mo != mo:
         raise AssertionError(f'modal.py (blob {tree_mo[:8]}) is neither blob: '
                              're-bind the records')
@@ -2440,6 +2956,717 @@ def _check_r4b21_rebind(rec, zb, yb, fv, record_property):
     record_property('r4b2_1_rebind_c01_drift_units_vs_owl', len(drift))
     record_property('r4b2_1_rebind_c01_drift_arrays_vs_owl', drift_arr)
 
+
+def _check_f10_rebind(rec, yb, xb, fv, record_property):
+    """The TASK-20261202-07 F1-0 re-binding record against the P7c records
+    and the r4b2-1-rebind record; fv is the P7c records' fv2d.py blob. The
+    head and base inputs differ in modal.py and noise_sim.py only; the base
+    inputs differ from r4b2-1-rebind's head inputs in F10_BASE_VS_R4B21
+    only (fv2d.py c0965e09 -> 1f5b598a among them); every leg bit for bit as
+    r4b2-1-rebind's (owl native also p7c-r1's), the c01 head equal to its
+    base, to r4b2-1-rebind's c01 head and to p7c-r1's workers, the c01 base
+    equal to r4b2-1-rebind's c01 head, its differences from the owl Haswell
+    leg r4b2-1-rebind's drift set."""
+    d = xb/F10
+    q = yb/R4B21
+    assert _sha256(d/'manifest.json') == F10_MANIFEST, 'f1-0-rebind manifest sha256'
+    m = json.loads((d/'manifest.json').read_text())
+    assert m['task'] == 'TASK-20261202-07' and m['phase'] == 'F1-0' and m['record'] == F10
+    assert m['of_record'] is True
+    for rel, info in m['files'].items():
+        p = d/rel
+        assert readable_file(p), rel
+        assert _sha256(p) == info['sha256'], rel
+    qm = json.loads((q/'manifest.json').read_text())
+    assert m['fv2d_old_blob_sha256'] == qm['fv2d_new_blob_sha256'] == FV2D_R4B21_BLOB
+    assert m['fv2d_new_blob_sha256'] == FV2D_F10_BLOB
+    assert m['modal_old_blob_sha256'] == MODAL_OCR1_BLOB
+    assert m['modal_new_blob_sha256'] == MODAL_F10_BLOB
+    assert m['noise_sim_old_blob_sha256'] == NOISE_SIM_F10_OLD_BLOB
+    assert m['noise_sim_new_blob_sha256'] == NOISE_SIM_F10_BLOB
+    assert m['flowing_blob_sha256'] == qm['flowing_new_blob_sha256'] == FLOWING_R4B21_BLOB
+    assert m['p7c_records_fv2d_blob_sha256'] == fv
+    want = {'inputs-head/src/msrnoise/fv2d.py': FV2D_F10_BLOB,
+            'inputs-head/src/msrnoise/modal.py': MODAL_F10_BLOB,
+            'inputs-head/src/msrnoise/noise_sim.py': NOISE_SIM_F10_BLOB,
+            'inputs-head/src/msrnoise/flowing.py': FLOWING_R4B21_BLOB,
+            'inputs-base/src/msrnoise/fv2d.py': FV2D_F10_BLOB,
+            'inputs-base/src/msrnoise/modal.py': MODAL_OCR1_BLOB,
+            'inputs-base/src/msrnoise/noise_sim.py': NOISE_SIM_F10_OLD_BLOB,
+            'inputs-base/src/msrnoise/flowing.py': FLOWING_R4B21_BLOB}
+    for rel, sha in want.items():
+        assert m['files'][rel]['sha256'] == sha, rel
+        assert _sha256(d/rel) == sha, rel
+    for rel in ('drivers/p7c_gates.py', 'drivers/units.txt', 'drivers/compare_a1.py'):
+        assert m['files'][rel]['sha256'] == qm['files'][rel]['sha256'], rel
+    assert m['driver'] == qm['driver']
+
+    def inputs(man, side):
+        pre = f'inputs-{side}/'
+        return {k[len(pre):]: v['sha256'] for k, v in man['files'].items()
+                if k.startswith(pre)}
+    head, base, old_head = inputs(m, 'head'), inputs(m, 'base'), inputs(qm, 'head')
+    assert set(head) == set(base) == set(old_head)
+    assert sorted(k for k in head if head[k] != base[k]) == ['src/msrnoise/modal.py',
+                                                             'src/msrnoise/noise_sim.py']
+    assert tuple(sorted(k for k in base if base[k] != old_head[k])) == F10_BASE_VS_R4B21
+    assert m['unit_count'] == len(REBIND_UNITS) == 60
+    for leg in F10_LEGS:
+        names = sorted(p.stem for p in (d/leg).glob('*.npz'))
+        assert names == sorted(REBIND_UNITS), leg
+        assert all(f'{leg}/{u}.npz' in m['files'] for u in REBIND_UNITS), leg
+    n_arr = 0
+    drift_arr = 0
+    drift = {}
+    for u in REBIND_UNITS:
+        nat = _npz(d/'native'/f'{u}.npz')
+        assert _diff_keys(nat, _npz(q/'native'/f'{u}.npz')) == [], ('native vs r4b2-1', u)
+        assert _diff_keys(nat, _npz(rec/R1_DIR['native']/f'{u}.npz')) == [], ('native', u)
+        owl_hw = _npz(d/'haswell'/f'{u}.npz')
+        assert _diff_keys(owl_hw, _npz(q/'haswell'/f'{u}.npz')) == [], \
+            ('owl haswell vs r4b2-1', u)
+        head_u = _npz(d/'haswell-c01'/'head'/f'{u}.npz')
+        base_u = _npz(d/'haswell-c01'/'base'/f'{u}.npz')
+        old_c01 = _npz(q/'haswell-c01'/'head'/f'{u}.npz')
+        assert _diff_keys(head_u, base_u) == [], ('head vs base', u)
+        assert _diff_keys(head_u, old_c01) == [], ('c01 vs r4b2-1 c01', u)
+        assert _diff_keys(base_u, old_c01) == [], ('c01 base vs r4b2-1 c01', u)
+        workers = _npz(rec/R1_DIR['haswell']/f'{u}.npz')
+        assert _diff_keys(head_u, workers) == [], ('c01 vs p7c-r1 workers', u)
+        bad = _diff_keys(head_u, owl_hw)
+        assert bad == _diff_keys(owl_hw, workers), ('drift set', u)
+        if bad:
+            drift[u] = bad
+        n_arr += len(nat)
+        drift_arr += len(bad)
+    assert n_arr == 398
+    _a1_json(d, 'a1-native.json', 60, n_arr, n_arr)
+    _a1_json(d, 'a1-haswell.json', 60, n_arr, n_arr)
+    _a1_json(d, 'a1-haswell-c01-head-vs-base.json', 60, n_arr, n_arr)
+    _a1_json(d, 'a1-haswell-c01-vs-r4b2-1-rebind-c01.json', 60, n_arr, n_arr)
+    _a1_json(d, 'a1-haswell-c01-base-vs-r4b2-1-rebind-c01.json', 60, n_arr, n_arr)
+    v = _a1_json(d, 'a1-haswell-c01-vs-owl-haswell.json', 60, n_arr, n_arr-drift_arr)
+    got = {e['unit']: sorted(e['differing']) for e in v['units'] if e['differing']}
+    assert got == {u: sorted(k) for u, k in drift.items()}
+    # the drift class is r4b2-1-rebind's (section 66), unit by unit
+    old = json.loads((q/'a1-haswell-c01-vs-owl-haswell.json').read_text())
+    assert got == {e['unit']: sorted(e['differing']) for e in old['units'] if e['differing']}
+    a1 = m['A1']
+    assert a1['native']['verdict'] == 'PASS' and a1['native']['bitwise_equal'] == n_arr
+    assert a1['haswell_owl']['verdict'] == 'PASS' and a1['haswell_owl']['bitwise_equal'] == n_arr
+    h = a1['haswell_c01']
+    assert h['verdict'].startswith('PASS')
+    for key in ('vs_r4b2_1_rebind_c01_head', 'head_vs_base', 'base_vs_r4b2_1_rebind_c01_head'):
+        assert h[key]['bitwise_equal'] == h[key]['arrays'] == n_arr, key
+    assert h['vs_owl_haswell']['bitwise_equal'] == n_arr-drift_arr
+    assert h['vs_owl_haswell']['differing_set_equals_r4b2_1_rebind'] is True
+    record_property('f1_0_rebind_c01_drift_units_vs_owl', len(drift))
+    record_property('f1_0_rebind_c01_drift_arrays_vs_owl', drift_arr)
+
+
+def _check_f2_rebind(rec, xb, wb, fv, record_property):
+    """The TASK-20261202-07 F2 re-binding record (the eighth link) against
+    the P7c records and the f1-0-rebind record; fv is the P7c records'
+    fv2d.py blob. The head and base inputs differ in fv2d.py only
+    (FV2D_F10_BLOB -> FV2D_F2_BLOB; modal.py, noise_sim.py and flowing.py
+    f1-0-rebind's head blobs on both sides); the base inputs differ from
+    f1-0-rebind's head inputs in F2_BASE_VS_F10 and add F2_BASE_NEW only;
+    every leg bit for bit as f1-0-rebind's (owl native also p7c-r1's), the
+    c01 head equal to its base, to f1-0-rebind's c01 head and to p7c-r1's
+    workers, the c01 base equal to f1-0-rebind's c01 head, its differences
+    from the owl Haswell leg f1-0-rebind's drift set."""
+    d = wb/F2R
+    q = xb/F10
+    assert _sha256(d/'manifest.json') == F2_MANIFEST, 'f2-rebind manifest sha256'
+    m = json.loads((d/'manifest.json').read_text())
+    assert m['task'] == 'TASK-20261202-07' and m['phase'] == 'F2' and m['record'] == F2R
+    assert m['of_record'] is True
+    for rel, info in m['files'].items():
+        p = d/rel
+        assert readable_file(p), rel
+        assert _sha256(p) == info['sha256'], rel
+    qm = json.loads((q/'manifest.json').read_text())
+    assert m['fv2d_old_blob_sha256'] == qm['fv2d_new_blob_sha256'] == FV2D_F10_BLOB
+    assert m['fv2d_new_blob_sha256'] == FV2D_F2_BLOB
+    assert m['modal_blob_sha256'] == qm['modal_new_blob_sha256'] == MODAL_F10_BLOB
+    assert m['noise_sim_blob_sha256'] == qm['noise_sim_new_blob_sha256'] == NOISE_SIM_F10_BLOB
+    assert m['flowing_blob_sha256'] == qm['flowing_blob_sha256'] == FLOWING_R4B21_BLOB
+    assert m['p7c_records_fv2d_blob_sha256'] == fv
+    want = {'inputs-head/src/msrnoise/fv2d.py': FV2D_F2_BLOB,
+            'inputs-base/src/msrnoise/fv2d.py': FV2D_F10_BLOB}
+    for side in ('head', 'base'):
+        want[f'inputs-{side}/src/msrnoise/modal.py'] = MODAL_F10_BLOB
+        want[f'inputs-{side}/src/msrnoise/noise_sim.py'] = NOISE_SIM_F10_BLOB
+        want[f'inputs-{side}/src/msrnoise/flowing.py'] = FLOWING_R4B21_BLOB
+    for rel, sha in want.items():
+        assert m['files'][rel]['sha256'] == sha, rel
+        assert _sha256(d/rel) == sha, rel
+    for rel in ('drivers/p7c_gates.py', 'drivers/units.txt', 'drivers/compare_a1.py'):
+        assert m['files'][rel]['sha256'] == qm['files'][rel]['sha256'], rel
+    assert m['driver'] == qm['driver']
+
+    def inputs(man, side):
+        pre = f'inputs-{side}/'
+        return {k[len(pre):]: v['sha256'] for k, v in man['files'].items()
+                if k.startswith(pre)}
+    head, base, old_head = inputs(m, 'head'), inputs(m, 'base'), inputs(qm, 'head')
+    assert set(head) == set(base)
+    assert sorted(k for k in head if head[k] != base[k]) == ['src/msrnoise/fv2d.py']
+    assert tuple(sorted(set(base)-set(old_head))) == F2_BASE_NEW
+    assert set(old_head) <= set(base)
+    assert tuple(sorted(k for k in old_head if base[k] != old_head[k])) == F2_BASE_VS_F10
+    assert m['unit_count'] == len(REBIND_UNITS) == 60
+    for leg in F2_LEGS:
+        names = sorted(p.stem for p in (d/leg).glob('*.npz'))
+        assert names == sorted(REBIND_UNITS), leg
+        assert all(f'{leg}/{u}.npz' in m['files'] for u in REBIND_UNITS), leg
+    n_arr = 0
+    drift_arr = 0
+    drift = {}
+    for u in REBIND_UNITS:
+        nat = _npz(d/'native'/f'{u}.npz')
+        assert _diff_keys(nat, _npz(q/'native'/f'{u}.npz')) == [], ('native vs f1-0', u)
+        assert _diff_keys(nat, _npz(rec/R1_DIR['native']/f'{u}.npz')) == [], ('native', u)
+        owl_hw = _npz(d/'haswell'/f'{u}.npz')
+        assert _diff_keys(owl_hw, _npz(q/'haswell'/f'{u}.npz')) == [], \
+            ('owl haswell vs f1-0', u)
+        head_u = _npz(d/'haswell-c01'/'head'/f'{u}.npz')
+        base_u = _npz(d/'haswell-c01'/'base'/f'{u}.npz')
+        old_c01 = _npz(q/'haswell-c01'/'head'/f'{u}.npz')
+        assert _diff_keys(head_u, base_u) == [], ('head vs base', u)
+        assert _diff_keys(head_u, old_c01) == [], ('c01 vs f1-0 c01', u)
+        assert _diff_keys(base_u, old_c01) == [], ('c01 base vs f1-0 c01', u)
+        workers = _npz(rec/R1_DIR['haswell']/f'{u}.npz')
+        assert _diff_keys(head_u, workers) == [], ('c01 vs p7c-r1 workers', u)
+        bad = _diff_keys(head_u, owl_hw)
+        assert bad == _diff_keys(owl_hw, workers), ('drift set', u)
+        if bad:
+            drift[u] = bad
+        n_arr += len(nat)
+        drift_arr += len(bad)
+    assert n_arr == 398
+    _a1_json(d, 'a1-native.json', 60, n_arr, n_arr)
+    _a1_json(d, 'a1-haswell.json', 60, n_arr, n_arr)
+    _a1_json(d, 'a1-haswell-c01-head-vs-base.json', 60, n_arr, n_arr)
+    _a1_json(d, 'a1-haswell-c01-vs-f1-0-rebind-c01.json', 60, n_arr, n_arr)
+    _a1_json(d, 'a1-haswell-c01-base-vs-f1-0-rebind-c01.json', 60, n_arr, n_arr)
+    v = _a1_json(d, 'a1-haswell-c01-vs-owl-haswell.json', 60, n_arr, n_arr-drift_arr)
+    got = {e['unit']: sorted(e['differing']) for e in v['units'] if e['differing']}
+    assert got == {u: sorted(k) for u, k in drift.items()}
+    # the drift class is f1-0-rebind's (section 66), unit by unit
+    old = json.loads((q/'a1-haswell-c01-vs-owl-haswell.json').read_text())
+    assert got == {e['unit']: sorted(e['differing']) for e in old['units'] if e['differing']}
+    a1 = m['A1']
+    assert a1['native']['verdict'] == 'PASS' and a1['native']['bitwise_equal'] == n_arr
+    assert a1['haswell_owl']['verdict'] == 'PASS' and a1['haswell_owl']['bitwise_equal'] == n_arr
+    h = a1['haswell_c01']
+    assert h['verdict'].startswith('PASS')
+    for key in ('vs_f1_0_rebind_c01_head', 'head_vs_base', 'base_vs_f1_0_rebind_c01_head'):
+        assert h[key]['bitwise_equal'] == h[key]['arrays'] == n_arr, key
+    assert h['vs_owl_haswell']['bitwise_equal'] == n_arr-drift_arr
+    assert h['vs_owl_haswell']['differing_set_equals_f1_0_rebind'] is True
+    record_property('f2_rebind_c01_drift_units_vs_owl', len(drift))
+    record_property('f2_rebind_c01_drift_arrays_vs_owl', drift_arr)
+
+
+def _check_c2a_rebind(rec, wb, vb, fv, record_property):
+    """The TASK-20261202-07 C2a re-binding record (the ninth link) against
+    the P7c records and the f2-rebind record; fv is the P7c records'
+    fv2d.py blob. SHA256SUMS pinned (C2A_SHA256SUMS), every line of it
+    recomputed, and it lists every file of the record; manifest.json names
+    the task, phase and record. Re-derived from the listed files: the head
+    and base inputs differ in fv2d.py only (FV2D_F2_BLOB -> FV2D_C2A_BLOB;
+    modal.py, noise_sim.py and flowing.py f2-rebind's head blobs on both
+    sides); the base inputs differ from f2-rebind's head inputs in
+    C2A_BASE_VS_F2 and add C2A_BASE_NEW only; driver, unit list and
+    comparator f2-rebind's; every leg bit for bit as f2-rebind's (owl native
+    also p7c-r1's), the c01 head equal to its base, to f2-rebind's c01 head
+    and to p7c-r1's workers, the c01 base equal to f2-rebind's c01 head, the
+    c01 head's differences from the owl Haswell leg f2-rebind's drift set,
+    unit by unit; the stored comparison records that the record lists agree
+    with these counts."""
+    d = vb/C2AR
+    q = wb/F2R
+    assert _sha256(d/'SHA256SUMS') == C2A_SHA256SUMS, 'c2a-rebind2 SHA256SUMS sha256'
+    listed = {}
+    for line in (d/'SHA256SUMS').read_text().splitlines():
+        if not line.strip():
+            continue
+        sha, rel = line.split(None, 1)
+        rel = rel.strip()
+        rel = rel[2:] if rel.startswith('./') else rel
+        assert rel not in listed, rel
+        listed[rel] = sha
+    on_disk = sorted(str(p.relative_to(d)) for p in d.rglob('*')
+                     if p.is_file() and p.name != 'SHA256SUMS')
+    assert sorted(listed) == on_disk, 'SHA256SUMS lists every file of the record'
+    for rel, sha in listed.items():
+        assert readable_file(d/rel), rel
+        assert _sha256(d/rel) == sha, rel
+    assert 'manifest.json' in listed
+    m = json.loads((d/'manifest.json').read_text())
+    assert m['task'] == 'TASK-20261202-07' and m['phase'] == 'C2a' and m['record'] == C2AR
+    assert m['of_record'] is True
+    qm = json.loads((q/'manifest.json').read_text())
+    want = {'inputs-head/src/msrnoise/fv2d.py': FV2D_C2A_BLOB,
+            'inputs-base/src/msrnoise/fv2d.py': FV2D_F2_BLOB}
+    for side in ('head', 'base'):
+        want[f'inputs-{side}/src/msrnoise/modal.py'] = MODAL_F10_BLOB
+        want[f'inputs-{side}/src/msrnoise/noise_sim.py'] = NOISE_SIM_F10_BLOB
+        want[f'inputs-{side}/src/msrnoise/flowing.py'] = FLOWING_R4B21_BLOB
+    for rel, sha in want.items():
+        assert listed[rel] == sha, rel
+    for rel in ('drivers/p7c_gates.py', 'drivers/units.txt', 'drivers/compare_a1.py'):
+        assert listed[rel] == qm['files'][rel]['sha256'], rel
+
+    def inputs(files, side):
+        pre = f'inputs-{side}/'
+        return {k[len(pre):]: v for k, v in files.items() if k.startswith(pre)}
+    head, base = inputs(listed, 'head'), inputs(listed, 'base')
+    old_head = inputs({k: v['sha256'] for k, v in qm['files'].items()}, 'head')
+    assert set(head) == set(base)
+    assert sorted(k for k in head if head[k] != base[k]) == ['src/msrnoise/fv2d.py']
+    assert tuple(sorted(set(base)-set(old_head))) == C2A_BASE_NEW
+    assert set(old_head) <= set(base)
+    assert tuple(sorted(k for k in old_head if base[k] != old_head[k])) == C2A_BASE_VS_F2
+    for leg in C2A_LEGS:
+        names = sorted(p.stem for p in (d/leg).glob('*.npz'))
+        assert names == sorted(REBIND_UNITS), leg
+        assert all(f'{leg}/{u}.npz' in listed for u in REBIND_UNITS), leg
+    n_arr = 0
+    drift_arr = 0
+    drift = {}
+    for u in REBIND_UNITS:
+        nat = _npz(d/'native'/f'{u}.npz')
+        assert _diff_keys(nat, _npz(q/'native'/f'{u}.npz')) == [], ('native vs f2', u)
+        assert _diff_keys(nat, _npz(rec/R1_DIR['native']/f'{u}.npz')) == [], ('native', u)
+        owl_hw = _npz(d/'haswell'/f'{u}.npz')
+        assert _diff_keys(owl_hw, _npz(q/'haswell'/f'{u}.npz')) == [], \
+            ('owl haswell vs f2', u)
+        head_u = _npz(d/'haswell-c01'/'head'/f'{u}.npz')
+        base_u = _npz(d/'haswell-c01'/'base'/f'{u}.npz')
+        old_c01 = _npz(q/'haswell-c01'/'head'/f'{u}.npz')
+        assert _diff_keys(head_u, base_u) == [], ('head vs base', u)
+        assert _diff_keys(head_u, old_c01) == [], ('c01 vs f2 c01', u)
+        assert _diff_keys(base_u, old_c01) == [], ('c01 base vs f2 c01', u)
+        workers = _npz(rec/R1_DIR['haswell']/f'{u}.npz')
+        assert _diff_keys(head_u, workers) == [], ('c01 vs p7c-r1 workers', u)
+        bad = _diff_keys(head_u, owl_hw)
+        assert bad == _diff_keys(owl_hw, workers), ('drift set', u)
+        if bad:
+            drift[u] = bad
+        n_arr += len(nat)
+        drift_arr += len(bad)
+    assert n_arr == 398
+    # the drift class is f2-rebind's (section 66), unit by unit
+    old = json.loads((q/'a1-haswell-c01-vs-owl-haswell.json').read_text())
+    assert {u: sorted(k) for u, k in drift.items()} == \
+        {e['unit']: sorted(e['differing']) for e in old['units'] if e['differing']}
+    assert {'a1-native.json', 'a1-haswell.json', 'a1-haswell-c01-head-vs-base.json',
+            'a1-haswell-c01-vs-f2-rebind-c01.json',
+            'a1-haswell-c01-base-vs-f2-rebind-c01.json'} <= set(listed)
+    a1 = [n for n in listed if n.startswith('a1-')]
+    assert set(a1) <= set(C2A_A1), sorted(set(a1)-set(C2A_A1))
+    assert any(C2A_A1[n] == 'drift' for n in a1), 'no c01-vs-owl-Haswell comparison'
+    for name in a1:
+        if C2A_A1[name] is True:
+            _a1_json(d, name, 60, n_arr, n_arr)
+        else:
+            v = _a1_json(d, name, 60, n_arr, n_arr-drift_arr)
+            got = {e['unit']: sorted(e['differing']) for e in v['units'] if e['differing']}
+            assert got == {u: sorted(k) for u, k in drift.items()}, name
+    cmp = sorted(n for n in listed if n.startswith('cmp-'))
+    assert cmp == sorted(C2A_CMP), cmp
+    for name in cmp:
+        v = _a1_json(d, name, 60, n_arr, n_arr)
+        assert 'c2a-rebind' in Path(v['stored']).parts, name
+        assert C2AR in Path(v['new']).parts, name
+    record_property('c2a_rebind_c01_drift_units_vs_owl', len(drift))
+    record_property('c2a_rebind_c01_drift_arrays_vs_owl', drift_arr)
+
+
+def _check_f3a_rebind(rec, vb, ub, fv, record_property):
+    """The TASK-20261202-07 F3a re-binding record (the tenth link) against
+    the P7c records and the c2a-rebind2 record; fv is the P7c records'
+    fv2d.py blob. SHA256SUMS pinned (F3A_SHA256SUMS), every line of it
+    recomputed, and it lists every file of the record; manifest.json names
+    the task, phase, record and blobs. Re-derived from the listed files: the
+    head and base inputs differ in F3A_HEAD_VS_BASE only (fv2d.py
+    FV2D_C2A_BLOB -> FV2D_F3A_BLOB, modal.py MODAL_F10_BLOB -> MODAL_F3A_BLOB,
+    composition.py), the head adds fv3d.py; noise_sim.py and flowing.py
+    c2a-rebind2's head blobs on both sides; the base inputs differ from
+    c2a-rebind2's head inputs in F3A_BASE_VS_C2A and add F3A_BASE_NEW only;
+    driver, unit list and comparator c2a-rebind2's; every leg bit for bit as
+    c2a-rebind2's (owl native also p7c-r1's), the c01 head equal to its
+    base, to c2a-rebind2's c01 head and to p7c-r1's workers, the c01 base
+    equal to c2a-rebind2's c01 head, the c01 head's differences from the owl
+    Haswell leg c2a-rebind2's drift set, unit by unit; the stored comparison
+    records agree with these counts."""
+    d = ub/F3AR
+    q = vb/C2AR
+    assert _sha256(d/'SHA256SUMS') == F3A_SHA256SUMS, 'f3a-rebind SHA256SUMS sha256'
+    listed = {}
+    for line in (d/'SHA256SUMS').read_text().splitlines():
+        if not line.strip():
+            continue
+        sha, rel = line.split(None, 1)
+        rel = rel.strip()
+        rel = rel[2:] if rel.startswith('./') else rel
+        assert rel not in listed, rel
+        listed[rel] = sha
+    on_disk = sorted(str(p.relative_to(d)) for p in d.rglob('*')
+                     if p.is_file() and p.name != 'SHA256SUMS')
+    assert sorted(listed) == on_disk, 'SHA256SUMS lists every file of the record'
+    for rel, sha in listed.items():
+        assert readable_file(d/rel), rel
+        assert _sha256(d/rel) == sha, rel
+    assert 'manifest.json' in listed
+    m = json.loads((d/'manifest.json').read_text())
+    assert m['task'] == 'TASK-20261202-07' and m['phase'] == 'F3a' and m['record'] == F3AR
+    assert m['of_record'] is True
+    assert (m['fv2d_old_blob_sha256'], m['fv2d_new_blob_sha256']) == (FV2D_C2A_BLOB,
+                                                                       FV2D_F3A_BLOB)
+    assert (m['modal_old_blob_sha256'], m['modal_new_blob_sha256']) == (MODAL_F10_BLOB,
+                                                                         MODAL_F3A_BLOB)
+    assert m['composition_new_blob_sha256'] == COMPOSITION_F3A_BLOB
+    assert m['fv3d_blob_sha256'] == FV3D_F3A_BLOB
+    assert m['p7c_records_fv2d_blob_sha256'] == fv
+    c2a_listed = {}
+    for line in (q/'SHA256SUMS').read_text().splitlines():
+        if line.strip():
+            sha, rel = line.split(None, 1)
+            rel = rel.strip()
+            c2a_listed[rel[2:] if rel.startswith('./') else rel] = sha
+    want = {'inputs-head/src/msrnoise/fv2d.py': FV2D_F3A_BLOB,
+            'inputs-base/src/msrnoise/fv2d.py': FV2D_C2A_BLOB,
+            'inputs-head/src/msrnoise/modal.py': MODAL_F3A_BLOB,
+            'inputs-base/src/msrnoise/modal.py': MODAL_F10_BLOB,
+            'inputs-head/src/msrnoise/composition.py': COMPOSITION_F3A_BLOB,
+            'inputs-head/src/msrnoise/fv3d.py': FV3D_F3A_BLOB}
+    for side in ('head', 'base'):
+        want[f'inputs-{side}/src/msrnoise/noise_sim.py'] = NOISE_SIM_F10_BLOB
+        want[f'inputs-{side}/src/msrnoise/flowing.py'] = FLOWING_R4B21_BLOB
+    for rel, sha in want.items():
+        assert listed[rel] == sha, rel
+    for rel in ('drivers/p7c_gates.py', 'drivers/units.txt', 'drivers/compare_a1.py'):
+        assert listed[rel] == c2a_listed[rel], rel
+    assert m['driver']['sha256'] == listed['drivers/p7c_gates.py']
+
+    def inputs(files, side):
+        pre = f'inputs-{side}/'
+        return {k[len(pre):]: v for k, v in files.items() if k.startswith(pre)}
+    head, base, old_head = inputs(listed, 'head'), inputs(listed, 'base'), \
+        inputs(c2a_listed, 'head')
+    assert tuple(sorted(set(head)-set(base))) == F3A_HEAD_NEW
+    assert set(base) <= set(head)
+    assert tuple(sorted(k for k in base if head[k] != base[k])) == F3A_HEAD_VS_BASE
+    assert tuple(sorted(set(base)-set(old_head))) == F3A_BASE_NEW
+    assert set(old_head) <= set(base)
+    assert tuple(sorted(k for k in old_head if base[k] != old_head[k])) == F3A_BASE_VS_C2A
+    for leg in F3A_LEGS:
+        names = sorted(p.stem for p in (d/leg).glob('*.npz'))
+        assert names == sorted(REBIND_UNITS), leg
+        assert all(f'{leg}/{u}.npz' in listed for u in REBIND_UNITS), leg
+    n_arr = 0
+    drift_arr = 0
+    drift = {}
+    for u in REBIND_UNITS:
+        nat = _npz(d/'native'/f'{u}.npz')
+        assert _diff_keys(nat, _npz(q/'native'/f'{u}.npz')) == [], ('native vs c2a', u)
+        assert _diff_keys(nat, _npz(rec/R1_DIR['native']/f'{u}.npz')) == [], ('native', u)
+        owl_hw = _npz(d/'haswell'/f'{u}.npz')
+        assert _diff_keys(owl_hw, _npz(q/'haswell'/f'{u}.npz')) == [], \
+            ('owl haswell vs c2a', u)
+        head_u = _npz(d/'haswell-c01'/'head'/f'{u}.npz')
+        base_u = _npz(d/'haswell-c01'/'base'/f'{u}.npz')
+        old_c01 = _npz(q/'haswell-c01'/'head'/f'{u}.npz')
+        assert _diff_keys(head_u, base_u) == [], ('head vs base', u)
+        assert _diff_keys(head_u, old_c01) == [], ('c01 vs c2a c01', u)
+        assert _diff_keys(base_u, old_c01) == [], ('c01 base vs c2a c01', u)
+        workers = _npz(rec/R1_DIR['haswell']/f'{u}.npz')
+        assert _diff_keys(head_u, workers) == [], ('c01 vs p7c-r1 workers', u)
+        bad = _diff_keys(head_u, owl_hw)
+        assert bad == _diff_keys(owl_hw, workers), ('drift set', u)
+        if bad:
+            drift[u] = bad
+        n_arr += len(nat)
+        drift_arr += len(bad)
+    assert n_arr == 398
+    # the drift class is c2a-rebind2's (section 66), unit by unit: its stored
+    # c01-vs-owl-Haswell comparison (against f2-rebind's owl Haswell leg, which
+    # c2a-rebind2's own owl Haswell leg equals bit for bit)
+    old = json.loads((q/'a1-haswell-c01-vs-f2-owl-haswell.json').read_text())
+    assert {u: sorted(k) for u, k in drift.items()} == \
+        {e['unit']: sorted(e['differing']) for e in old['units'] if e['differing']}
+    a1 = sorted(n for n in listed if n.startswith('a1-'))
+    assert a1 == sorted(F3A_A1), a1
+    for name in a1:
+        if F3A_A1[name] is True:
+            v = _a1_json(d, name, 60, n_arr, n_arr)
+        else:
+            v = _a1_json(d, name, 60, n_arr, n_arr-drift_arr)
+            got = {e['unit']: sorted(e['differing']) for e in v['units'] if e['differing']}
+            assert got == {u: sorted(k) for u, k in drift.items()}, name
+        new, stored = Path(v['new']).parts, Path(v['stored']).parts
+        assert F3AR in new, name
+        assert (C2AR in stored) is ('c2a-rebind2' in name), name
+    h = m['A1']['haswell_c01']
+    assert h['verdict'] == 'PASS' and m['A1']['native']['verdict'] == 'PASS'
+    assert m['A1']['haswell_owl']['verdict'] == 'PASS'
+    assert h['vs_owl_haswell']['bitwise_equal'] == n_arr-drift_arr
+    assert h['vs_owl_haswell']['drift_set_equal_to_c2a_rebind2'] is True
+    record_property('f3a_rebind_c01_drift_units_vs_owl', len(drift))
+    record_property('f3a_rebind_c01_drift_arrays_vs_owl', drift_arr)
+
+
+def _check_f3b1_rebind(rec, ub, tb, fv, record_property):
+    """The TASK-20261202-07 F3b1 re-binding record (the eleventh link)
+    against the P7c records and the f3a-rebind record; fv is the P7c
+    records' fv2d.py blob. SHA256SUMS pinned (F3B1_SHA256SUMS), every line of
+    it recomputed, and it lists every file of the record; manifest.json
+    names the task, phase, record and fv2d.py blobs. Re-derived from the
+    listed files: the head and base inputs hold the same files and differ in
+    F3B1_HEAD_VS_BASE only (fv2d.py FV2D_F3A_BLOB -> FV2D_F3B1_BLOB,
+    feedback_rz.py to FEEDBACK_RZ_F3B1_BLOB); modal.py, composition.py,
+    noise_sim.py and flowing.py f3a-rebind's head blobs, fv3d.py
+    FV3D_F3B1_BLOB on both sides; the base inputs differ from f3a-rebind's
+    head inputs in F3B1_BASE_VS_F3A and add F3B1_BASE_NEW only; driver, unit
+    list and comparator f3a-rebind's; every leg bit for bit as f3a-rebind's
+    (owl native also p7c-r1's), the c01 head equal to its base, to
+    f3a-rebind's c01 head and to p7c-r1's workers, the c01 base equal to
+    f3a-rebind's c01 head, the c01 head's differences from the owl Haswell
+    leg f3a-rebind's drift set, unit by unit; the stored comparison records
+    agree with these counts."""
+    d = tb/F3B1R
+    q = ub/F3AR
+    assert F3B1_SHA256SUMS is not None, 'f3b1-rebind exists: fill in F3B1_SHA256SUMS'
+    assert _sha256(d/'SHA256SUMS') == F3B1_SHA256SUMS, 'f3b1-rebind SHA256SUMS sha256'
+
+    def sums(path):
+        out = {}
+        for line in (path/'SHA256SUMS').read_text().splitlines():
+            if line.strip():
+                sha, rel = line.split(None, 1)
+                rel = rel.strip()
+                rel = rel[2:] if rel.startswith('./') else rel
+                assert rel not in out, rel
+                out[rel] = sha
+        return out
+    listed, f3a_listed = sums(d), sums(q)
+    on_disk = sorted(str(p.relative_to(d)) for p in d.rglob('*')
+                     if p.is_file() and p.name != 'SHA256SUMS')
+    assert sorted(listed) == on_disk, 'SHA256SUMS lists every file of the record'
+    for rel, sha in listed.items():
+        assert readable_file(d/rel), rel
+        assert _sha256(d/rel) == sha, rel
+    assert 'manifest.json' in listed
+    m = json.loads((d/'manifest.json').read_text())
+    assert m['task'] == 'TASK-20261202-07' and m['phase'] == 'F3b1' and m['record'] == F3B1R
+    assert m['of_record'] is True
+    assert (m['fv2d_old_blob_sha256'], m['fv2d_new_blob_sha256']) == (FV2D_F3A_BLOB,
+                                                                       FV2D_F3B1_BLOB)
+    assert m['p7c_records_fv2d_blob_sha256'] == fv
+    want = {'inputs-head/src/msrnoise/fv2d.py': FV2D_F3B1_BLOB,
+            'inputs-base/src/msrnoise/fv2d.py': FV2D_F3A_BLOB,
+            'inputs-head/src/msrnoise/feedback_rz.py': FEEDBACK_RZ_F3B1_BLOB,
+            'inputs-base/src/msrnoise/feedback_rz.py': FEEDBACK_RZ_F3B1_OLD_BLOB}
+    for side in ('head', 'base'):
+        want[f'inputs-{side}/src/msrnoise/modal.py'] = MODAL_F3A_BLOB
+        want[f'inputs-{side}/src/msrnoise/composition.py'] = COMPOSITION_F3A_BLOB
+        want[f'inputs-{side}/src/msrnoise/fv3d.py'] = FV3D_F3B1_BLOB
+        want[f'inputs-{side}/src/msrnoise/noise_sim.py'] = NOISE_SIM_F10_BLOB
+        want[f'inputs-{side}/src/msrnoise/flowing.py'] = FLOWING_R4B21_BLOB
+    for rel, sha in want.items():
+        assert listed[rel] == sha, rel
+    for rel in ('drivers/p7c_gates.py', 'drivers/units.txt', 'drivers/compare_a1.py'):
+        assert listed[rel] == f3a_listed[rel], rel
+
+    def inputs(files, side):
+        pre = f'inputs-{side}/'
+        return {k[len(pre):]: v for k, v in files.items() if k.startswith(pre)}
+    head, base, old_head = inputs(listed, 'head'), inputs(listed, 'base'), \
+        inputs(f3a_listed, 'head')
+    assert set(head) == set(base)
+    assert tuple(sorted(k for k in base if head[k] != base[k])) == F3B1_HEAD_VS_BASE
+    assert tuple(sorted(set(base)-set(old_head))) == F3B1_BASE_NEW
+    assert set(old_head) <= set(base)
+    assert tuple(sorted(k for k in old_head if base[k] != old_head[k])) == F3B1_BASE_VS_F3A
+    for leg in F3B1_LEGS:
+        names = sorted(p.stem for p in (d/leg).glob('*.npz'))
+        assert names == sorted(REBIND_UNITS), leg
+        assert all(f'{leg}/{u}.npz' in listed for u in REBIND_UNITS), leg
+    n_arr = 0
+    drift_arr = 0
+    drift = {}
+    for u in REBIND_UNITS:
+        nat = _npz(d/'native'/f'{u}.npz')
+        assert _diff_keys(nat, _npz(q/'native'/f'{u}.npz')) == [], ('native vs f3a', u)
+        assert _diff_keys(nat, _npz(rec/R1_DIR['native']/f'{u}.npz')) == [], ('native', u)
+        owl_hw = _npz(d/'haswell'/f'{u}.npz')
+        assert _diff_keys(owl_hw, _npz(q/'haswell'/f'{u}.npz')) == [], \
+            ('owl haswell vs f3a', u)
+        head_u = _npz(d/'haswell-c01'/'head'/f'{u}.npz')
+        base_u = _npz(d/'haswell-c01'/'base'/f'{u}.npz')
+        old_c01 = _npz(q/'haswell-c01'/'head'/f'{u}.npz')
+        assert _diff_keys(head_u, base_u) == [], ('head vs base', u)
+        assert _diff_keys(head_u, old_c01) == [], ('c01 vs f3a c01', u)
+        assert _diff_keys(base_u, old_c01) == [], ('c01 base vs f3a c01', u)
+        workers = _npz(rec/R1_DIR['haswell']/f'{u}.npz')
+        assert _diff_keys(head_u, workers) == [], ('c01 vs p7c-r1 workers', u)
+        bad = _diff_keys(head_u, owl_hw)
+        assert bad == _diff_keys(owl_hw, workers), ('drift set', u)
+        if bad:
+            drift[u] = bad
+        n_arr += len(nat)
+        drift_arr += len(bad)
+    assert n_arr == 398
+    old = json.loads((q/'a1-haswell-c01-vs-c2a-rebind2-owl-haswell.json').read_text())
+    assert {u: sorted(k) for u, k in drift.items()} == \
+        {e['unit']: sorted(e['differing']) for e in old['units'] if e['differing']}
+    a1 = sorted(n for n in listed if n.startswith('a1-'))
+    assert a1 == sorted(F3B1_A1), a1
+    for name in a1:
+        if F3B1_A1[name] is True:
+            v = _a1_json(d, name, 60, n_arr, n_arr)
+        else:
+            v = _a1_json(d, name, 60, n_arr, n_arr-drift_arr)
+            got = {e['unit']: sorted(e['differing']) for e in v['units'] if e['differing']}
+            assert got == {u: sorted(k) for u, k in drift.items()}, name
+        new, stored = Path(v['new']).parts, Path(v['stored']).parts
+        assert F3B1R in new, name
+        assert (F3AR in stored) is ('f3a-rebind' in name), name
+    record_property('f3b1_rebind_c01_drift_units_vs_owl', len(drift))
+    record_property('f3b1_rebind_c01_drift_arrays_vs_owl', drift_arr)
+
+
+def _sums_listed(path):
+    """{file: sha256} of a record's SHA256SUMS, each file listed once."""
+    out = {}
+    for line in (path/'SHA256SUMS').read_text().splitlines():
+        if line.strip():
+            sha, rel = line.split(None, 1)
+            rel = rel.strip()
+            rel = rel[2:] if rel.startswith('./') else rel
+            assert rel not in out, rel
+            out[rel] = sha
+    return out
+
+
+def _check_rf1222_rebind(rec, tb, sb, fv, record_property):
+    """The TASK-20261222-01 re-binding record (the twelfth link) against the
+    P7c records and the f3b1-rebind record; fv is the P7c records' fv2d.py
+    blob. SHA256SUMS pinned (RF1222_SHA256SUMS), every line of it recomputed,
+    and it lists every file of the record; the record it chains onto is
+    f3b1-rebind at its own pin (F3B1_SHA256SUMS); manifest.json names the
+    task, phase, record, link and blobs. Re-derived from the listed files:
+    the head and base inputs hold the same files and differ in
+    RF1222_HEAD_VS_BASE only (fv2d.py FV2D_F3B1_BLOB -> FV2D_RF1222_BLOB,
+    fv3d.py FV3D_F3B1_BLOB -> FV3D_RF1222_BLOB); modal.py, composition.py,
+    feedback_rz.py, noise_sim.py and flowing.py f3b1-rebind's head blobs on
+    both sides; the base inputs are f3b1-rebind's head inputs, every file
+    (the materials too); driver, unit list and comparator f3b1-rebind's;
+    every leg bit for bit as f3b1-rebind's (owl native also p7c-r1's), the
+    c01 head equal to its base, to f3b1-rebind's c01 head and to p7c-r1's
+    workers, the c01 base equal to f3b1-rebind's c01 head; the c01 head's
+    differences from the owl Haswell leg are f3b1-rebind's drift set, the
+    same (unit, array) pairs, as many as drift-set.json and the manifest
+    state; the stored comparison records agree with these counts."""
+    d = sb/RF1222R
+    q = tb/F3B1R
+    assert _sha256(d/'SHA256SUMS') == RF1222_SHA256SUMS, 'rf1222-rebind SHA256SUMS sha256'
+    assert readable_file(q/'SHA256SUMS'), 'f3b1-rebind (link 11) is absent'
+    assert _sha256(q/'SHA256SUMS') == F3B1_SHA256SUMS, 'f3b1-rebind (link 11) SHA256SUMS sha256'
+    listed, old_listed = _sums_listed(d), _sums_listed(q)
+    on_disk = sorted(str(p.relative_to(d)) for p in d.rglob('*')
+                     if p.is_file() and p.name != 'SHA256SUMS')
+    assert sorted(listed) == on_disk, 'SHA256SUMS lists every file of the record'
+    for rel, sha in listed.items():
+        assert readable_file(d/rel), rel
+        assert _sha256(d/rel) == sha, rel
+    assert 'manifest.json' in listed
+    m = json.loads((d/'manifest.json').read_text())
+    assert m['task'] == 'TASK-20261222-01' and m['phase'] == 'P1' and m['record'] == RF1222R
+    assert m['of_record'] is True
+    assert m['chained_on'].startswith(f'{F3B1_DATE_REL.as_posix()}/{F3B1R} (link 11)')
+    assert (m['fv2d_old_blob_sha256'], m['fv2d_new_blob_sha256']) == (FV2D_F3B1_BLOB,
+                                                                       FV2D_RF1222_BLOB)
+    assert (m['fv3d_old_blob_sha256'], m['fv3d_new_blob_sha256']) == (FV3D_F3B1_BLOB,
+                                                                       FV3D_RF1222_BLOB)
+    assert m['p7c_records_fv2d_blob_sha256'] == fv
+    want = {'inputs-head/src/msrnoise/fv2d.py': FV2D_RF1222_BLOB,
+            'inputs-base/src/msrnoise/fv2d.py': FV2D_F3B1_BLOB,
+            'inputs-head/src/msrnoise/fv3d.py': FV3D_RF1222_BLOB,
+            'inputs-base/src/msrnoise/fv3d.py': FV3D_F3B1_BLOB}
+    for side in ('head', 'base'):
+        want[f'inputs-{side}/src/msrnoise/modal.py'] = MODAL_F3A_BLOB
+        want[f'inputs-{side}/src/msrnoise/composition.py'] = COMPOSITION_F3A_BLOB
+        want[f'inputs-{side}/src/msrnoise/feedback_rz.py'] = FEEDBACK_RZ_F3B1_BLOB
+        want[f'inputs-{side}/src/msrnoise/noise_sim.py'] = NOISE_SIM_F10_BLOB
+        want[f'inputs-{side}/src/msrnoise/flowing.py'] = FLOWING_R4B21_BLOB
+    for rel, sha in want.items():
+        assert listed[rel] == sha, rel
+    for rel in ('drivers/p7c_gates.py', 'drivers/units.txt', 'drivers/compare_a1.py'):
+        assert listed[rel] == old_listed[rel], rel
+
+    def inputs(files, side):
+        pre = f'inputs-{side}/'
+        return {k[len(pre):]: v for k, v in files.items() if k.startswith(pre)}
+    head, base, old_head = inputs(listed, 'head'), inputs(listed, 'base'), \
+        inputs(old_listed, 'head')
+    assert set(head) == set(base)
+    assert tuple(sorted(k for k in base if head[k] != base[k])) == RF1222_HEAD_VS_BASE
+    assert base == old_head, 'the base inputs are the head inputs of f3b1-rebind'
+    for leg in RF1222_LEGS:
+        names = sorted(p.stem for p in (d/leg).glob('*.npz'))
+        assert names == sorted(REBIND_UNITS), leg
+        assert all(f'{leg}/{u}.npz' in listed for u in REBIND_UNITS), leg
+    n_arr = 0
+    drift = set()
+    for u in REBIND_UNITS:
+        nat = _npz(d/'native'/f'{u}.npz')
+        assert _diff_keys(nat, _npz(q/'native'/f'{u}.npz')) == [], ('native vs f3b1', u)
+        assert _diff_keys(nat, _npz(rec/R1_DIR['native']/f'{u}.npz')) == [], ('native', u)
+        owl_hw = _npz(d/'haswell'/f'{u}.npz')
+        assert _diff_keys(owl_hw, _npz(q/'haswell'/f'{u}.npz')) == [], \
+            ('owl haswell vs f3b1', u)
+        head_u = _npz(d/'haswell-c01'/'head'/f'{u}.npz')
+        base_u = _npz(d/'haswell-c01'/'base'/f'{u}.npz')
+        old_c01 = _npz(q/'haswell-c01'/'head'/f'{u}.npz')
+        assert _diff_keys(head_u, base_u) == [], ('head vs base', u)
+        assert _diff_keys(head_u, old_c01) == [], ('c01 vs f3b1 c01', u)
+        assert _diff_keys(base_u, old_c01) == [], ('c01 base vs f3b1 c01', u)
+        workers = _npz(rec/R1_DIR['haswell']/f'{u}.npz')
+        assert _diff_keys(head_u, workers) == [], ('c01 vs p7c-r1 workers', u)
+        bad = _diff_keys(head_u, owl_hw)
+        assert bad == _diff_keys(owl_hw, workers), ('drift set', u)
+        drift |= {(u, k) for k in bad}
+        n_arr += len(nat)
+    assert n_arr == 398
+    old = json.loads((q/'a1-haswell-c01-vs-f3a-rebind-owl-haswell.json').read_text())
+    assert drift == {(e['unit'], k) for e in old['units'] for k in e['differing']}, 'drift pairs'
+    assert len(drift) == 41
+    assert json.loads((d/'drift-set.json').read_text()) == {
+        'pairs': len(drift), 'pairs_f3b1_rebind': len(drift), 'same_set': True}
+    a1 = sorted(n for n in listed if n.startswith('a1-'))
+    assert a1 == sorted(RF1222_A1), a1
+    stated = {c['comparison']: (c['arrays'], c['bitwise_equal'])
+              for c in (m['A1']['native'], m['A1']['haswell_owl'],
+                        *(c for c in m['A1']['haswell_c01'].values()
+                          if isinstance(c, dict) and 'comparison' in c))}
+    assert sorted(stated) == a1
+    for name in a1:
+        n_eq = n_arr if RF1222_A1[name] is True else n_arr-len(drift)
+        v = _a1_json(d, name, 60, n_arr, n_eq)
+        assert {(e['unit'], k) for e in v['units'] for k in e['differing']} == \
+            (set() if RF1222_A1[name] is True else drift), name
+        assert stated[name] == (n_arr, n_eq), name
+        new, stored = Path(v['new']).parts, Path(v['stored']).parts
+        assert RF1222R in new, name
+        assert (F3B1R in stored) is ('f3b1-rebind' in name), name
+    record_property('rf1222_rebind_c01_drift_units_vs_owl', len({u for u, _ in drift}))
+    record_property('rf1222_rebind_c01_drift_arrays_vs_owl', len(drift))
+
+
 # --- REV-4657d69-01: the binding's dispatch and messages (no records needed) ---
 
 _FAKE_FV, _FAKE_MO = 'a'*64, 'b'*64
@@ -2450,11 +3677,14 @@ def _stub_chain(monkeypatch, found=True):
     not found) and the record checks (each logs its call)."""
     calls = []
     for name in ('_rebind_records', '_ocr1_records', '_r4b1_records', '_r4b1b_records',
-                 '_r4b20_records', '_r4b21_records'):
+                 '_r4b20_records', '_r4b21_records', '_f10_records', '_f2_records',
+                 '_c2a_records', '_f3a_records', '_f3b1_records', '_rf1222_records'):
         monkeypatch.setitem(globals(), name,
                             (lambda n: (lambda rec: (n if found else None)))(name))
     for name in ('_check_p8api_rebind', '_check_ocr1_rebind', '_check_r4b1_rebind',
-                 '_check_r4b1b_rebind', '_check_r4b20_rebind', '_check_r4b21_rebind'):
+                 '_check_r4b1b_rebind', '_check_r4b20_rebind', '_check_r4b21_rebind',
+                 '_check_f10_rebind', '_check_f2_rebind', '_check_c2a_rebind',
+                 '_check_f3a_rebind', '_check_f3b1_rebind', '_check_rf1222_rebind'):
         monkeypatch.setitem(globals(), name,
                             (lambda n: (lambda *a: calls.append((n, a))))(name))
     return calls
@@ -2479,18 +3709,32 @@ def test_binding_message_names_modal_when_modal_unbound():
     assert str(e.value).startswith('modal.py (blob dddddddd) is neither blob')
 
 
-@pytest.mark.parametrize('blob', ['R4B21', 'R4B20', 'R4B1B', 'R4B1'])
+@pytest.mark.parametrize('blob', ['RF1222', 'F3B1', 'F3A', 'C2A', 'F2', 'F10', 'R4B21',
+                                  'R4B20', 'R4B1B', 'R4B1'])
 def test_binding_new_blob_skips_without_its_record(monkeypatch, blob):
     """The R4b1, R4b2-0 and R4b2-1 blobs are never accepted without their
     records: with every locator finding nothing the binding skips naming the
     blob's own record, and no check runs."""
     calls = _stub_chain(monkeypatch, found=False)
-    tree_fv = {'R4B21': FV2D_R4B21_BLOB, 'R4B20': FV2D_R4B20_BLOB, 'R4B1B': FV2D_R4B1B_BLOB,
+    tree_fv = {'RF1222': FV2D_RF1222_BLOB, 'F3B1': FV2D_F3B1_BLOB,
+               'F3A': FV2D_F3A_BLOB, 'C2A': FV2D_C2A_BLOB,
+               'F2': FV2D_F2_BLOB,
+               'F10': FV2D_F10_BLOB,
+               'R4B21': FV2D_R4B21_BLOB,
+               'R4B20': FV2D_R4B20_BLOB, 'R4B1B': FV2D_R4B1B_BLOB,
                'R4B1': FV2D_R4B1_BLOB}[blob]
+    tree_mo = (MODAL_F3A_BLOB if blob in ('F3A', 'F3B1', 'RF1222') else
+               MODAL_F10_BLOB if blob in ('F10', 'F2', 'C2A') else MODAL_OCR1_BLOB)
     with pytest.raises(pytest.skip.Exception) as e:
-        _bind_tree(None, _FAKE_FV, _FAKE_MO, tree_fv, MODAL_OCR1_BLOB, lambda *a: None)
+        _bind_tree(None, _FAKE_FV, _FAKE_MO, tree_fv, tree_mo, lambda *a: None)
     assert calls == []
     msg = str(e.value)
+    assert ('2026-12-23/rf1222-rebind)' in msg) is (blob == 'RF1222')
+    assert ('2026-12-22/f3b1-rebind)' in msg) is (blob == 'F3B1')
+    assert ('2026-12-17/f3a-rebind)' in msg) is (blob == 'F3A')
+    assert ('2026-12-16/c2a-rebind2)' in msg) is (blob == 'C2A')
+    assert ('2026-12-15/f2-rebind)' in msg) is (blob == 'F2')
+    assert ('2026-12-11/f1-0-rebind' in msg) is (blob == 'F10')
     assert ('2026-12-09/r4b2-1-rebind' in msg) is (blob == 'R4B21')
     assert ('2026-12-09/r4b2-0-rebind' in msg) is (blob == 'R4B20')
     assert ('2026-12-08/r4b1-rebind-2' in msg) is (blob == 'R4B1B')
@@ -2550,6 +3794,301 @@ def test_binding_r4b21_blob_runs_the_whole_chain(monkeypatch):
     calls.clear()
     _bind_tree('REC', _FAKE_FV, _FAKE_MO, FV2D_R4B20_BLOB, MODAL_OCR1_BLOB, 'RP')
     assert '_check_r4b21_rebind' not in [c[0] for c in calls]
+
+
+def test_binding_f10_pair_runs_the_whole_chain(monkeypatch):
+    """TASK-20261202-07 F1-0: the pair (fv2d 1f5b598a, modal 6352e31e)
+    runs the seven checks in chain order on the located records, the last
+    one on the r4b2-1-rebind and f1-0-rebind directories; the R4b2-1 pair
+    does not run the seventh."""
+    calls = _stub_chain(monkeypatch)
+    _bind_tree('REC', _FAKE_FV, _FAKE_MO, FV2D_F10_BLOB, MODAL_F10_BLOB, 'RP')
+    assert calls == [
+        ('_check_p8api_rebind', ('REC', '_rebind_records', _FAKE_FV, _FAKE_MO,
+                                 FV2D_REBOUND_BLOB, 'RP')),
+        ('_check_ocr1_rebind', ('REC', '_rebind_records', '_ocr1_records', 'RP')),
+        ('_check_r4b1_rebind', ('REC', '_ocr1_records', '_r4b1_records', 'RP')),
+        ('_check_r4b1b_rebind', ('REC', '_r4b1_records', '_r4b1b_records', _FAKE_FV, 'RP')),
+        ('_check_r4b20_rebind', ('REC', '_r4b1b_records', '_r4b20_records', _FAKE_FV, 'RP')),
+        ('_check_r4b21_rebind', ('REC', '_r4b20_records', '_r4b21_records', _FAKE_FV, 'RP')),
+        ('_check_f10_rebind', ('REC', '_r4b21_records', '_f10_records', _FAKE_FV, 'RP'))]
+    calls.clear()
+    _bind_tree('REC', _FAKE_FV, _FAKE_MO, FV2D_R4B21_BLOB, MODAL_OCR1_BLOB, 'RP')
+    assert '_check_f10_rebind' not in [c[0] for c in calls]
+
+
+@pytest.mark.parametrize('tree_fv, tree_mo', [
+    pytest.param(FV2D_F10_BLOB, MODAL_OCR1_BLOB, id='f10-fv2d-old-modal'),
+    pytest.param(FV2D_R4B21_BLOB, MODAL_F10_BLOB, id='r4b21-fv2d-f10-modal'),
+    pytest.param('c'*64, MODAL_F10_BLOB, id='unknown-fv2d-f10-modal'),
+])
+def test_binding_f10_half_pairs_name_fv2d(monkeypatch, tree_fv, tree_mo):
+    """Only the F1-0 pair is bound by f1-0-rebind: fv2d 1f5b598a beside the
+    old modal.py (master before F1-0), or another fv2d.py beside the F1-0
+    modal.py, fails naming fv2d.py and the tree's modal blob; no check runs."""
+    calls = _stub_chain(monkeypatch)
+    with pytest.raises(AssertionError) as e:
+        _bind_tree('REC', _FAKE_FV, _FAKE_MO, tree_fv, tree_mo, 'RP')
+    assert calls == []
+    msg = str(e.value)
+    assert msg.startswith(f'fv2d.py (blob {tree_fv[:8]}) is not bound with modal.py '
+                          f'{tree_mo[:8]}')
+
+
+def test_binding_f2_pair_runs_the_whole_chain(monkeypatch):
+    """TASK-20261202-07 F2: the pair (fv2d 69df1ab2, modal 6352e31e) runs
+    the eight checks in chain order on the located records, the last one on
+    the f1-0-rebind and f2-rebind directories; the F1-0 pair does not run
+    the eighth."""
+    calls = _stub_chain(monkeypatch)
+    _bind_tree('REC', _FAKE_FV, _FAKE_MO, FV2D_F2_BLOB, MODAL_F10_BLOB, 'RP')
+    assert calls == [
+        ('_check_p8api_rebind', ('REC', '_rebind_records', _FAKE_FV, _FAKE_MO,
+                                 FV2D_REBOUND_BLOB, 'RP')),
+        ('_check_ocr1_rebind', ('REC', '_rebind_records', '_ocr1_records', 'RP')),
+        ('_check_r4b1_rebind', ('REC', '_ocr1_records', '_r4b1_records', 'RP')),
+        ('_check_r4b1b_rebind', ('REC', '_r4b1_records', '_r4b1b_records', _FAKE_FV, 'RP')),
+        ('_check_r4b20_rebind', ('REC', '_r4b1b_records', '_r4b20_records', _FAKE_FV, 'RP')),
+        ('_check_r4b21_rebind', ('REC', '_r4b20_records', '_r4b21_records', _FAKE_FV, 'RP')),
+        ('_check_f10_rebind', ('REC', '_r4b21_records', '_f10_records', _FAKE_FV, 'RP')),
+        ('_check_f2_rebind', ('REC', '_f10_records', '_f2_records', _FAKE_FV, 'RP'))]
+    calls.clear()
+    _bind_tree('REC', _FAKE_FV, _FAKE_MO, FV2D_F10_BLOB, MODAL_F10_BLOB, 'RP')
+    assert '_check_f2_rebind' not in [c[0] for c in calls]
+    assert [c[0] for c in calls][-1] == '_check_f10_rebind'
+
+
+@pytest.mark.parametrize('tree_fv, tree_mo', [
+    pytest.param(FV2D_F2_BLOB, MODAL_OCR1_BLOB, id='f2-fv2d-old-modal'),
+    pytest.param(FV2D_F2_BLOB, 'e'*64, id='f2-fv2d-unknown-modal'),
+])
+def test_binding_f2_half_pairs(monkeypatch, tree_fv, tree_mo):
+    """Only the F2 pair is bound by f2-rebind: fv2d 69df1ab2 beside the
+    OCR1 modal.py fails naming fv2d.py and that modal blob; beside an
+    unknown modal.py it fails naming modal.py; no check runs."""
+    calls = _stub_chain(monkeypatch)
+    with pytest.raises(AssertionError) as e:
+        _bind_tree('REC', _FAKE_FV, _FAKE_MO, tree_fv, tree_mo, 'RP')
+    assert calls == []
+    msg = str(e.value)
+    if tree_mo == MODAL_OCR1_BLOB:
+        assert msg.startswith(f'fv2d.py (blob {tree_fv[:8]}) is not bound with modal.py '
+                              f'{tree_mo[:8]}')
+    else:
+        assert msg.startswith('modal.py (blob eeeeeeee) is neither blob')
+
+
+
+def test_binding_c2a_pair_runs_the_whole_chain(monkeypatch):
+    """TASK-20261202-07 C2a: the pair (fv2d f3984ab4, modal 6352e31e) runs
+    the nine checks in chain order on the located records, the last one on
+    the f2-rebind and c2a-rebind2 directories; the F2 pair does not run the
+    ninth."""
+    calls = _stub_chain(monkeypatch)
+    _bind_tree('REC', _FAKE_FV, _FAKE_MO, FV2D_C2A_BLOB, MODAL_F10_BLOB, 'RP')
+    assert calls == [
+        ('_check_p8api_rebind', ('REC', '_rebind_records', _FAKE_FV, _FAKE_MO,
+                                 FV2D_REBOUND_BLOB, 'RP')),
+        ('_check_ocr1_rebind', ('REC', '_rebind_records', '_ocr1_records', 'RP')),
+        ('_check_r4b1_rebind', ('REC', '_ocr1_records', '_r4b1_records', 'RP')),
+        ('_check_r4b1b_rebind', ('REC', '_r4b1_records', '_r4b1b_records', _FAKE_FV, 'RP')),
+        ('_check_r4b20_rebind', ('REC', '_r4b1b_records', '_r4b20_records', _FAKE_FV, 'RP')),
+        ('_check_r4b21_rebind', ('REC', '_r4b20_records', '_r4b21_records', _FAKE_FV, 'RP')),
+        ('_check_f10_rebind', ('REC', '_r4b21_records', '_f10_records', _FAKE_FV, 'RP')),
+        ('_check_f2_rebind', ('REC', '_f10_records', '_f2_records', _FAKE_FV, 'RP')),
+        ('_check_c2a_rebind', ('REC', '_f2_records', '_c2a_records', _FAKE_FV, 'RP'))]
+    calls.clear()
+    _bind_tree('REC', _FAKE_FV, _FAKE_MO, FV2D_F2_BLOB, MODAL_F10_BLOB, 'RP')
+    assert '_check_c2a_rebind' not in [c[0] for c in calls]
+    assert [c[0] for c in calls][-1] == '_check_f2_rebind'
+
+
+@pytest.mark.parametrize('tree_fv, tree_mo', [
+    pytest.param(FV2D_C2A_BLOB, MODAL_OCR1_BLOB, id='c2a-fv2d-old-modal'),
+    pytest.param(FV2D_C2A_BLOB, 'e'*64, id='c2a-fv2d-unknown-modal'),
+])
+def test_binding_c2a_half_pairs(monkeypatch, tree_fv, tree_mo):
+    """Only the C2a pair is bound by c2a-rebind2: fv2d f3984ab4 beside the
+    OCR1 modal.py fails naming fv2d.py and that modal blob; beside an
+    unknown modal.py it fails naming modal.py; no check runs."""
+    calls = _stub_chain(monkeypatch)
+    with pytest.raises(AssertionError) as e:
+        _bind_tree('REC', _FAKE_FV, _FAKE_MO, tree_fv, tree_mo, 'RP')
+    assert calls == []
+    msg = str(e.value)
+    if tree_mo == MODAL_OCR1_BLOB:
+        assert msg.startswith(f'fv2d.py (blob {tree_fv[:8]}) is not bound with modal.py '
+                              f'{tree_mo[:8]}')
+    else:
+        assert msg.startswith('modal.py (blob eeeeeeee) is neither blob')
+
+
+def test_binding_f3a_pair_runs_the_whole_chain(monkeypatch):
+    """TASK-20261202-07 F3a: the pair (fv2d 8e340d3e, modal 3978b86a) runs
+    the ten checks in chain order on the located records, the last one on
+    the c2a-rebind2 and f3a-rebind directories; the C2a pair does not run
+    the tenth."""
+    calls = _stub_chain(monkeypatch)
+    _bind_tree('REC', _FAKE_FV, _FAKE_MO, FV2D_F3A_BLOB, MODAL_F3A_BLOB, 'RP')
+    assert calls == [
+        ('_check_p8api_rebind', ('REC', '_rebind_records', _FAKE_FV, _FAKE_MO,
+                                 FV2D_REBOUND_BLOB, 'RP')),
+        ('_check_ocr1_rebind', ('REC', '_rebind_records', '_ocr1_records', 'RP')),
+        ('_check_r4b1_rebind', ('REC', '_ocr1_records', '_r4b1_records', 'RP')),
+        ('_check_r4b1b_rebind', ('REC', '_r4b1_records', '_r4b1b_records', _FAKE_FV, 'RP')),
+        ('_check_r4b20_rebind', ('REC', '_r4b1b_records', '_r4b20_records', _FAKE_FV, 'RP')),
+        ('_check_r4b21_rebind', ('REC', '_r4b20_records', '_r4b21_records', _FAKE_FV, 'RP')),
+        ('_check_f10_rebind', ('REC', '_r4b21_records', '_f10_records', _FAKE_FV, 'RP')),
+        ('_check_f2_rebind', ('REC', '_f10_records', '_f2_records', _FAKE_FV, 'RP')),
+        ('_check_c2a_rebind', ('REC', '_f2_records', '_c2a_records', _FAKE_FV, 'RP')),
+        ('_check_f3a_rebind', ('REC', '_c2a_records', '_f3a_records', _FAKE_FV, 'RP'))]
+    calls.clear()
+    _bind_tree('REC', _FAKE_FV, _FAKE_MO, FV2D_C2A_BLOB, MODAL_F10_BLOB, 'RP')
+    assert '_check_f3a_rebind' not in [c[0] for c in calls]
+    assert [c[0] for c in calls][-1] == '_check_c2a_rebind'
+
+
+def test_binding_f3b1_pair_runs_the_whole_chain(monkeypatch):
+    """TASK-20261202-07 F3b1: the pair (fv2d afa87671, modal 3978b86a) runs
+    the ten checks of the F3a pair in the same order, then the eleventh on
+    the f3a-rebind and f3b1-rebind directories; the F3a pair does not run
+    the eleventh."""
+    calls = _stub_chain(monkeypatch)
+    _bind_tree('REC', _FAKE_FV, _FAKE_MO, FV2D_F3A_BLOB, MODAL_F3A_BLOB, 'RP')
+    ten = list(calls)
+    assert len(ten) == 10 and ten[-1][0] == '_check_f3a_rebind'
+    calls.clear()
+    _bind_tree('REC', _FAKE_FV, _FAKE_MO, FV2D_F3B1_BLOB, MODAL_F3A_BLOB, 'RP')
+    assert calls == ten+[('_check_f3b1_rebind',
+                          ('REC', '_f3a_records', '_f3b1_records', _FAKE_FV, 'RP'))]
+
+
+def test_binding_rf1222_pair_runs_the_whole_chain(monkeypatch):
+    """TASK-20261222-01: the pair (fv2d f8187835, modal 3978b86a) runs the
+    eleven checks of the F3b1 pair in the same order, then the twelfth on
+    the f3b1-rebind and rf1222-rebind directories; the F3b1 pair does not
+    run the twelfth."""
+    calls = _stub_chain(monkeypatch)
+    _bind_tree('REC', _FAKE_FV, _FAKE_MO, FV2D_F3B1_BLOB, MODAL_F3A_BLOB, 'RP')
+    eleven = list(calls)
+    assert len(eleven) == 11 and eleven[-1][0] == '_check_f3b1_rebind'
+    calls.clear()
+    _bind_tree('REC', _FAKE_FV, _FAKE_MO, FV2D_RF1222_BLOB, MODAL_F3A_BLOB, 'RP')
+    assert calls == eleven+[('_check_rf1222_rebind',
+                             ('REC', '_f3b1_records', '_rf1222_records', _FAKE_FV, 'RP'))]
+
+
+@pytest.mark.parametrize('tree_fv, tree_mo, names', [
+    pytest.param(FV2D_RF1222_BLOB, MODAL_F10_BLOB, 'fv2d', id='rf1222-fv2d-c2a-modal'),
+    pytest.param(FV2D_RF1222_BLOB, 'e'*64, 'modal', id='rf1222-fv2d-unknown-modal'),
+    pytest.param(FV2D_F3B1_BLOB, MODAL_F10_BLOB, 'fv2d', id='f3b1-fv2d-c2a-modal'),
+    pytest.param(FV2D_F3B1_BLOB, 'e'*64, 'modal', id='f3b1-fv2d-unknown-modal'),
+    pytest.param(FV2D_F3A_BLOB, MODAL_F10_BLOB, 'fv2d', id='f3a-fv2d-c2a-modal'),
+    pytest.param(FV2D_C2A_BLOB, MODAL_F3A_BLOB, 'fv2d', id='c2a-fv2d-f3a-modal'),
+    pytest.param(FV2D_F3A_BLOB, MODAL_OCR1_BLOB, 'fv2d', id='f3a-fv2d-old-modal'),
+    pytest.param('c'*64, MODAL_F3A_BLOB, 'fv2d', id='unknown-fv2d-f3a-modal'),
+    pytest.param(FV2D_F3A_BLOB, 'e'*64, 'modal', id='f3a-fv2d-unknown-modal'),
+])
+def test_binding_f3a_half_pairs(monkeypatch, tree_fv, tree_mo, names):
+    """Only the F3a pair is bound by f3a-rebind: fv2d 8e340d3e beside the
+    C2a (or OCR1) modal.py, the C2a fv2d.py or an unknown one beside the
+    F3a modal.py, fail naming fv2d.py and the tree's modal blob; beside an
+    unknown modal.py it fails naming modal.py; no check runs."""
+    calls = _stub_chain(monkeypatch)
+    with pytest.raises(AssertionError) as e:
+        _bind_tree('REC', _FAKE_FV, _FAKE_MO, tree_fv, tree_mo, 'RP')
+    assert calls == []
+    msg = str(e.value)
+    if names == 'fv2d':
+        assert msg.startswith(f'fv2d.py (blob {tree_fv[:8]}) is not bound with modal.py '
+                              f'{tree_mo[:8]}')
+    else:
+        assert msg.startswith('modal.py (blob eeeeeeee) is neither blob')
+
+
+def test_f3a_rebind_constants():
+    """The tenth link's constants: the F3a blobs are distinct from every
+    earlier blob (fv2d.py, modal.py); the head adds only fv3d.py and differs
+    from the base in fv2d.py, modal.py and composition.py; the base adds
+    only branching_fv.py; the legs are c2a-rebind2's; every stored
+    comparison is mapped."""
+    earlier = {FV2D_C2A_BLOB, FV2D_C2A_SUPERSEDED_BLOB, FV2D_F2_BLOB, FV2D_F10_BLOB,
+               FV2D_R4B21_BLOB, FV2D_R4B20_BLOB, FV2D_R4B1B_BLOB, FV2D_R4B1_BLOB,
+               FV2D_OCR1_BLOB, FV2D_REBOUND_BLOB}
+    assert FV2D_F3A_BLOB not in earlier and len(FV2D_F3A_BLOB) == 64
+    assert MODAL_F3A_BLOB not in (MODAL_F10_BLOB, MODAL_OCR1_BLOB)
+    assert F3A_HEAD_NEW == ('src/msrnoise/fv3d.py',)
+    assert set(F3A_HEAD_VS_BASE) == {'src/msrnoise/fv2d.py', 'src/msrnoise/modal.py',
+                                     'src/msrnoise/composition.py'}
+    assert F3A_BASE_NEW == ('src/msrnoise/branching_fv.py',)
+    assert 'src/msrnoise/fv2d.py' not in F3A_BASE_VS_C2A
+    assert 'src/msrnoise/modal.py' not in F3A_BASE_VS_C2A
+    assert F3A_LEGS == C2A_LEGS and len(F3A_SHA256SUMS) == 64 and F3AR == 'f3a-rebind'
+    assert sum(v == 'drift' for v in F3A_A1.values()) == 1
+
+
+def test_f3b1_rebind_constants():
+    """The eleventh link's constants: the F3b1 blobs are distinct from every
+    earlier one; the head differs from the base in fv2d.py and
+    feedback_rz.py only; the legs are f3a-rebind's; every stored comparison
+    is mapped; the record's SHA256SUMS is pinned."""
+    earlier = {FV2D_F3A_BLOB, FV2D_C2A_BLOB, FV2D_C2A_SUPERSEDED_BLOB, FV2D_F2_BLOB,
+               FV2D_F10_BLOB, FV2D_R4B21_BLOB, FV2D_R4B20_BLOB, FV2D_R4B1B_BLOB,
+               FV2D_R4B1_BLOB, FV2D_OCR1_BLOB, FV2D_REBOUND_BLOB}
+    assert FV2D_F3B1_BLOB not in earlier and len(FV2D_F3B1_BLOB) == 64
+    assert len({FEEDBACK_RZ_F3B1_BLOB, FEEDBACK_RZ_F3B1_OLD_BLOB}) == 2
+    assert FV3D_F3B1_BLOB != FV3D_F3A_BLOB
+    assert set(F3B1_HEAD_VS_BASE) == {'src/msrnoise/fv2d.py', 'src/msrnoise/feedback_rz.py'}
+    assert not set(F3B1_HEAD_VS_BASE) & set(F3B1_BASE_VS_F3A)
+    assert F3B1_LEGS == F3A_LEGS and F3B1R == 'f3b1-rebind'
+    assert sum(v == 'drift' for v in F3B1_A1.values()) == 1
+    assert F3B1_SHA256SUMS is not None and len(F3B1_SHA256SUMS) == 64
+
+
+def test_rf1222_rebind_constants():
+    """The twelfth link's constants: the fv2d.py blob is distinct from every
+    earlier one and fv3d.py's from the two before it; the head differs from
+    the base in the five files TASK-20261222-01 changed; the legs are
+    f3b1-rebind's; every stored comparison is mapped; the SHA256SUMS pin is
+    not an earlier record's."""
+    earlier = {FV2D_F3B1_BLOB, FV2D_F3A_BLOB, FV2D_C2A_BLOB, FV2D_C2A_SUPERSEDED_BLOB,
+               FV2D_F2_BLOB, FV2D_F10_BLOB, FV2D_R4B21_BLOB, FV2D_R4B20_BLOB, FV2D_R4B1B_BLOB,
+               FV2D_R4B1_BLOB, FV2D_OCR1_BLOB, FV2D_REBOUND_BLOB}
+    assert FV2D_RF1222_BLOB not in earlier and len(FV2D_RF1222_BLOB) == 64
+    assert len({FV3D_RF1222_BLOB, FV3D_F3B1_BLOB, FV3D_F3A_BLOB}) == 3
+    assert RF1222_HEAD_VS_BASE == tuple(
+        f'src/msrnoise/{n}.py' for n in ('counting_fv', 'critical', 'fv2d', 'fv3d', 'spectra'))
+    assert RF1222_LEGS == F3B1_LEGS and RF1222R == 'rf1222-rebind'
+    assert len(RF1222_A1) == 6 and sum(v == 'drift' for v in RF1222_A1.values()) == 1
+    assert len(RF1222_SHA256SUMS) == 64
+    assert RF1222_SHA256SUMS not in (F3B1_SHA256SUMS, F3A_SHA256SUMS, C2A_SHA256SUMS)
+
+
+def test_c2a_rebind_constants():
+    """The ninth link's constants: the C2a blob is the tree's fv2d.py at the
+    fix commit 05f8f039 (checked by the binding test against the
+    tree), distinct from every earlier blob; the base adds only
+    feedback_rz.py; every listed comparison record is mapped."""
+    earlier = {FV2D_F2_BLOB, FV2D_F10_BLOB, FV2D_R4B21_BLOB, FV2D_R4B20_BLOB,
+               FV2D_R4B1B_BLOB, FV2D_R4B1_BLOB, FV2D_OCR1_BLOB, FV2D_REBOUND_BLOB}
+    assert FV2D_C2A_BLOB not in earlier and len(FV2D_C2A_BLOB) == 64
+    assert C2A_BASE_NEW == ('src/msrnoise/feedback_rz.py',) and C2A_BASE_VS_F2 == ()
+    assert C2A_LEGS == F2_LEGS
+    assert len(C2A_SHA256SUMS) == 64
+    assert C2AR == 'c2a-rebind2' and FV2D_C2A_SUPERSEDED_BLOB != FV2D_C2A_BLOB
+    assert FV2D_C2A_SUPERSEDED_BLOB not in earlier
+
+
+def test_binding_superseded_c2a_blob_unbound(monkeypatch):
+    """REV-41d7aad-01 re-binding: the fv2d.py blob of the superseded link-9
+    record c2a-rebind (dde1e86e) is no longer bound beside the C2a modal.py;
+    it fails naming fv2d.py, and no check runs."""
+    calls = _stub_chain(monkeypatch)
+    with pytest.raises(AssertionError) as e:
+        _bind_tree('REC', _FAKE_FV, _FAKE_MO, FV2D_C2A_SUPERSEDED_BLOB, MODAL_F10_BLOB, 'RP')
+    assert calls == []
+    assert str(e.value).startswith('fv2d.py (blob dde1e86e) is not bound with modal.py '
+                                   f'{MODAL_F10_BLOB[:8]}')
 
 
 def test_binding_r4b21_blob_unbound_with_another_modal():
@@ -2642,6 +4181,8 @@ def test_r4b1b_check_refuses_one_differing_array(tmp_path, monkeypatch, leg):
 
 
 @pytest.mark.parametrize('pid, tree_fv, n', [
+    pytest.param('F2', FV2D_F2_BLOB, 8, id='F2'),
+    pytest.param('F10', FV2D_F10_BLOB, 7, id='F10'),
     pytest.param('R4B21', FV2D_R4B21_BLOB, 6, id='R4B21'),
     pytest.param('R4B20', FV2D_R4B20_BLOB, 5, id='R4B20'),
     pytest.param('R4B1B', FV2D_R4B1B_BLOB, 4, id='R4B1B'),
@@ -2651,13 +4192,15 @@ def test_r4b1b_check_refuses_one_differing_array(tmp_path, monkeypatch, leg):
 def test_h4_t1_found_records_never_skip(monkeypatch, pid, tree_fv, n):
     """Every re-bound pair whose records are found runs its chain: a skip
     with every record found is a failure naming the pair, and the first
-    six, five, four, three, two checks run in chain order."""
+    eight, seven, six, five, four, three, two checks run in chain order."""
     chain = ('_check_p8api_rebind', '_check_ocr1_rebind',
              '_check_r4b1_rebind', '_check_r4b1b_rebind',
-             '_check_r4b20_rebind', '_check_r4b21_rebind')
+             '_check_r4b20_rebind', '_check_r4b21_rebind', '_check_f10_rebind',
+             '_check_f2_rebind')
     calls = _stub_chain(monkeypatch)
+    tree_mo = MODAL_F10_BLOB if pid in ('F10', 'F2') else MODAL_OCR1_BLOB
     try:
-        _bind_tree('REC', _FAKE_FV, _FAKE_MO, tree_fv, MODAL_OCR1_BLOB, 'RP')
+        _bind_tree('REC', _FAKE_FV, _FAKE_MO, tree_fv, tree_mo, 'RP')
     except pytest.skip.Exception as e:
         pytest.fail(f'the {pid} pair skipped with every record found: {e}')
     assert [c[0] for c in calls] == list(chain[:n])
@@ -2672,6 +4215,27 @@ _H4_T2 = [
     ('R4B21', FV2D_R4B21_BLOB,
      ('_rebind_records', '_ocr1_records', '_r4b1_records', '_r4b1b_records',
       '_r4b20_records', '_r4b21_records')),
+    ('F10', FV2D_F10_BLOB,
+     ('_rebind_records', '_ocr1_records', '_r4b1_records', '_r4b1b_records',
+      '_r4b20_records', '_r4b21_records', '_f10_records')),
+    ('F2', FV2D_F2_BLOB,
+     ('_rebind_records', '_ocr1_records', '_r4b1_records', '_r4b1b_records',
+      '_r4b20_records', '_r4b21_records', '_f10_records', '_f2_records')),
+    ('C2A', FV2D_C2A_BLOB,
+     ('_rebind_records', '_ocr1_records', '_r4b1_records', '_r4b1b_records',
+      '_r4b20_records', '_r4b21_records', '_f10_records', '_f2_records', '_c2a_records')),
+    ('F3A', FV2D_F3A_BLOB,
+     ('_rebind_records', '_ocr1_records', '_r4b1_records', '_r4b1b_records',
+      '_r4b20_records', '_r4b21_records', '_f10_records', '_f2_records', '_c2a_records',
+      '_f3a_records')),
+    ('F3B1', FV2D_F3B1_BLOB,
+     ('_rebind_records', '_ocr1_records', '_r4b1_records', '_r4b1b_records',
+      '_r4b20_records', '_r4b21_records', '_f10_records', '_f2_records', '_c2a_records',
+      '_f3a_records', '_f3b1_records')),
+    ('RF1222', FV2D_RF1222_BLOB,
+     ('_rebind_records', '_ocr1_records', '_r4b1_records', '_r4b1b_records',
+      '_r4b20_records', '_r4b21_records', '_f10_records', '_f2_records', '_c2a_records',
+      '_f3a_records', '_f3b1_records', '_rf1222_records')),
 ]
 
 
@@ -2683,31 +4247,44 @@ def test_h4_t2_one_record_missing_skips(monkeypatch, pair, tree_fv, missing):
     record: the binding skips naming that pair's record and no check runs."""
     msg = {'R4B1B': '2026-12-08/r4b1-rebind-2',
            'R4B20': '2026-12-09/r4b2-0-rebind',
-           'R4B21': '2026-12-09/r4b2-1-rebind'}[pair]
+           'R4B21': '2026-12-09/r4b2-1-rebind',
+           'F10': '2026-12-11/f1-0-rebind',
+           'F2': '2026-12-15/f2-rebind',
+           'C2A': '2026-12-16/c2a-rebind2',
+           'F3A': '2026-12-17/f3a-rebind',
+           'F3B1': '2026-12-22/f3b1-rebind',
+           'RF1222': '2026-12-23/rf1222-rebind'}[pair]
     calls = []
     for name in ('_rebind_records', '_ocr1_records', '_r4b1_records',
-                 '_r4b1b_records', '_r4b20_records', '_r4b21_records'):
+                 '_r4b1b_records', '_r4b20_records', '_r4b21_records', '_f10_records',
+                 '_f2_records', '_c2a_records', '_f3a_records', '_f3b1_records',
+                 '_rf1222_records'):
         monkeypatch.setitem(
             globals(), name,
             (lambda n: (lambda rec: None if n == missing else 'REC'))(name))
     for name in ('_check_p8api_rebind', '_check_ocr1_rebind',
                  '_check_r4b1_rebind', '_check_r4b1b_rebind',
-                 '_check_r4b20_rebind', '_check_r4b21_rebind'):
+                 '_check_r4b20_rebind', '_check_r4b21_rebind', '_check_f10_rebind',
+                 '_check_f2_rebind', '_check_c2a_rebind', '_check_f3a_rebind',
+                 '_check_f3b1_rebind', '_check_rf1222_rebind'):
         monkeypatch.setitem(
             globals(), name,
             (lambda n: (lambda *a: calls.append((n, a))))(name))
+    tree_mo = (MODAL_F3A_BLOB if pair in ('F3A', 'F3B1', 'RF1222') else
+               MODAL_F10_BLOB if pair in ('F10', 'F2', 'C2A') else MODAL_OCR1_BLOB)
     with pytest.raises(pytest.skip.Exception) as e:
-        _bind_tree('REC', _FAKE_FV, _FAKE_MO, tree_fv, MODAL_OCR1_BLOB, 'RP')
+        _bind_tree('REC', _FAKE_FV, _FAKE_MO, tree_fv, tree_mo, 'RP')
     assert calls == []
     assert msg in str(e.value)
 
 
 def test_h4_t3_present_records_bind_without_skip(rec, record_property):
-    """With every one of the six records readable, the tree's pair binds
-    through _bind_tree without a skip; a skip is a failure naming its
-    record."""
+    """With every record of the chain readable (twelve since TASK-20261222-01), the
+    tree's pair binds through _bind_tree without a skip; a skip is a failure
+    naming its record."""
     locs = (_rebind_records, _ocr1_records, _r4b1_records, _r4b1b_records,
-            _r4b20_records, _r4b21_records)
+            _r4b20_records, _r4b21_records, _f10_records, _f2_records, _c2a_records,
+            _f3a_records, _f3b1_records, _rf1222_records)
     if any(f(rec) is None for f in locs):
         pytest.skip('records absent')
     m = json.loads((rec/'p7c-r1'/'manifest.json').read_text())
@@ -3042,7 +4619,393 @@ def test_r4b21_check_refuses_another_input_tree(tmp_path, monkeypatch, what):
     with pytest.raises(AssertionError):
         _check_r4b21_rebind(rec, mir, mir, fv, lambda *a: None)
 
-RULED = {'G7c.3', 'G7c.8', 'G7c.9'}
+
+# --- TASK-20261202-07 F1-0: the f1-0-rebind check refuses tampered copies (records) ---
+
+def _f10_mirror(tmp_path):
+    """A copy of the 2026-12-11 directory: f1-0-rebind a directory of
+    per-file symlinks; returns (rec, the 2026-12-09 directory, the real
+    2026-12-11 directory, the mirror, the manifest, the P7c fv2d blob)."""
+    rec = _p7c_records()
+    yb = _r4b21_records(rec) if rec is not None else None
+    real = _f10_records(rec) if rec is not None else None
+    if yb is None or real is None:
+        pytest.skip('P7c records or the r4b2-1-rebind / f1-0-rebind records absent '
+                    '(untracked)')
+    mir = tmp_path/'2026-12-11'
+    mir.mkdir()
+    m = json.loads((real/F10/'manifest.json').read_text())
+    for rel in list(m['files'])+['manifest.json']:
+        dst = mir/F10/rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.symlink_to(real/F10/rel)
+    fv = json.loads((rec/'p7c-r1'/'manifest.json').read_text())['fv2d_sha256']
+    return rec, yb, real, mir, m, fv
+
+
+def _repin_f10(monkeypatch, mir, m):
+    path = mir/F10/'manifest.json'
+    path.unlink()
+    path.write_text(json.dumps(m, indent=1))
+    monkeypatch.setitem(globals(), 'F10_MANIFEST', _sha256(path))
+
+
+def test_f10_check_passes_on_the_mirror(tmp_path, record_property):
+    """Control: the untampered mirror passes."""
+    rec, yb, _, mir, _, fv = _f10_mirror(tmp_path)
+    _check_f10_rebind(rec, yb, mir, fv, record_property)
+
+
+def test_f10_check_refuses_another_manifest(tmp_path):
+    """A manifest with the same content but other bytes is refused (pin)."""
+    rec, yb, _, mir, _, fv = _f10_mirror(tmp_path)
+    path = mir/F10/'manifest.json'
+    raw = path.read_bytes()
+    path.unlink()
+    path.write_bytes(raw+b'\n')
+    with pytest.raises(AssertionError, match='manifest sha256'):
+        _check_f10_rebind(rec, yb, mir, fv, lambda *a: None)
+
+
+def test_f10_check_refuses_a_record_not_of_record(tmp_path, monkeypatch):
+    """of_record false (manifest re-pinned): refused."""
+    rec, yb, _, mir, m, fv = _f10_mirror(tmp_path)
+    m['of_record'] = False
+    _repin_f10(monkeypatch, mir, m)
+    with pytest.raises(AssertionError):
+        _check_f10_rebind(rec, yb, mir, fv, lambda *a: None)
+
+
+@pytest.mark.parametrize('leg', F10_LEGS)
+def test_f10_check_refuses_one_differing_array(tmp_path, monkeypatch, leg):
+    """One element of one array of one unit moved by one ulp in one leg (the
+    c01 base leg included), the manifest re-hashed and re-pinned: the
+    bitwise check refuses it."""
+    rec, yb, real, mir, m, fv = _f10_mirror(tmp_path)
+    u = 'g2-2g-open'
+    rel = f'{leg}/{u}.npz'
+    arrs = _npz(real/F10/rel)
+    key = next(k for k in sorted(arrs) if arrs[k].dtype.kind == 'f' and arrs[k].size)
+    x = arrs[key].copy()
+    x.flat[0] = np.nextafter(x.flat[0], np.inf)
+    arrs[key] = x
+    (mir/F10/rel).unlink()
+    with open(mir/F10/rel, 'wb') as f:
+        np.savez(f, **arrs)
+    m['files'][rel]['sha256'] = _sha256(mir/F10/rel)
+    _repin_f10(monkeypatch, mir, m)
+    with pytest.raises(AssertionError) as e:
+        _check_f10_rebind(rec, yb, mir, fv, lambda *a: None)
+    assert u in str(e.value)
+
+
+@pytest.mark.parametrize('what', ['extra-source', 'modal-only', 'base-not-r4b2-1'])
+def test_f10_check_refuses_another_input_tree(tmp_path, monkeypatch, what):
+    """Head inputs that differ from the base outside modal.py and
+    noise_sim.py, a head noise_sim.py at the base blob, or a base tree that
+    differs from r4b2-1-rebind's head inputs outside F10_BASE_VS_R4B21 (one
+    more file in both), manifest re-pinned: refused."""
+    rec, yb, real, mir, m, fv = _f10_mirror(tmp_path)
+    if what == 'modal-only':
+        rel = 'inputs-head/src/msrnoise/noise_sim.py'
+        (mir/F10/rel).unlink()
+        (mir/F10/rel).symlink_to(real/F10/'inputs-base/src/msrnoise/noise_sim.py')
+        m['files'][rel] = dict(sha256=NOISE_SIM_F10_OLD_BLOB)
+    else:
+        rels = (['inputs-head/src/msrnoise/extra.py'] if what == 'extra-source' else
+                ['inputs-head/src/msrnoise/extra.py', 'inputs-base/src/msrnoise/extra.py'])
+        for rel in rels:
+            (mir/F10/rel).write_text('x = 1\n')
+            m['files'][rel] = dict(sha256=_sha256(mir/F10/rel))
+    _repin_f10(monkeypatch, mir, m)
+    with pytest.raises(AssertionError):
+        _check_f10_rebind(rec, yb, mir, fv, lambda *a: None)
+
+
+# --- TASK-20261202-07 F2: the f2-rebind check refuses tampered copies (records) ---
+
+def _f2_mirror(tmp_path):
+    """A copy of the 2026-12-15 directory: f2-rebind a directory of
+    per-file symlinks; returns (rec, the 2026-12-11 directory, the real
+    2026-12-15 directory, the mirror, the manifest, the P7c fv2d blob)."""
+    rec = _p7c_records()
+    xb = _f10_records(rec) if rec is not None else None
+    real = _f2_records(rec) if rec is not None else None
+    if xb is None or real is None:
+        pytest.skip('P7c records or the f1-0-rebind / f2-rebind records absent (untracked)')
+    mir = tmp_path/'2026-12-15'
+    mir.mkdir()
+    m = json.loads((real/F2R/'manifest.json').read_text())
+    for rel in list(m['files'])+['manifest.json']:
+        dst = mir/F2R/rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.symlink_to(real/F2R/rel)
+    fv = json.loads((rec/'p7c-r1'/'manifest.json').read_text())['fv2d_sha256']
+    return rec, xb, real, mir, m, fv
+
+
+def _repin_f2(monkeypatch, mir, m):
+    path = mir/F2R/'manifest.json'
+    path.unlink()
+    path.write_text(json.dumps(m, indent=1))
+    monkeypatch.setitem(globals(), 'F2_MANIFEST', _sha256(path))
+
+
+def test_f2_check_passes_on_the_mirror(tmp_path, record_property):
+    """Control: the untampered mirror passes."""
+    rec, xb, _, mir, _, fv = _f2_mirror(tmp_path)
+    _check_f2_rebind(rec, xb, mir, fv, record_property)
+
+
+def test_f2_check_refuses_another_manifest(tmp_path):
+    """A manifest with the same content but other bytes is refused (pin)."""
+    rec, xb, _, mir, _, fv = _f2_mirror(tmp_path)
+    path = mir/F2R/'manifest.json'
+    raw = path.read_bytes()
+    path.unlink()
+    path.write_bytes(raw+b'\n')
+    with pytest.raises(AssertionError, match='manifest sha256'):
+        _check_f2_rebind(rec, xb, mir, fv, lambda *a: None)
+
+
+@pytest.mark.parametrize('field, value', [('of_record', False), ('phase', 'F1-0'),
+                                          ('fv2d_new_blob_sha256', 'f'*64)])
+def test_f2_check_refuses_a_changed_field(tmp_path, monkeypatch, field, value):
+    """of_record false, another phase, or another new fv2d blob (manifest
+    re-pinned): refused."""
+    rec, xb, _, mir, m, fv = _f2_mirror(tmp_path)
+    m[field] = value
+    _repin_f2(monkeypatch, mir, m)
+    with pytest.raises(AssertionError):
+        _check_f2_rebind(rec, xb, mir, fv, lambda *a: None)
+
+
+@pytest.mark.parametrize('leg', F2_LEGS)
+def test_f2_check_refuses_one_differing_array(tmp_path, monkeypatch, leg):
+    """One element of one array of one unit moved by one ulp in one leg (the
+    c01 base leg included), the manifest re-hashed and re-pinned: the
+    bitwise check refuses it."""
+    rec, xb, real, mir, m, fv = _f2_mirror(tmp_path)
+    u = 'g2-2g-open'
+    rel = f'{leg}/{u}.npz'
+    arrs = _npz(real/F2R/rel)
+    key = next(k for k in sorted(arrs) if arrs[k].dtype.kind == 'f' and arrs[k].size)
+    x = arrs[key].copy()
+    x.flat[0] = np.nextafter(x.flat[0], np.inf)
+    arrs[key] = x
+    (mir/F2R/rel).unlink()
+    with open(mir/F2R/rel, 'wb') as f:
+        np.savez(f, **arrs)
+    m['files'][rel]['sha256'] = _sha256(mir/F2R/rel)
+    _repin_f2(monkeypatch, mir, m)
+    with pytest.raises(AssertionError) as e:
+        _check_f2_rebind(rec, xb, mir, fv, lambda *a: None)
+    assert u in str(e.value)
+
+
+@pytest.mark.parametrize('what', ['extra-source', 'fv2d-unchanged', 'base-not-f10'])
+def test_f2_check_refuses_another_input_tree(tmp_path, monkeypatch, what):
+    """Head inputs that differ from the base outside fv2d.py, a head
+    fv2d.py at the base blob, or a base tree that differs from
+    f1-0-rebind's head inputs outside F2_BASE_VS_F10 and F2_BASE_NEW (one
+    more file in both), manifest re-pinned: refused."""
+    rec, xb, real, mir, m, fv = _f2_mirror(tmp_path)
+    if what == 'fv2d-unchanged':
+        rel = 'inputs-head/src/msrnoise/fv2d.py'
+        (mir/F2R/rel).unlink()
+        (mir/F2R/rel).symlink_to(real/F2R/'inputs-base/src/msrnoise/fv2d.py')
+        m['files'][rel] = dict(sha256=FV2D_F10_BLOB)
+    else:
+        rels = (['inputs-head/src/msrnoise/extra.py'] if what == 'extra-source' else
+                ['inputs-head/src/msrnoise/extra.py', 'inputs-base/src/msrnoise/extra.py'])
+        for rel in rels:
+            (mir/F2R/rel).write_text('x = 1\n')
+            m['files'][rel] = dict(sha256=_sha256(mir/F2R/rel))
+    _repin_f2(monkeypatch, mir, m)
+    with pytest.raises(AssertionError):
+        _check_f2_rebind(rec, xb, mir, fv, lambda *a: None)
+
+
+# --- TASK-20261222-01: the rf1222-rebind check refuses tampered copies (records) ---
+
+def _rf1222_mirror(tmp_path):
+    """A copy of the 2026-12-23 directory: rf1222-rebind a directory of
+    per-file symlinks; returns (rec, the 2026-12-22 directory, the real
+    2026-12-23 directory, the mirror, the P7c fv2d blob)."""
+    rec = _p7c_records()
+    tb = _f3b1_records(rec) if rec is not None else None
+    real = _rf1222_records(rec) if rec is not None else None
+    if tb is None or real is None:
+        pytest.skip('P7c records or the f3b1-rebind / rf1222-rebind records absent (untracked)')
+    mir = tmp_path/'2026-12-23'
+    for rel in [*_sums_listed(real/RF1222R), 'SHA256SUMS']:
+        dst = mir/RF1222R/rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.symlink_to(real/RF1222R/rel)
+    fv = json.loads((rec/'p7c-r1'/'manifest.json').read_text())['fv2d_sha256']
+    return rec, tb, real, mir, fv
+
+
+def _rf1222_write(mir, rel, data):
+    """Replace one file of the mirror by data (bytes); the record stays."""
+    p = mir/RF1222R/rel
+    if p.is_symlink():
+        p.unlink()
+    p.write_bytes(data)
+
+
+def _repin_rf1222(monkeypatch, mir):
+    """SHA256SUMS rewritten for the mirror's files, and its pin moved."""
+    d = mir/RF1222R
+    files = sorted(str(p.relative_to(d)) for p in d.rglob('*')
+                   if p.is_file() and p.name != 'SHA256SUMS')
+    _rf1222_write(mir, 'SHA256SUMS',
+                  ''.join(f'{_sha256(d/f)}  ./{f}\n' for f in files).encode())
+    monkeypatch.setitem(globals(), 'RF1222_SHA256SUMS', _sha256(d/'SHA256SUMS'))
+
+
+def _npz_moved(path, key=None):
+    """The bytes of a unit record with one element of one float array (key,
+    or the first by name) moved by one ulp."""
+    arrs = _npz(path)
+    if key is None:
+        key = next(k for k in sorted(arrs) if arrs[k].dtype.kind == 'f' and arrs[k].size)
+    x = arrs[key].copy()
+    x.flat[0] = np.nextafter(x.flat[0], np.inf)
+    arrs[key] = x
+    buf = io.BytesIO()
+    np.savez(buf, **arrs)
+    return buf.getvalue()
+
+
+def test_rf1222_check_passes_on_the_mirror(tmp_path, monkeypatch, record_property):
+    """Control: the untampered mirror passes, also after the re-pin that the
+    tampered copies below take."""
+    rec, tb, _, mir, fv = _rf1222_mirror(tmp_path)
+    _check_rf1222_rebind(rec, tb, mir, fv, record_property)
+    _repin_rf1222(monkeypatch, mir)
+    _check_rf1222_rebind(rec, tb, mir, fv, record_property)
+
+
+def test_rf1222_check_refuses_another_sums_file(tmp_path):
+    """A SHA256SUMS with the same lines but other bytes is refused (pin)."""
+    rec, tb, real, mir, fv = _rf1222_mirror(tmp_path)
+    _rf1222_write(mir, 'SHA256SUMS', (real/RF1222R/'SHA256SUMS').read_bytes()+b'\n')
+    with pytest.raises(AssertionError, match='rf1222-rebind SHA256SUMS sha256'):
+        _check_rf1222_rebind(rec, tb, mir, fv, lambda *a: None)
+
+
+@pytest.mark.parametrize('what', ['changed', 'missing', 'unlisted'])
+def test_rf1222_check_refuses_another_file_set(tmp_path, what):
+    """Under the true SHA256SUMS: a listed file with other bytes, a listed
+    file that is missing, and a file that no line lists are refused."""
+    rec, tb, real, mir, fv = _rf1222_mirror(tmp_path)
+    rel = 'haswell-c01/base/g8-1g-30x64.npz'
+    if what == 'changed':
+        _rf1222_write(mir, rel, _npz_moved(real/RF1222R/rel))
+    elif what == 'missing':
+        (mir/RF1222R/rel).unlink()
+    else:
+        _rf1222_write(mir, 'extra.txt', b'x')
+    with pytest.raises(AssertionError, match=rel if what == 'changed' else 'lists every file'):
+        _check_rf1222_rebind(rec, tb, mir, fv, lambda *a: None)
+
+
+@pytest.mark.parametrize('leg, first', [('native', 'native vs f3b1'),
+                                        ('haswell', 'owl haswell vs f3b1'),
+                                        ('haswell-c01/head', 'head vs base'),
+                                        ('haswell-c01/base', 'head vs base')])
+def test_rf1222_check_refuses_one_differing_array(tmp_path, monkeypatch, leg, first):
+    """One element of one array of one unit moved by one ulp in one leg, the
+    record re-hashed and re-pinned: the bitwise check of that leg refuses
+    it."""
+    rec, tb, real, mir, fv = _rf1222_mirror(tmp_path)
+    u = 'g2-2g-open'
+    _rf1222_write(mir, f'{leg}/{u}.npz', _npz_moved(real/RF1222R/leg/f'{u}.npz'))
+    _repin_rf1222(monkeypatch, mir)
+    with pytest.raises(AssertionError) as e:
+        _check_rf1222_rebind(rec, tb, mir, fv, lambda *a: None)
+    assert str((first, u)) in str(e.value)
+
+
+@pytest.mark.parametrize('what', ['extra-source', 'base-not-f3b1', 'materials', 'fv3d-unchanged'])
+def test_rf1222_check_refuses_another_input_tree(tmp_path, monkeypatch, what):
+    """A head file the base lacks, one more file on both sides (the base is
+    then not f3b1-rebind's head), a changed file outside src/ on both sides,
+    or a head fv3d.py at the base blob, the record re-pinned: refused."""
+    rec, tb, real, mir, fv = _rf1222_mirror(tmp_path)
+    if what == 'fv3d-unchanged':
+        _rf1222_write(mir, 'inputs-head/src/msrnoise/fv3d.py',
+                      (real/RF1222R/'inputs-base/src/msrnoise/fv3d.py').read_bytes())
+    elif what == 'materials':
+        rel = 'inputs-base/materials/msr_1g_flowing.yaml'
+        for side in ('head', 'base'):
+            _rf1222_write(mir, rel.replace('inputs-base/', f'inputs-{side}/'),
+                          (real/RF1222R/rel).read_bytes()+b'\n')
+    else:
+        for side in ('head',) if what == 'extra-source' else ('head', 'base'):
+            _rf1222_write(mir, f'inputs-{side}/src/msrnoise/extra.py', b'x = 1\n')
+    _repin_rf1222(monkeypatch, mir)
+    with pytest.raises(AssertionError):
+        _check_rf1222_rebind(rec, tb, mir, fv, lambda *a: None)
+
+
+@pytest.mark.parametrize('what', ['drift-count', 'a1-pair', 'manifest-count', 'chained-on'])
+def test_rf1222_check_refuses_other_stated_counts(tmp_path, monkeypatch, what):
+    """A drift-set.json with 40 pairs, a stored comparison that names another
+    array of a drifting unit (the count unchanged), a manifest that states
+    358 equal arrays for the c01 leg against owl, or one that names another
+    predecessor, the record re-pinned: refused."""
+    rec, tb, real, mir, fv = _rf1222_mirror(tmp_path)
+    name = 'a1-haswell-c01-vs-f3b1-rebind-owl-haswell.json'
+    rel = {'drift-count': 'drift-set.json', 'a1-pair': name}.get(what, 'manifest.json')
+    v = json.loads((real/RF1222R/rel).read_text())
+    if what == 'drift-count':
+        v['pairs'] = 40
+    elif what == 'a1-pair':
+        next(e for e in v['units'] if e['differing'])['differing'][0] = 'other'
+    elif what == 'manifest-count':
+        v['A1']['haswell_c01']['vs_owl_haswell']['bitwise_equal'] = 358
+    else:
+        v['chained_on'] = v['chained_on'].replace('f3b1-rebind', 'f3a-rebind')
+    _rf1222_write(mir, rel, json.dumps(v).encode())
+    _repin_rf1222(monkeypatch, mir)
+    with pytest.raises(AssertionError):
+        _check_rf1222_rebind(rec, tb, mir, fv, lambda *a: None)
+
+
+@pytest.mark.parametrize('what', ['absent', 'other-bytes'])
+def test_rf1222_check_refuses_a_broken_link_11(tmp_path, what):
+    """The twelfth link is checked against link 11 at link 11's own pin: a
+    2026-12-22 directory without f3b1-rebind, or with a SHA256SUMS of other
+    bytes, is refused naming link 11."""
+    rec, tb, real, _, fv = _rf1222_mirror(tmp_path)
+    other = tmp_path/'2026-12-22'
+    (other/F3B1R).mkdir(parents=True)
+    if what == 'other-bytes':
+        (other/F3B1R/'SHA256SUMS').write_bytes((tb/F3B1R/'SHA256SUMS').read_bytes()+b'\n')
+    with pytest.raises(AssertionError, match='link 11'):
+        _check_rf1222_rebind(rec, other, real, fv, lambda *a: None)
+
+
+def test_rf1222_drift_is_the_same_set_not_the_same_count(tmp_path, monkeypatch):
+    """Link 11's drift list with one array name replaced (still 41 pairs;
+    that file's own hash is the eleventh link's check, not run here): refused
+    by the comparison of the two sets."""
+    rec, tb, real, _, fv = _rf1222_mirror(tmp_path)
+    other = tmp_path/'2026-12-22'/F3B1R
+    other.mkdir(parents=True)
+    name = 'a1-haswell-c01-vs-f3a-rebind-owl-haswell.json'
+    for p in (tb/F3B1R).iterdir():
+        if p.name != name:
+            (other/p.name).symlink_to(p, target_is_directory=p.is_dir())
+    v = json.loads((tb/F3B1R/name).read_text())
+    next(e for e in v['units'] if e['differing'])['differing'][0] = 'other'
+    (other/name).write_text(json.dumps(v))
+    with pytest.raises(AssertionError, match='drift pairs'):
+        _check_rf1222_rebind(rec, other.parent, real, fv, lambda *a: None)
+
+RULED ={'G7c.3', 'G7c.8', 'G7c.9'}
 GATES = tuple(f'G7c.{i}' for i in range(1, 11))
 
 
