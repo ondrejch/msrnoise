@@ -83,13 +83,14 @@ overwritten. Run `--help` on each for its options and exit codes.
 - Checks of TFM exports:
   `.venv/bin/python -m msrnoise.tfm EXPORT... --output-dir out/check`
   (exit 0, or 2 on any refusal).
-- Paper B scripts (`scripts/`): `msre_void_replication.py` (subcommands
-  `arithmetic`, `refit`, `model`, `summary`, `closed-loop`,
-  `closed-loop-summary`), `msre_void_pressure.py`, `msre_void_digitize.py`,
+- MSRE void-fraction and frequency-response scripts (`scripts/`):
+  `msre_void_replication.py` (subcommands `arithmetic`, `refit`, `model`,
+  `summary`, `closed-loop`, `closed-loop-summary`), `msre_void_pressure.py`, `msre_void_digitize.py`,
   `msre_digitize.py`, `msre_feedback_compare.py`, `msre_feedback_plant.py`,
   `msre_feedback_physics.py`, and `msre_feedback_residence.py`.
-- Paper H tools (`tools/`): `tfm_a.py`, `tfm_b.py`, `tfm_b_p3.py`,
-  `tfm_c.py`, `tfm_c_attribution.py`, `tfm_msre.py`, `tfm_provenance.py`
+- Transient-fission-matrix and surrogate tools (`tools/`): `tfm_a.py`,
+  `tfm_b.py`, `tfm_b_p3.py`, `tfm_c.py`, `tfm_c_attribution.py`,
+  `tfm_msre.py`, `tfm_provenance.py`
   (shared helpers), `mgxs_surrogate.py`, `surrogate_tfm.py`, and
   `surrogate_xz.py`; and `scripts/msre_deck_c1.py`, which generates the MSRE
   decks. The tools that run OpenMC need an OpenMC build with the TFM tallies
@@ -102,15 +103,15 @@ The software supports two papers. Both are in preparation; cite the
 software release as in `CITATION.cff` and the papers by title once they
 appear.
 
-- Paper B: O. Chvala, S. Gudala, K. Clarno, and C. Gentry, "Helium void
+- O. Chvala, S. Gudala, K. Clarno, and C. Gentry, "Helium void
   fraction in the Molten-Salt Reactor Experiment: replication of the
   published inference". Scripts: `scripts/msre_void_replication.py`,
   `msre_void_pressure.py`, `msre_void_digitize.py`, and the
   `msre_feedback_*.py` scripts. Manual: `docs/VOID_NOISE.md`,
   `docs/FEEDBACK.md`, `docs/AT_POWER.md`. The run records that the paper
-  cites are files of the GitHub release ("Run records of paper B"); the
+  cites are files of the GitHub release ("Run records"); the
   scripts read them to reproduce the paper's readings.
-- Paper H: O. Chvala, S. Gudala, K. Clarno, and C. Gentry, "Open born-type
+- O. Chvala, S. Gudala, K. Clarno, and C. Gentry, "Open born-type
   transient fission matrices in OpenMC: kinetics parameters, mesh
   convergence, and frequency-domain noise kernels". Tools: `tools/tfm_*.py`
   and the surrogate tools. Manual: `docs/TRIGA_OPENMC_TFM.md`,
@@ -118,11 +119,12 @@ appear.
   `docs/DIFFUSION_SURROGATE.md`. The OpenMC runs behind the paper are not
   part of this release.
 
-## Run records of paper B
+## Run records
 
 The release page
 <https://github.com/ondrejch/msrnoise/releases/tag/v0.4.1> carries the run
-records that paper B cites: one uncompressed tar per record, the lists
+records that the void-fraction paper cites: one uncompressed tar per record,
+the lists
 `ARCHIVES.sha256`, `SHA256SUMS`, and `MD5SUMS`, `MANIFEST.json`, and a
 `README.md` with the contents of each tar, the licenses, and the commands that
 reproduce the readings. Download the files into a directory of their own, for
@@ -188,8 +190,8 @@ decks named below.
 
 - Software, msrnoise v0.4.1:
   <https://github.com/ondrejch/msrnoise/releases/tag/v0.4.1>.
-- Data, the run records that paper B cites: files of the same release ("Run
-  records of paper B").
+- Data, the run records that the void-fraction paper cites: files of the same
+  release ("Run records").
 
 ## License
 
