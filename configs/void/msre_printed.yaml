@@ -1,0 +1,519 @@
+# Printed inputs of the two reports on the helium void fraction in the MSRE, ORNL-TM-2315 and ORNL-TM-2318.
+# Transcribed from page images (150 dpi) of the public copies named below, not from the text layer. Every value is
+# the string as printed; `value` lists the numbers that a calculation uses (each a substring of `printed`);
+# `qualifier` is the printed hedge ("about", "approximately", "almost") or null. The id of an item names the report,
+# the page, and the quantity. Notation: "x 10^-8" for a printed power of ten, "+-" for a printed plus-minus sign; a
+# dash in Table 5 is U+2014. `msrnoise_values_seen: false` says that no calculated value was known at the
+# transcription. A second, independent transcription is tests/fixtures/msre_void_printed_independent.yaml.
+format: msrnoise-msre-void-printed/1
+msrnoise_values_seen: false
+sources:
+  TM2315:
+    file: ORNL-TM-2315.pdf
+    sha256: 44fb93dfc6d55fc486809da6ffd1b31863c64624fe0bc50d46f81060dd66d5f9
+    url: https://media.githubusercontent.com/media/openmsr/msr-archive/master/docs/ORNL-TM-2315.pdf
+    citation: D. N. Fry, R. C. Kryter, J. C. Robinson, Measurement of Helium Void Fraction in
+      the MSRE Fuel Salt Using Neutron-Noise Analysis, ORNL-TM-2315 (1968)
+  TM2318:
+    file: ORNL-TM-2318.pdf
+    sha256: 8106b54c2dff5642e1397b06859b8c73d43486153af7d93dcdbfdd23b36bb779
+    url: https://media.githubusercontent.com/media/openmsr/msr-archive/master/docs/ORNL-TM-2318.pdf
+    citation: J. C. Robinson, D. N. Fry, Determination of the Void Fraction in the MSRE Using
+      Small Induced Pressure Perturbations, ORNL-TM-2318 (1969)
+tables:
+  tm2318_table1:
+    source: TM2318
+    page: 38
+    title: Table 1. Results from D-Analog CPSD Analysis
+    columns: [frequency_cps, G, coherence]
+    rows:
+    - ['0.025', '0.00121', '0.944']
+    - ['0.050', '0.00088', '0.522']
+    - ['0.075', '0.00128', '0.484']
+    - ['0.100', '0.00085', '0.340']
+    - ['0.125', '0.00112', '0.340']
+    - ['0.150', '0.00013', '0.002']
+  tm2318_table2:
+    source: TM2318
+    page: 38
+    title: Table 2. Results from FOURCO Analysis
+    columns: [frequency_cps, G]
+    rows:
+    - ['0.025', '0.00126']
+    - ['0.050', '0.00080']
+    - ['0.075', '0.00220']
+    - ['0.100', '0.00104']
+  tm2318_table3:
+    source: TM2318
+    page: 38
+    title: Table 3. Results from CABS Analysis
+    columns: [frequency_cps, G, coherence]
+    rows:
+    - ['0.025', '0.00117', '0.61']
+    - ['0.050', '0.00103', '0.31']
+    - ['0.075', '0.00130', '0.27']
+    - ['0.100', '0.00105', '0.10']
+    - ['0.125', '0.00102', '0.12']
+    - ['0.150', '0.00099', '0.13']
+  tm2318_table4:
+    source: TM2318
+    page: 40
+    title: Table 4. Calculated Values of |G(f)| for a VF_ref = 0.064%
+    columns: [frequency_cps, model_A, model_B]
+    rows:
+    - ['0.025', '0.00176', '0.00343']
+    - ['0.050', '0.00163', '0.00530']
+    - ['0.075', '0.00146', '0.00185']
+    - ['0.100', '0.000596', '0.00406']
+    - ['0.125', '0.000496', '0.00503']
+    - ['0.150', '0.000710', '0.00279']
+  tm2318_table5:
+    source: TM2318
+    page: 40
+    title: Table 5. Calculated Values of the Actual Void Fraction
+    columns: [frequency_cps, analog_A, analog_B, d_analog_cpsd_A, d_analog_cpsd_B, fourco_A,
+      fourco_B, cabs_A, cabs_B]
+    rows:
+    - ['0.025', '0.045', '0.024', '0.044', '0.023', '0.046', '0.024', '0.042', '0.022']
+    - ['0.050', '—', '—', '0.035', '0.011', '0.031', '0.010', '0.040', '0.012']
+    - ['0.075', '—', '—', '0.056', '0.044', '0.096', '0.076', '0.057', '0.045']
+    - ['0.100', '—', '—', '0.091', '0.013', '0.111', '0.016', '—', '—']
+    - ['0.125', '—', '—', '0.144', '0.014', '—', '—', '—', '—']
+items:
+# --- ORNL-TM-2318 -------------------------------------------------------------------
+- id: tm2318_page40_vf_ref
+  source: TM2318
+  page: 40
+  locator: Table 4 title, VF_ref
+  printed: 0.064%
+  value: ['0.064']
+  qualifier: null
+- id: tm2318_page31_ppsd_calculated
+  source: TM2318
+  page: 31
+  locator: Sect. 5.2, text after Eq. (48), calculated PPSD(f0)
+  printed: '0.0045'
+  value: ['0.0045']
+  qualifier: null
+- id: tm2318_page31_ppsd_analyzer
+  source: TM2318
+  page: 31
+  locator: Sect. 5.2, text after Eq. (48), PPSD(f0) from the calibrated analog analyzer
+  printed: '0.0050'
+  value: ['0.0050']
+  qualifier: null
+- id: tm2318_page31_ppsd_deviation
+  source: TM2318
+  page: 31
+  locator: Sect. 5.2, text after Eq. (48), deviation in the PPSD
+  printed: 10%
+  value: ['10']
+  qualifier: null
+- id: tm2318_page33_npsd_eq49
+  source: TM2318
+  page: 33
+  locator: Sect. 5.2, NPSD(0.025) by Eq. (49)
+  printed: 1.652 x 10^-8
+  value: ['1.652 x 10^-8']
+  qualifier: null
+- id: tm2318_page33_npsd_used
+  source: TM2318
+  page: 33
+  locator: Sect. 5.2, numerator in |G(0.025)|
+  printed: 8.26 x 10^-9
+  value: ['8.26 x 10^-9']
+  qualifier: null
+- id: tm2318_page33_ppsd_used
+  source: TM2318
+  page: 33
+  locator: Sect. 5.2, denominator in |G(0.025)|
+  printed: 5.0 x 10^-3
+  value: ['5.0 x 10^-3']
+  qualifier: null
+- id: tm2318_page33_g_analog
+  source: TM2318
+  page: 33
+  locator: Sect. 5.2, |G(0.025)| in psi^-1
+  printed: '0.00128'
+  value: ['0.00128']
+  qualifier: null
+- id: tm2318_page39_mean_model_A
+  source: TM2318
+  page: 39
+  locator: Sect. 5.5, mean void fraction at the fundamental, Model A
+  printed: 0.045%
+  value: ['0.045']
+  qualifier: null
+- id: tm2318_page39_mean_model_B
+  source: TM2318
+  page: 39
+  locator: Sect. 5.5, mean void fraction at the fundamental, Model B
+  printed: 0.023%
+  value: ['0.023']
+  qualifier: null
+- id: tm2318_page39_loop_time
+  source: TM2318
+  page: 39
+  locator: Sect. 5.5, total loop time of the fuel salt
+  printed: 25 sec
+  value: ['25']
+  qualifier: about
+- id: tm2318_page39_loop_frequency
+  source: TM2318
+  page: 39
+  locator: Sect. 5.5, frequency of the loop time
+  printed: 0.05 cps
+  value: ['0.05']
+  qualifier: null
+- id: tm2318_page22_rise
+  source: TM2318
+  page: 22
+  locator: Sect. 3, pump-bowl pressure rise
+  printed: 0.3 psi
+  value: ['0.3']
+  qualifier: about
+- id: tm2318_page22_rise_time
+  source: TM2318
+  page: 22
+  locator: Sect. 3, period of the rise
+  printed: 40 sec
+  value: ['40']
+  qualifier: about
+- id: tm2318_page22_period_reproducibility
+  source: TM2318
+  page: 22
+  locator: Sect. 3, reproducibility of the sawtooth period
+  printed: +-2%
+  value: ['2']
+  qualifier: null
+- id: tm2318_page17_circulating_loss
+  source: TM2318
+  page: 17
+  locator: Sect. 2.3, decrease in reactivity due to circulating fuel, % dk/k
+  printed: 0.212 +- 0.004
+  value: ['0.212', '0.004']
+  qualifier: null
+- id: tm2318_page17_beta_static
+  source: TM2318
+  page: 17
+  locator: Sect. 2.3, assumed static beta_eff
+  printed: '0.00666'
+  value: ['0.00666']
+  qualifier: null
+- id: tm2318_page18_beta_circulating
+  source: TM2318
+  page: 18
+  locator: Sect. 2.3, circulating beta_eff that the static value would lead to
+  printed: '0.00454'
+  value: ['0.00454']
+  qualifier: null
+- id: tm2318_page18_beta_model
+  source: TM2318
+  page: 18
+  locator: Sect. 2.3, circulating beta_eff calculated from the model
+  printed: '0.00443'
+  value: ['0.00443']
+  qualifier: null
+- id: tm2318_page18_beta_prince
+  source: TM2318
+  page: 18
+  locator: Sect. 2.3, circulating beta_eff calculated by Prince
+  printed: '0.00444'
+  value: ['0.00444']
+  qualifier: null
+- id: tm2318_page21_release
+  source: TM2318
+  page: 21
+  locator: Sect. 2.3, text below Fig. 4, cover-gas pressure release
+  printed: 9 to 5 psi
+  value: ['9', '5']
+  qualifier: null
+- id: tm2318_page21_void_estimated
+  source: TM2318
+  page: 21
+  locator: Sect. 2.3, text below Fig. 4, void estimated at the time of the release
+  printed: 2 to 3%
+  value: ['2', '3']
+  qualifier: null
+- id: tm2318_page21_void_model_A
+  source: TM2318
+  page: 21
+  locator: Sect. 2.3, text below Fig. 4, Model A void fraction
+  printed: 2.5%
+  value: ['2.5']
+  qualifier: null
+- id: tm2318_page21_void_model_B
+  source: TM2318
+  page: 21
+  locator: Sect. 2.3, text below Fig. 4, Model B void fraction
+  printed: 1.6%
+  value: ['1.6']
+  qualifier: null
+- id: tm2318_page42_snr
+  source: TM2318
+  page: 42
+  locator: Sect. 6, signal-to-noise ratio at the fundamental
+  printed: '10'
+  value: ['10']
+  qualifier: approximately
+- id: tm2318_page42_bracket
+  source: TM2318
+  page: 42
+  locator: Sect. 6, void fraction at the time of the experiment
+  printed: 0.023 and 0.045%
+  value: ['0.023', '0.045']
+  qualifier: null
+# --- ORNL-TM-2315 -------------------------------------------------------------------
+- id: tm2315_page4_void_reactivity
+  source: TM2315
+  page: 4
+  locator: Sect. 1, reactivity effect of 1 vol % of gas, % (dk/k)
+  printed: -0.18%
+  value: ['-0.18']
+  qualifier: null
+- id: tm2315_page4_void_engel_prince
+  source: TM2315
+  page: 4
+  locator: Sect. 1, void fraction estimated by Engel and Prince
+  printed: 0.1 and 0.15 vol %
+  value: ['0.1', '0.15']
+  qualifier: null
+- id: tm2315_page4_stripping_efficiency
+  source: TM2315
+  page: 4
+  locator: Sect. 1, bubble stripping efficiency estimated by Engel and Prince
+  printed: 50 and 100%
+  value: ['50', '100']
+  qualifier: null
+- id: tm2315_page8_sampling_rate
+  source: TM2315
+  page: 8
+  locator: Sect. 2.1, sampling rate
+  printed: 60 samples/sec
+  value: ['60']
+  qualifier: null
+- id: tm2315_page8_duration
+  source: TM2315
+  page: 8
+  locator: Sect. 2.1, data taken for each test
+  printed: 30 min
+  value: ['30']
+  qualifier: null
+- id: tm2315_page8_values
+  source: TM2315
+  page: 8
+  locator: Sect. 2.1, digitized values per test
+  printed: 108,000
+  value: []
+  qualifier: null
+- id: tm2315_page8_resolution
+  source: TM2315
+  page: 8
+  locator: Sect. 2.2, bandwidth of the digital filters
+  printed: 0.117 cps
+  value: ['0.117']
+  qualifier: null
+- id: tm2315_page8_intervals
+  source: TM2315
+  page: 8
+  locator: Sect. 2.2, intervals from 0 to 15 cps
+  printed: '128'
+  value: ['128']
+  qualifier: null
+- id: tm2315_page8_sd_interval
+  source: TM2315
+  page: 8
+  locator: Sect. 2.2, standard deviation of each interval for 30 min
+  printed: +-4%
+  value: ['4']
+  qualifier: null
+- id: tm2315_page15_pressure_noise
+  source: TM2315
+  page: 15
+  locator: Sect. 3.3, pressure fluctuation sufficient to produce the observed noise
+  printed: 0.01 to 0.05 psi
+  value: ['0.01', '0.05']
+  qualifier: null
+- id: tm2315_page15_fall_measured
+  source: TM2315
+  page: 15
+  locator: Sect. 3.3, decrease of the experimental PSD
+  printed: one decade
+  value: []
+  qualifier: about
+- id: tm2315_page15_fall_calculated
+  source: TM2315
+  page: 15
+  locator: Sect. 3.3, decrease of the analytical PSD (white driving function)
+  printed: three decades
+  value: []
+  qualifier: about
+- id: tm2315_page15_fall_band
+  source: TM2315
+  page: 15
+  locator: Sect. 3.3, frequency range of the decrease
+  printed: 0.2 to 1 cps
+  value: ['0.2', '1']
+  qualifier: null
+- id: tm2315_page15_square_band
+  source: TM2315
+  page: 15
+  locator: Sect. 3.3, PSD proportional to the square of the void fraction
+  printed: below 4 cps
+  value: ['4']
+  qualifier: null
+- id: tm2315_page16_reproducibility
+  source: TM2315
+  page: 16
+  locator: Sect. 4.1, reproducibility of the measurements (also p. 18, Sect. 4.2)
+  printed: +-5%
+  value: ['5']
+  qualifier: null
+- id: tm2315_page16_precision
+  source: TM2315
+  page: 16
+  locator: Sect. 4.1, precision of NPSD-bar (also p. 18, Sect. 4.2)
+  printed: +-1%
+  value: ['1']
+  qualifier: null
+- id: tm2315_page16_npsd_band
+  source: TM2315
+  page: 16
+  locator: Sect. 4.1, averaging interval of NPSD-bar
+  printed: 0.5 to 2.0 cps
+  value: ['0.5', '2.0']
+  qualifier: null
+- id: tm2315_page19_factor_9psig
+  source: TM2315
+  page: 19
+  locator: Sect. 4.3.3, increase of NPSD-bar at 9 psig
+  printed: '50'
+  value: ['50']
+  qualifier: almost
+- id: tm2315_page19_factor_5psig
+  source: TM2315
+  page: 19
+  locator: Sect. 4.3.3, increase of NPSD-bar at 5 psig
+  printed: '15'
+  value: ['15']
+  qualifier: null
+- id: tm2315_page19_pressure_high
+  source: TM2315
+  page: 19
+  locator: Sect. 4.3.3, highest pressure
+  printed: 9 psig
+  value: ['9']
+  qualifier: null
+- id: tm2315_page19_temperatures
+  source: TM2315
+  page: 19
+  locator: Sect. 4.3.3, temperature decrease
+  printed: 1225 to 1180°F
+  value: ['1225', '1180']
+  qualifier: null
+- id: tm2315_page19_pressure_normal
+  source: TM2315
+  page: 19
+  locator: Sect. 4.3.3, normal operating pressure
+  printed: 5 psig
+  value: ['5']
+  qualifier: null
+- id: tm2315_page24_void_for_knet
+  source: TM2315
+  page: 24
+  locator: Sect. 4.3.4, void fraction the KNET changes would require
+  printed: 1.5 vol %
+  value: ['1.5']
+  qualifier: about
+- id: tm2315_page24_salt_displaced
+  source: TM2315
+  page: 24
+  locator: Sect. 4.3.4, maximum fuel salt displaced by gas
+  printed: 0.3 vol %
+  value: ['0.3']
+  qualifier: about
+- id: tm2315_page26_dv_accuracy
+  source: TM2315
+  page: 26
+  locator: Sect. 4.4, accuracy of the delta V data
+  printed: +-50%
+  value: ['50']
+  qualifier: approximately
+- id: tm2315_page27_fit_v0_0
+  source: TM2315
+  page: 27
+  locator: Fig. 10, curve label V0 = 0 vol %, NPSD-bar coefficient
+  printed: 4.34 x 10^-6
+  value: ['4.34 x 10^-6']
+  qualifier: null
+- id: tm2315_page27_fit_v0_0p1
+  source: TM2315
+  page: 27
+  locator: Fig. 10, curve label V0 = 0.1 vol %, NPSD-bar coefficient
+  printed: 1.17 x 10^-6
+  value: ['1.17 x 10^-6']
+  qualifier: null
+- id: tm2315_page27_abscissa_scale
+  source: TM2315
+  page: 27
+  locator: Fig. 10, abscissa NPSD-bar/3.7 x 10^-6 (abs. units)
+  printed: 3.7 x 10^-6
+  value: ['3.7 x 10^-6']
+  qualifier: null
+- id: tm2315_page27_v0_assumed
+  source: TM2315
+  page: 27
+  locator: Fig. 10, assumed minimum void V0 (vol %), legend and caption
+  printed: '0.1'
+  value: ['0.1']
+  qualifier: null
+- id: tm2315_page27_v0_zero
+  source: TM2315
+  page: 27
+  locator: Fig. 10, assumed minimum void V0 (vol %), legend and caption
+  printed: '0'
+  value: ['0']
+  qualifier: null
+- id: tm2315_page17_fig4_void_low
+  source: TM2315
+  page: 17
+  locator: Fig. 4 caption, void fraction (vol %)
+  printed: '0.095'
+  value: ['0.095']
+  qualifier: null
+- id: tm2315_page17_fig4_void_high
+  source: TM2315
+  page: 17
+  locator: Fig. 4 caption, void fraction (vol %)
+  printed: '0.30'
+  value: ['0.30']
+  qualifier: null
+- id: tm2315_page11_fig2_legend
+  source: TM2315
+  page: 11
+  locator: Fig. 2 legend box and histogram note
+  printed: REACTOR POWER=7.3 Mw; KNET=-0.070 % Δk/k; FUEL TANK LEVEL=56%; FUEL
+    TEMPERATURE=1210°F; PRESSURE=5 psig; STANDARD DEVIATION OF HISTOGRAM (+-4%)
+  value: []
+  qualifier: null
+- id: tm2315_page23_fig8_legend_max
+  source: TM2315
+  page: 23
+  locator: Fig. 8 legend of the upper spectrum
+  printed: OUTLET TEMPERATURE=1180°F; PRESSURE=9.2 psig; MAXIMUM CIRCULATING VOID
+  value: []
+  qualifier: null
+- id: tm2315_page23_fig8_legend_min
+  source: TM2315
+  page: 23
+  locator: Fig. 8 legend of the lower spectrum
+  printed: OUTLET TEMPERATURE=1225°F; PRESSURE=3 psig; MINIMUM CIRCULATING VOID
+  value: []
+  qualifier: null
+- id: tm2315_page25_fig9_knet_axis
+  source: TM2315
+  page: 25
+  locator: Fig. 9 abscissa KNET (% Δk/k), end labels
+  printed: 0; -0.28
+  value: ['0', '-0.28']
+  qualifier: null

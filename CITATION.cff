@@ -2,11 +2,11 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 type: software
 title: "msrnoise: verified frequency-domain neutron-noise solvers for flowing-fuel reactors"
-version: 0.5.0
+version: 0.5.1
 date-released: "2026-12-27"  # the day of the release
 license: MPL-2.0
 repository-code: "https://github.com/ondrejch/msrnoise"
-url: "https://github.com/ondrejch/msrnoise/releases/tag/v0.5.0"
+url: "https://github.com/ondrejch/msrnoise/releases/tag/v0.5.1"
 authors:
   - family-names: Chvala
     given-names: Ondrej
@@ -18,7 +18,8 @@ abstract: >-
   manufactured solution, and the package adds noise spectra, temperature feedback at power, a void-noise
   model, and tools for transient fission matrices from OpenMC. This release holds the reactor models, inputs,
   and scripts that repeat the OpenMC calculations of a study of transient fission matrices with birth types
-  and compare the results with its printed values.
+  and compare the results with its printed values, and those that repeat the calculations of a study of the
+  helium void fraction in the Molten-Salt Reactor Experiment.
 keywords:
   - neutron noise
   - molten-salt reactor

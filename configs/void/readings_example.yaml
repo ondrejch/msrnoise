@@ -1,0 +1,113 @@
+# Form of a file with your own readings of the figures, for --readings. ALL NUMBERS BELOW ARE INVENTED: they are
+# constant, alternate between two round values, or count upward, and resemble no figure. As long as `example: true`
+# stands here, the scripts print their results under the heading "invented numbers" and compare nothing with the paper.
+#
+# To use it: copy the file, replace the pairs with your readings, leave out the figures that you did not read, and
+# delete the line `example: true`. Give every point that you can read; the scripts do not smooth. A number of the
+# paper whose figure is absent is listed as "input missing". The same readings, digitized by us, are files of the tag
+# v0.4.1 of this repository (see `figures` in msre_slab.yaml); with a checkout of it use --release-041 instead.
+#
+# Each figure has the report, the number and page of the figure, the two axes, and its curves. A curve is a list of
+# pairs [abscissa, ordinate] in the units of `x` and `y`, abscissa ascending. Exponents are written signed.
+format: msre-void-readings/1
+example: true
+figures:
+  tm2315_fig04:
+    report: ORNL-TM-2315
+    figure: Fig. 4, p. 17, calculated spectra for two void fractions
+    x: frequency, Hz
+    y: spectral density, arbitrary units
+    curves:
+      void_0.30:
+        [[0.1, 20.0], [0.2, 20.0], [0.4, 20.0], [0.6, 20.0], [0.8, 20.0], [1, 20.0], [2, 20.0], [4, 20.0]]
+      void_0.095:
+        [[0.1, 10.0], [0.2, 10.0], [0.4, 10.0], [0.6, 10.0], [0.8, 10.0], [1, 10.0], [2, 10.0], [4, 10.0]]
+  tm2315_fig07:
+    report: ORNL-TM-2315
+    figure: Fig. 7, p. 22, band average against the fuel outlet temperature
+    x: temperature, degF
+    y: band average of the normalized spectral density, 1/Hz
+    curves:
+      pressure_9_psig: [[1180, 2.0e-5], [1200, 2.0e-5], [1225, 1.0e-5]]
+  tm2315_fig08:
+    report: ORNL-TM-2315
+    figure: Fig. 8, p. 23, histograms; bin k is centered on k x 15/128 Hz, k = 1 to 34
+    x: center of the bin, Hz
+    y: normalized spectral density, 1/Hz
+    curves:
+      maximum_void:
+        [[0.1171875, 2.0e-5], [0.234375, 2.0e-5], [0.3515625, 2.0e-5], [0.46875, 2.0e-5], [0.5859375, 2.0e-5],
+         [0.703125, 2.0e-5], [0.8203125, 2.0e-5], [0.9375, 2.0e-5], [1.0546875, 2.0e-5], [1.171875, 2.0e-5],
+         [1.2890625, 2.0e-5], [1.40625, 2.0e-5], [1.5234375, 2.0e-5], [1.640625, 2.0e-5], [1.7578125, 2.0e-5],
+         [1.875, 2.0e-5], [1.9921875, 2.0e-5], [2.109375, 2.0e-5], [2.2265625, 2.0e-5], [2.34375, 2.0e-5],
+         [2.4609375, 2.0e-5], [2.578125, 2.0e-5], [2.6953125, 2.0e-5], [2.8125, 2.0e-5], [2.9296875, 2.0e-5],
+         [3.046875, 2.0e-5], [3.1640625, 2.0e-5], [3.28125, 2.0e-5], [3.3984375, 2.0e-5], [3.515625, 2.0e-5],
+         [3.6328125, 2.0e-5], [3.75, 2.0e-5], [3.8671875, 2.0e-5], [3.984375, 2.0e-5]]
+      minimum_void:
+        [[0.1171875, 1.0e-5], [0.234375, 1.0e-5], [0.3515625, 1.0e-5], [0.46875, 1.0e-5], [0.5859375, 1.0e-5],
+         [0.703125, 1.0e-5], [0.8203125, 1.0e-5], [0.9375, 1.0e-5], [1.0546875, 1.0e-5], [1.171875, 1.0e-5],
+         [1.2890625, 1.0e-5], [1.40625, 1.0e-5], [1.5234375, 1.0e-5], [1.640625, 1.0e-5], [1.7578125, 1.0e-5],
+         [1.875, 1.0e-5], [1.9921875, 1.0e-5], [2.109375, 1.0e-5], [2.2265625, 1.0e-5], [2.34375, 1.0e-5],
+         [2.4609375, 1.0e-5], [2.578125, 1.0e-5], [2.6953125, 1.0e-5], [2.8125, 1.0e-5], [2.9296875, 1.0e-5],
+         [3.046875, 1.0e-5], [3.1640625, 1.0e-5], [3.28125, 1.0e-5], [3.3984375, 1.0e-5], [3.515625, 1.0e-5],
+         [3.6328125, 1.0e-5], [3.75, 1.0e-5], [3.8671875, 1.0e-5], [3.984375, 1.0e-5]]
+  tm2315_fig10:
+    report: ORNL-TM-2315
+    figure: Fig. 10, p. 27, void fraction against the band average, for two assumed minimum void fractions
+    x: band average over 3.7e-6, as on the axis
+    y: void fraction, vol%
+    curves:
+      points_V0_0: [[1, 1.0], [2, 2.0], [3, 3.0], [4, 4.0], [5, 5.0], [6, 6.0]]
+      points_V0_0.1: [[1, 1.1], [2, 2.1], [3, 3.1], [4, 4.1], [5, 5.1], [6, 6.1]]
+      drawn_V0_0: [[1, 1.0], [3, 3.0], [6, 6.0]]          # points on the drawn curve, not the symbols
+      drawn_V0_0.1: [[1, 1.0], [3, 3.0], [6, 6.0]]
+  tm2318_fig03a:
+    report: ORNL-TM-2318
+    figure: Fig. 3a, p. 20, flux response to reactivity at 5 MW
+    x: frequency, Hz
+    y: modulus, 1
+    curves:
+      calculated:
+        [[0.002, 100.0], [0.005, 200.0], [0.01, 100.0], [0.02, 200.0], [0.03, 100.0], [0.05, 200.0],
+         [0.08, 100.0], [0.1, 200.0], [0.13, 100.0], [0.16, 200.0]]
+      measured:
+        [[0.002, 100.0], [0.005, 150.0], [0.01, 100.0], [0.02, 150.0], [0.03, 100.0], [0.05, 150.0],
+         [0.08, 100.0], [0.1, 150.0], [0.13, 100.0], [0.16, 150.0]]
+  tm2318_fig09:
+    report: ORNL-TM-2318
+    figure: Fig. 9, p. 32, flux spectrum without the pressure test
+    x: frequency, Hz
+    y: normalized spectral density, 1/Hz
+    curves:
+      without_test:
+        [[0.1, 1.0e-5], [0.3, 1.0e-5], [0.6, 1.0e-5], [0.9, 1.0e-5], [1.2, 1.0e-5], [1.5, 1.0e-5],
+         [1.8, 1.0e-5], [3, 1.0e-5]]
+  kerlin1971_fig13:
+    report: Kerlin, Ball, Steffy, and Buckner, Nucl. Technol. 10, 103 (1971)
+    figure: Fig. 13, p. 113, gain at 8 MW with 235U fuel
+    x: angular frequency, rad/s
+    y: gain, 1
+    curves:
+      calculated:
+        [[0.02, 200.0], [0.06, 200.0], [0.1, 200.0], [0.14, 200.0], [0.18, 200.0], [0.22, 200.0], [0.26, 200.0],
+         [0.3, 200.0], [0.34, 200.0], [0.38, 200.0], [0.42, 200.0], [0.46, 200.0], [0.5, 200.0], [0.54, 200.0],
+         [0.58, 200.0], [0.62, 200.0], [0.66, 200.0], [0.7, 200.0], [0.74, 200.0], [0.78, 200.0], [0.82, 200.0],
+         [0.86, 200.0], [0.9, 200.0]]
+      measured:
+        [[0.02, 100.0], [0.06, 100.0], [0.1, 100.0], [0.14, 100.0], [0.18, 100.0], [0.22, 100.0], [0.26, 100.0],
+         [0.3, 100.0], [0.34, 100.0], [0.38, 100.0], [0.42, 100.0], [0.46, 100.0], [0.5, 100.0], [0.54, 100.0],
+         [0.58, 100.0], [0.62, 100.0], [0.66, 100.0], [0.7, 100.0], [0.74, 100.0], [0.78, 100.0], [0.82, 100.0],
+         [0.86, 100.0], [0.9, 100.0]]
+  kerlin1971_fig14:
+    report: Kerlin, Ball, Steffy, and Buckner, Nucl. Technol. 10, 103 (1971)
+    figure: Fig. 14, p. 114, gain at 8 MW with 233U fuel
+    x: angular frequency, rad/s
+    y: gain, 1
+    curves:
+      measured:
+        [[0.12, 100.0], [0.14, 110.0], [0.16, 100.0], [0.18, 110.0], [0.2, 100.0], [0.22, 110.0], [0.24, 100.0],
+         [0.26, 110.0], [0.28, 100.0], [0.3, 110.0], [0.32, 100.0], [0.34, 110.0], [0.36, 100.0], [0.38, 110.0],
+         [0.4, 100.0], [0.42, 110.0], [0.44, 100.0], [0.46, 110.0], [0.48, 100.0], [0.5, 110.0], [0.52, 100.0],
+         [0.54, 110.0], [0.56, 100.0], [0.58, 110.0], [0.6, 100.0], [0.62, 110.0], [0.64, 100.0], [0.66, 110.0],
+         [0.68, 100.0], [0.7, 110.0], [0.72, 100.0], [0.74, 110.0], [0.76, 100.0], [0.78, 110.0], [0.8, 100.0],
+         [0.82, 110.0], [0.84, 100.0], [0.86, 110.0], [0.88, 100.0]]

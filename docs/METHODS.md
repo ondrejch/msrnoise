@@ -1696,6 +1696,204 @@ build on the same processor type gave the same final source bank; its means
 agreed with ours to about 3e-14 relative, and its standard deviations to about
 3e-10.
 
+### 9.5 Rerunning the void-fraction calculations
+
+Two scripts repeat the calculations of the paper on the helium void fraction
+in the MSRE (in preparation). `scripts/msre_void_model.py` calculates the
+model; `scripts/msre_void_numbers.py` does the arithmetic and writes each
+number of the paper beside its recomputed value (`--help`: all options).
+
+**Model.** A slab with one neutron group, six delayed families that leave with
+the salt and return from the loop, and salt and graphite temperatures. With
+`K(f) = (dP/P)/rho` the response of the power to reactivity, a mean void
+fraction `V` at pressure `p` turns a pressure change `dp` into the flux
+response `G(f) = (a V/p) K(f)`, `a` the magnitude of the void coefficient.
+The sign convention is `exp(+i omega t)`. Here `a` is in dk/k per unit void
+fraction, `V` is a fraction, although the paper and the table give it in vol%,
+and `p` is absolute. The gas is compressed uniformly and isothermally.
+
+- `r_T` is the part of an outlet temperature change of the salt that returns to
+  the inlet: 0, 0.5, or 1. None is preferred; the records use 0.5.
+- *baseline* takes 8.46 s as the core transit time of the salt. *calibrated*
+  takes the residence time of the precursors in the core that gives the measured
+  loss of reactivity by circulation, 2.12e-3 dk/k, which is 13.145 s. The time
+  of the whole circuit stays.
+- The estimators of the records: E1 is the line power of the flux, less that of
+  the record without the test, over that of the pressure; E2 is the cross
+  spectrum over the pressure spectrum, averaged over windows; E3 is the ratio of
+  the Fourier coefficients. The signal-to-noise ratio, 10 or 1, is the line
+  power of the flux at the fundamental over its noise power in 0.0125 Hz.
+
+The inputs, each with its source, are in `configs/void/msre_slab.yaml`. Six
+values there are for information and enter no calculation:
+`loss.measured_uncertainty`, `loss.circulating_fraction_report`,
+`void_coefficient_runs.basket_salt_fraction`, and the three `..._uncertainty`
+keys of `test_8MW`. `geometry.cells_coarse` is only compared with the paper.
+In `calibration_draws`, the void bounds and limit are in vol%;
+`test_8MW.gain_uncertainty_floor` is relative.
+
+The salt removes 8 MW at a core temperature rise of 40 degF, as Kerlin, Ball,
+and Steffy state on p. 119 of Nucl. Technol. 10. With `--model`, `numbers` also
+solves the response with two other rates: that of the flow, density, and heat
+capacity in the design report ORNL-TM-728, and that implied by the core heat
+capacity in Table I of the same article.
+
+**Without further input**, in a clone:
+
+```sh
+.venv/bin/python scripts/msre_void_model.py run --out out/model --checks
+.venv/bin/python scripts/msre_void_model.py records --model out/model \
+    --out out/records
+.venv/bin/python scripts/msre_void_numbers.py --out out/numbers \
+    --model out/model --records out/records
+```
+
+- `run`: the reactivity lost by circulation, the residence time that gives the
+  measured loss, and the responses `K(f)`, in `model.json`. `--checks` also
+  compares with half the cells and with the exact solution without feedback.
+  `model.json` holds `cells`, `loss`, `residence_s`, `checks`, and `curves`,
+  the real and imaginary parts of `K` at the frequencies `f_hz` for each case.
+  With `--checks` and `--release-041`, one process of ours took 785 s on the
+  default 4096 cells; `--jobs N` uses N.
+- A quick trial on a coarse mesh takes about half a minute:
+
+  ```sh
+  .venv/bin/python scripts/msre_void_model.py run --cells 256 --jobs 4 \
+      --out out/trial
+  ```
+
+  Its numbers are not judged. `--checks` allows differences of 2 %, which coarse
+  meshes can exceed, with exit 1: 128 cells gave 3.2 %, and 256 cells 4.6 % with
+  `--release-041` but 1.4 % without it. The mesh check always uses half of
+  `--cells`.
+- `records`: synthetic records of pressure and flux with a known void
+  fraction and three estimators, `records.json`. On a 4096-cell model the
+  1024 replicates cost about 45 CPU-seconds, 11 s with `--jobs 4`.
+  `--replicates` takes fewer: from 32 up, means and standard deviations are
+  compared with a statistical allowance; below 32, nothing from the records is
+  judged. Medians, largest values, and t statistics
+  are judged only with exactly 1024. With one or two replicates, `numbers`
+  stops with exit 2, since they give no standard error.
+  The file holds the cell count of its model, `model_cells`, and the response
+  `K` that it used, `response`. Records from a model not on 4096 cells, or
+  without these two entries, are not judged. `numbers` refuses a `--model` whose
+  cell count differs, or whose response differs by more than 1e-9, relative.
+  Records of `out/model` therefore also go with `out/model-041`.
+- `numbers`: takes seconds (`--model` adds about 3 s) and can also run first,
+  without `--model` and `--records`.
+
+The model script uses one linear-algebra thread per process unless
+`OPENBLAS_NUM_THREADS` or `OMP_NUM_THREADS` is set. With `--jobs`, leave them
+unset or set them to 1.
+
+**Digitized figures.** Part of the paper rests on values read from figures of
+the two ORNL reports and of the article of Kerlin, Ball, Steffy, and Buckner in
+Nucl. Technol. 10, 103. Our readings are files of the tag v0.4.1. Give the same
+option to `run`, so that the model is calculated at their frequencies, and to
+`numbers`:
+
+```sh
+git worktree add ../msrnoise-0.4.1 v0.4.1
+.venv/bin/python scripts/msre_void_model.py run --out out/model-041 --checks \
+    --release-041 ../msrnoise-0.4.1
+.venv/bin/python scripts/msre_void_numbers.py --out out/numbers-041 \
+    --model out/model-041 --records out/records \
+    --release-041 ../msrnoise-0.4.1
+```
+
+**Your own readings** replace ours with `--readings FILE` in both commands.
+`configs/void/readings_example.yaml` shows the form: per figure, curves as
+pairs of abscissa and ordinate, abscissa ascending. Leave out figures that you
+did not read, but give every curve of a figure that you keep, and delete
+`example: true`. The values are printed beside those of the paper and never
+judged. All numbers of the example are invented; with it, nothing is compared.
+`run` checks the file as `numbers` does: every curve of a figure, ascending
+abscissas, and positive ordinates except for Fig. 10 of ORNL-TM-2315.
+
+**Void coefficient.** The void fractions that the paper infers from the 1968
+tests with its model, and the records, use `a = 0.18` from p. 4 of
+ORNL-TM-2315, unless their entry names our own value. The 8 MW test uses
+0.447, which ORNL calculated for the 233U salt. The recomputed Table 5 of
+ORNL-TM-2318 and the fits to the figures of ORNL-TM-2315 need no `a`.
+
+Our own value, 0.244, is a sensitivity in the paper. It comes from `k` of
+`reactors/MSRE-OpenMC_c3` as built, a mean of 20 runs, and of one run with
+thinned salt, 850 batches of 200,000 particles. Where `msre_slab.yaml` says our
+two OpenMC runs, it means these two cases. The numbers that use our value are
+computed from these `k`, stored in that file. You can check the value with two
+runs of your own. `--coefficient` then adds the judgment of one line,
+`coefficient.ours`, and changes no other.
+
+The two inputs use only standard OpenMC input, readable from version 0.15.0,
+which brought the source constraints that they use. We ran them only with the
+build of section 9.4, commit 407ddfefc, and its ENDF/B-VII.1 library. With the
+defaults, 250 batches of 100,000 particles, each run takes about 7 core-hours,
+and one pair of runs has a statistical uncertainty of about 0.006 in `a`.
+
+```sh
+.venv/bin/python scripts/msre_void_model.py coefficient decks --out out/decks
+export OPENMC_CROSS_SECTIONS=/path/to/endfb-vii.1-hdf5/cross_sections.xml
+(cd out/decks/full && $HOME/openmc-tfm/bin/openmc)
+(cd out/decks/thin && $HOME/openmc-tfm/bin/openmc)
+.venv/bin/python scripts/msre_void_model.py coefficient read \
+    --full out/decks/full/statepoint.250.h5 \
+    --thin out/decks/thin/statepoint.250.h5 --out out/coefficient.json
+```
+
+`read` needs `h5py` and prints the magnitude of `a`, in dk/k per unit void
+fraction. Give its result to `numbers` as `--coefficient`.
+
+**The later test at 8 MW with 233U fuel** needs seven measured moduli from
+Table I of J. C. Robinson and D. N. Fry, Nucl. Sci. Eng. 42, 397, 1970. They
+are in `msre_slab.yaml` with that citation. The gains of its figure are read
+with `--release-041` or `--readings`.
+
+**The table.** `numbers` writes `table.txt`, `table.json`, and the values of
+the paper's figures in `figure-1.csv` to `figure-4.csv`, as far as the inputs
+allow. The list of numbers, with the rule for each, is
+`configs/void/paper_numbers.json`. The CSV files hold:
+
+- `figure-1.csv`: for each void fraction of the two models, the printed value
+  in vol%, the ends of its rounding interval and of the recomputed one, all four
+  divided by the printed value, and whether the intervals overlap.
+- `figure-2.csv`: the modulus of a response at each harmonic over that at the
+  fundamental, for the report's curves, calculated and measured, and the model.
+- `figure-3.csv`: the modulus of `K` against frequency in Hz, model and points.
+- `figure-4.csv`: estimated over true void fraction by signal-to-noise ratio,
+  estimator, and harmonic, from the closed form and the records, with the
+  standard deviation.
+
+Results:
+
+- `agrees` or `disagrees`: compared with the printed digits, or with the
+  stated rule. Values transcribed from the reports, which are compared with the
+  paper's copy, and settings, chosen or copied values, are not calculated.
+- `input missing`: an option above is needed; never counted as agreeing.
+- `not judged`: for example your own readings, too few replicates, or a model,
+  also that of the records, not on 4096 cells.
+- `not rerun`: with the reason, for example a value read by eye or quoted from
+  a source. Numbers that need the whole curves of Fig. 4 of ORNL-TM-2318 are
+  not rerun, because our reading of these curves is not released. Two of its
+  points, for Model A at 0.025 and 0.050 Hz, are in the script, since one
+  number of the paper needs them before rounding. The report is public, and
+  the eight values that the paper prints from that figure are in
+  `msre_slab.yaml` as `printed_responses`.
+
+Of the 983 numbers, 123 are not rerun. In our runs none disagrees: 408 agree
+without options, 513 with `--release-041` alone, and 860 with it, the model,
+the records, and the coefficient. Of those 860, 663 are calculated, 75 are
+transcribed, and 122 are settings. The value of `residence.precision` is
+roundoff and depends on the processor: we saw 4.5e-15 to 1.3e-14, against the
+limit of 1.5e-14. The two calculated spectra of Fig. 4 of
+ORNL-TM-2315 are compared from 0.2 to 1 Hz; points read up to 0.01 decade above
+1 Hz count, that being the reading uncertainty of a frequency.
+
+**Exit codes.** `run`: 0 written, 1 written but a check above its limit, 2
+invalid input. `records` and `coefficient`: 0 or 2. `numbers`: 0 every judged
+number agrees, 1 one does not (the table is written), 2 invalid input.
+Outputs are never overwritten. After a change of `msre_slab.yaml`, repeat `run`
+and `records`.
+
 ## Appendix A. Exported arrays
 
 `tools/tfm_openmc.py export` turns the statepoint of one run into one `npz` file

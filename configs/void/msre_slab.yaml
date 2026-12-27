@@ -1,0 +1,192 @@
+# Inputs of the one-dimensional model, the synthetic records, and the arithmetic of the study of the
+# helium void fraction in the Molten-Salt Reactor Experiment (MSRE). Every value has its source. Read
+# by scripts/msre_void_model.py and scripts/msre_void_numbers.py. Exponents are written signed.
+#
+# Values are kept in the units of their source; the scripts convert them: 1/degF to 1/K with 1.8,
+# MW s/degF to J/K with 1.8e+6, psi to Pa with 6894.757293168.
+#
+# Sources:
+#   kerlin-1971-analysis  T. W. Kerlin, S. J. Ball, R. C. Steffy, Nucl. Technol. 10, 118 (1971)
+#   kerlin-1971-testing   T. W. Kerlin, S. J. Ball, R. C. Steffy, M. R. Buckner, Nucl. Technol. 10, 103 (1971)
+#   ORNL-TM-728           R. C. Robertson, MSRE design report, 1965
+#   ORNL-TM-1626          B. E. Prince, 1966
+#   ORNL-4233             B. E. Prince and others, zero-power physics experiments, 1968
+#   ORNL-4396             program progress report for the period ending February 1969
+#   ORNL-TM-2315          D. N. Fry, R. C. Kryter, J. C. Robinson, 1968
+#   ORNL-TM-2318          J. C. Robinson, D. N. Fry, 1969
+#   ORNL-TM-2823          R. C. Steffy, 1970
+#   ORNL-TM-3027          J. R. Engel, P. N. Haubenreich, A. Houtzeel, 1970
+#   ORNL-TM-3464          J. R. Engel, R. C. Steffy, 1971
+#   robinson-fry-1970     J. C. Robinson, D. N. Fry, Nucl. Sci. Eng. 42, 397 (1970)
+# The printed moduli, void fractions, and calibration constants of ORNL-TM-2315 and ORNL-TM-2318 are in
+# msre_printed.yaml, the loop pressures and densities of ORNL-TM-728 in msre_loop_pressures.yaml.
+format: msre-void-slab/1
+
+# ---------------------------------------------------------------------------
+# One-dimensional model of the MSRE with 235U fuel
+# ---------------------------------------------------------------------------
+geometry:
+  length_cm: 170.027             # height of the graphite lattice in the model reactors/MSRE-OpenMC_c3
+  left: zero_flux
+  right: zero_flux
+  cells: 4096
+  cells_coarse: 2048             # mesh check
+flow:
+  core_transit_s: 8.46           # kerlin-1971-analysis, Table I, p. 122
+  loop_time_s: 16.73             # the same table, external primary circuit
+  return_fraction: 1.0           # all precursors that survive the loop return
+neutronics:                      # one group
+  D_cm: 1.0                      # set by hand
+  nu_sigma_f_per_cm: 1.0e-2      # set by hand; the absorption cross section follows from criticality
+  generation_time_s: 2.4e-4      # kerlin-1971-analysis, Table I, p. 122
+delayed:                         # ENDF/B-VII.1, 235U: decay constants, and yields at 1e-5 eV
+  decay_constants_per_s: [1.3335999999999999e-02, 3.2739e-02, 1.2077999999999998e-01, 3.0278e-01, 8.494900000000001e-01, 2.853e+00]
+  yields: [5.548697507304625e-04, 2.864066899610035e-03, 2.7342870801430616e-03, 6.130497204574581e-03, 2.513417297012594e-03, 1.052861767929265e-03]
+  beta_total: 6.66e-3            # the yields are scaled to this sum; kerlin-1971-analysis, Table I, p. 122
+thermal:
+  core_rise_F: 40.0              # 1170 degF at the inlet, 1210 degF at the outlet; kerlin-1971-analysis, p. 119
+  core_rise_power_MW: 8.0        # power of that temperature rise
+  graphite_heat_capacity_MW_s_per_F: 3.58      # kerlin-1971-analysis, Table I, p. 122
+  conductance_MW_per_F: 2.0e-2                 # the same table, salt to graphite
+  salt_power_fraction: 0.934                   # the same table, fraction of the power in the salt
+  loop_return_fractions_T: [0.0, 0.5, 1.0]     # part of an outlet temperature change that returns; none is preferred
+channels:                        # temperature coefficients of reactivity
+  alpha_salt_per_F: -4.84e-5     # kerlin-1971-analysis, Table I, p. 122
+  alpha_graphite_per_F: -3.70e-5 # the same table
+channels_steffy:                 # used for one sensitivity
+  alpha_salt_per_F: -4.1e-5      # ORNL-TM-2823, Table II, p. 6
+  alpha_graphite_per_F: -4.0e-5  # the same table
+powers_MW: [0.0, 5.0, 8.0]       # without feedback, the pressure test, the later test
+frequencies:
+  fundamental_hz: '0.025'        # sawtooth of ORNL-TM-2318
+  harmonics_of_the_test: [1, 2, 3, 4, 5, 6]
+  bin_width_hz: 15/128           # histogram of Fig. 8 of ORNL-TM-2315: bin k is centered on k widths
+  band_bins: [4, 17]             # 0.5 to 2 Hz; the weights are the overlaps with that band, 7/30, 1, ..., 1, 17/30
+  shape_hz: ['0.2', '0.3', '0.5', '0.7', '1', '1.5', '2', '3', '4']
+
+# ---------------------------------------------------------------------------
+# Reactivity loss from circulation
+# ---------------------------------------------------------------------------
+loss:
+  measured: 2.12e-3              # dk/k, zero power; ORNL-TM-2318, p. 17, and ORNL-4233, p. 23
+  measured_uncertainty: 4.0e-5   # the same page
+  circulating_fraction_report: 4.43e-3         # calculated by the authors; ORNL-TM-2318, p. 18
+  residence:                     # precursor residence time in the core that gives the measured loss
+    bracket_s: [8.46, 2.0e+1]
+    xtol_s: 1.0e-9
+    rtol: 1.0e-12
+  design_times:                  # salt between the ends of the graphite, and the rest of the circuit of 25.2 s
+    core_transit_s: 9.4          # ORNL-TM-728, Table 5.4, p. 102; ORNL-TM-1626, Table 1, p. 24
+    loop_time_s: 15.8            # the same tables
+  ornl_delayed:                  # effective values with which the periods were converted to reactivity
+    yields: [2.23e-4, 14.57e-4, 13.07e-4, 26.28e-4, 7.66e-4, 2.80e-4]       # ORNL-4233, Table 2, p. 16
+    decay_constants_per_s: [0.0124, 0.0305, 0.1114, 0.3013, 1.140, 3.010]   # the same table
+    generation_time_s: 2.6e-4    # ORNL-4233, p. 15
+  periods_s: [30.0, 60.0, 100.0, 150.0]        # stable periods of the rod calibration; ORNL-4233, pp. 15-16
+
+# ---------------------------------------------------------------------------
+# Void coefficient and uniform compression
+# ---------------------------------------------------------------------------
+void:
+  coefficient_per_unit_void_fraction: 0.18     # magnitude of -0.18 % dk/k per vol%, ORNL-TM-2315, p. 4
+  pressure_psia: 19.696          # cover gas, 5 psig (ORNL-TM-2315, p. 19) plus one atmosphere, 14.696 psi
+  pressure_core_later_psia: 37.9 # core in the xenon model of ORNL-TM-3464, Table 4, p. 53
+void_coefficient_runs:           # our two OpenMC runs of reactors/MSRE-OpenMC_c3, combined estimator
+  k_full: 1.023106               # as built
+  k_full_uncertainty: 0.000073
+  k_thin: 1.009985               # all salt in the vessel thinned uniformly, uranium included
+  k_thin_uncertainty: 0.000078
+  salt_factor: 0.9484137931034483              # 61.884/65.25, thinned over original salt density
+  salt_material: 11              # every nuclide density times salt_factor
+  basket_material: 32            # sample baskets; only their salt is thinned
+  basket_salt_fraction: 0.1292957219416082     # volume fraction of salt in the baskets
+
+# ---------------------------------------------------------------------------
+# Synthetic records
+# ---------------------------------------------------------------------------
+records:
+  truth_void_fraction: 4.5e-4    # the mean of ORNL-TM-2318 for Model A, 0.045 vol%
+  power_MW: 5.0
+  r_T: 0.5
+  sampling_hz: 6.4
+  samples: 32768
+  sawtooth_height_psi: 0.3       # peak to peak; ORNL-TM-2318, p. 22
+  harmonics: 127
+  noise_band_hz: [5.0e-3, 3.0]
+  pressure_noise_psi2_per_hz: 1.0e-6           # one-sided, chosen
+  snr_bandwidth_hz: 0.0125       # analog analyzer; ORNL-TM-2318, p. 27
+  replicates: 1024
+  studies:                       # replicate r uses numpy.random.SeedSequence(seed).spawn(1024)[r].spawn(2)
+  - {snr: 10.0, seed: 2026111201}
+  - {snr: 1.0, seed: 2026111203}
+  estimator_harmonics: [1, 2, 3, 4, 5, 6]
+  fourier_bin_per_harmonic: 128
+  welch_samples: 2048            # Hann windows that overlap by half
+  welch_bin_per_harmonic: 8
+
+# ---------------------------------------------------------------------------
+# Arithmetic
+# ---------------------------------------------------------------------------
+calibration_draws:               # test of the joint fit to Fig. 10 of ORNL-TM-2315
+  seed: 2026111202               # first the draws with a true minimum void of 0, then those with 0.1 vol%
+  draws: 10000
+  factor: [0.5, 1.5]             # the void changes carry +- 50 %; ORNL-TM-2315, p. 26
+  minimum_void_bounds: [0.0, 0.3]
+  minimum_void_limit: 0.05
+helium_exchange:
+  henry_mol_per_cm3_atm: 1.26e-7 # at 1200 degF; ORNL-TM-3464, Table 4, p. 54
+  temperature_F: 1200.0
+  diameters_mil: [5.0, 10.0, 20.0]             # the same report, pp. 54 and 65; 10 mil is the reference
+  mass_transfer_ft_per_h: [2.0, 6.0]           # the same report, p. 65
+test_8MW:                        # later test, 233U fuel
+  pressure_psia: 35.0            # average core pressure; ORNL-4396, p. 21
+  density_coefficient: 0.447     # calculated by ORNL; ORNL-TM-2823, Table II, p. 6
+  known_void_percent: 0.6        # mass and reactivity balances; robinson-fry-1970, p. 398
+  known_void_uncertainty: 0.1
+  fit_model_A_percent: 1.2       # robinson-fry-1970, p. 404
+  fit_model_A_uncertainty: 0.1
+  fit_model_B_percent: 0.61      # the same page
+  fit_model_B_uncertainty: 0.04
+  window: 0.12                   # half width of the frequency window of the measured gains
+  gain_uncertainty_floor: 0.05
+  # Measured moduli of the flux response to pressure: robinson-fry-1970, Table I, p. 404, last column (mean of two
+  # spectral windows), doi 10.13182/NSE70-A21226. Strings as printed; the uncertainty is one standard deviation.
+  measured_moduli:
+    columns: [period_s, frequency_hz, modulus_per_psi, uncertainty_per_psi]
+    rows:
+    - ['41', '0.024', '0.074', '0.008']
+    - ['41', '0.049', '0.24', '0.05']
+    - ['41', '0.073', '0.18', '0.02']
+    - ['41', '0.098', '0.20', '0.02']
+    - ['41', '0.122', '0.16', '0.03']
+    - ['29', '0.034', '0.12', '0.02']
+    - ['29', '0.068', '0.13', '0.02']
+
+# ---------------------------------------------------------------------------
+# Values that the paper prints of figures, enough for its tables without the figures
+# ---------------------------------------------------------------------------
+printed_responses:               # table of the responses of Models A and B
+  frequencies_hz: ['0.025', '0.050', '0.100', '0.150']
+  K: [589, 398, 286, 257]        # calculated flux response to reactivity, Fig. 3a of ORNL-TM-2318, p. 20
+  F_A: ['18.0', '24.3', '12.4', '16.3']        # reactivity response to pressure, Model A, Fig. 4, p. 21, arbitrary units
+  F_B: ['32.0', '47.8', '46.9', '27.5']        # the same, Model B
+printed_moduli:
+  K_calculated: 588.8            # Fig. 3a of ORNL-TM-2318 at 0.025 Hz, calculated curve
+  K_measured: 432.2              # the same figure and frequency, measured points
+  flux_noise_per_hz: 1.82e-9     # Fig. 9 of ORNL-TM-2318, mean from 0.5 to 2 Hz without the test
+printed_by_authors:
+  engel_steffy_core_psia: [40.3, 35.5]         # bottom and top of the core; ORNL-TM-3027, Fig. 3, p. 9
+
+# ---------------------------------------------------------------------------
+# Digitized figures of release 0.4.1: files of the tag v0.4.1 of this repository
+# ---------------------------------------------------------------------------
+figures:
+  tm2315_fig04: {path: configs/void/msre_digitized/tm2315_fig04.yaml, sha256: 5a5153d7afc1ece904b9b3e948f3ad91a26cf3dd81d1337608ca93bf2b8d5239}
+  tm2315_fig07: {path: configs/void/msre_digitized/tm2315_fig07.yaml, sha256: ba04b284235bea07881d3f323192a490db1d54eb278819b35f97413268b0bdcb}
+  tm2315_fig08: {path: configs/void/msre_digitized/tm2315_fig08.yaml, sha256: 4e711f1aeef38b1393da2467fb3eb4b62dc3e4dc5a713f0b73bb9f433859df66}
+  tm2315_fig10: {path: configs/void/msre_digitized/tm2315_fig10.yaml, sha256: 6a1bb904f31737867d7e2ec5e91500eb21e760619e96586ba5758ec9d0b8aaa4}
+  tm2318_fig03a: {path: configs/void/msre_digitized/tm2318_fig03a.yaml, sha256: 99fb1cda40f791df51d868deff51103e9b8be4f06390d436cbb89f9ce6d756c0}
+  tm2318_fig09: {path: configs/void/msre_digitized/tm2318_fig09.yaml, sha256: 1bdb3dc04cbf25e50a832c0455ba630fa16bf5ff901299a89279c40285c43163}
+  tm2318_fig11: {path: configs/void/msre_digitized/tm2318_fig11.yaml, sha256: 7dfa140c152e96b7aa4c3ceefc8b9b221475ff948bfb0f1f747415ac9510a2b4}
+  kerlin1971_fig13: {path: configs/feedback/msre_digitized/e2_fig13.yaml, sha256: 55c1dc86b06ecf3c41eb9b9a35441e4604f5df4598e3d4ac6974f121553fbf43}
+  kerlin1971_fig14: {path: configs/feedback/msre_digitized/e2_fig14.yaml, sha256: 140346752b675f27edc8a85b1da50fffedb4fc379629f95f23bbf2e6cf5afbc1}

@@ -6,7 +6,7 @@ msrnoise is a Python package of frequency-domain neutron-noise solvers for
 reactors with flowing fuel, with temperature feedback, a time-domain solver,
 and transient fission matrices from OpenMC. Its finite-volume solvers are
 checked against analytical or matrix-exponential references, or against
-manufactured solutions. This is release 0.5.0.
+manufactured solutions. This is release 0.5.1.
 
 The equations, solvers, limits, and file formats are in the methods manual,
 [`docs/METHODS.md`](docs/METHODS.md).
@@ -23,6 +23,12 @@ python3.12 -m venv .venv
 
 The `io` extra (h5py) reads HDF5 files; some tests and the OpenMC steps below
 need it.
+
+On a machine with many cores, limit the linear-algebra threads before you run
+the examples and commands below, for example with
+`export OPENBLAS_NUM_THREADS=4`; without a limit some of them run several times
+slower. `scripts/msre_void_model.py` sets its own limit of one thread per
+process: unset the variable, or set it to 1, before you use its `--jobs`.
 
 ## First example
 
@@ -53,6 +59,8 @@ No command overwrites an output. `--help` lists the options.
 | `tools/tfm_openmc.py export` | writes the matrices of an OpenMC run | 0, 2 |
 | `tools/tfm_rerun.py` | repeats the OpenMC calculations | 0, 1, 2, 3 |
 | `scripts/tfm_paper_numbers.py` | compares a rerun with the printed numbers | 0, 1, 2 |
+| `scripts/msre_void_model.py` | model, synthetic records, void coefficient (MSRE) | 0, 1, 2 |
+| `scripts/msre_void_numbers.py` | recomputes numbers of the void-fraction paper | 0, 1, 2 |
 
 Exit code 0 means success, 1 a failed check or comparison (outputs written),
 2 invalid input, a refusal, or another error, and 3 (`tfm_rerun.py` only) that
@@ -114,6 +122,21 @@ Then list the runs and their cost with
 and follow
 [METHODS, "Rerunning the matrix paper"](docs/METHODS.md#94-rerunning-the-matrix-paper).
 
+## Rerunning the void-fraction calculations
+
+Two scripts repeat the calculations of O. Chvala, S. Gudala, K. Clarno, and
+C. Gentry, "Helium void fraction in the Molten-Salt Reactor Experiment:
+replication of the published inference" (in preparation). The paper is not yet
+published. `scripts/msre_void_model.py` calculates a slab model and synthetic
+records. From two OpenMC runs of yours it also gives the void coefficient, a
+check of one value that the paper quotes as a sensitivity.
+`scripts/msre_void_numbers.py` does the arithmetic, the refits, and the check
+of the later test with 233U fuel, and writes each number of the paper beside
+its recomputed value, or says which input is missing or why it is not rerun.
+The values read from figures come from a checkout of the tag v0.4.1, or from
+your own readings. Commands, times, and limits:
+[METHODS, "Rerunning the void-fraction calculations"](docs/METHODS.md#95-rerunning-the-void-fraction-calculations).
+
 ## Tests
 
 A short selection, in less than a minute:
@@ -139,11 +162,10 @@ OpenBLAS Haswell and SkylakeX kernels.
 
 The tag [v0.4.1](https://github.com/ondrejch/msrnoise/tree/v0.4.1) holds what
 this release does not: the larger tools, `scripts/msre_deck_c1.py` (the MSRE
-deck generator), the MSRE frequency-response and void-fraction scripts with
-their digitized curves, and the long documents. Its release page holds the run
-records cited by O. Chvala, S. Gudala, K. Clarno, and C. Gentry, "Helium void
-fraction in the Molten-Salt Reactor Experiment: replication of the published
-inference" (in preparation), with their license.
+deck generator), the MSRE frequency-response scripts, the earlier and larger
+void-fraction scripts, the digitized curves of both, and the long documents.
+Its release page holds the run records of the void-fraction paper named above,
+with their license.
 
 This release reads the exports of `tools/tfm_openmc.py` only. Read exports
 made with the 0.4.1 tools with 0.4.1.
@@ -152,7 +174,7 @@ made with the 0.4.1 tools with 0.4.1.
 
 Cite the software with [`CITATION.cff`](CITATION.cff), which also lists the
 references for third-party data and models:
-<https://github.com/ondrejch/msrnoise/releases/tag/v0.5.0>.
+<https://github.com/ondrejch/msrnoise/releases/tag/v0.5.1>.
 
 ## License
 
@@ -186,6 +208,31 @@ from cited work in `configs/tfm/` included). In particular:
   with I. Pázsit's permission;
 - quoted output of other programs in tests, such as OpenMC's version
   banner, which keeps OpenMC's copyright notice;
+- the transcription of printed numbers in `configs/void/msre_printed.yaml`
+  and the independent copy `tests/fixtures/msre_void_printed_independent.yaml`:
+  strings read from tables, equations, and figure legends of D. N. Fry,
+  R. C. Kryter, and J. C. Robinson, ORNL-TM-2315 (1968), and J. C. Robinson
+  and D. N. Fry, ORNL-TM-2318 (1969), with short quoted phrases of the
+  file's `printed` entries. The numbers are transcribed from publicly
+  released U.S. AEC/ORNL technical reports (available from OSTI, IDs 4821875
+  and 4795777), with report, page, and table locators in the files. Neither
+  file is offered under MPL-2.0; no PDF, page image, or figure is included;
+- the loop-pressure transcription `configs/void/msre_loop_pressures.yaml`:
+  pressures, heights, densities, and temperatures printed in the publicly
+  released U.S. AEC/ORNL report ORNL-TM-728 (and one sentence of
+  ORNL-TM-2318, p. 8, on the ratio of temperature to pressure), each with its
+  page and locator in the file. The file is not offered under MPL-2.0;
+- the values from cited work in `configs/void/msre_slab.yaml`,
+  `configs/void/paper_numbers.json`, and `scripts/msre_void_numbers.py`, with
+  their sources named in the files.
+  Among them are the table of seven measured moduli of J. C. Robinson and
+  D. N. Fry, Nucl. Sci. Eng. 42, 397 (1970), Table I; parameters printed by
+  T. W. Kerlin and coauthors, Nucl. Technol. 10 (1971) 103-132; numbers
+  printed in the ORNL reports named in the files; values that we read from
+  figures of ORNL-TM-2318 for the paper; and delayed-neutron data
+  of ENDF/B-VII.1 and of ORNL-4233. The terms of the journals (American
+  Nuclear Society) and of the evaluated library were not checked. These values
+  are not offered under MPL-2.0;
 - the decay-heat families `configs/feedback/decay_heat_u235.yaml` and
   `configs/feedback/decay_heat_u233.yaml`: numbers computed from the
   ENDF/B-VII.1 thermal PWR depletion chain (decay constants, decay

@@ -104,11 +104,14 @@ jobs:
         run: python -m msrnoise.workflows.run_noise configs/noise/flowing_slab_1g_feedback_density_void.yaml --output-dir out/flowing_slab_1g_feedback_density_void
       - name: List of the OpenMC runs behind the paper
         run: python tools/tfm_rerun.py plan
-      - name: Help of the commands that need an OpenMC run
+      - name: Numbers of the void-fraction paper that need no further input
+        run: python scripts/msre_void_numbers.py --out out/void_numbers
+      - name: Help of the commands that need another run
         run: |
           python -m msrnoise.tfm --help
           python tools/tfm_openmc.py export --help
           python scripts/tfm_paper_numbers.py --help
+          python scripts/msre_void_model.py --help
       - name: Build the package and install it into an empty environment
         run: |
           python -m pip wheel --no-deps -w out/wheel .
