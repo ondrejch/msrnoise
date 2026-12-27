@@ -1,5 +1,5 @@
 {
- "description": "Decimated stored plot coordinates of the IET book companion notebooks (TASK-20261012-01 P1, OQ-2 (b)); derived numbers only, used with the author's permission relayed by the owner (2026-10-12); the notebooks are not redistributed.",
+ "description": "Decimated stored plot coordinates of the IET book companion notebooks; derived numbers only, used under the Creative Commons Attribution 4.0 license (CC BY 4.0) of the companion data and with I. Pazsit's permission; the notebooks are not redistributed.",
  "generator": "tests/fixtures/make_iet_book_nb_fixture.py (python3 -I, stdlib only)",
  "repository": "https://github.com/imre-chalmers-se/IET_book",
  "commit": "4c73e8281f5e2917e8ad6767561d111fe545391c",

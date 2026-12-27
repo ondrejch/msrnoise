@@ -1,10 +1,9 @@
-# Noise-output example 4 (card TASK-20261027-03 P2): example 2
-# (flowing_slab_1g_windows.yaml, the CI noise case) at power. The same base
-# case (t1_flowing_slab_1g: msr_1g_flowing, u = 20 cm/s, 100 cm, 512 cells,
+# Noise-output example 4: example 2 (flowing_slab_1g_windows.yaml, a flowing
+# slab with two window detectors) at power. The same base case (t1_flowing_slab_1g: msr_1g_flowing, u = 20 cm/s, 100 cm, 512 cells,
 # 8 s loop), grid, modes, detectors, sources, detector noise and band
-# variances, plus a feedback block (msrnoise.feedback) with the AP-toy
-# values of card D10 (from Kerlin, Ball and Steffy, Nucl. Technol. 10 (1971)
-# 118, Table I, 235U, converted to SI):
+# variances, plus a feedback block (msrnoise.feedback) with toy values for
+# operation at power ("AP-toy" below; from Kerlin, Ball and Steffy, Nucl.
+# Technol. 10 (1971) 118, Table I, 235U, converted to SI):
 #   P0 = 8 MW; the steady core rise dT_core = 22.222 K (40 F), so
 #   Wc = P0/dT_core = 3.6e+5 W/K and M_f = Wc L/u = 1.8e+6 J/K;
 #   M_g = 6.444e+6 J/K; hA = 3.6e+4 W/K; gamma = 0.934;

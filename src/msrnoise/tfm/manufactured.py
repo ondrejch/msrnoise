@@ -1,5 +1,5 @@
 """Manufactured deterministic TFM from the msrnoise stagnant 1-G FV operator
-(TFM-C P3, V5).
+(``configs/tfm/v5_fv_manufactured_1g.yaml``).
 
 The finite-volume noise problem of :mod:`msrnoise.operators` (one group,
 uniform medium, reflecting slab, ``u = 0``) is a transient fission matrix
@@ -11,7 +11,7 @@ with exactly known kernels:
   ``V^-1 = 1/v`` and ``A = Sigma_a - L`` (``L``: the FV ``div(D grad)``,
   :func:`msrnoise.mesh.laplacian_reflecting``);
 * the exact per-birth production transfer, cell-integrated, is
-  ``P(s)[d, b] = nu_Sigma_f vol_d R(s)[d, b] / vol_b`` (the card's
+  ``P(s)[d, b] = nu_Sigma_f vol_d R(s)[d, b] / vol_b`` (that is,
   ``diag(nu Sigma_f)(s V^-1 + A)^-1``; the volume factor ``vol_d/vol_b``
   is the per-birth normalization and equals 1 on a uniform mesh);
 * its time moments are exact:
@@ -41,27 +41,29 @@ production by k), with the stacked right-hand sides ``[b_n; b_C]`` of
 :func:`msrnoise.perturbations.absorption_source` (closure B, exact in 1-G FV).
 
 Element histograms (binned-kernel tests): the exact density integrated over
-the TFM-B P2 fixed-source time bins (:data:`P2_TIME_EDGES`,
-``tools/tfm_b.time_edges(-8, -1, 10)``: 72 edges, 71 bins: the first bin
+the time bins of the fixed-source runs (:data:`FIXED_SOURCE_TIME_EDGES`:
+72 edges, 71 bins: the first bin
 [0, 1e-8) s and 70 log bins of 10 per decade from 1e-8 s to 0.1 s) and one
 overflow bin (72 bins with it) holding the tail beyond 0.1 s, so the
 histogram contains ``M0`` exactly. The overflow bin is given the finite
 upper edge ``0.1 x 10^0.1`` s (one more log bin) for the uniform-in-bin
-kernels; on the V5 slab it carries 2.9e-96 of M0.
+kernels; on the slab of that case it carries 2.9e-96 of M0.
 
 The flux observable is :class:`FluxDetector` (volume-integrated flux per
 unit steady total birth rate, an exact row from the resolvent); the TFM
 package has no flux detector of its own.
 
-The flowing slab (TASK-20261012-04 P5, V9): :class:`ManufacturedFlowTFM`,
+The flowing slab (``configs/tfm/v9_fv_manufactured_flow_1g.yaml``):
+:class:`ManufacturedFlowTFM`,
 the same neutronics with the salt moving at speed u and the precursors
 carried by a flow network on the cells (``mixed_cells``: the upwind scheme
 of ``flowing.coupled_block``, an exact identity; ``plug``: the exact
 characteristic transfer, second order against the continuous problem),
 closed by a loop or open.
 
-The one-speed reflecting slab of the analytical cosine series (TFM-C P6b,
-the V7/V8 references): :class:`SlabSeriesTFM` is the same construction from
+The one-speed reflecting slab of the analytical cosine series (the exact
+reference of the multigroup runs): :class:`SlabSeriesTFM` is the same
+construction from
 :func:`msrnoise.analytical.slab_element_transfer` and
 :func:`~msrnoise.analytical.slab_element_moments` (transport or diffusion):
 the exact-kernel and the moment-kernel (e.g. two_moment) mesh TFMs of the
@@ -84,8 +86,8 @@ from .layout import TFMDataError
 from .modes import AbsorptionMode, ProductionScalingMode, SourceMode, bin_mask, region_label
 from .operator import MomentSet, TFMOperator
 
-# tools/tfm_b.time_edges(-8, -1, 10): [0, 1e-8, ..., 1e-1] s, 72 edges, 71 bins
-P2_TIME_EDGES = np.concatenate([[0.0], np.logspace(-8.0, -1.0, 71)])
+# time bins of the fixed-source runs: [0, 1e-8, ..., 1e-1] s, 72 edges, 71 bins
+FIXED_SOURCE_TIME_EDGES = np.concatenate([[0.0], np.logspace(-8.0, -1.0, 71)])
 OVERFLOW_FACTOR = 10.0 ** 0.1          # finite upper edge of the overflow bin: last edge x this
 KERNEL_FORMS = ('exponential', 'gamma', 'two_moment', 'binned', 'binned_moment')
 REPORT_FORMS = KERNEL_FORMS + ('binned_shift',)
@@ -122,7 +124,7 @@ class ManufacturedTFM:
     (steady cell-average flux at unit birth rate), ``A``, ``Ainv``,
     ``moments`` (3, n, n) exact per-birth production moments, ``nu_bt``
     (T, n, n), ``de_bt`` (T, n, n, C), ``absorption_moments`` (T, 3, n, n)
-    (joint normalization: per unit total steady birth rate, as the TFM-B
+    (joint normalization: per unit total steady birth rate, as the OpenMC
     exports), ``medium_critical`` (nu_Sigma_f/k)."""
 
     def __init__(self, mesh, medium: dict, precursors: list):
@@ -249,7 +251,7 @@ class ManufacturedTFM:
     # ------------------------------------------------------ TFM ingredients
     def moment_set(self) -> MomentSet:
         """Exact eigenvalue-moment kernel inputs in the joint normalization of
-        the TFM-B exports (moments per unit total steady birth rate, summed
+        the OpenMC exports (moments per unit total steady birth rate, summed
         over born types): prompt = (1 - beta) M x0, delayed per family
         beta_f M x0, total M x0 (columns weighted by x0[b])."""
         mj = self.moments * self.x0[None, None, :]
@@ -259,7 +261,7 @@ class ManufacturedTFM:
 
     def histogram(self, edges=None, overflow: bool = True) -> dict:
         """Exact element histograms of the production density on the time
-        bins of ``edges`` (default :data:`P2_TIME_EDGES`) plus, with
+        bins of ``edges`` (default :data:`FIXED_SOURCE_TIME_EDGES`) plus, with
         ``overflow``, one bin for the tail beyond the last edge (upper edge
         last x :data:`OVERFLOW_FACTOR`), so the bins sum to M0.
 
@@ -268,7 +270,7 @@ class ManufacturedTFM:
         'containment_max_rel'}``: the eigen-sum of a far element's early bin
         can come out at -1e-17 x max; such roundoff is clipped at 0 and its
         total recorded (``clipped_negative``, relative to sum M0)."""
-        e = P2_TIME_EDGES if edges is None else np.asarray(edges, dtype=float)
+        e = FIXED_SOURCE_TIME_EDGES if edges is None else np.asarray(edges, dtype=float)
         key = (e.tobytes(), bool(overflow))
         if key in self._hist:
             return self._hist[key]
@@ -508,7 +510,7 @@ FLOW_TRANSPORTS = ('mixed_cells', 'plug')
 
 
 class ManufacturedFlowTFM(ManufacturedTFM):
-    """The TFM of the flowing 1-G FV slab (TASK-20261012-04 P5; V9).
+    """The TFM of the flowing 1-G FV slab.
 
     The neutronics are those of :class:`ManufacturedTFM` (the 1-G FV
     resolvent, exact kernels and moments, reflecting faces; neutrons do not
@@ -523,12 +525,11 @@ class ManufacturedFlowTFM(ManufacturedTFM):
     * ``transport='mixed_cells'`` (default): the first-order upwind chain,
       exactly the ``transport.precursor_operator`` scheme of
       :func:`msrnoise.flowing.coupled_block`, so the flowing TFM and the
-      flowing FV block are the same system (:meth:`fv_response`, the V9a
-      identity);
+      flowing FV block are the same system (:meth:`fv_response`);
     * ``transport='plug'``: exact characteristic transfer with creation
       uniform in residence time within a cell, second order in dx against
-      the continuous problem (``flowing.harmonic_reference_cell_averages``,
-      V9b; :meth:`absorption_flux_response`).
+      the continuous problem (``flowing.harmonic_reference_cell_averages``;
+      :meth:`absorption_flux_response`).
 
     The outlet at x = L returns through a loop (``loop_time_s``, pure delay,
     ``return_fraction``) to the inlet at x = 0, or leaves the model
@@ -735,8 +736,8 @@ class ManufacturedFlowTFM(ManufacturedTFM):
         sigma_a and unit steady production, from the closure-B absorption
         mode (relative eps: delta sigma_a = eps sigma_a) and one
         :class:`FluxDetector` per cell; the counterpart of
-        ``flowing.harmonic_reference_cell_averages(..., delta_sigma_a=1)``
-        (V9b), whose steady state carries unit production. The steady
+        ``flowing.harmonic_reference_cell_averages(..., delta_sigma_a=1)``,
+        whose steady state carries unit production. The steady
         production is the TFM's production detector at s = 0, ``(1/k) sum_i
         G_i x0`` per unit birth rate: with delayed neutrons lost out of the
         model (loop decay, open inlet) it exceeds the birth rate (here
@@ -784,8 +785,8 @@ SERIES_MODELS = ('transport', 'diffusion')
 
 class SlabSeriesTFM:
     """The TFM of a homogeneous one-speed reflecting slab from the analytical
-    cosine series (:mod:`msrnoise.analytical`, TFM-C P6a; the P6b V7/V8
-    references), on the bins of ``edges`` (cm, the slab ``[0, edges[-1]]``,
+    cosine series (:mod:`msrnoise.analytical`; the exact reference of the
+    multigroup runs), on the bins of ``edges`` (cm, the slab ``[0, edges[-1]]``,
     reflecting faces, flat in-bin births).
 
     * The exact per-birth production transfer ``P[d, b](s)`` (production in
@@ -1128,7 +1129,7 @@ def kernel_form_report(model: ManufacturedTFM, omega, *, forms=KERNEL_FORMS,
                        rule_omega_t_max: float = 0.1, rule_ratio=(0.5, 2.0),
                        two_moment_omega_t_max: float = 1.0,
                        binned_omega_t_max: float = 0.5, edges=None) -> dict:
-    """V5 kernel-form report: the TFM response with each kernel form built
+    """Kernel-form report: the TFM response with each kernel form built
     from the exact element data (``exponential``, ``gamma`` and
     ``two_moment`` from the exact moments; raw ``binned``, ``binned_moment``
     and ``binned_shift`` from the exact histogram) against the exact-kernel
@@ -1243,7 +1244,7 @@ def kernel_form_report(model: ManufacturedTFM, omega, *, forms=KERNEL_FORMS,
         info = {'n_time_bins': h['n_time_bins'], 'overflow_share': h['overflow_share'],
                 'clipped_negative': h['clipped_negative'],
                 'containment_max_rel': h['containment_max_rel'],
-                'edges': 'P2 fixed-source edges (tools/tfm_b.time_edges(-8, -1, 10)) plus an '
+                'edges': 'edges of the fixed-source runs (FIXED_SOURCE_TIME_EDGES) plus an '
                          'overflow bin' if edges is None else 'supplied'}
         if op_b is not None:
             info['binned_moment'] = op_b.kernel_info()['0']

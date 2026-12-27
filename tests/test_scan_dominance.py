@@ -1,17 +1,16 @@
-"""Tests for TASK-20261007-04 P1: the independent finite-volume dominance
+"""Tests for the independent finite-volume dominance
 check of the 1-group scan's unresolved return.
 
 critical_sigma_a (one group) returns a root whose flux sign is unresolved
 only as "the largest root found". Below a top pair closer than the walk's
-final cell such a root can be a lower mode (REV-03a4362-01). Since de33100
-that return is checked against the Perron root f_R of a vertex-centred
-finite-volume pencil M(f) = K + f S of the same steady problem
-(flowing._fv_perron_scale_1g): accept iff the check is resolved (mesh
-difference e <= _DOM_RES) and |f_r - f_R| <= _DOM_TOL*top, else ValueError
-with one of three decision clauses. The check never changes a returned
-value and never runs on a certified root.
+final cell such a root can be a lower mode. That return is checked against the
+Perron root f_R of a vertex-centred finite-volume pencil M(f) = K + f S of the
+same steady problem (flowing._fv_perron_scale_1g): accept iff the check is
+resolved (mesh difference e <= _DOM_RES) and |f_r - f_R| <= _DOM_TOL*top, else
+ValueError with one of three decision clauses. The check never changes a
+returned value and never runs on a certified root.
 
-What is tested (card T1-T5, gates G6, G7, G11):
+What is tested:
 
 * T1, accuracy against truths that are not the product's FV: closed forms
   (a uniform reflecting slab without delayed loss, nu_sigma_f/sigma_a; bare
@@ -19,14 +18,14 @@ What is tested (card T1-T5, gates G6, G7, G11):
   of test_scan_selection) and the decimal transfer-matrix reference below
   (families, loops with r < 1, zero_flux faces). Gate: |f_R - f_true| <=
   2e-6*top and <= 0.2*e*top + 1e-11*top. The returned dict is also checked
-  against the card's specification (top, the Richardson value, e, the
-  level, the unknowns of the card's mesh).
-* A near-pair record (acawi row 14): there the Richardson value is 0.40 e
-  off the fundamental (pre-asymptotic: the pair's split is below the
+  against its definition (top, the Richardson value, e, the level, the unknowns
+  of the mesh).
+* A near pair with a loop (near-pair-loop below): there the Richardson value is
+  0.40 e off the fundamental (pre-asymptotic: the pair's split is below the
   discretization error), outside the 0.2 e rule but within e and 2e-6*top.
 * The precursor weights, the pencil's entries and the M-matrix predicate
   (T5) against independent arithmetic: decimal closed forms of w0, w1;
-  every pencil entry against the card's formulas; _fv_m_matrix against
+  every pencil entry against the specification's formulas; _fv_m_matrix against
   decimal leading principal minors and dense generalized eigenvalues,
   including scales below the second root where det M > 0 but M is not an
   M-matrix (a last-pivot-only predicate accepts them).
@@ -41,16 +40,12 @@ What is tested (card T1-T5, gates G6, G7, G11):
   monkeypatched to +-0.9 and +-1.1 _DOM_TOL; spies: called exactly once on
   an unresolved return (grid or walk root), never on a certified grid or
   walk root; a returned double without a recorded class is checked.
-* T3, regressions: the r3 verifier's pf2 rows 2, 7 and 65 raise "a root
-  lies above", with the FV sigma_a within 1e-5*top of the decimal
-  fundamental (the REV-03a4362-01 slab itself is in test_scan_pairs).
-* T4, guards: tail2i rows 21, 272, 295 (the largest accepted offsets, the
-  scan root's own error) and acawi row 14 (a near pair with a loop) are
-  returned as exact doubles, with the check run once and accepting.
-* Opt-in (MSRNOISE_DOMINANCE_FULL=1, and the gitignored r3 records under
-  00runs/; skipped when absent): all 78 wrong returns of the r3 sets raise
-  "a root lies above", the FV sigma_a within 1e-5*top of that verifier's
-  FV fundamental.
+* T3: three slabs whose largest root found is mode 2 (_MODE_2) raise "a root
+  lies above", with the FV sigma_a within 1e-5*top of the decimal fundamental
+  (the invisible-pair slab itself is in test_scan_pairs).
+* T4, guards: the slabs large-offset-21, -272 and -295 (the largest accepted
+  offsets of the sampled slabs, the scan root's own error) and near-pair-loop
+  are returned as exact doubles, with the check run once and accepting.
 
 Independent reference (_dx_*), no msrnoise numerics: exact transfer
 matrices in decimal arithmetic (90 digits) for z = (phi, J = D phi', C_1,
@@ -70,17 +65,15 @@ fuel | absorber closed form, test_scan_pairs._xp_char (110 digits, open
 inlet) and the full boundary determinant (loops).
 
 Comparison metrics use np.abs(ref).max()-type denominators or the scan's
-upper bound top (AGENTS.md).
+upper bound top.
 """
 from __future__ import annotations
 
-import json
 import math
 import os
 import re
 from dataclasses import dataclass
 from decimal import Decimal, localcontext
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -90,7 +83,6 @@ import scipy.sparse as sp
 from msrnoise import flowing
 from test_scan_pairs import (_LIMIT_FAMS, _LIMIT_REGS, _LIMIT_ROOT, _LIMIT_U, _spy_check,
                              _xp_char)
-from path_probe import readable_dir
 from test_scan_selection import _FA, _fa_closed_form, _med, _spy_scan
 
 FULL = os.environ.get('MSRNOISE_DOMINANCE_FULL') == '1'
@@ -100,7 +92,7 @@ _ABOVE = 'a root lies above: the fundamental is not separated'
 _BELOW = 'the largest root found lies above the discrete fundamental: not confirmed'
 _UNRES = 'the independent check could not be resolved: not confirmed'
 _NOT_RESOLVED_CHECK = 'the finite-volume dominance check is not resolved: '
-# The card's preregistered tolerance and resolution (pinned against the
+# the specification's fixed tolerance and resolution (pinned against the
 # module in test_dominance_constants; the decision tests use these values,
 # not the module's, so that a changed constant fails them too).
 _TOL, _RES = 1e-4, 2.5e-5
@@ -391,11 +383,10 @@ _SHIPPED_FAM = ((.0064, .0784),)
 _ZSP = _Slab(((0., 9.4, 1., .01, .012), (9.4, 29.4, .5, .5, 0.)), ((.02, .0784),), 20., 2., .5,
              0, 'reflecting', 'zero_flux')
 
-# The r3 verifier's rows (TASK-20261002-01 P2 r3, <set>_cfg.json, copied as
-# literals): (slab, the sigma_a critical_sigma_a returned at 42e7257 and at
-# b57263d (tail2i, acawi; for pf2 its common scale f), the exact
+# Sampled slabs: (slab, the sigma_a that critical_sigma_a returns (for _MODE_2
+# the common scale f of the largest root found, mode 2), the exact
 # fundamental's scale to 12 digits as the decimal seed).
-_TAIL2I = {
+_LARGE_OFFSET = {
     21: (_row([(0.0, 249.45073133505952, 1.6449317876953833, 0.006127835188456113,
                 0.005675260521854017),
                (249.45073133505952, 583.0068263661339, 1.753065776715549, 0.014264952610432329,
@@ -422,16 +413,16 @@ _TAIL2I = {
                [(0.02, 0.05373727156864117)], 100., 17.698878781206965, 0.3760569641382119, 2),
           0.008210526209391797, 1.179397228852),
 }
-# acawi row 14: A | absorber | C | absorber | A (the weak-coupling mirror),
-# beta 0.0064, lambda 3 /s, u = 5 cm/s, loop tau = 8 s, r = 0.9. The exact
-# fundamental 1.1771112544 and mode 1 1.1771103059 are 8.1e-7 apart.
-_ACAWI14 = (_row([(0.0, 100.0, 1.0, 0.01, 0.012), (100.0, 153.66563145999496, 1.0, 0.05, 0.0),
+# A | absorber | C | absorber | A (the weak-coupling mirror), beta 0.0064,
+# lambda 3 /s, u = 5 cm/s, loop tau = 8 s, r = 0.9. The exact fundamental
+# 1.1771112544 and mode 1 1.1771103059 are 8.1e-7 apart.
+_NEAR_PAIR = (_row([(0.0, 100.0, 1.0, 0.01, 0.012), (100.0, 153.66563145999496, 1.0, 0.05, 0.0),
                   (153.66563145999496, 263.665631459995, 1.0, 0.01, 0.012),
                   (263.665631459995, 317.3312629199899, 1.0, 0.05, 0.0),
                   (317.3312629199899, 417.3312629199899, 1.0, 0.01, 0.012)],
                  [(0.0064, 3.0)], 5., 8.0, 0.9, 0),
             0.011771112543833624, 1.177111254383)
-_PF2 = {
+_MODE_2 = {
     2: (_row([(0.0, 90.33375299385895, 1.0, 0.01, 0.01120211087767621),
               (90.33375299385895, 122.72482935432981, 1.0, 0.1, 0.0),
               (122.72482935432981, 374.6952375894857, 2.0, 0.01, 0.01120211087767621),
@@ -488,7 +479,7 @@ _T1 = {
     'fuel-absorber': (_FA_SLAB, 'fa', None),
     # decimal transfer matrices
     'shipped-open': (_Slab(((0., 100., 1., .01, .01),), _SHIPPED_FAM), 'decimal', 0.9947018414),
-    'rev-03a4362-01': (_LIMIT, 'decimal', 1.1562862524),
+    'invisible-pair-loopfree': (_LIMIT, 'decimal', 1.1562862524),
     'two-region-loop': (_Slab(((0., 120., 1.3, .01, .012), (120., 200., .7, .002, 0.)),
                               _SHIPPED_FAM, 20., 5., .9), 'decimal', 1.181201692214),
     'zf-zf-family': (_Slab(((0., 100., 1.3, .01, .012),), _SHIPPED_FAM, 20., None, 1., 0,
@@ -497,7 +488,7 @@ _T1 = {
                                    _SHIPPED_FAM, 20., None, 1., 0, 'zero_flux', 'reflecting'),
                              'decimal', 1.066400797118),
     'small-scale-loop': (_ZSP, 'decimal', 0.09528420280),
-    'tail2i-21': (_TAIL2I[21][0], 'decimal', _TAIL2I[21][2]),
+    'large-offset-21': (_LARGE_OFFSET[21][0], 'decimal', _LARGE_OFFSET[21][2]),
 }
 
 
@@ -512,8 +503,8 @@ def _truth(name: str) -> float:
     return _dx_fundamental(slab, seed)
 
 
-def _card_unknowns(slab: _Slab, levels: int) -> int:
-    """Unknowns of the card's mesh at level k: m_r = max(4, ceil(_DOM_NODES
+def _mesh_unknowns(slab: _Slab, levels: int) -> int:
+    """Unknowns of the specification's mesh at level k: m_r = max(4, ceil(_DOM_NODES
     l_r/L), ceil(_DOM_PER_LD l_r sqrt(top sigma_a,r/D_r))) intervals (the
     last term where sigma_a,r > 0), every interval halved k times; (1 + F)
     unknowns per node, less one per zero_flux face."""
@@ -550,7 +541,7 @@ def test_decimal_reference_self_checks():
     phi, _ = _dx_state(_FA_SLAB, f)
     assert abs(float(min(phi)/max(phi))/ratio-1.) <= 1e-12
     # test_scan_pairs._xp_char (110 digits, its own Taylor exponential) on the
-    # REV-03a4362-01 slab with its family, open inlet, with the inputs read
+    # invisible-pair slab with its family, open inlet, with the inputs read
     # as _xp_char reads them (the shortest decimal repr of each double; the
     # exact binary values differ by ~1e-17, which this stiff slab amplifies
     # to ~1e-14 in J(L)); measured <= 2.1e-78 relative.
@@ -569,7 +560,7 @@ def test_decimal_reference_self_checks():
     open_ = _Slab(loop.regs, loop.fams, loop.u, None)
     for f in (1.0, 1.18):
         assert _dx_char(_Slab(loop.regs, loop.fams, loop.u, 5., 0.), f) == _dx_char(open_, f)
-    for slab, seed in ((loop, 1.181201692214), (_TAIL2I[295][0], _TAIL2I[295][2]),
+    for slab, seed in ((loop, 1.181201692214), (_LARGE_OFFSET[295][0], _LARGE_OFFSET[295][2]),
                        (_ZSP, 0.09528420280)):
         x = _dx_root(slab, seed)
         with localcontext() as ctx:
@@ -585,7 +576,7 @@ def test_decimal_reference_self_checks():
 
 
 # ==========================================================================
-# Constants (the card's preregistered values)
+# Constants (the specification's fixed values)
 # ==========================================================================
 
 def test_dominance_constants():
@@ -610,7 +601,7 @@ def test_fv_perron_scale_accuracy_and_spec(name):
     res = slab.call(flowing._fv_perron_scale_1g)
     top, e, fR = res['top'], res['mesh_difference'], res['scale']
     f_true = _truth(name)
-    # The card's gate G6 (measured |f_R - f_true| <= 2.3e-8*top and <= 0.002 e
+    # the specification's gate G6 (measured |f_R - f_true| <= 2.3e-8*top and <= 0.002 e
     # on every case; f_k alone is 0.333 e off, the first-order value 0.67 e).
     err = abs(fR-f_true)
     assert err <= 2e-6*top, (name, fR, f_true, err/top)
@@ -618,24 +609,24 @@ def test_fv_perron_scale_accuracy_and_spec(name):
     # The returned dict, as specified: top is the scan's upper bound; level
     # 1 resolves (e <= _DOM_RES; measured e <= 1.45e-5); f_R is the
     # Richardson value of the last two levels and e their difference
-    # relative to top; the unknowns are those of the card's mesh.
+    # relative to top; the unknowns are those of the specification's mesh.
     assert top == slab.top
     assert res['levels'] == 1 and len(res['scales']) == 2
     s = res['scales']
     assert fR == (4.*s[-1]-s[-2])/3.
     assert e == abs(s[-1]-s[-2])/top and e <= _RES
-    assert res['unknowns'] == _card_unknowns(slab, 1)
+    assert res['unknowns'] == _mesh_unknowns(slab, 1)
 
 
 def test_accuracy_cases_cover_the_extrapolation():
     # At least one truth case has e >= 3e-6*top, so that f_k alone (0.33 e
     # off), first-order extrapolation (0.67 e) or no halving (e = 0, f_0 off
-    # by 1.3 e) fail the 0.2 e gate by a margin (card T1; measured e =
-    # 3.6e-6 on zf-zf, 3.5e-6 on rev-03a4362-01, 1.45e-5 on tail2i-21). On
+    # by 1.3 e) fail the 0.2 e gate by a margin (specification; measured e =
+    # 3.6e-6 on zf-zf, 3.5e-6 on invisible-pair-loopfree, 1.45e-5 on large-offset-21). On
     # the small-scale slabs e/f_R exceeds _DOM_RES while e/top does not:
     # there an e relative to f_R needs another level.
     es = {n: _T1[n][0].call(flowing._fv_perron_scale_1g) for n in
-          ('zf-zf', 'rev-03a4362-01', 'tail2i-21', 'small-scale-loop')}
+          ('zf-zf', 'invisible-pair-loopfree', 'large-offset-21', 'small-scale-loop')}
     assert min(r['mesh_difference'] for r in es.values()) >= 3e-6
     for n in ('zf-zf', 'small-scale-loop'):
         r = es[n]
@@ -644,14 +635,14 @@ def test_accuracy_cases_cover_the_extrapolation():
 
 
 def test_near_pair_accuracy_record():
-    # acawi row 14: the exact fundamental 1.1771112544 and mode 1
-    # 1.1771103059 are 8.1e-7 apart, below the discretization error at levels
-    # 0 and 1 (e = 1.96e-6). There the level errors are not yet second order
+    # near-pair-loop: the exact fundamental 1.1771112544 and mode 1
+    # 1.1771103059 are 8.1e-7 apart, below the discretization error at levels 0
+    # and 1 (e = 1.96e-6). There the level errors are not yet second order
     # (measured -3.41e-6, -1.45e-6, -5.79e-7, -1.45e-7 of top at levels 0-3:
     # ratios 2.4, 2.5, 4.0), and f_R lies 7.9e-7*top = 0.40 e below the
     # fundamental: outside the 0.2 e rule of the T1 cases, within e and
     # 2e-6*top, and far inside _DOM_TOL. (The check accepts the scan root.)
-    slab, _, seed = _ACAWI14
+    slab, _, seed = _NEAR_PAIR
     res = slab.call(flowing._fv_perron_scale_1g)
     f_true = _dx_fundamental(slab, seed)
     err = abs(res['scale']-f_true)
@@ -715,8 +706,8 @@ _SPEC = _Slab(((0., 6., 1.3, .011, .012), (6., 10., .7, .05, .003)),
 
 
 @pytest.mark.parametrize('right', ['zero_flux', 'reflecting'])
-def test_pencil_entries_match_the_card(right):
-    # Every entry of (K, S) against the card's formulas, assembled here with
+def test_pencil_entries_match_the_specification(right):
+    # Every entry of (K, S) against the specification's formulas, assembled here with
     # decimal weights: unknowns per node k = 0..N interleaved (phi_k, C_1,k,
     # C_2,k); flux row k: 3-point -(D phi')' with interval D, -(1 -
     # beta_T)(nu_sigma_f V)_k phi_k, -lambda_i V_k C_i,k, and S = (sigma_a
@@ -779,7 +770,7 @@ def test_pencil_entries_match_the_card(right):
     # premise: both branches of the weights occur (slow a < 1e-3 < fast a)
     a = [lam*h.min()/slab.u for _, lam in slab.fams] + [lam*h.max()/slab.u for _, lam in slab.fams]
     assert min(a) < 1e-3 < max(a)
-    # entry by entry, relative to the entry (zero where the card has none;
+    # entry by entry, relative to the entry (zero where the specification has none;
     # measured <= 5.3e-15)
     bad = np.argwhere(np.abs(K-W) > 1e-12*np.abs(W))
     assert bad.size == 0, [(tuple(b), K[tuple(b)], W[tuple(b)]) for b in bad]
@@ -950,7 +941,7 @@ def test_check_z_matrix_guard(fam, monkeypatch):
     # A negative beta (or decay constant, open inlet) makes a positive
     # off-diagonal entry: the pencil is not a Z-matrix, the M-matrix
     # criterion does not apply, and the check is not resolved (it never
-    # decides by the predicate). Since TASK-20261123-02 P1 (N6) the check
+    # decides by the predicate). The check now
     # validates its precursors first, as critical_sigma_a does, so such data
     # is refused before any pencil is built; the guard stays behind that
     # validation and is reached here with the precursor check stubbed out.
@@ -974,13 +965,13 @@ def test_check_refuses_fissile_region_without_absorption():
 @pytest.mark.parametrize('cap,level', [(300, 0), (500, 1)])
 def test_check_unknown_cap(monkeypatch, cap, level):
     # The fuel | absorber mesh has 402 unknowns at level 0 and 803 at level 1.
-    assert _card_unknowns(_FA_SLAB, 0) == 402 and _card_unknowns(_FA_SLAB, 1) == 803
+    assert _mesh_unknowns(_FA_SLAB, 0) == 402 and _mesh_unknowns(_FA_SLAB, 1) == 803
     monkeypatch.setattr(flowing, '_DOM_MAX_UNKNOWNS', cap)
     with pytest.raises(ValueError) as ei:
         _FA_SLAB.call(flowing._fv_perron_scale_1g)
     msg = str(ei.value)
     assert msg.startswith(_NOT_RESOLVED_CHECK)
-    assert f'its level-{level} mesh needs {_card_unknowns(_FA_SLAB, level)} unknowns, above ' \
+    assert f'its level-{level} mesh needs {_mesh_unknowns(_FA_SLAB, level)} unknowns, above ' \
            f'the cap of {cap}' in msg, msg
 
 
@@ -1021,7 +1012,7 @@ def test_check_second_level(monkeypatch):
     assert res['scale'] == (4.*s[2]-s[1])/3.
     assert res['mesh_difference'] == abs(s[2]-s[1])/res['top']
     assert abs(s[1]-s[0])/res['top'] > 1e-6 >= res['mesh_difference']
-    assert res['unknowns'] == _card_unknowns(_FA_SLAB, 2)
+    assert res['unknowns'] == _mesh_unknowns(_FA_SLAB, 2)
     f_true = _fa_closed_form()[0]
     assert abs(res['scale']-f_true) <= 0.2*res['mesh_difference']*res['top']
 
@@ -1058,10 +1049,10 @@ def _check_head(msg: str, f_r: float, sa0: float):
     assert f'sigma_a = {f_r*sa0:.10g}' in msg and 'flux sign is not resolved' in msg, msg
 
 
-# The walk's final cell handed to the decision (TASK-20261123-02 P1, N9):
+# The walk's final cell handed to the decision (N9):
 # None (a walk that ran every pass: 3e-3/8**3 = 5.9e-06), the cell of a
 # walk the 20000-cell cap ended after its third pass (3e-3/64) and after its
-# second (3e-3/8), the values _scan_1g records (test_ocr01_s1_numerics).
+# second (3e-3/8), the values _scan_1g records (the scan's numerics test).
 _FINAL_CELLS = {'uncapped': (None, '5.9e-06'), 'pass-3': (3e-3/64, '4.7e-05'),
                 'pass-2': (3e-3/8, '3.8e-04')}
 
@@ -1352,7 +1343,7 @@ def test_returned_root_without_recorded_class_is_checked(monkeypatch):
 
 
 # ==========================================================================
-# T3: regressions, the r3 verifier's pf2 rows (mode 2 returned until de33100)
+# T3: the largest root found is mode 2
 # ==========================================================================
 
 def _fv_sigma_a(msg: str) -> float:
@@ -1362,17 +1353,16 @@ def _fv_sigma_a(msg: str) -> float:
 
 
 @pytest.mark.parametrize('row', [2, 7, 65])
-def test_pf2_rows_raise_a_root_lies_above(monkeypatch, row):
+def test_mode_2_as_the_largest_root_found_raises_a_root_lies_above(monkeypatch, row):
     # A | absorber | B | absorber | C at the outlet face, one family, open
     # inlet: the fundamental and mode 1 of the A-B pair lie closer than the
     # walk's final cell; the scan's largest root found, whose flux sign is
     # unresolved, is mode 2 (C's local fundamental: its exact state has a
-    # negative lobe). At 42e7257 and b57263d it was returned (the double
-    # below); now the check puts the fundamental 2.0-3.5 % of top above it,
+    # negative lobe). The check puts the fundamental 2.0-3.5 % of top above it,
     # within 1.2e-8*top of the exact fundamental (measured), and the scan
     # raises "a root lies above". Row 7's root is the refused grid root,
     # returned again by the walk; rows 2 and 65 are walk roots.
-    slab, old, seed = _PF2[row]
+    slab, old, seed = _MODE_2[row]
     checks = _spy_check(monkeypatch)
     log = _spy_scan(monkeypatch)
     with pytest.raises(ValueError) as ei:
@@ -1393,8 +1383,8 @@ def test_pf2_rows_raise_a_root_lies_above(monkeypatch, row):
     assert abs(_fv_sigma_a(msg)/slab.sa0-f_true) <= 1e-5*top
     assert abs(res['scale']-f_true) <= 2e-6*top
     assert res['scale']-old >= 1e-2*top
-    # history: the old root is a lower mode (its exact state has a negative
-    # lobe; measured down to -1e-14 of the maximum in A and B)
+    # the root found is a lower mode (its exact state has a negative lobe;
+    # measured down to -1e-14 of the maximum in A and B)
     assert _dx_positivity(slab, _dx_root(slab, old)) < 0.
 
 
@@ -1402,18 +1392,18 @@ def test_pf2_rows_raise_a_root_lies_above(monkeypatch, row):
 # T4: accepted unresolved fundamentals, pinned
 # ==========================================================================
 
-_T4 = {f'tail2i-{k}': v for k, v in _TAIL2I.items()}
-_T4['acawi-14'] = _ACAWI14
+_T4 = {f'large-offset-{k}': v for k, v in _LARGE_OFFSET.items()}
+_T4['near-pair-loop'] = _NEAR_PAIR
 
 
 @pytest.mark.parametrize('name', list(_T4))
 def test_unresolved_fundamentals_are_returned_and_checked(monkeypatch, name):
-    # The largest offsets of an accepted unresolved return on the r3 sets
-    # (tail2i rows 21, 272, 295: the scan root itself lies 7.7e-6, 5.0e-6 and
-    # 7.6e-6 of top off the exact fundamental, within _CRIT_RTOL: its own
-    # double-precision error on these stiff slabs, not the check's) and a
-    # near pair on a loop (acawi row 14). Each returns the same double as
-    # at b57263d; the check runs once and accepts.
+    # The largest offsets of an accepted unresolved return on the sampled slabs
+    # (large-offset-21, -272, -295: the scan root itself lies 7.7e-6, 5.0e-6
+    # and 7.6e-6 of top off the exact fundamental, within _CRIT_RTOL: its own
+    # double-precision error on these stiff slabs, not the check's) and a near
+    # pair on a loop. The check leaves the returned double unchanged; it runs
+    # once and accepts.
     slab, want, seed = _T4[name]
     checks = _spy_check(monkeypatch)
     got = slab.call(flowing.critical_sigma_a)
@@ -1425,54 +1415,9 @@ def test_unresolved_fundamentals_are_returned_and_checked(monkeypatch, name):
     assert abs(res['scale']-f_r) <= _TOL*top
     f_true = _dx_fundamental(slab, seed)
     assert abs(res['scale']-f_true) <= 2e-6*top
-    if name.startswith('tail2i'):
+    if name.startswith('large-offset'):
         # the offset is the scan root's: >= 4e-6*top (so a tolerance of 1e-6
         # would refuse these fundamentals), while f_R is within 1e-7*top
         # (measured 2.3e-8, 2.3e-10 and 2.6e-9)
         assert abs(f_r-f_true) >= 4e-6*top and abs(res['scale']-f_r) >= 4e-6*top
         assert abs(res['scale']-f_true) <= 1e-7*top
-
-
-# ==========================================================================
-# Opt-in: all 78 wrong returns of the r3 sets (gitignored records)
-# ==========================================================================
-
-_R3 = Path(__file__).resolve().parents[1]/'00runs'/'tmp'/'TASK-20261002-01'/'P2'/'verifier'/'3'
-
-
-def _r3_wrong_rows() -> list:
-    """(set, id, cfg, recorded root, that verifier's FV fundamental) of every
-    pfp, pf2 and r120v row whose recorded return lies >= 1e-3 (relative)
-    below that verifier's FV fundamental."""
-    rows = []
-    for s in ('pfp', 'pf2', 'r120v'):
-        cfg = {c['id']: c for c in json.loads((_R3/f'{s}_cfg.json').read_text())}
-        new = {d['id']: d for d in map(json.loads, (_R3/f'{s}_new.jsonl').read_text().splitlines())}
-        ref = {d['id']: d for d in map(json.loads, (_R3/f'{s}_ref.jsonl').read_text().splitlines())}
-        for i, d in new.items():
-            if 'f' in d and i in ref and 'roots' in ref[i] and \
-                    ref[i]['roots'][0]-d['f'] >= 1e-3*ref[i]['roots'][0]:
-                rows.append((s, i, cfg[i], d['f'], ref[i]['roots'][0]))
-    return sorted(rows, key=lambda r: (r[0], r[1]))
-
-
-@pytest.mark.skipif(not FULL or not readable_dir(_R3),
-                    reason='opt-in (MSRNOISE_DOMINANCE_FULL=1) and needs the gitignored r3 '
-                           'records under 00runs/ (absent or unreadable here)')
-def test_r3_wrong_returns_all_raise():
-    rows = _r3_wrong_rows()
-    assert len(rows) == 78 and sum(r[0] == 'r120v' for r in rows) == 61 \
-        and sum(r[0] == 'pf2' for r in rows) == 16
-    bad = []
-    for s, i, c, old, fv in rows:
-        slab = _row([(g['x0'], g['x1'], g['D'], g['sa'], g['nsf']) for g in c['regs']],
-                    c['fams'], c['u'], c['tau'], c['r'], c['root'])
-        try:
-            slab.call(flowing.critical_sigma_a)
-            bad.append((s, i, 'returned'))
-            continue
-        except ValueError as e:
-            msg = str(e)
-        if _ABOVE not in msg or abs(_fv_sigma_a(msg)/slab.sa0-fv) > 1e-5*slab.top:
-            bad.append((s, i, msg[-300:]))
-    assert not bad, bad

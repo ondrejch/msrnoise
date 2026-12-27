@@ -1,4 +1,4 @@
-"""TASK-20261004-01 P3: the root-aware determinacy check.
+"""the root-aware determinacy check.
 
 On the default path (sigma_a from the critical_sigma_a scan), and with a
 root_bracket passed beside a supplied scan root, the references locate the
@@ -23,14 +23,14 @@ References (no msrnoise code; tests/exact_flowing.py):
   slab_harmonic_cells), checked here against the exact rational
   infinite-medium transfer function on a flat configuration.
 
-True per-group errors follow the P2 record (scripts/measure_2g_record.py):
+True per-group errors follow the determinacy record:
 harmonic, max_g max|a_g - t_g|/max|t_g| with both at unit production; steady,
 both scaled at the largest |a| entry, each group over its own max|t_g|. The
-preregistered criterion (docs/VERIFICATION.md): no state or response with a
+criterion, fixed in advance: no state or response with a
 true error above _NULL_TOL = 1e-3 accepted, no refusal of one at or below
 1e-3/1.25 (the 1.25 margin).
 
-The P2 counterexamples (the four harmonic responses the check at the scan
+The counterexamples (the four harmonic responses the check at the scan
 root accepted with true per-group errors 1.2e-3 to 2.3e-3, and its false
 refusal at 166 cm, 20 s loop, r = 0.9, 10 rad/s) sit where the scan root is
 resolved only to 1e-6 relative: one ulp of sigma_a or D moves it and the
@@ -46,18 +46,14 @@ exact-double regression pins, where the SkylakeX, Haswell, Zen and
 SandyBridge OpenBLAS kernels agree (the 162 cm response is refused on
 SkylakeX, true 1.30e-3, and accepted on the others, true 2.9e-4 / 4.3e-4:
 not pinned). This module passes on all four kernels (Zen computes as
-Haswell here; on SandyBridge the scan, unchanged by P3, refuses a few of
+Haswell here; on SandyBridge the scan, unchanged by the root-aware check, refuses a few of
 the 166-168 cm variants, which are then not judged).
 """
 from __future__ import annotations
 
 import decimal
 import functools
-import os
 import re
-import shutil
-import subprocess
-import sys
 from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
@@ -76,8 +72,7 @@ FUEL, PRE = _SHIPPED['medium'], _SHIPPED['precursors']
 TOL = 1e-3                      # flowing._NULL_TOL (asserted below)
 MARGIN = 1.25                   # flowing._NULL_EST_FACTOR
 
-# The P2 record's sets on the 0.3.0 medium (scripts/measure_2g_record.py,
-# media('N') / set_def): zoneB = fuel on [0, 0.4 L] + ZONEB; refl = fuel on
+# The determinacy record's sets on the 0.3.0 medium: zoneB = fuel on [0, 0.4 L] + ZONEB; refl = fuel on
 # [0, 0.6 L] + a reflector; sixB = the fuel at u = 30 cm/s with six
 # families; one = the 1-G shipped medium.
 ZONEB = dict(D=[1.5, .6], v=FUEL['v'], sigma_a=[4e-3, 3e-2], nu_sigma_f=[8e-3, 1.6e-2],
@@ -90,7 +85,7 @@ SIXB = [dict(beta=[b, .5*b], chi=c, **{'lambda': lam}) for b, lam, c in zip(
     _BETAS, _LAMS, ([.95, .05], [.97, .03], [.9, .1], [.99, .01], [.85, .15], [.92, .08]))]
 ONE = dict(D=1., v=2.2e5, sigma_a=.01, nu_sigma_f=.01, u=20.)
 PRE1 = [{'beta': .0064, 'lambda': .0784}]
-# Beyond the P2 sets (the P3 r1 verifier's three-region slab, REV-f00d146-01):
+# Beyond the record's sets (a further three-region slab):
 # fuel on [0, 0.4 L] | this non-fissile absorber on [0.4 L, 0.5 L] | ZONEB on
 # [0.5 L, L], shipped precursors.
 ABSORBER = dict(D=[1.2, .7], v=FUEL['v'], sigma_a=[3e-3, 2.5e-2], nu_sigma_f=[0., 0.],
@@ -201,7 +196,7 @@ class _Lifted:
 
 
 def _harmonic(med, pre, m, w, tau, r, regions, **kw):
-    """(decision 'A' or the message, steady estimates, harmonic estimates,
+    """(verdict 'A' or the message, steady estimates, harmonic estimates,
     response or None) of harmonic_reference_cell_averages."""
     with _Spy('_cell_average_error') as sc, _Spy('_harmonic_error') as sh:
         try:
@@ -214,7 +209,7 @@ def _harmonic(med, pre, m, w, tau, r, regions, **kw):
 
 
 def _static(med, pre, L, tau, r, m, regions, **kw):
-    """(decision 'A' or the message, estimates, result dict or None)."""
+    """(verdict 'A' or the message, estimates, result dict or None)."""
     with _Spy('_cell_average_error') as sc:
         try:
             st = flowing.static_reference_cell_averages(med, pre, L, tau, r, m,
@@ -226,14 +221,14 @@ def _static(med, pre, L, tau, r, m, regions, **kw):
 
 
 def _harm_true(a, t) -> float:
-    """Per-group harmonic error, both at unit production (the P2 record)."""
+    """Per-group harmonic error, both at unit production (the determinacy record)."""
     a, t = np.atleast_2d(a), np.atleast_2d(t)
     return float(max(np.abs(a[g]-t[g]).max()/np.abs(t[g]).max() for g in range(t.shape[0])))
 
 
 def _steady_true(a, t) -> float:
     """Per-group steady error in the estimate's normalization: both scaled at
-    the largest |a| entry, each group over its own max |t_g| (the P2 record's
+    the largest |a| entry, each group over its own max |t_g| (the record's
     true_a)."""
     a, t = np.atleast_2d(np.real(a)), np.atleast_2d(np.asarray(t))
     i = np.unravel_index(int(np.argmax(np.abs(a))), a.shape)
@@ -350,7 +345,7 @@ def test_ms_det_sign_is_the_sign_of_the_assembled_matrix_det(name, L, tau, r):
 
 # Slack: the multiple-shooting det's own roundoff at the root (a few ulps;
 # measured: the shipped 140 cm, 8 s bracket misses the root by 1.45e-16,
-# the others contain it; at most 7.9e-16 on the 396 P2 problems).
+# the others contain it; at most 7.9e-16 on the 396 record problems).
 _ROOT_SLACK = Decimal('2e-15')
 
 _BRACKET_CASES = [
@@ -541,7 +536,7 @@ def test_wider_root_bracket_is_bisected_to_the_same_check():
 def test_harmonic_reference_steady_check_solves_at_the_multiple_shooting_root(
         name, L, tau, r):
     # The harmonic reference checks its own steady state too, at the same
-    # root as the static reference (REV-b3a9906-01): on the default path and
+    # root as the static reference: on the default path and
     # with the static reference's root_bracket, its steady estimate is the
     # static reference's bitwise; with a supplied scan root and no bracket it
     # is the static reference's check at the scan root. Both slabs have a
@@ -650,7 +645,7 @@ def test_root_not_computable_refused_as_undetermined(monkeypatch):
 
 
 # A judged root of the scan that it refuses (record set sixB, 180 cm, open
-# inlet; P2 record val_steady): 1.094e-5 above the decimal root, outside the
+# inlet; record val_steady): 1.094e-5 above the decimal root, outside the
 # window sigma_a*(1 -+ 1e-5). The single-shooting det sign passes it as
 # critical (biased there); the multiple-shooting det has no sign change in
 # the window, so the root is not confirmed. Measured with the root moved by
@@ -689,11 +684,11 @@ _NOT_CRITICAL = 'the critical_sigma_a root fails the criticality check'
 
 
 def test_scan_root_beyond_the_window_refused_three_region_slab():
-    # Beyond the P2 sets the scan itself returns a root more than _CRIT_RTOL
+    # Beyond the record's sets the scan itself returns a root more than _CRIT_RTOL
     # from the exact root: the three-region slab (fuel | absorber | zone-B
     # fuel), 152 cm, open inlet, 40 cells. At the exact doubles (SkylakeX,
     # Haswell, Zen) the scan returns 1.1852538632558933, 2.265e-5 below the
-    # decimal root; efb3c64 (the check at the scan root) accepted that state
+    # decimal root; the check at the scan root accepted that state
     # (estimate 8.86e-4, true per-group error 6.88e-4); the root-aware
     # references refuse it as not confirmed: the window sigma_a*(1 -+ 1e-5)
     # holds no root, the criticality contract. Not robust as a decision
@@ -739,20 +734,20 @@ def test_scan_root_beyond_the_window_refused_three_region_slab():
 
 
 # ==========================================================================
-# the P2 counterexamples: the criterion, robustly; decisions at exact doubles
+# the counterexamples: the criterion, robustly; decisions at exact doubles
 # ==========================================================================
 
-_P2 = [('shipped', 166., None, 1., 40, 10.), ('shipped', 162., 8., 1., 120, .1),
+_COUNTEREXAMPLES = [('shipped', 166., None, 1., 40, 10.), ('shipped', 162., 8., 1., 120, .1),
        ('zoneB', 132., None, 1., 40, 1.), ('zoneB', 132., None, 1., 40, 10.),
        ('shipped', 166., 20., .9, 40, 10.)]
-_P2_IDS = [f'{c[0]}-L{c[1]:g}-{c[2]}-{c[3]}-n{c[4]}-w{c[5]:g}' for c in _P2]
+_COUNTEREXAMPLE_IDS = [f'{c[0]}-L{c[1]:g}-{c[2]}-{c[3]}-n{c[4]}-w{c[5]:g}' for c in _COUNTEREXAMPLES]
 # sigma_a and D of every region moved by these ulps, plus the exact doubles
-# (the offline study: -3..3 on both kernels)
+# (-3..3 on both kernels in a separate study, not part of this release)
 _VARIANTS = [(None, 0)]+[(key, k) for key in ('sigma_a', 'D') for k in (-3, -1, 1, 3)]
 
 
 @functools.lru_cache(maxsize=None)
-def _p2_records(cfg) -> list[dict]:
+def _counterexample_records(cfg) -> list[dict]:
     name, L, tau, r, n, w = cfg
     t = np.asarray(exact.slab_harmonic_cells(_fundamental(name, L, tau, r), n, w))
     m = mesh.slab_1d(L, n)
@@ -761,7 +756,7 @@ def _p2_records(cfg) -> list[dict]:
         med, pre, _, aregs = _problem(name, L, key, k)
         with _Spy('critical_sigma_a') as scan:
             new = _harmonic(med, pre, m, w, tau, r, aregs)
-        if not scan.values:                 # the scan refused (unchanged by P3)
+        if not scan.values:                 # the scan refused (unchanged by the root-aware check)
             assert new[0] != 'A'
             out.append(dict(variant=(key, k), scan=new[0]))
             continue
@@ -774,12 +769,12 @@ def _p2_records(cfg) -> list[dict]:
     return out
 
 
-@pytest.mark.parametrize('cfg', _P2, ids=_P2_IDS)
-def test_p2_counterexample_criterion_holds_under_ulps(cfg):
+@pytest.mark.parametrize('cfg', _COUNTEREXAMPLES, ids=_COUNTEREXAMPLE_IDS)
+def test_counterexample_criterion_holds_under_ulps(cfg):
     # A variant whose scan refuses its root has no response to judge (the
-    # scan is unchanged by P3; measured on SandyBridge only, 166 cm open).
-    judged = [rec for rec in _p2_records(cfg) if 'scan' not in rec]
-    assert len(judged) >= 6, [rec['variant'] for rec in _p2_records(cfg)]
+    # scan is unchanged by the root-aware check; measured on SandyBridge only, 166 cm open).
+    judged = [rec for rec in _counterexample_records(cfg) if 'scan' not in rec]
+    assert len(judged) >= 6, [rec['variant'] for rec in _counterexample_records(cfg)]
     for rec in judged:
         lab = (cfg, rec['variant'], rec['true'])
         dec, est_steady, est_harm, a = rec['new']
@@ -798,12 +793,12 @@ def test_p2_counterexample_criterion_holds_under_ulps(cfg):
 
 
 def test_check_at_the_scan_root_violates_the_criterion_on_these_variants():
-    # The P2 finding, as a property of the variant set (not of one double):
+    # The finding, as a property of the variant set (not of one double):
     # the check solved at the scan root itself accepts responses wrong by
     # more than 1e-3 or refuses accurate ones outside the margin.
     bad = []
-    for cfg in _P2:
-        for rec in _p2_records(cfg):
+    for cfg in _COUNTEREXAMPLES:
+        for rec in _counterexample_records(cfg):
             if 'scan' in rec:
                 continue
             old_ok = all(e <= TOL for e in rec['old'][1]+rec['old'][2])
@@ -814,12 +809,12 @@ def test_check_at_the_scan_root_violates_the_criterion_on_these_variants():
 
 # Exact-double regression pins (documented: decisions at these doubles flip
 # with one ulp, see the module docstring; the four OpenBLAS kernels agree).
-_PINS = [(_P2[0], False), (_P2[2], False), (_P2[3], False), (_P2[4], True)]
+_PINS = [(_COUNTEREXAMPLES[0], False), (_COUNTEREXAMPLES[2], False), (_COUNTEREXAMPLES[3], False), (_COUNTEREXAMPLES[4], True)]
 
 
-@pytest.mark.parametrize('cfg, accepted', _PINS, ids=[_P2_IDS[i] for i in (0, 2, 3, 4)])
-def test_p2_counterexample_decisions_at_the_exact_doubles(cfg, accepted):
-    rec = _p2_records(cfg)[0]
+@pytest.mark.parametrize('cfg, accepted', _PINS, ids=[_COUNTEREXAMPLE_IDS[i] for i in (0, 2, 3, 4)])
+def test_counterexample_decisions_at_the_exact_doubles(cfg, accepted):
+    rec = _counterexample_records(cfg)[0]
     assert rec['variant'] == (None, 0) and 'scan' not in rec, rec
     assert (rec['new'][0] == 'A') == accepted, rec['new'][0][:120]
     if not accepted:
@@ -827,7 +822,7 @@ def test_p2_counterexample_decisions_at_the_exact_doubles(cfg, accepted):
         assert re.search(r'the multiple-shooting solve is at that system\'s own '
                          r'criticality root, which lies [0-9.e+-]+ \(relative\) from the '
                          r'critical_sigma_a scan root', rec['new'][0])
-    if cfg == _P2[0]:
+    if cfg == _COUNTEREXAMPLES[0]:
         # shipped 166 cm, open, 10 rad/s: the check at the scan root accepted
         # a response wrong by 1.34e-3 to 1.37e-3 (per kernel)
         assert all(e <= TOL for e in rec['old'][1]+rec['old'][2])
@@ -845,8 +840,8 @@ _STEADY = [('shipped', 166., None, 1., 40), ('shipped', 166., 20., 1., 40),
 @pytest.mark.parametrize('name, L, tau, r, n', _STEADY,
                          ids=[f'{c[0]}-L{c[1]:g}-{c[2]}-{c[3]}' for c in _STEADY])
 def test_steady_root_aware_estimate_tracks_true_error(name, L, tau, r, n):
-    # Default path, exact doubles and sigma_a / D moved by -+3 ulps (the
-    # offline study, -3..3 on 7 sets and both kernels: ratio 1.248-1.250,
+    # Default path, exact doubles and sigma_a / D moved by -+3 ulps (a
+    # study outside this release, -3..3 on 7 sets and both kernels: ratio 1.248-1.250,
     # every state accepted, the largest true error 6.3e-4).
     t = exact.slab_steady_cells(_fundamental(name, L, tau, r), n)
     m = mesh.slab_1d(L, n)
@@ -924,158 +919,9 @@ def test_run_case_passes_the_static_root_bracket(monkeypatch):
 
 
 # ==========================================================================
-# 1-G and short 2-G checks bitwise today's (efb3c64)
+# 1-G and short 2-G checks bitwise today's
 # ==========================================================================
 #
 # When the scan root lies in the multiple-shooting bracket (check factor 1)
-# the check is the one at the scan root: estimates bitwise equal to the
-# parent commit efb3c64; returned states, responses and the shipped 2-G case
-# arrays bitwise equal everywhere (decisions unchanged), the estimates of the
-# shipped 100 cm 2-G slab moved (its scan root is 2.3e-11 from the bracket).
-# Run from `git archive efb3c64 src configs` (skipped where the commit is not
-# available, e.g. CI's shallow checkout), one BLAS thread in both runs.
-
-_BASE = 'efb3c64'
-_DUMP = r'''
-import json, sys
-from pathlib import Path
-import numpy as np
-from msrnoise import flowing, mesh
-from msrnoise.workflows import run_case
-root, dest = Path(sys.argv[1]), Path(sys.argv[2])
-est = {'steady': [], 'harm': []}
-oc, oh = flowing._cell_average_error, flowing._harmonic_error
-def wc(*a, **k):
-    v = oc(*a, **k); est['steady'].append(v); return v
-def wh(*a, **k):
-    v = oh(*a, **k); est['harm'].append(v); return v
-flowing._cell_average_error, flowing._harmonic_error = wc, wh
-v2 = [1.8e7, 4e5]
-fuel = dict(D=[1.45, .85], v=v2, sigma_a=[2e-3, 1.73e-2], nu_sigma_f=[1e-3, 2.02e-2], u=20.,
-            scatter=[[0., 0.], [8.3e-3, 0.]], chi_prompt=[1., 0.])
-pre = [dict(beta=[6.4e-3, 6.4e-3], chi=[1., 0.], **{'lambda': .0784})]
-zoneb = dict(D=[1.5, .6], v=v2, sigma_a=[4e-3, 3e-2], nu_sigma_f=[8e-3, 1.6e-2], u=20.,
-             scatter=[[0., 3e-4], [5e-3, 0.]], chi_prompt=[1., 0.])
-refl = dict(D=[1.3, .9], v=v2, sigma_a=[0., 4e-4], nu_sigma_f=[0., 0.], u=20.,
-            scatter=[[0., 0.], [8.3e-3, 0.]], chi_prompt=[1., 0.])
-six = [dict(beta=[b, .5*b], chi=c, **{'lambda': lam}) for b, lam, c in zip(
-    (2.15e-4, 1.424e-3, 1.274e-3, 2.568e-3, 7.48e-4, 2.73e-4),
-    (.0124, .0305, .111, .301, 1.14, 3.01),
-    ([.95, .05], [.97, .03], [.9, .1], [.99, .01], [.85, .15], [.92, .08]))]
-one = dict(D=1., v=2.2e5, sigma_a=.01, nu_sigma_f=.01, u=20.)
-pre1 = [{'beta': .0064, 'lambda': .0784}]
-def regs(L, frac, b):
-    return [dict(x0=0., x1=frac*L, medium=fuel), dict(x0=frac*L, x1=L, medium=b)]
-cases = []
-for L, tau, r in ((300., 8., 1.), (600., None, 1.), (100., 20., .9)):
-    cases.append(('one-%g-%s-%g' % (L, tau, r), one, pre1, L, tau, r, None, 40, (.1, 10., 100.)))
-for tau, r in ((None, 1.), (8., 1.), (20., .9)):
-    cases.append(('shipped-30-%s-%g' % (tau, r), fuel, pre, 30., tau, r, None, 30, (1., 100.)))
-cases.append(('zoneB-30', fuel, pre, 30., None, 1., regs(30., .4, zoneb), 30, (1., 100.)))
-cases.append(('refl-40', fuel, pre, 40., 20., .9, regs(40., .6, refl), 40, (1., 100.)))
-cases.append(('sixB-30', dict(fuel, u=30.), six, 30., 8., 1., None, 30, (1., 100.)))
-cases.append(('shipped-100', fuel, pre, 100., 8., 1., None, 40, (.1, 1e3)))
-out, offsets = {}, {}
-for tag, med, p, L, tau, r, rg, n, ws in cases:
-    m = mesh.slab_1d(L, n)
-    est['steady'].clear(); est['harm'].clear()
-    st = flowing.static_reference_cell_averages(med, p, L, tau, r, m, regions=rg)
-    out[tag+'/phi0'] = np.asarray(st['phi0'])
-    out[tag+'/C0'] = np.asarray(st['C0'])
-    out[tag+'/coef'] = np.asarray(st['coefficient'])
-    out[tag+'/sigma_a'] = np.asarray(st['sigma_a'])
-    out[tag+'/est_static'] = np.array(est['steady'])
-    if st.get('root_bracket') is not None:
-        offsets[tag] = flowing._check_factor(st['root_bracket'])-1.
-    for w in ws:
-        est['steady'].clear(); est['harm'].clear()
-        out[tag+'/harm/%g' % w] = np.asarray(flowing.harmonic_reference_cell_averages(
-            med, p, m, w, tau, r, 1., regions=rg))
-        out[tag+'/est_harm/%g' % w] = np.array(est['steady']+est['harm'])
-r = run_case.run(root/'configs'/'cases'/'t1_flowing_slab_2g.yaml')
-run_case.write_outputs(r, dest/'case2g')
-with np.load(dest/'case2g'/'transfer_function.npz') as z:
-    for k in z.files:
-        if k != 'source_sha256':
-            out['case2g/'+k] = z[k]
-np.savez(dest/'dump.npz', **out)
-(dest/'offsets.json').write_text(json.dumps(offsets))
-print(hasattr(flowing, '_ms_root'))
-print(flowing.__file__)
-'''
-
-
-def _git_env():
-    """os.environ without any GIT_* key, for the git processes started here:
-    an inherited GIT_DIR must not make them read another repository
-    (TASK-20261007-03 item 1)."""
-    return {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
-
-
-def _base_archive() -> bytes | None:
-    """efb3c64's src/ and configs/ as a tar stream, or None when it cannot
-    be had (no git, not a git work tree, the commit absent, a git failure)."""
-    if shutil.which('git') is None:
-        return None
-    try:
-        top = subprocess.run(['git', '-C', str(REPO_ROOT), 'rev-parse', '--show-toplevel'],
-                             capture_output=True, check=True, text=True,
-                             timeout=60, env=_git_env()).stdout.strip()
-        subprocess.run(['git', '-C', top, 'cat-file', '-e', f'{_BASE}^{{commit}}'],
-                       capture_output=True, check=True, timeout=60, env=_git_env())
-        return subprocess.run(['git', '-C', top, 'archive', _BASE, 'src', 'configs'],
-                              capture_output=True, check=True, timeout=300,
-                              env=_git_env()).stdout
-    except (OSError, subprocess.SubprocessError):
-        return None
-
-
-@pytest.mark.skipif(shutil.which('git') is None, reason='git not available')
-def test_checks_bitwise_equal_to_parent_commit_where_the_bracket_holds_the_scan_root(tmp_path):
-    arch = _base_archive()
-    if arch is None:
-        pytest.skip(f'base commit {_BASE} not available (no git work tree, shallow '
-                    'checkout, or a git failure)')
-    base = tmp_path/'base'
-    base.mkdir()
-    subprocess.run(['tar', '-x', '-C', str(base)], input=arch, check=True)
-    src_now = Path(flowing.__file__).parents[1]
-    procs = {}
-    for tag, src, root in (('base', base/'src', base), ('now', src_now, REPO_ROOT)):
-        dest = tmp_path/f'out-{tag}'
-        dest.mkdir()
-        env = dict(os.environ, PYTHONPATH=str(src), TMPDIR=str(tmp_path),
-                   OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1')
-        procs[tag] = subprocess.Popen([sys.executable, '-c', _DUMP, str(root), str(dest)],
-                                      env=env, cwd=str(tmp_path),
-                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    lines = {}
-    for tag, p in procs.items():
-        out, err = p.communicate(timeout=900)
-        assert p.returncode == 0, (tag, err.decode()[-2000:])
-        lines[tag] = out.decode().split()
-        src = base/'src' if tag == 'base' else src_now
-        assert Path(lines[tag][-1]).resolve().is_relative_to(src.resolve()), tag
-    # control: the base export predates the root-aware check
-    assert lines['base'][-2] == 'False' and lines['now'][-2] == 'True'
-    import json
-    offsets = json.loads((tmp_path/'out-now'/'offsets.json').read_text())
-    exact_tags = [t for t in offsets if not t.startswith('shipped-100')]
-    assert len(exact_tags) == 9 and all(offsets[t] == 0. for t in exact_tags), offsets
-    assert offsets['shipped-100'] != 0.
-    with np.load(tmp_path/'out-base'/'dump.npz') as zb, \
-            np.load(tmp_path/'out-now'/'dump.npz') as zn:
-        assert sorted(zb.files) == sorted(zn.files)
-        n_est = 0
-        for k in zb.files:
-            a, b = zb[k], zn[k]
-            assert a.dtype == b.dtype and a.shape == b.shape, k
-            if '/est_' in k and k.startswith('shipped-100'):
-                assert np.all(a <= 1e-6) and np.all(b <= 1e-6), k
-                continue
-            assert a.tobytes() == b.tobytes(), k
-            n_est += '/est_' in k
-        assert n_est == 9+3*3+6*2         # static + per-omega estimates, exact tags
-        moved = [k for k in zb.files if k.startswith('shipped-100/est_')
-                 and zb[k].tobytes() != zn[k].tobytes()]
-        assert moved                      # checked at the multiple-shooting root now
+# the check is the one at the scan root. The bitwise comparison with the parent
+# commit is not part of this release.

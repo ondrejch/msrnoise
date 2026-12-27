@@ -1,15 +1,15 @@
-"""msrnoise.at_power: the self-consistent at-power steady state (card
-TASK-20261111-01 P1, SS-1..SS-7).
+"""msrnoise.at_power: the self-consistent at-power steady state
+(SS-1..SS-7).
 
-References are the test's own (tests/at_power_exact.py): the D1-D3 fixed
+References are the test's own (tests/at_power_exact.py): the fixed
 point on the FV lambda mode iterated on the node power fractions to its
 roundoff floor, the exact node-wise state on flowing.critical_nu_sigma_f and
 static_reference_cell_averages with one region per node, the closed-form
-uniform limit and the D3 heat balances. SS-1 is bitwise against
+uniform limit and the thermal heat balances. SS-1 is bitwise against
 time_domain.from_noise_system(..., base='fv_critical') in this process.
 
-Beyond the card's list: a graded mesh with D = 1.3 cm (cell widths and D
-not 1, so a dropped dx or w_j shows), the D4 stopping rule read off the
+Beyond the specified list: a graded mesh with D = 1.3 cm (cell widths and D
+not 1, so a dropped dx or w_j shows), the stopping rule read off the
 stored cross sections (history[-1] is the largest change of salt AND
 graphite), a pure-delay loop with r_T = 0.5 converging in as few passes as
 the open inlet, and r_T ignored on an open inlet.
@@ -48,7 +48,7 @@ def ap_d_model(system, **kw):
 
 
 def wc_of(system):
-    """D3's salt heat rate Wc = M_f u / L, as the thermal model defines it."""
+    """The salt heat rate Wc = M_f u / L, as the thermal model defines it."""
     return ex.MF*float(system.u)/float(system.mesh.length)
 
 
@@ -84,7 +84,7 @@ def _ss1_case(key):
 
 def two_group_model(system, *, P0=ex.P0_W, nodes=1):
     """tN2 (feedback_exact: msr_2g_flowing, 100 cm, loop 8 s, reflecting,
-    a 2-G scatter) under the D10 thermal values (Wc = 3.6e5 W/K)."""
+    a 2-G scatter) under the AP-toy thermal values (Wc = 3.6e5 W/K)."""
     th = fx.thermal_params(system)
     return fb.FeedbackModel(thermal(P0=P0, nodes=nodes, Mf=th['Mf']),
                             fb.ProductionChannels(fx.ALPHA_S, fx.ALPHA_G))
@@ -144,13 +144,13 @@ def _own_power_fractions(st):
 def _check_state_definitions(st, d_sa, d_nf, tol_K):
     system = st.system
     node = st.partition['node_of_cell']
-    # D2: nu_crit = nu_sigma_f / k_hot
+    # control: nu_crit = nu_sigma_f / k_hot
     assert np.array_equal(st.nu_crit, st.nu_sigma_f/st.k_hot)
     # unit production and p_j
     p_own, total = _own_power_fractions(st)
     assert abs(total-1.0) <= 1e-13
     assert np.abs(p_own-st.node_power_fraction).max() <= 1e-15
-    # D1 at the stored temperatures (the cross sections are those of the
+    # cross sections at the stored temperatures (the cross sections are those of the
     # last eigen solve, at temperatures within the last change)
     sa, nf = ex.cross_sections(system, node, st.salt_K, st.graphite_K, d_sa, d_nf)
     tmax = float(np.abs(np.concatenate([st.salt_K, st.graphite_K])).max())
@@ -197,7 +197,7 @@ def test_ss3_heat_balance_and_reference(kind, nodes, P0):
 
 @pytest.mark.parametrize('nodes', [4, 'cells'])
 def test_ss3_reference_precursor_return_half(nodes):
-    """REV-2bfc34d-01: a precursor return fraction of 0.5 (AP-M, 64 cells,
+    """A precursor return fraction of 0.5 (AP-M, 64 cells,
     8 MW) against the test's own fixed point on the same system."""
     system = ex.ap_m(64, return_fraction=0.5)
     assert system.return_fraction == 0.5
@@ -214,8 +214,8 @@ def test_ss3_reference_precursor_return_half(nodes):
 
 @pytest.mark.parametrize('nodes', [4, 'cells'])
 def test_two_group_scatter_against_reference(nodes):
-    """REV-2bfc34d-02 (V13): a 2-G system with scatter (tN2, 16 cells, 8 MW)
-    against the test's own fixed point (scatter passed to the eigen solve)."""
+    """A 2-G system with scatter (tN2, 16 cells, 8 MW) against the test's own
+    fixed point (scatter passed to the eigen solve)."""
     system = fx.flowing_fixture('tN2', 16)
     assert system.G == 2
     nd = (tuple(float(v) for v in np.linspace(0.0, float(system.mesh.length), 5))
@@ -239,7 +239,7 @@ def _graded():
 
 @pytest.mark.parametrize('nodes', ['edges', 'cells'])
 @pytest.mark.parametrize('kind', ['AP-M', 'AP-D'])
-def test_graded_mesh_D13_against_reference(kind, nodes):
+def test_graded_mesh_against_reference(kind, nodes):
     """Unequal cells and D = 1.3 cm: dx and w_j enter every formula."""
     system = _graded()
     faces = np.concatenate([[0.0], np.cumsum(system.mesh.cell_widths)])
@@ -260,12 +260,12 @@ def test_graded_mesh_D13_against_reference(kind, nodes):
     assert np.abs(w*ex.HA*(st.graphite_K-st.salt_K)-g_in).max() <= 1e-12*np.abs(g_in).max()
 
 
-# --- D4: the stopping rule (salt and graphite) ----------------------------------------
+# --- the stopping rule (salt and graphite) ----------------------------------------
 
-def test_d4_stop_is_largest_salt_or_graphite_change():
+def test_stop_rule_is_largest_salt_or_graphite_change():
     """sigma_a follows the salt, nu_sigma_f the graphite, so the stored cross
     sections give back both temperatures of the last eigen solve; the
-    stored temperatures are one pass later (D4), and history[-1] is the
+    stored temperatures are one pass later (stopping rule), and history[-1] is the
     larger of the two changes."""
     system = ex.ap_m(64)
     a, b = 8.712e-7, -6.66e-7
@@ -347,14 +347,14 @@ def test_ss5_power_control_returns_the_power(P0):
     assert st.record['power_W'] == st.power_W
     assert st.history[-1] <= TOL_K
     assert st.k_iso == st_k.k_iso
-    # D2: brentq at relative tolerance 1e-13 (beyond the card: the root's k
-    # residual, measured <= 3.4e-16 on owl)
+    # brentq at relative tolerance 1e-13 (beyond the specification: the root's k
+    # residual, measured <= 3.4e-16 on the reference machine)
     assert st.record['power_search']['rtol'] == 1e-13
     assert abs(st.record['power_search']['k_minus_target_at_root']) <= 2e-14
 
 
 def test_power_control_asymmetric_bracket():
-    """Beyond the card: a bracket whose midpoint is not the root (the card's
+    """Beyond the specification: a bracket whose midpoint is not the root (the specified
     0.5-1.5 P0 has its midpoint exactly at P0)."""
     P0 = 8.0e+6
     system = ex.ap_m(256)
@@ -376,7 +376,7 @@ def test_ss5_loop_inlet(offset):
     assert abs(st.inlet_K-expect) <= 1e-12*abs(expect)
     assert st.loop_return == 0.5
     assert abs(Wc*(st.outlet_K-st.inlet_K)/ex.P0_W-1.0) <= 1e-13
-    # beyond the card: the exact inlet keeps the pass count of the open inlet
+    # beyond the specification: the exact inlet keeps the pass count of the open inlet
     assert st.history[-1] <= TOL_K and st.iterations <= 12
     ref = ex.fv_state(system, 'cells', Wc=Wc, rho=0.5, offset=offset)
     assert abs(st.k_hot/ref['k']-1.0) <= 1e-12
@@ -384,8 +384,8 @@ def test_ss5_loop_inlet(offset):
     assert np.abs(st.graphite_K-ref['G']).max() <= 1e-8
 
 
-def test_d4_first_pass_starts_at_the_zero_power_inlet():
-    """D4: the first pass starts from T = Gamma = T_in of zero power,
+def test_stop_rule_first_pass_starts_at_the_zero_power_inlet():
+    """The first pass starts from T = Gamma = T_in of zero power,
     offset/(1 - rho); its cross sections are a uniform production change,
     so its flux is the isothermal one and its change is known in closed
     form from phi0_iso."""
@@ -402,7 +402,7 @@ def test_d4_first_pass_starts_at_the_zero_power_inlet():
     assert abs(st.history[0]/first-1.0) <= 1e-9
 
 
-def test_d4_max_iter_is_the_number_of_passes():
+def test_stop_rule_max_iter_is_the_number_of_passes():
     system = ex.ap_m(64)
     model = ap_m_model(nodes=ex.equal_edges(4))
     n = at_power.solve(system, model).iterations
@@ -414,7 +414,7 @@ def test_d4_max_iter_is_the_number_of_passes():
 
 
 def test_open_inlet_ignores_r_T():
-    """D3: an open thermal inlet is T_in = offset whatever r_T says."""
+    """An open thermal inlet is T_in = offset whatever r_T says."""
     system = ex.ap_m(64, False)
     st = at_power.solve(system, ap_m_model(nodes=ex.equal_edges(4), r_T=0.5),
                         inlet_offset_K=3.0)
@@ -480,7 +480,7 @@ def test_ss6_non_positive_production_refused():
 
 
 def test_ss6_zero_production_refused():
-    """REV-2bfc34d-02 (V3): no negative nu_sigma_f, but the group sum is
+    """V3: no negative nu_sigma_f, but the group sum is
     exactly 0 (P0 = 0, offset 2 K, alpha_salt = -0.5 /K: 1e-2 - 5e-3 x 2 = 0
     in floating point)."""
     system = ex.ap_m(64)
@@ -489,7 +489,7 @@ def test_ss6_zero_production_refused():
 
 
 def test_ss6_loop_return_one_refused_under_power_control():
-    """REV-2bfc34d-02 (V4): rho >= 1 with control='power'."""
+    """V4: rho >= 1 with control='power'."""
     system = ex.ap_m(64)
     _refuse(r'rho.*>= 1.*no heat leaves', system, ap_m_model(nodes=1, r_T=1.0),
             control='power', k_target=1.0, power_bracket_W=(1.0e+6, 2.0e+6))
@@ -558,7 +558,7 @@ def test_ss7_reported_quantities_and_record(P0):
     rec = json.loads(json.dumps(st.record))
     flux = float(np.abs(st.phi0-st.phi0_iso).max()/np.abs(st.phi0_iso).max())
     assert rec['flux_change_over_max'] == flux
-    # REV-2bfc34d-02 (V2): the pointwise flux change, phi matched to the
+    # V2: the pointwise flux change, phi matched to the
     # isothermal production under the isothermal critical nu_sigma_f
     dx = np.asarray(system.mesh.cell_widths, dtype=float)
     nu_iso = np.asarray(system.group_values('nu_sigma_f'), dtype=float)[:, None]/st.k_iso

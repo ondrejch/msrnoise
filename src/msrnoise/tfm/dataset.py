@@ -1,5 +1,5 @@
 """Canonical TFM dataset: named axes, explicit coordinates, lazy per-key
-loading and provenance (TFM-C P1).
+loading and provenance.
 
 A :class:`TFMDataset` is built by :func:`msrnoise.tfm.validate.open_artifact`
 after every refusal check of the artifact has run; it never holds the
@@ -46,7 +46,7 @@ class TFMDataset:
         self.time_edges = dict(time_edges)        # axis name -> edges [s]
         self.provenance = dict(provenance)
         self.checks = record
-        self.n_families = int(n_families)          # delayed families C (6 for TFM-A/B)
+        self.n_families = int(n_families)          # delayed families C (6 in ENDF/B-VII.1)
         self._fixed_axes = fixed_axes(self.n_families)
 
     # ---------------------------------------------------------------- identity

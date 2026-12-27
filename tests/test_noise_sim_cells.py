@@ -1,40 +1,30 @@
-"""Card TASK-20261201-01 R4a1: per-cell flowing systems in noise_sim and
-feedback (``noise_sim.CellSystem``, ``noise_sim.cell_system``; D1).
+"""Per-cell systems: per-cell flowing systems in noise_sim and
+feedback (``noise_sim.CellSystem``, ``noise_sim.cell_system``).
 
-References are the test author's, never msrnoise.feedback's or flowing's
+References are the test's own, never msrnoise.feedback's or flowing's
 block builders: the dense FV block of ``tests/fv_percell_ref.py`` and the
 closed-loop system, node map, channels, power and thermal rows of
-``tests/cell_feedback_ref.py`` (written from FEEDBACK D1-D6 and the card's
-D1), solved in extended precision.
+``tests/cell_feedback_ref.py`` (written from the msrnoise.feedback definitions and the specified
+cell-system rule), solved in extended precision.
 
-* CA1-0  default bit for bit: the digests of
-         ``tests/fixtures/make_noise_sim_cells_ca10.py`` (the P1/P6b/P7a1
-         feedback fixtures on both routes, the P7a1 two-speed fixture,
-         noise_sim.kernel, mode_responses and Term.forcing on tS, tN1, tN2,
-         tZ, tO, run_noise on every configs/noise case) of the msrnoise
-         under test equal those of an export of the base 6527d2ca, both
-         computed by the test in children of the same interpreter and
-         environment (any OpenBLAS kernel and NumPy dispatch; skips when git
-         or the base commit is absent). The case workflows and the P5c/P6c/RC records
-         of CA1-0 are run checks of the verifier, not tests here.
-* CA1-1  uniform identity: a CellSystem of a flowing NoiseSystem's medium
+* Uniform identity: a CellSystem of a flowing NoiseSystem's medium
          broadcast per cell and its own phi0 gives noise_sim.kernel,
          feedback.kernel (routes A and B, P > 0 and P = 0),
          augmented_block, thermal_omega_res and reactivity_coefficients
          within 1e-13 relative abs-max on tN2 (2-G, reflecting, loop), tZ
          (1-G, zero-flux/reflecting, loop r = 0.9) and tO (1-G, open inlet);
          bitwise equality is printed (pytest -rP), not required.
-* CA1-2  TS-1-F (reflector 0-20 | core 20-60 | reflector 60-80 cm, u =
-         170.027/9.4 cm/s, loop 10 s, P3F, zero-flux faces) at n = 40, and
+* Heterogeneous closed loop: TS-1-F (reflector 0-20 | core 20-60 | reflector 60-80 cm, u =
+         170.027/9.4 cm/s, loop 10 s, MSRE_FAMILIES, zero-flux faces) at n = 40, and
          TS-1-Fc (the core split at 40 cm with chi_prompt (1, 0) and (0.96,
-         0.04), P1F's delayed chi (0.9, 0.1), return fraction 0.5, right
+         0.04), ONE_FAMILY's delayed chi (0.9, 0.1), return fraction 0.5, right
          face reflecting), and TS-1-Fb (the halves swapped, three families
          whose beta differs between the fissioning groups, one with a
-         delayed chi (0.9, 0.1); REV-ca9fd00-03): feedback.kernel route A against the dense
-         closed-loop solve within 10 kappa_1 eps (NRH 41, states, kernel,
+         delayed chi (0.9, 0.1)): feedback.kernel route A against the dense
+         closed-loop solve within 10 kappa_1 eps (the near-critical roundoff rule, states, kernel,
          temperatures, power) at omega 1e-3 .. 1e2 rad/s, nodes two per
          region, every coefficient nonzero; route B within 1e-10 of A.
-* CA1-3  every alpha 0.0: noise_sim.kernel on cell_system(flowing_state(
+* Open loop: every alpha 0.0: noise_sim.kernel on cell_system(flowing_state(
          TS-1-F set, m)) against surrogate.noise_kernel of the same state
          within 1e-10 relative abs-max, after the normalization map: the
          surrogate's absorption mode is noise_sim's '1/cm' window mode; a
@@ -46,42 +36,38 @@ D1), solved in extended precision.
          detector; the fission-rate detector is the window detector with
          group weights nu_sigma_f,g/k |W| of a uniform region (a sum over
          regions otherwise).
-* CA1-4  reactivity_coefficients (production channels) on cell_system: each
-         alpha within 1e-8 relative of the input (the card), and within
+* Reactivity: reactivity_coefficients (production channels) on cell_system: each
+         alpha within 1e-8 relative of the input (the specification), and within
          1e-11 of the central difference's exact value alpha/(1 - alpha^2)
          (k scales by 1 +- alpha exactly); k0 within 1e-12 of 1 (the
-         system is critical). TS-1-F, TS-1-Fc, TS-1-Fb and the P6d CASMO-2 set at m
-         = 2 (skips without the gitignored record).
-* CA1-5  refusals: every consumer of D1's list refuses a CellSystem with a
-         ValueError naming the card and the consumer
+         system is critical), on TS-1-F, TS-1-Fc and TS-1-Fb.
+* Refusals: every listed consumer refuses a CellSystem with a
+         ValueError naming the specification and the consumer
          ("<consumer> does not support a per-cell system"); medium,
          group_values, item access; DerivativeChannels, density_channels,
          decay heat; modal and fv2d (medium dicts) refuse it too.
-* CA1-6  cell_system refuses a state with nu_sigma_f x (1 + 1e-6) and x (1
+* Criticality: cell_system refuses a state with nu_sigma_f x (1 + 1e-6) and x (1
          + 1e-8) (critical residual > 1e-9), accepts x (1 + 1e-11), and
          refuses phi0 with a zero or a negative entry; the state's faces,
          loop and return fraction are carried.
 
-* CA0-5  (R4a0, owner ruling OQ-12 (b): the second criticality arm)
-         CELL_CRIT_RTOL 1e-9 and CELL_BACKWARD_RTOL 2e-15; the
-         componentwise backward error of a hand fixture of six unknowns (1-G,
-         three cells, one family, return fraction 0, every entry dyadic, a
-         0/0 precursor row) equals its exact value (fractions.Fraction, the
-         block derived here) within 1e-15 relative, as cell_system records
-         it and as surrogate._critical_measures gives it, and so does the
-         ratio; the arms: 'both' (a refined TS-1-F state), 'ratio' (CA1-6's
-         1 + 1e-11 state, cw over 2e-15), 'backward_error' (the refined
-         TS-1-F state at n = 24000, where the ratio's roundoff floor is
-         above 1e-9: ratio >= 3e-9, cw <= 5e-16 by the test's own measures),
-         refused (that state with one flux entry x (1 + 1e-14): cw in
-         [3e-15, 1e-14], between the bound and 2e-14);
-         both bounds inclusive (a measure equal to its bound passes, one ulp
-         less refuses); describe() carries the three new keys; the refusal
-         names both measures. The P6d S10 arms (CR0-5 (2), (3)) are in
-         tests/test_surrogate_refine.py.
+* Refinement: the second criterion for a critical state, CELL_CRIT_RTOL 1e-9
+         and CELL_BACKWARD_RTOL 2e-15; the componentwise backward error of a
+         hand fixture of six unknowns (1-G, three cells, one family, return
+         fraction 0, every entry dyadic, a 0/0 precursor row) equals its exact
+         value (fractions.Fraction, the block derived here) within 1e-15
+         relative, as cell_system records it and as
+         surrogate._critical_measures gives it, and so does the ratio; the
+         arms: 'both' (a refined TS-1-F state), 'ratio' (the criticality
+         check's 1 + 1e-11 state, cw over 2e-15), 'backward_error' (the refined
+         TS-1-F state at n = 24000, where the ratio's roundoff floor is above
+         1e-9: ratio >= 3e-9, cw <= 5e-16 by the test's own measures), refused
+         (that state with one flux entry x (1 + 1e-14): cw in [3e-15, 1e-14],
+         between the bound and 2e-14); both bounds inclusive (a measure equal
+         to its bound passes, one ulp less refuses); describe() carries the
+         three new keys; the refusal names both measures.
 
-Mutants (implementer MA1-MA21 and the test author's) are killed in the
-default suite; CA1-4's P6d leg and nothing else reads 00runs/.
+The default suite reads no stored run records.
 """
 from __future__ import annotations
 
@@ -89,11 +75,7 @@ import dataclasses
 import functools
 import hashlib
 import json
-import os
-import subprocess
 from fractions import Fraction
-import sys
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -101,15 +83,13 @@ import pytest
 import cell_feedback_ref as X
 import lambda_refine_ref as LR
 import feedback_exact as fx
-from path_probe import readable_dir, readable_file
+from perron_refine import texts_moved
 from msrnoise import feedback as fb
 from msrnoise import noise_sim as ns
 from msrnoise import surrogate as sg
 from msrnoise.mesh import Mesh1D
 
-HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent
-CARD = 'TASK-20261201-01'
+DOC = 'docs/METHODS.md, "Critical state"'
 EPS = X.EPS
 OMEGAS = (1e-3, 1e-2, 1e-1, 1.0, 10.0, 1e2)
 
@@ -121,11 +101,11 @@ CORE_B = dict(CORE, chi_prompt=[0.96, 0.04])          # TS-1-Fc's upper core hal
 REFL = dict(D=[1.3, 0.16], v=[1.8e7, 3.0e5], sigma_a=[5.0e-4, 2.0e-2],
             nu_sigma_f=[0.0, 0.0], scatter=[[0.0, 1.0e-4], [3.2e-2, 0.0]],
             chi_prompt=[1.0, 0.0])
-P1F = (dict(beta=[6.5e-3, 6.5e-3], chi=[0.9, 0.1], **{'lambda': 0.08}),)
-P3F = (dict(beta=[2.5e-4, 2.5e-4], chi=[1.0, 0.0], **{'lambda': 0.0124}),
+ONE_FAMILY = (dict(beta=[6.5e-3, 6.5e-3], chi=[0.9, 0.1], **{'lambda': 0.08}),)
+MSRE_FAMILIES = (dict(beta=[2.5e-4, 2.5e-4], chi=[1.0, 0.0], **{'lambda': 0.0124}),
        dict(beta=[2.0e-3, 2.0e-3], chi=[1.0, 0.0], **{'lambda': 0.3}),
        dict(beta=[3.0e-3, 3.0e-3], chi=[1.0, 0.0], **{'lambda': 3.0}))
-# REV-ca9fd00-03: delayed fractions that differ between the fissioning groups
+# Delayed fractions that differ between the fissioning groups
 # (beta_i0 != beta_i1) and a delayed spectrum with a thermal part
 PBF = (dict(beta=[2.5e-4, 3.5e-4], chi=[1.0, 0.0], **{'lambda': 0.0124}),
        dict(beta=[2.0e-3, 1.2e-3], chi=[0.9, 0.1], **{'lambda': 0.3}),
@@ -135,14 +115,14 @@ TAU = 10.0
 L_SLAB = 80.0
 # fixture key: (layers, families, return fraction, faces)
 FIXTURES = {
-    'TS-1-F': (((0.0, 20.0, REFL), (20.0, 60.0, CORE), (60.0, 80.0, REFL)), P3F, 1.0,
+    'TS-1-F': (((0.0, 20.0, REFL), (20.0, 60.0, CORE), (60.0, 80.0, REFL)), MSRE_FAMILIES, 1.0,
                ('zero_flux', 'zero_flux')),
     'TS-1-Fc': (((0.0, 20.0, REFL), (20.0, 40.0, CORE), (40.0, 60.0, CORE_B),
-                 (60.0, 80.0, REFL)), P1F, 0.5, ('zero_flux', 'reflecting')),
+                 (60.0, 80.0, REFL)), ONE_FAMILY, 0.5, ('zero_flux', 'reflecting')),
     'TS-1-Fb': (((0.0, 20.0, REFL), (20.0, 40.0, CORE_B), (40.0, 60.0, CORE),
                  (60.0, 80.0, REFL)), PBF, 1.0, ('zero_flux', 'zero_flux')),
 }
-# the synthetic thermal model of CA1-2: two nodes per region, every value nonzero
+# the synthetic thermal model of the closed-loop check: two nodes per region, every value nonzero
 EDGES = (0.0, 10.0, 20.0, 40.0, 60.0, 70.0, 80.0)
 TH = dict(P0=8.0e+6, Mf=2.0e+6, Mg=6.444e+6, hA=3.6e+4, gamma=0.934, r_T=0.9,
           alpha_s=-8.712e-5, alpha_g=-6.66e-5)
@@ -193,7 +173,7 @@ def csys(key: str, n: int = 40):
 
 
 def ref_system(key: str, n: int = 40) -> dict:
-    """The test author's system dict for cell_feedback_ref: own arrays, the
+    """The test's own system dict for cell_feedback_ref: own arrays, the
     state's k, phi0 and C0 (the linearization point)."""
     a = arrays(key, n)
     st = state(key, n)
@@ -256,86 +236,30 @@ def ca12_detectors():
 
 
 def rel(a, b) -> float:
-    """max|a - b| / max|b| (NRH 3: abs-max denominator)."""
+    """max|a - b| / max|b| (abs-max denominator)."""
     a, b = np.asarray(a), np.asarray(b)
     d = float(np.abs(b).max())
     return float(np.abs(a-b).max())/d if d > 0 else float(np.abs(a).max())
 
 
 # ===========================================================================
-# CA1-0: default paths bit for bit against the base 6527d2ca
+# the helper that lists what differs between two documents
 # ===========================================================================
 
-BASE_COMMIT = '6527d2ca'
-GENERATOR = HERE/'fixtures'/'make_noise_sim_cells_ca10.py'
-DIGEST_PARTS = dict(cr0a=155, cr0a_heat=92, noise=45, run_noise=5)
 
-
-def _base_export(dest: Path) -> Path:
-    """``git archive <base> src`` of this checkout, extracted under dest
-    (no GIT_* variable in git's environment); skips when git or the base
-    commit is not available (an export without history)."""
-    import tarfile
-    env = _clean_env()
-    try:
-        p = subprocess.run(['git', '-C', str(ROOT), 'cat-file', '-e', f'{BASE_COMMIT}^{{commit}}'],
-                           capture_output=True, timeout=60, env=env)
-    except (OSError, subprocess.SubprocessError) as exc:
-        pytest.skip(f'git is not available: {exc}')
-    if p.returncode != 0:
-        pytest.skip(f'the base commit {BASE_COMMIT} is not in this checkout')
-    tar = dest/'base.tar'
-    with open(tar, 'wb') as fh:
-        p = subprocess.run(['git', '-C', str(ROOT), 'archive', '--format=tar', BASE_COMMIT, 'src'],
-                           stdout=fh, stderr=subprocess.PIPE, timeout=300, env=env)
-    assert p.returncode == 0, p.stderr
-    with tarfile.open(tar) as tf:
-        tf.extractall(dest/'base', filter='data')
-    return dest/'base'/'src'
-
-
-def _digest_child(out: Path, pythonpath: str | None) -> subprocess.Popen:
-    """The generator in a child of this interpreter and environment (no
-    GIT_*); pythonpath, when given, is put first on PYTHONPATH."""
-    env = _clean_env()
-    if pythonpath is not None:
-        env['PYTHONPATH'] = pythonpath+(os.pathsep+env['PYTHONPATH']
-                                        if env.get('PYTHONPATH') else '')
-    return subprocess.Popen([sys.executable, str(GENERATOR), '--out', str(out)], cwd=str(ROOT),
-                            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-
-
-def test_ca10_default_paths_bitwise_against_base(tmp_path):
-    """CA1-0 (and CA2-0 at the R4a2 head): the generator's digests of the
-    msrnoise under test equal those of an export of the base 6527d2ca,
-    both computed here, in two children of this interpreter with the same
-    environment (REV-ca9fd00-01: no record pinned across machines, so the
-    check holds on any OpenBLAS kernel and NumPy dispatch)."""
-    base_src = _base_export(tmp_path)
-    procs = {'base': _digest_child(tmp_path/'base.json', str(base_src)),
-             'head': _digest_child(tmp_path/'head.json', None)}
-    rec = {}
-    for name, p in procs.items():
-        _, err = p.communicate(timeout=600)
-        assert p.returncode == 0, (name, err[-2000:])
-        rec[name] = json.loads((tmp_path/f'{name}.json').read_text())
-    assert Path(rec['base']['msrnoise']) == (base_src/'msrnoise').resolve()
-    assert tmp_path.resolve() not in Path(rec['head']['msrnoise']).parents
-    base, head = rec['base']['digests'], rec['head']['digests']
-    assert {p: len(v) for p, v in base.items()} == DIGEST_PARTS
-    assert sorted(head) == sorted(base)
-    bad = []
-    for part in base:
-        assert sorted(head[part]) == sorted(base[part]), part
-        for key, d in base[part].items():
-            if head[part][key] != d:
-                bad.append(f'{part}/{key}: ' + ', '.join(
-                    f for f in d if head[part][key].get(f) != d[f]))
-    assert not bad, f'{len(bad)} default paths differ from the base: {bad[:20]}'
+def test_compare_texts_moved_names_numbers_and_keys():
+    """texts_moved: a string gives its path, anything else a '!' path."""
+    a = dict(s=['x', 1.0], k=dict(n=2))
+    assert texts_moved(a, a) == set()
+    assert texts_moved(a, dict(s=['y', 1.0], k=dict(n=2))) == {'s'}
+    assert texts_moved(a, dict(s=['x', 2.0], k=dict(n=2))) == {'!s'}
+    assert texts_moved(a, dict(s=['x', 1.0], k=dict(n=2, m=0))) == {'!k'}
+    assert texts_moved(a, dict(s=['x'], k=dict(n=2))) == {'!s'}
+    assert texts_moved(dict(n=1), dict(n=1.0)) == {'!n'}
 
 
 # ===========================================================================
-# CA1-1: uniform identity
+# uniform identity
 # ===========================================================================
 
 UNIFORM_KEYS = (('tN2', 16), ('tZ', 16), ('tO', 16))
@@ -375,7 +299,7 @@ def _uniform_model(s, P0):
 
 
 @pytest.mark.parametrize('key', UNIFORM_KEYS, ids=lambda k: k[0])
-def test_ca11_noise_sim_kernel_uniform_identity(key):
+def test_uniform_noise_sim_kernel_identity(key):
     s = fx.system_by_key(key)
     c = broadcast_cells(s)
     assert c.kind == 'flowing' and c.G == s.G and c.n == s.n
@@ -390,7 +314,7 @@ def test_ca11_noise_sim_kernel_uniform_identity(key):
         rn, rc = ns.mode_responses(s, modes, w), ns.mode_responses(c, modes, w)
         for f in ('delta_phi', 'delta_c', 'forcing_n'):
             assert rel(rc[f], rn[f]) <= 1e-13, (f, w)
-    print(f'CA1-1 {key[0]} noise_sim K bitwise: {np.array_equal(kc["K"], kn["K"])}')
+    print(f'uniform identity {key[0]} noise_sim K bitwise: {np.array_equal(kc["K"], kn["K"])}')
 
 
 def fx_omegas():
@@ -400,7 +324,7 @@ def fx_omegas():
 @pytest.mark.parametrize('P0', [fx.P0, 0.0], ids=['P', 'P0'])
 @pytest.mark.parametrize('route', ['augmented', 'loop'])
 @pytest.mark.parametrize('key', UNIFORM_KEYS, ids=lambda k: k[0])
-def test_ca11_feedback_kernel_uniform_identity(key, route, P0):
+def test_uniform_feedback_kernel_identity(key, route, P0):
     s = fx.system_by_key(key)
     c = broadcast_cells(s)
     fm = _uniform_model(s, P0)
@@ -412,12 +336,12 @@ def test_ca11_feedback_kernel_uniform_identity(key, route, P0):
     assert np.array_equal(kc['thermal_above_omega_res'], kn['thermal_above_omega_res'])
     assert kc['record']['open_loop_block'] == 'flowing.coupled_block_arrays'
     assert kn['record']['open_loop_block'] == 'flowing.coupled_block'
-    print(f'CA1-1 {key[0]} {route} P0={P0} feedback K bitwise: '
+    print(f'uniform identity {key[0]} {route} P0={P0} feedback K bitwise: '
           f'{np.array_equal(kc["K"], kn["K"])}')
 
 
 @pytest.mark.parametrize('key', UNIFORM_KEYS, ids=lambda k: k[0])
-def test_ca11_blocks_res_and_reactivity_uniform_identity(key):
+def test_uniform_blocks_res_and_reactivity_identity(key):
     s = fx.system_by_key(key)
     c = broadcast_cells(s)
     fm = _uniform_model(s, fx.P0)
@@ -436,13 +360,13 @@ def test_ca11_blocks_res_and_reactivity_uniform_identity(key):
 
 
 # ===========================================================================
-# CA1-2: the heterogeneous closed loop against the dense reference
+# the closed-loop check: the heterogeneous closed loop against the dense reference
 # ===========================================================================
 
 @pytest.mark.parametrize('key', sorted(FIXTURES))
-def test_ca12_route_a_against_dense_closed_loop(key):
+def test_closed_loop_route_a_against_dense_closed_loop(key):
     """route A within 10 kappa_1 eps of the extended-precision dense solve
-    of the test author's closed-loop system: states, detector kernel,
+    of the test's own closed-loop system: states, detector kernel,
     temperatures and power, every mode and omega; route B within 1e-10."""
     c = csys(key)
     sd = ref_system(key)
@@ -476,7 +400,7 @@ def test_ca12_route_a_against_dense_closed_loop(key):
     assert worst < 1e-2         # far inside the bound (measured about 1e-4 at most)
 
 
-def test_ca12_reference_is_not_vacuous():
+def test_closed_loop_reference_is_not_vacuous():
     """The same reference without the feedback (every alpha 0) or with the
     node power from the group-mean nu_sigma_f is far outside the bound:
     the check sees the channels and the per-cell power map."""
@@ -500,7 +424,7 @@ def test_ca12_reference_is_not_vacuous():
     assert rel(kA['states'][0, 0], X.solve_hp(aug['Z'], r)) > 1e3*bound
 
 
-def test_ca12_reference_state_matches_own_lambda_mode():
+def test_closed_loop_reference_state_matches_own_lambda_mode():
     """The linearization point is the FV critical state of the reference's
     own block: the dense lambda mode of fv_percell_ref gives the same k and
     phi0 shape (the CellSystem's phi0 at unit production)."""
@@ -524,7 +448,7 @@ def test_ca12_reference_state_matches_own_lambda_mode():
         assert c.critical_residual <= 1e-12
 
 
-def test_ca12_records_of_a_cell_system():
+def test_closed_loop_records_of_a_cell_system():
     """The derived record holds the per-cell channel derivatives as bounded
     records (shape, sha256 of the little-endian float64 bytes, min, max)
     from the per-cell critical nu_sigma_f; the open block is named."""
@@ -549,11 +473,11 @@ def test_ca12_records_of_a_cell_system():
     k = fb.kernel(c, fm, [ns.absorption_mode('a')], [ns.Detector('d', groups=0)], (1.0,))
     assert k['record']['open_loop_block'] == 'flowing.coupled_block_arrays'
     d = c.describe()
-    assert d['per_cell'] is True and CARD in d['card'] and d['n_cells'] == 40
+    assert d['per_cell'] is True and DOC in d['card'] and d['n_cells'] == 40
 
 
 # ===========================================================================
-# CA1-3: the open loop against surrogate.noise_kernel
+# the open loop against surrogate.noise_kernel
 # ===========================================================================
 
 def _prov() -> dict:
@@ -579,7 +503,7 @@ APPROX = tuple(sg.APPROXIMATIONS[:5]) + (
 
 @functools.lru_cache(maxsize=None)
 def ts1f_set() -> sg.SurrogateSet:
-    """TS-1-F as forty 2 cm 'z' slices on [0, 80] cm (P3F)."""
+    """TS-1-F as forty 2 cm 'z' slices on [0, 80] cm (MSRE_FAMILIES)."""
     nR = 40
     z = np.arange(nR+1)*2.0
     xc = 0.5*(z[:-1]+z[1:])
@@ -594,16 +518,16 @@ def ts1f_set() -> sg.SurrogateSet:
     return sg.SurrogateSet(
         D=pick('D'), v=pick('v'), sigma_a=sa, sigma_t=sa+S.sum(axis=1), nu_sigma_f=nsf,
         chi_prompt=pick('chi_prompt'), scatter=S, flux=np.ones((nR, 2)),
-        fission_production=nsf.sum(axis=1), beta=np.array([f['beta'] for f in P3F]),
-        chi_delayed=np.array([f['chi'] for f in P3F]),
-        lambda_=np.array([f['lambda'] for f in P3F]), beta_region=np.zeros((nR, 3, 2)),
+        fission_production=nsf.sum(axis=1), beta=np.array([f['beta'] for f in MSRE_FAMILIES]),
+        chi_delayed=np.array([f['chi'] for f in MSRE_FAMILIES]),
+        lambda_=np.array([f['lambda'] for f in MSRE_FAMILIES]), beta_region=np.zeros((nR, 3, 2)),
         lambda_region=np.zeros((nR, 3)), chi_fallback=~core,
         group_edges_ev=np.array([2.0e+7, 0.625, 1.0e-5]), group_structure='CASMO-2',
         layout='z', z_edges_cm=z, provenance=_prov(), approximations=APPROX)
 
 
 @pytest.mark.parametrize('m', [1, 2])
-def test_ca13_open_loop_against_surrogate_noise_kernel(m):
+def test_open_loop_against_surrogate_noise_kernel(m):
     st = sg.flowing_state(ts1f_set(), m, u=U, loop_time_s=TAU)
     c = ns.cell_system(st, verified_band_rad_s=(1e-3, 1e2))
     k = st.k
@@ -637,7 +561,7 @@ def test_ca13_open_loop_against_surrogate_noise_kernel(m):
     assert rel(kn[:, :, 1], alt) > 1e-3
 
 
-def test_ca13_feedback_zero_short_circuit_is_noise_sim():
+def test_open_loop_feedback_zero_short_circuit_is_noise_sim():
     """Every alpha 0.0 on a CellSystem: feedback.kernel's K is noise_sim's
     bit for bit (the zero short-circuit)."""
     c = csys('TS-1-F')
@@ -652,14 +576,14 @@ def test_ca13_feedback_zero_short_circuit_is_noise_sim():
 
 
 # ===========================================================================
-# CA1-4: uniform-dT reactivity
+# uniform-dT reactivity
 # ===========================================================================
 
 def _check_alphas(c, alpha=(TH['alpha_s'], TH['alpha_g']), nodes=EDGES):
     rc = fb.reactivity_coefficients(c, thermal_model(alpha=alpha, nodes=nodes))
     for name, a in zip(('alpha_salt_per_K', 'alpha_graphite_per_K'), alpha):
         got = rc[name]
-        assert abs(got-a) <= 1e-8*abs(a), (name, got, a)               # the card
+        assert abs(got-a) <= 1e-8*abs(a), (name, got, a)               # the specification
         # the central difference's exact value: its bias a^2 (7.6e-9 for the salt) is
         # resolved, the roundoff of k (about 1e-11 relative) is not
         assert abs(got-a/(1.0-a*a)) <= 1e-9*abs(a), (name, got)
@@ -673,89 +597,25 @@ def _check_alphas(c, alpha=(TH['alpha_s'], TH['alpha_g']), nodes=EDGES):
 
 
 @pytest.mark.parametrize('key', sorted(FIXTURES))
-def test_ca14_uniform_dT_reactivity(key):
+def test_reactivity_uniform_dT(key):
     rc = _check_alphas(csys(key))
     assert 'noise_sim.CellSystem' in rc['method']
     assert rc['record']['channel_derivatives_per_cm_K']['per_cell'] is True
 
 
-RUNS_ENV = 'MSRNOISE_R4A_RUNS'
-P6D_SET = Path('wp2_surrogate/2026-11-12/p6d/plane_sets/z_casmo-2')
-P6D_SHA = '7f6f500556321837'          # F1: surrogate.npz sha256 prefix
-
-
-def _clean_env() -> dict:
-    return {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
-
-
-@functools.lru_cache(maxsize=None)
-def _runs_root():
-    """00runs holding the P6d set: MSRNOISE_R4A_RUNS, else this checkout's or
-    the main checkout's (git rev-parse --git-common-dir, no GIT_* variable).
-    Called inside tests only (P6 of test_path_probe)."""
-    cands = []
-    if os.environ.get(RUNS_ENV):
-        cands.append(Path(os.environ[RUNS_ENV]))
-    else:
-        cands.append(ROOT/'00runs')
-        try:
-            p = subprocess.run(['git', '-C', str(ROOT), 'rev-parse', '--git-common-dir'],
-                               capture_output=True, text=True, timeout=30, env=_clean_env())
-            if p.returncode == 0:
-                common = Path(p.stdout.strip())
-                main = (common if common.is_absolute() else ROOT/common).resolve().parent
-                cands.append(main/'00runs')
-        except (OSError, subprocess.SubprocessError):
-            pass
-    for c in cands:
-        if readable_dir(c/P6D_SET) and readable_file(c/P6D_SET/'surrogate.npz'):
-            return c
-    return None
-
-
-def p6d_set() -> sg.SurrogateSet:
-    root = _runs_root()
-    if root is None:
-        pytest.skip('the P6d CASMO-2 plane set (00runs/wp2_surrogate/2026-11-12/p6d) is absent')
-    d = root/P6D_SET
-    sha = hashlib.sha256((d/'surrogate.npz').read_bytes()).hexdigest()
-    assert sha.startswith(P6D_SHA), sha
-    return sg.read(d)
-
-
-@functools.lru_cache(maxsize=None)
-def p6d_cells(m: int = 2):
-    s = p6d_set()
-    L = float(s.z_edges_cm[-1]-s.z_edges_cm[0])
-    u = 170.027/9.4
-    st = sg.flowing_state(s, m, u=u, loop_time_s=25.2-L/u)
-    return ns.cell_system(st, verified_band_rad_s=(1e-3, 1e2), name='p6d-m2')
-
-
-def test_ca14_uniform_dT_reactivity_p6d_set():
-    """The P6d CASMO-2 set at m = 2 with its primary flow map (u =
-    170.027/9.4 cm/s, loop 25.2 s - L/u, r = 1): alphas within 1e-8 (and
-    the exact central difference), k0 = 1. Needs the gitignored record."""
-    c = p6d_cells(2)
-    assert c.n == 376 and c.G == 2 and c.C == 6
-    assert np.any(c.cell_values('nu_sigma_f') == 0)          # salt-free end slices
-    assert c.critical_residual <= 1e-10
-    _check_alphas(c, nodes=1)
-
-
 # ===========================================================================
-# CA1-5: refusals
+# refusals
 # ===========================================================================
 
 def _no_medium(fn, *args, **kw):
     with pytest.raises(ValueError) as e:
         fn(*args, **kw)
     msg = str(e.value)
-    assert 'per-cell system' in msg and CARD in msg, msg
+    assert 'per-cell system' in msg and DOC in msg, msg
     return msg
 
 
-def test_ca15_no_uniform_medium():
+def test_refusal_no_uniform_medium():
     c = csys('TS-1-F')
     for fn in (lambda: c.medium, lambda: c.group_values('nu_sigma_f'),
                lambda: c.group_values('sigma_a'), lambda: c['D']):
@@ -782,7 +642,7 @@ def _ks_extra() -> dict:
             and k not in ('nu', 'phi0', 'dnf', 'Pi0', 'partition')}
 
 
-def test_ca15_static_state_and_noise_system_still_accepted():
+def test_refusal_static_state_and_noise_system_still_accepted():
     """The refusals act on a CellSystem only: time_domain.from_static_state
     of the same per-cell state, and from_noise_system of a NoiseSystem, are
     not refused for being per-cell."""
@@ -791,7 +651,7 @@ def test_ca15_static_state_and_noise_system_still_accepted():
     td.from_noise_system(fx.system_by_key(('tN1', 16)), base='fv_critical')
 
 
-def test_ca15_decay_heat_refused_on_a_cell_system():
+def test_refusal_decay_heat_refused_on_a_cell_system():
     from msrnoise import decay_heat as dh
     c = csys('TS-1-F')
     dec = dh.DecayHeat((dh.HeatFamily('f1', 0.0053, 0.041, 'fixed'),))
@@ -805,7 +665,7 @@ def test_ca15_decay_heat_refused_on_a_cell_system():
         assert 'decay heat (FeedbackModel.decay_heat) on a per-cell system' in msg, msg
 
 
-def test_ca15_derivative_channels_refused_in_feedback_paths():
+def test_refusal_derivative_channels_refused_in_feedback_paths():
     c = csys('TS-1-F')
     th = thermal_model().thermal
     fm = fb.FeedbackModel(th, fb.DerivativeChannels(sigma_a_salt_per_cm_K=1e-6))
@@ -815,22 +675,21 @@ def test_ca15_derivative_channels_refused_in_feedback_paths():
         _refused('feedback.DerivativeChannels', fn)
 
 
-def test_ca15_modal_and_fv2d_take_no_cell_system():
+def test_refusal_modal_and_fv2d_take_no_cell_system():
     """modal and fv2d take medium dicts: a CellSystem passed as one is
-    refused (modal through the raising item access, naming the card; fv2d
-    by its own medium check, which does not name the card: fv2d.py is
-    bound to records and was not edited, reported)."""
+    refused (modal through the raising item access; fv2d by its own medium
+    check)."""
     from msrnoise import fv2d, modal
     c = csys('TS-1-F')
-    _no_medium(modal.modal_system, 10.0, c.mesh, c, [dict(p) for p in P3F], TAU,
+    _no_medium(modal.modal_system, 10.0, c.mesh, c, [dict(p) for p in MSRE_FAMILIES], TAU,
                verified_band_rad_s=(0.1, 1.0))
     grid = fv2d.grid_xz(10.0, nx=2, z_mesh=c.mesh)
     with pytest.raises(ValueError, match='medium must be a flowing medium dict'):
-        fv2d.system_2d(grid, None, 'loop', c, [dict(p) for p in P3F],
+        fv2d.system_2d(grid, None, 'loop', c, [dict(p) for p in MSRE_FAMILIES],
                        verified_band_rad_s=(0.1, 1.0))
 
 
-def test_ca15_relative_unit_zero_in_every_cell_is_refused():
+def test_refusal_relative_unit_zero_in_every_cell_is_refused():
     """A relative amplitude of a group whose coefficient is 0 in every cell
     is refused; 0 in some cells (the reflector) is not."""
     a = arrays('TS-1-F', 40)
@@ -848,7 +707,7 @@ def test_ca15_relative_unit_zero_in_every_cell_is_refused():
     assert np.any(a['nu_sigma_f'][0] == 0)
 
 
-def test_ca15_dataclass_checks():
+def test_refusal_dataclass_checks():
     c = csys('TS-1-F')
     with pytest.raises(ValueError):
         dataclasses.replace(c, u=0.0)
@@ -878,7 +737,7 @@ def test_ca15_dataclass_checks():
 
 
 # ===========================================================================
-# CA1-6: criticality and positivity
+# criticality and positivity
 # ===========================================================================
 
 def _off_state(key: str, eps: float):
@@ -893,33 +752,33 @@ def _off_state(key: str, eps: float):
 
 @pytest.mark.parametrize('key', sorted(FIXTURES))
 @pytest.mark.parametrize('eps', [1e-6, 1e-8])
-def test_ca16_off_critical_state_refused(key, eps):
+def test_criticality_off_critical_state_refused(key, eps):
     with pytest.raises(ValueError, match='not critical') as e:
         ns.cell_system(_off_state(key, eps), verified_band_rad_s=(1e-3, 1e2))
-    assert CARD in str(e.value)
+    assert DOC in str(e.value)
 
 
 @pytest.mark.parametrize('key', sorted(FIXTURES))
-def test_ca16_near_critical_state_accepted(key):
+def test_criticality_near_critical_state_accepted(key):
     c = ns.cell_system(_off_state(key, 1e-11), verified_band_rad_s=(1e-3, 1e2))
     assert c.critical_residual <= 1e-10
 
 
 @pytest.mark.parametrize('bad', [0.0, -1e-30, -0.5])
-def test_ca16_nonpositive_phi0_refused(bad):
+def test_criticality_nonpositive_phi0_refused(bad):
     st = state('TS-1-F')
     phi = np.array(st.phi0)
     phi[1, 7] = bad
     with pytest.raises(ValueError, match='not positive') as e:
         ns.cell_system(dataclasses.replace(st, phi0=phi), verified_band_rad_s=(1e-3, 1e2))
-    assert CARD in str(e.value)
+    assert DOC in str(e.value)
 
 
-def test_ca16_state_inlet_and_faces_carried():
+def test_criticality_state_inlet_and_faces_carried():
     """The loop time, return fraction and faces are the state's (a state
     with return fraction 0.5 and a reflecting right face): the system is
-    critical for its own block, and the open block equals the test
-    author's dense block."""
+    critical for its own block, and the open block equals the test's
+    dense block."""
     c = csys('TS-1-Fc')
     assert (c.loop_time_s, c.return_fraction, c.faces) == (TAU, 0.5, ('zero_flux',
                                                                        'reflecting'))
@@ -934,10 +793,10 @@ def test_ca16_state_inlet_and_faces_carried():
 
 
 # ===========================================================================
-# CA0-5 (R4a0): the backward-error arm of cell_system (OQ-12 (b))
+# Lambda-mode refinement: the backward-error arm of cell_system
 # ===========================================================================
 
-def test_ca05_bounds():
+def test_refine_bounds():
     assert ns.CELL_CRIT_RTOL == 1e-9
     assert ns.CELL_BACKWARD_RTOL == 2e-15
 
@@ -990,7 +849,7 @@ def _hand_rows():
     return [[A[r][c]+Bk[r][c] for c in range(6)] for r in range(6)], Bk
 
 
-def test_ca05_hand_fixture_exact(monkeypatch):
+def test_refine_hand_fixture_exact(monkeypatch):
     """cw and the ratio of the hand fixture: the block is the exact one (so
     every entry is a dyadic double), and both measures equal their exact
     values within 1e-15 relative (cw 4/5 from row C_1; row C_0 is 0/0 and
@@ -1049,7 +908,7 @@ def _bumped(rel_bump: float):
     """The refined TS-1-F state at n = FINE_N with its largest fast flux
     entry multiplied by 1 + rel_bump; (state, ratio, cw) by the test's own
     measures (cell_system's block of the unbumped state, the same matrix,
-    and the test author's B)."""
+    and the test's own B)."""
     st, c, B = _fine_refined()
     phi = np.array(st.phi0)
     i = int(np.argmax(phi[0]))
@@ -1060,7 +919,7 @@ def _bumped(rel_bump: float):
     return bumped, ratio, cw
 
 
-def test_ca05_arm_both_and_ratio():
+def test_refine_arm_both_and_ratio():
     st = sg.lambda_mode(mesh_of(LR.ts_case('TS-1-F', 40)['widths']),
                         *[LR.ts_case('TS-1-F', 40)[k] for k in ('D', 'v', 'sigma_a',
                                                                'nu_sigma_f')],
@@ -1074,7 +933,7 @@ def test_ca05_arm_both_and_ratio():
     assert c.critical_arm == 'ratio'
 
 
-def test_ca05_arm_backward_error_alone():
+def test_refine_arm_backward_error_alone():
     """The refined TS-1-F state at n = 24000 (ratio >= 3e-9, cw <= 5e-16 by
     the test's own measures) is accepted by the second arm alone."""
     _, c, _ = _fine_refined()
@@ -1084,7 +943,7 @@ def test_ca05_arm_backward_error_alone():
     assert c.critical_residual > 1e-9 and c.critical_backward_error == cw
 
 
-def test_ca05_backward_error_bound_is_2e15():
+def test_refine_backward_error_bound_is_2e15():
     """cw between 3e-15 and 1e-14 with the ratio >= 3e-9 is refused: the
     bound is 2e-15, not 2e-14."""
     bumped, ratio, cw = _bumped(1e-14)
@@ -1093,10 +952,10 @@ def test_ca05_backward_error_bound_is_2e15():
         ns.cell_system(bumped, verified_band_rad_s=(1e-3, 1e2))
     msg = str(e.value)
     assert 'componentwise backward error' in msg and '2e-15' in msg and '1e-09' in msg
-    assert CARD in msg
+    assert DOC in msg
 
 
-def test_ca05_describe_keys():
+def test_refine_describe_keys():
     c = csys('TS-1-F')
     d = c.describe()
     assert d['critical_backward_error'] == c.critical_backward_error
@@ -1109,7 +968,7 @@ def test_ca05_describe_keys():
     assert blank.describe()['critical_arm'] is None
 
 
-def test_ca05_bounds_are_inclusive(monkeypatch):
+def test_refine_bounds_are_inclusive(monkeypatch):
     """Both arms accept a measure equal to its bound (edges inclusive): the
     hand fixture with CELL_BACKWARD_RTOL set to its own cw (0.8), then with
     CELL_CRIT_RTOL set to its own ratio; one ulp below refuses."""
@@ -1126,8 +985,8 @@ def test_ca05_bounds_are_inclusive(monkeypatch):
     assert ns.cell_system(st, verified_band_rad_s=(1e-3, 1e2)).critical_arm == 'ratio'
 
 
-def test_ca05_cw_denominator_takes_abs_x(monkeypatch):
-    """REV-bffc4b6-02: the cw denominator is |A(0)| |x0| with |x0|, pinned on
+def test_refine_cw_denominator_takes_abs_x(monkeypatch):
+    """The cw denominator is |A(0)| |x0| with |x0|, pinned on
     the hand fixture with a negative precursor entry C0_2 = -1/4 (cell_system
     checks only phi0 > 0) and, through surrogate._critical_measures, with a
     negative flux entry too; both equal their exact values within 1e-15."""

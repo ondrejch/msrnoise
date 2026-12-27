@@ -1,9 +1,8 @@
-"""Density and void feedback (card TASK-20261211-02): the salt's thermal
-expansion with its leakage and removal terms (DV1), one accounting of
-each physical effect (DV2), and void feedback with the pressure mode
-(DV3).
+"""Density and void feedback: the salt's thermal
+expansion with its leakage and removal terms, one accounting of
+each physical effect, and void feedback with the pressure mode.
 
-Model (card D1-D3; harmonic convention exp(+i omega t)):
+Model (harmonic convention exp(+i omega t)):
 
 * **Leakage derivative (D1).** ``leakage_derivative(mesh, D, delta, left,
   right)`` is the sparse L'(D)[delta], the derivative of
@@ -43,7 +42,7 @@ Model (card D1-D3; harmonic convention exp(+i omega t)):
   produce). With dD and dscatter all zero, B_T is assembled by the
   unchanged code path.
 
-One accounting of each effect (card D6, D7; DV2):
+One accounting of each effect:
 
 * **Registry.** ``EFFECTS``: salt_temperature (children .density, the
   expansion, and .spectral, every other salt-temperature mechanism),
@@ -58,8 +57,8 @@ One accounting of each effect (card D6, D7; DV2):
   cause of one registry effect (feedback.kernel and at_power.kernel solve
   it as the wrapped mode). Rule B refuses an attributed mode whose effect
   overlaps a feedback part's or a driver mode's (a mode with role
-  'driver', matched by its effect: the inlet-temperature mode, DV3's
-  PressureMode; owner ruling 2026-12-14, REV-a35f62c-01); rule C: drivers
+  'driver', matched by its effect: the inlet-temperature mode and the
+  PressureMode); rule C: drivers
   never conflict with feedback parts or with each other; rule D: an
   untagged mode is accepted and listed unattributed; rule F: one void law
   per kernel call.
@@ -69,17 +68,17 @@ One accounting of each effect (card D6, D7; DV2):
   as record['accounting'] only when the model holds a ChannelSet or a
   SaltExpansion or a mode is attributed (``needs_record``).
 
-Void feedback and the pressure mode (card D4, D5; DV3):
+Void feedback and the pressure mode:
 
 * **Void law (D4).** ``VoidLaw(mean_void_fraction, temperature_coefficient_per_K,
   pressure_coefficient)``: d alpha_j = c_T T_j + c_P dP/P0, T_j the node
   salt temperature, the pressure uniform in the core and quasi-static
-  (void_noise's M-C1 assumption, owner ruling OQ-11: one scalar per
+  (as in void_noise's compression model: one scalar per
   frequency); alpha0 in [0, 1); compared by value (rule F).
   ``ideal_gas_void_law(alpha0, gas_temperature_K, beta_V_per_K)``: fixed
   gas moles per node, an ideal gas at the salt temperature, the salt volume
   expanding by beta_V: c_T = alpha0 (1 - alpha0)(1/T_K - beta_V), c_P =
-  -alpha0 (1 - alpha0) (OQ-2). The salt cross sections scale with the salt
+  -alpha0 (1 - alpha0). The salt cross sections scale with the salt
   volume fraction: dX = -s_X X d alpha/(1 - alpha0) (sigma_a, nu_sigma_f,
   scatter), dD = +s_D D d alpha/(1 - alpha0).
 * **Void channel (D5).** ``VoidChannels(law, shares)`` is
@@ -94,11 +93,11 @@ Void feedback and the pressure mode (card D4, D5; DV3):
   effect beside it). feedback.kernel solves its column on the open block
   for K_open and in the zero short-circuit.
 
-Limits (card OQ-1, OQ-8, OQ-6): the salt speed is held (constant
+Limits: the salt speed is held (constant
 volumetric flow at fixed geometry), no graphite expansion; per-cell
 systems (noise_sim.CellSystem) and time_domain refuse SaltExpansion,
-VoidChannels and PressureMode (card TASK-20261211-02 DV1, DV3); at_power
-accepts them (DV4).
+VoidChannels and PressureMode; at_power
+accepts them.
 """
 from __future__ import annotations
 
@@ -110,7 +109,7 @@ import scipy.sparse as sp
 from . import flowing, noise_sim, perturbations
 from .mesh import Mesh1D
 
-CARD = 'card TASK-20261211-02 DV1'
+EXPANSION_DOC = 'docs/METHODS.md, "Salt expansion"'
 SHARE_KEYS = ('sigma_a', 'nu_sigma_f', 'D', 'scatter')
 SHARE_DEFAULTS = dict(nu_sigma_f=1.0, D=1.0, scatter=1.0)
 EXPANSION_DEFINITION = (
@@ -197,7 +196,7 @@ def _face_partials(mesh: Mesh1D, D: np.ndarray) -> tuple[np.ndarray, np.ndarray]
 def leakage_derivative(mesh: Mesh1D, D, delta, left: str = 'reflecting',
                        right: str = 'reflecting', gamma_left=None,
                        gamma_right=None) -> sp.csc_matrix:
-    """L'(D)[delta] (card D1): the derivative of flowing.leakage(mesh, D,
+    """L'(D)[delta]: the derivative of flowing.leakage(mesh, D,
     left, right, gamma_left, gamma_right) along the per-cell direction
     delta, the series-resistance form at every interior face (module
     docstring), same sign convention. D: one positive finite value per
@@ -228,7 +227,7 @@ def leakage_derivative(mesh: Mesh1D, D, delta, left: str = 'reflecting',
 
 def leakage_columns(mesh: Mesh1D, D, dD: float, phi: np.ndarray, node: np.ndarray,
                     left: str, right: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """The leakage part of B_T for one group (card D3): entries (rows, node
+    """The leakage part of B_T for one group: entries (rows, node
     indices, values) of -L'(D)[dD 1_{N_j}] phi for every node j at once,
     node[i] the node of cell i; face by face, flux differences phi_(i+1) -
     phi_i (exactly zero on a flat phi), each face's two partials sent to the
@@ -278,7 +277,7 @@ def scatter_matrix(system) -> np.ndarray:
 
 @dataclass(frozen=True, eq=False)
 class SaltExpansion:
-    """Salt thermal expansion with leakage and removal (card D2): a salt
+    """Salt thermal expansion with leakage and removal: a salt
     temperature rise lowers the salt density, so every salt macroscopic
     cross section falls and the diffusion coefficient rises, per kelvin of
     node salt temperature, on the system's critical values:
@@ -294,7 +293,7 @@ class SaltExpansion:
     shares: object
 
     form = 'expansion'
-    records_accounting = True       # card D7 (DV2): a kernel record gains 'accounting'
+    records_accounting = True       # a kernel record gains 'accounting'
 
     def __post_init__(self):
         object.__setattr__(self, 'beta_V_per_K', _finite_real(self.beta_V_per_K,
@@ -318,12 +317,12 @@ class SaltExpansion:
 
     @property
     def effects(self) -> tuple:
-        """The effects carried (card D6, DV2): salt_temperature.density, none
+        """The effects carried: salt_temperature.density, none
         when beta_V == 0.0."""
         return () if self.is_zero else ('salt_temperature.density',)
 
     def _check(self, system) -> None:
-        noise_sim.refuse_cell_system(system, f'density_void.SaltExpansion ({CARD})')
+        noise_sim.refuse_cell_system(system, f'density_void.SaltExpansion ({EXPANSION_DOC})')
         if not isinstance(system, noise_sim.NoiseSystem):
             raise ValueError('system must be a noise_sim.NoiseSystem')
 
@@ -376,16 +375,16 @@ class SaltExpansion:
         return dict(form='expansion', beta_V_per_K=self.beta_V_per_K,
                     shares={k: self.shares[k].tolist() for k in SHARE_KEYS},
                     definition=EXPANSION_DEFINITION, leakage=LEAKAGE_DERIVATIVE,
-                    card=CARD)
+                    card=EXPANSION_DOC)
 
 
 # ---------------------------------------------------------------------------
-# DV2: one accounting of each physical effect (card D6, D7)
+# one accounting of each physical effect
 # ---------------------------------------------------------------------------
 
-CARD_DV2 = 'card TASK-20261211-02 DV2'
+ACCOUNTING_DOC = 'docs/METHODS.md, "Void"'
 
-#: The effect registry (card D6): name -> meaning. A child name is its
+#: The effect registry: name -> meaning. A child name is its
 #: parent followed by '.' and one more word.
 EFFECTS = {
     'salt_temperature': 'every reactivity effect of the salt temperature (the total)',
@@ -412,7 +411,7 @@ ACCOUNTING_RULES = (
 
 def overlaps(a: str, b: str) -> bool:
     """True when the effect names a and b are equal or one is the other
-    followed by '.' and more (card D6): a pure string rule, so 'void' and
+    followed by '.' and more: a pure string rule, so 'void' and
     'void_x' do not overlap. ValueError unless both are strings."""
     if not isinstance(a, str) or not isinstance(b, str):
         raise ValueError(f'effect names must be strings, got {a!r} and {b!r}')
@@ -422,7 +421,7 @@ def overlaps(a: str, b: str) -> bool:
 def _check_effect(effect) -> str:
     if not isinstance(effect, str) or effect not in EFFECTS:
         raise ValueError(f'unknown effect {effect!r}: the registry names are '
-                         f'{", ".join(EFFECTS)} ({CARD_DV2})')
+                         f'{", ".join(EFFECTS)} ({ACCOUNTING_DOC})')
     return effect
 
 
@@ -436,9 +435,9 @@ def _state_route(effect: str) -> str:
                 'salt): drive the salt temperature with feedback.InletTemperatureMode and let '
                 "the part's graphite coefficient carry the effect, or set that coefficient to "
                 '0.0 to prescribe it')
-    gas_mass = ('the transported gas mass (void_noise M-C2) is not a feedback channel or a '
-                'driver in this model: prescribe it with one mode attributed to void.gas_mass '
-                'and no other mode or part carrying void')
+    gas_mass = ('the transported gas mass (the carried void of void_noise) is not a '
+                'feedback channel or a driver in this model: prescribe it with one mode '
+                'attributed to void.gas_mass and no other mode or part carrying void')
     if effect == 'void':
         return f'{salt}; or {pressure}'
     if overlaps(effect, 'void.pressure'):
@@ -457,11 +456,11 @@ def _part_types() -> tuple:
 
 @dataclass(frozen=True, eq=False)
 class ChannelSet:
-    """Several feedback parts acting together (card D6): parts, a nonempty
+    """Several feedback parts acting together: parts, a nonempty
     sequence of feedback.ProductionChannels, feedback.DerivativeChannels,
-    SaltExpansion and VoidChannels (DV3), summed in part order (dsigma_a, dnu_sigma_f, dD,
-    dscatter). Rule A: two parts whose effects overlap are refused
-    (ValueError naming the effect and both parts); a part with every
+    SaltExpansion and VoidChannels, summed in part order (dsigma_a,
+    dnu_sigma_f, dD, dscatter). Rule A: two parts whose effects overlap are
+    refused (ValueError naming the effect and both parts); a part with every
     coefficient exactly 0.0 carries no effect. is_zero iff every part is.
     One part gives that part's arrays bit for bit."""
     parts: object
@@ -515,7 +514,7 @@ class ChannelSet:
                     effects=list(self.effects),
                     definition='the parts summed in part order (dsigma_a, dnu_sigma_f, dD, '
                                'dscatter); overlapping effects refused (rule A)',
-                    card=CARD_DV2)
+                    card=ACCOUNTING_DOC)
 
 
 def _parts(channels) -> tuple:
@@ -535,13 +534,13 @@ def check_parts(parts) -> None:
                         raise ValueError(
                             f'feedback parts {i} ({p.form}, effect {a!r}) and {j} ({q.form}, '
                             f'effect {b!r}) count the effect {a if len(a) <= len(b) else b!r} '
-                            f'twice (rule A, {CARD_DV2}): declare a production salt '
+                            f'twice (rule A, {ACCOUNTING_DOC}): declare a production salt '
                             "coefficient salt_effect='salt_temperature.spectral' beside salt "
                             'expansion, or drop one part')
 
 
 def _expansion_like(p) -> bool:
-    """A part with D and scatter laws: SaltExpansion or (DV3) VoidChannels."""
+    """A part with D and scatter laws: SaltExpansion or VoidChannels."""
     return isinstance(p, (SaltExpansion, VoidChannels))
 
 
@@ -572,9 +571,9 @@ def holds_expansion(channels) -> bool:
 @dataclass(frozen=True, eq=False)
 class AttributedMode:
     """A prescribed noise_sim.Mode declared to stand for one physical
-    effect (card D6, rule B): it solves as the wrapped mode (feedback.kernel
+    effect (rule B): it solves as the wrapped mode (feedback.kernel
     and at_power.kernel unwrap it); noise_sim.kernel, noise_field and
-    time_domain do not take it (card OQ-12, OQ-6)."""
+    time_domain do not take it."""
     mode: object
     effect: str
 
@@ -611,7 +610,7 @@ def unwrap(mode):
 
 
 def needs_record(channels, modes=()) -> bool:
-    """True when a kernel record gains 'accounting' (card D7): channels is
+    """True when a kernel record gains 'accounting': channels is
     a ChannelSet, SaltExpansion or VoidChannels, or a mode is attributed or
     a PressureMode (a driver other than the inlet-temperature mode)."""
     if getattr(channels, 'records_accounting', False):
@@ -620,15 +619,16 @@ def needs_record(channels, modes=()) -> bool:
 
 
 def accounting(channels, modes=()) -> dict:
-    """Apply rules A, F, B, C, D (card D6) to the feedback channels and the
-    modes of one kernel call and return the record (card D7): effects, a
+    """Apply rules A, F, B, C, D to the feedback channels and the
+    modes of one kernel call and return the record: effects, a
     dict effect -> {role 'feedback', part, form} | {role 'prescribed',
     modes} | {role 'driver', modes}, unattributed (the untagged
-    noise_sim.Mode names), rules, card. ValueError on a refusal (rule A, B
+    noise_sim.Mode names), rules, card (the section of the
+    documentation). ValueError on a refusal (rule A, B
     or F), naming the effect and both parties; rule B covers an attributed
     mode whose effect overlaps a feedback part's or a driver mode's (any
-    mode with role 'driver', by its effect key; owner ruling 2026-12-14,
-    REV-a35f62c-01), so no effect is both prescribed and driven."""
+    mode with role 'driver', by its effect key), so no effect is both
+    prescribed and driven."""
     parts = _parts(channels)
     check_parts(parts)
     modes = tuple(modes or ())
@@ -639,7 +639,7 @@ def accounting(channels, modes=()) -> dict:
     for who, law in laws[1:]:
         if law != laws[0][1]:
             raise ValueError(f'{laws[0][0]} and {who} use different void laws (rule F, '
-                             f'{CARD_DV2}): one void law per kernel call')
+                             f'{ACCOUNTING_DOC}): one void law per kernel call')
     effects: dict = {}
     for i, p in enumerate(parts):
         for e in p.effects:
@@ -648,7 +648,7 @@ def accounting(channels, modes=()) -> dict:
     drivers: dict = {}
     unattributed = []
     # the driver modes of the call (role 'driver', by effect key: the inlet-
-    # temperature mode, DV3's PressureMode), collected before rule B so that
+    # temperature mode and the PressureMode), collected before rule B so that
     # mode order does not matter
     driver_modes = [(m.name, _check_effect(m.effect)) for m in modes
                     if not isinstance(m, AttributedMode)
@@ -661,14 +661,14 @@ def accounting(channels, modes=()) -> dict:
                         raise ValueError(
                             f'mode {m.name!r} is attributed to {m.effect!r}, which feedback '
                             f'part {i} ({p.form}, effect {e!r}) already carries (rule B, '
-                            f'{CARD_DV2}): the effect would be counted twice; '
+                            f'{ACCOUNTING_DOC}): the effect would be counted twice; '
                             f'{_state_route(m.effect)}')
-            # rule B for drivers (owner ruling 2026-12-14, REV-a35f62c-01)
+            # rule B for drivers
             for dname, e in driver_modes:
                 if overlaps(m.effect, e):
                     raise ValueError(
                         f'mode {m.name!r} is attributed to {m.effect!r}, which the driver mode '
-                        f'{dname!r} (effect {e!r}) already drives (rule B, {CARD_DV2}): the '
+                        f'{dname!r} (effect {e!r}) already drives (rule B, {ACCOUNTING_DOC}): the '
                         'effect would be counted twice, prescribed and driven; drop the '
                         'attributed mode or the driver')
             prescribed.setdefault(m.effect, []).append(m.name)
@@ -684,32 +684,33 @@ def accounting(channels, modes=()) -> dict:
     for e, names in drivers.items():
         effects[e] = dict(role='driver', modes=names)
     return dict(effects=effects, unattributed=unattributed, rules=ACCOUNTING_RULES,
-                card=CARD_DV2)
+                card=ACCOUNTING_DOC)
 
 
 # ---------------------------------------------------------------------------
-# DV3: void feedback and the pressure mode (card D4, D5)
+# void feedback and the pressure mode
 # ---------------------------------------------------------------------------
 
-CARD_DV3 = 'card TASK-20261211-02 DV3'
+VOID_DOC = 'docs/METHODS.md, "Void"'
 PRESSURE_UNIT = 'relative pressure'
 PRESSURE_UNIT_TEXT = ('relative core pressure deviation dP/P0 (uniform in the core, '
                       'quasi-static)')
 VOID_DEFINITION = (
     'd alpha_j = c_T T_j + c_P dP/P0 (node salt temperature T_j; pressure uniform in the core and '
-    'quasi-static, void_noise M-C1); cross sections scale with the salt volume fraction: dX = '
-    '-s_X X d alpha/(1 - alpha0) (sigma_a, nu_sigma_f, scatter), dD = +s_D D d alpha/(1 - alpha0)')
+    'quasi-static, as the compression in void_noise); cross sections scale with the salt '
+    'volume fraction: dX = -s_X X d alpha/(1 - alpha0) (sigma_a, nu_sigma_f, scatter), '
+    'dD = +s_D D d alpha/(1 - alpha0)')
 IDEAL_GAS_DEFINITION = (
     'fixed gas moles per node, ideal gas at the salt temperature, salt volume expanding by beta_V: '
     'alpha = V_g/(V_g + V_s), c_T = alpha0 (1 - alpha0)(1/T_K - beta_V), c_P = -alpha0 '
-    '(1 - alpha0) (card D4, OQ-2)')
+    '(1 - alpha0)')
 
 
 @dataclass(frozen=True)
 class VoidLaw:
-    """The void law of card D4: d alpha_j = c_T T_j + c_P dP/P0, node salt
+    """The void law: d alpha_j = c_T T_j + c_P dP/P0, node salt
     temperature T_j (K) and relative core pressure dP/P0 (uniform in the
-    core, quasi-static: void_noise's M-C1 assumption, owner ruling OQ-11).
+    core, quasi-static: as the compression in void_noise).
     mean_void_fraction alpha0 in [0, 1); temperature_coefficient_per_K
     c_T (1/K) and pressure_coefficient c_P (per unit dP/P0), finite.
     Compared by value on these three numbers (rule F); origin (a
@@ -746,14 +747,14 @@ class VoidLaw:
 
     def describe(self) -> dict:
         d = dict(mean_void_fraction=self.alpha0, temperature_coefficient_per_K=self.c_T,
-                 pressure_coefficient=self.c_P, definition=VOID_DEFINITION, card=CARD_DV3)
+                 pressure_coefficient=self.c_P, definition=VOID_DEFINITION, card=VOID_DOC)
         if self.origin is not None:
             d['origin'] = self.origin
         return d
 
 
 def ideal_gas_void_law(alpha0, gas_temperature_K, beta_V_per_K) -> VoidLaw:
-    """The ideal-gas void law of card D4 (owner ruling OQ-2): fixed gas
+    """The ideal-gas void law: fixed gas
     moles per node, the gas an ideal gas at the salt temperature
     gas_temperature_K (absolute, > 0), the salt volume expanding by
     beta_V_per_K (1/K): c_T = alpha0 (1 - alpha0)(1/T_K - beta_V), c_P =
@@ -780,7 +781,7 @@ def _check_law(law) -> VoidLaw:
 
 @dataclass(frozen=True, eq=False)
 class VoidChannels:
-    """Void feedback on the temperature rows (card D5): the void law's
+    """Void feedback on the temperature rows: the void law's
     temperature part, d alpha_j = c_T T_j, acting on the salt cross
     sections by dX = -s_X X d alpha/(1 - alpha0) and dD = +s_D D d
     alpha/(1 - alpha0); computed as SaltExpansion(beta_V_per_K = law.c_T/
@@ -816,11 +817,11 @@ class VoidChannels:
 
     @property
     def effects(self) -> tuple:
-        """void.temperature; none when c_T == 0.0 (card D6)."""
+        """void.temperature; none when c_T == 0.0."""
         return () if self.is_zero else ('void.temperature',)
 
     def _check(self, system) -> None:
-        noise_sim.refuse_cell_system(system, f'density_void.VoidChannels ({CARD_DV3})')
+        noise_sim.refuse_cell_system(system, f'density_void.VoidChannels ({VOID_DOC})')
 
     def derivatives(self, system) -> tuple[np.ndarray, np.ndarray]:
         """(dsigma_a, dnu_sigma_f) (2, G), the SaltExpansion's."""
@@ -841,13 +842,13 @@ class VoidChannels:
                     beta_equivalent_per_K=self.beta_equivalent_per_K,
                     definition=('the void law\'s temperature part on the salt cross sections: '
                                 'SaltExpansion(c_T/(1 - alpha0), shares)'),
-                    leakage=LEAKAGE_DERIVATIVE, card=CARD_DV3)
+                    leakage=LEAKAGE_DERIVATIVE, card=VOID_DOC)
 
 
 def expansion_forcing(channel, system) -> tuple[np.ndarray, np.ndarray | None]:
     """(b_n (G, n), b_C (C, n) or None), complex: the forcing -(dA) x0 of
     the salt-channel change of a SaltExpansion (or VoidChannels) applied
-    uniformly in every cell, per unit amplitude (card D3 with one node: the
+    uniformly in every cell, per unit amplitude (the forcing D3 with one node: the
     negative of the salt column of B_T): the nu_sigma_f part through
     perturbations.fission_forcing (prompt births with chi_prompt on the
     neutron rows, beta_ih on the precursor rows), the sigma_a part through
@@ -888,9 +889,9 @@ def expansion_forcing(channel, system) -> tuple[np.ndarray, np.ndarray | None]:
 
 @dataclass(frozen=True, eq=False)
 class PressureMode:
-    """The prescribed pressure mode of card D5: amplitude dP/P0 (unit
-    'relative pressure'), uniform in every cell and quasi-static (owner
-    ruling OQ-11); through the void law d alpha = c_P dP/P0 it changes the
+    """The prescribed pressure mode: amplitude dP/P0 (unit
+    'relative pressure'), uniform in every cell and quasi-static;
+    through the void law d alpha = c_P dP/P0 it changes the
     salt cross sections as SaltExpansion(c_P/(1 - alpha0), shares) would
     per kelvin: forcing = expansion_forcing of that change on every cell
     (neutron rows; the nu_sigma_f part through fission_forcing, so the
@@ -898,7 +899,7 @@ class PressureMode:
     phi0 dx enters the thermal rows as a fission mode's. A driver of the
     effect void.pressure (rule C; rule B refuses a mode attributed to an
     overlapping effect beside it). Taken by feedback.kernel and
-    feedback.augmented_block, and (card TASK-20261211-02 DV4) by
+    feedback.augmented_block, and by
     at_power.kernel and at_power.augmented_block; not by noise_sim.kernel
     or time_domain. ValueError on invalid input or a per-cell
     system."""
@@ -928,7 +929,7 @@ class PressureMode:
         return self._expansion     # type: ignore[attr-defined]
 
     def _check(self, system) -> None:
-        noise_sim.refuse_cell_system(system, f'density_void.PressureMode ({CARD_DV3})')
+        noise_sim.refuse_cell_system(system, f'density_void.PressureMode ({VOID_DOC})')
         if not isinstance(system, noise_sim.NoiseSystem):
             raise ValueError('system must be a noise_sim.NoiseSystem')
 
@@ -952,8 +953,8 @@ class PressureMode:
                     beta_equivalent=self.expansion.beta_V_per_K,
                     definition=('d alpha = c_P dP/P0 in every cell; the salt cross sections '
                                 'change as SaltExpansion(c_P/(1 - alpha0), shares) per unit '
-                                'dP/P0 (card D5)'),
-                    card=CARD_DV3)
+                                'dP/P0'),
+                    card=VOID_DOC)
 
 
 def holds_void(channels) -> bool:

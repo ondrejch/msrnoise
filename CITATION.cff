@@ -2,11 +2,11 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 type: software
 title: "msrnoise: verified frequency-domain neutron-noise solvers for flowing-fuel reactors"
-version: 0.4.1
-date-released: "2026-12-24"
+version: 0.5.0
+date-released: "2026-12-27"  # the day of the release
 license: MPL-2.0
 repository-code: "https://github.com/ondrejch/msrnoise"
-url: "https://github.com/ondrejch/msrnoise/releases/tag/v0.4.1"
+url: "https://github.com/ondrejch/msrnoise/releases/tag/v0.5.0"
 authors:
   - family-names: Chvala
     given-names: Ondrej
@@ -16,9 +16,9 @@ abstract: >-
   which the salt carries the delayed-neutron precursors through the core and an external loop. Each of its
   finite-volume solvers is checked against an analytical or matrix-exponential reference, or against a
   manufactured solution, and the package adds noise spectra, temperature feedback at power, a void-noise
-  model, and tools for transient fission matrices from OpenMC. This release holds the scripts and
-  configurations that reproduce a replication of the void-fraction inference of the Molten-Salt Reactor
-  Experiment and a study of born-type transient fission matrices in OpenMC.
+  model, and tools for transient fission matrices from OpenMC. This release holds the reactor models, inputs,
+  and scripts that repeat the OpenMC calculations of a study of transient fission matrices with birth types
+  and compare the results with its printed values.
 keywords:
   - neutron noise
   - molten-salt reactor
@@ -44,16 +44,6 @@ references:
         given-names: Imre
     repository-code: "https://github.com/imre-chalmers-se/IET_book"
     commit: 4c73e8281f5e2917e8ad6767561d111fe545391c
-    license: CC-BY-4.0
-  - type: software
-    title: "Two-group power reactor noise calculations"
-    authors:
-      - family-names: Pázsit
-        given-names: Imre
-    url: "https://notebookarchive.org/2025-05-7dypmeq"
-    publisher:
-      name: Wolfram Notebook Archive
-    year: 2025
     license: CC-BY-4.0
   - type: conference-paper
     title: "CoreForge: A Python Library for Reactor Model Construction"

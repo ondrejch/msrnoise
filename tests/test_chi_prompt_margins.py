@@ -1,29 +1,27 @@
-"""TASK-20261013-01 P4: pinned margin table for test_chi_prompt's short-slab gate.
+"""Pinned margin table for test_chi_prompt's short-slab gate.
 
-First P4 conversion (card OQ-2: one module first so the pattern is reviewed
-once). The gate pinned here is the short-slab shooting-vs-expm comparison of
-``tests/test_chi_prompt.py::test_shooting_matches_expm`` at
-``tests/test_chi_prompt.py:589`` (``gate = 1e-12`` on the short slab): two
+The gate pinned here is the short-slab shooting-vs-expm comparison of
+``tests/test_chi_prompt.py::test_shooting_matches_expm`` with
+``gate = 1e-12`` on the short slab: two
 exact solvers of the same BVP in different sign conventions, compared through
 ``_rel`` (worst group of ``max|a-ref|/max|ref|``). The gate follows the
-physics (card F21) and is NOT changed by this file (card P4.4, F21).
+physics and is NOT changed by this file.
 
-Quantity compared (card P4.1): for each of the four problems
+Quantity compared: for each of the four problems
 (``test_chi_prompt.PROBLEMS``), the worst ``_rel`` over the short-slab
 triangle cases (every ``ALL_OMEGAS`` at ``L = _short(w)``: 30 cm, 20 cm at
 1e3 rad/s) -- exactly the quantity the gated test asserts per case.
 
-Measurement (card P4.1, P4.7): owl, tree ``2fe18b0``, 2026-10-14, serial
-(one cell at a time, never concurrent). Kernels: native (SkylakeX on owl;
+Measurement: reference machine, 2026-10-14, serial
+(one cell at a time, never concurrent). Kernels: native (SkylakeX on the reference machine;
 corename verified SkylakeX on both bundled BLAS libs), ``OPENBLAS_CORETYPE``
 Haswell and SandyBridge (corenames Haswell / Sandybridge on both libs; Zen
-is not a fourth kernel in this OpenBLAS build -- card F4). Thread counts 1,
-4 and 6 (card P4.1: 1 and 4 per the ``test_chi_prompt.py:559`` /
-``test_record_2g.py:16`` sweep, plus 6 for the harness's own setting), set
+is not a fourth kernel in this OpenBLAS build). Thread counts 1,
+4 and 6 (1 and 4 as in the table above ``SHORT_HIGH_W`` in
+``test_chi_prompt.py`` and the sweep of ``test_record_2g.py``, plus 6 for the harness's own setting), set
 via ``OPENBLAS_NUM_THREADS``/``OMP_NUM_THREADS`` (with the MKL/NUMEXPR/
 VECLIB/BLIS companions at the same value). Each cell re-measured twice,
-bitwise identical. Raw rows under
-``00runs/tmp/TASK-20261013-01/P4/test-author/1/sweep/cell_*.json``.
+bitwise identical.
 
 Margin table, gate 1e-12 (values: worst _rel per problem per cell):
 
@@ -47,15 +45,15 @@ Margin table, gate 1e-12 (values: worst _rel per problem per cell):
   two-chi 2.1885e-13 (worst 2.4166e-13, margin 4.14x)
 
 Worst over all 9 cells: 2.6298e-13 (Haswell, two-chi, 20 cm, 1e3 rad/s),
-margin 3.80x over the 1e-12 gate. Every cell clears the card's 3x rule
-(P4.2): the pinned decision (error <= 1e-12 on the short slab) holds at
+margin 3.80x over the 1e-12 gate. Every cell clears the 3x rule
+: the pinned decision (error <= 1e-12 on the short slab) holds at
 every measured kernel and thread count with margin >= 3.80x. Cross-check:
-the 20 cm rows agree with the F5 owner-decision table quoted at
-``test_chi_prompt.py:563-568`` (worst 2.63e-13, 3.8x margin); the per-cell
+the 20 cm rows agree with the table quoted at
+the comment above ``SHORT_HIGH_W`` in ``test_chi_prompt.py`` (worst 2.63e-13, 3.8x margin); the per-cell
 worsts above additionally cover the 30 cm short-slab cases, so they bound
 every assertion the gate makes.
 
-What this file asserts (card P4.7 kill matrix: a mutant breaking the table
+What this file asserts (a mutant breaking the table
 must fail a test -- verified in scratch, see below):
 
 - the required kernel x thread grid is pinned in full (no silent shrinkage);
@@ -65,13 +63,12 @@ must fail a test -- verified in scratch, see below):
 - the sweep population cannot go stale silently (short-slab lengths and
   problem names are re-checked against the module under test).
 
-Kill matrix (scratch, deleted after the run): M1 halves a pinned
+Checked by mutation: M1 halves a pinned
 two-chi cell -> the cell-match test fails; M2 inflates the live measure
 10x -> the 3x-margin test fails. The unmutated file passes on both kernels.
 
-This file does not remove ``tests/test_chi_prompt.py`` from the scoped leg:
-that edit is ``scripts/kernel_set.py`` (implementer-owned) and is reported
-with the evidence, not made here.
+This file does not remove ``tests/test_chi_prompt.py`` from the set of tests
+that also run on a second BLAS kernel.
 """
 from __future__ import annotations
 
@@ -82,11 +79,11 @@ import pytest
 import test_chi_prompt as cp
 from msrnoise import mesh
 
-#: The short-slab gate of tests/test_chi_prompt.py:589. Restated, never
-#: widened (card P4.4, F21): a conversion needing a looser gate is refused.
+#: The short-slab gate of test_shooting_matches_expm (tests/test_chi_prompt.py). Restated, never
+#: widened.
 GATE_SHORT = 1e-12
 
-#: The card's pinning factor (tests/test_record_2g.py:5-9, card P4.2, F5).
+#: The pinning factor (the 3x rule in the docstring of tests/test_record_2g.py).
 PIN_MARGIN = 3.0
 
 #: Drift envelope over a pinned cell. The cells are bitwise deterministic
@@ -95,11 +92,11 @@ PIN_MARGIN = 3.0
 #: 2.63e-13 x 1.5 = 3.9e-13, still far below the 1e-12 gate).
 DRIFT = 1.5
 
-#: Required grid (card P4.1): native / Haswell / SandyBridge x 1 / 4 / 6.
+#: Required grid (specification): native / Haswell / SandyBridge x 1 / 4 / 6.
 REQUIRED_KERNELS = ('native', 'Haswell', 'SandyBridge')
 REQUIRED_THREADS = (1, 4, 6)
 
-# P3a.2 margin record (TASK-20261024-02 P3a; additive only): at every
+# Margin record: at every
 # assertion comparing a computed float with a tolerance, threshold or pinned
 # value, the test records record_property('margin:<test>:<k>', value) and
 # record_property('limit:<test>:<k>', limit). k numbers the in-scope
@@ -107,11 +104,10 @@ REQUIRED_THREADS = (1, 4, 6)
 # compared quantity as a Python float (worst over the test's own loop);
 # limit is the constant compared with (a literal, module constant or pinned
 # table entry); where the assertion compares against a computed bound
-# err <= tol*scale, value = err/scale and limit = tol. No assertion,
-# constant, parametrize, skip/skipif or fixture-scope line changes.
+# err <= tol*scale, value = err/scale and limit = tol.
 
 #: Pinned worst _rel per (kernel, threads) per problem, measured 2026-10-14
-#: on owl at 2fe18b0 (see the module docstring for provenance).
+#: on the reference machine (see the module docstring for provenance).
 PINNED: dict[tuple[str, int], dict[str, float]] = {
     ('native', 1): {
         'shipped': 1.4242460569509976e-13,
@@ -172,11 +168,11 @@ PINNED: dict[tuple[str, int], dict[str, float]] = {
 
 def _current_cell() -> tuple[str, int | None]:
     """The pinned-table key for this run: kernel from OPENBLAS_CORETYPE
-    ('native' when unset; 'Zen' normalizes to 'Haswell' per card F4) and
+    ('native' when unset; 'Zen' normalizes to 'Haswell') and
     thread count from the thread variables (None when not set)."""
     kernel = os.environ.get('OPENBLAS_CORETYPE', 'native')
     if kernel == 'Zen':
-        kernel = 'Haswell'  # card F4: Zen selects Haswell bitwise
+        kernel = 'Haswell'  # Zen selects Haswell bitwise
     threads: int | None = None
     for var in ('OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS'):
         try:
@@ -205,25 +201,25 @@ def measure_short_slab() -> dict[str, float]:
 
 
 def test_pinned_cells_cover_the_required_grid(record_property):
-    """P4.1: the table pins native / Haswell / SandyBridge x 1 / 4 / 6 --
+    """The table pins native / Haswell / SandyBridge x 1 / 4 / 6 --
     a cell dropped silently is a lost pin, not a smaller table."""
     assert set(PINNED) == {(k, t) for k in REQUIRED_KERNELS
                            for t in REQUIRED_THREADS}, sorted(PINNED)
-    _p3a_worst_1 = 0.0
+    _worst_1 = 0.0
     for cell, row in PINNED.items():
         assert sorted(row) == sorted(cp.PROBLEMS), cell
         assert all(0.0 < v < GATE_SHORT / PIN_MARGIN for v in row.values()), \
             (cell, row)
-        _p3a_worst_1 = max(_p3a_worst_1,
+        _worst_1 = max(_worst_1,
                            max(float(PIN_MARGIN * v) for v in row.values()))
     record_property('margin:test_pinned_cells_cover_the_required_grid:1',
-                    float(_p3a_worst_1))
+                    float(_worst_1))
     record_property('limit:test_pinned_cells_cover_the_required_grid:1',
                     float(GATE_SHORT))
 
 
 def test_short_slab_holds_3x_margin(record_property):
-    """P4.2: the pinned decision -- the live short-slab worst sits at
+    """The pinned decision -- the live short-slab worst sits at
     least 3x inside the unchanged 1e-12 gate, on this kernel and thread
     count. Within 3x is not pinned: this test is what says so."""
     live = measure_short_slab()
@@ -236,7 +232,7 @@ def test_short_slab_holds_3x_margin(record_property):
 
 
 def test_short_slab_matches_pinned_cell(record_property):
-    """P4.7 drift detector: on a pinned (kernel, threads) cell the live
+    """Drift detector: on a pinned (kernel, threads) cell the live
     re-measurement matches the table within DRIFT. Trips on real drift
     long before the 3x line is reached."""
     kernel, threads = _current_cell()
@@ -248,9 +244,9 @@ def test_short_slab_matches_pinned_cell(record_property):
     bad = {p: (live[p], pinned[p]) for p in pinned
            if live[p] > pinned[p] * DRIFT}
     assert not bad, (kernel, threads, bad)
-    _p3a_worst_1 = max(float(live[p] / pinned[p]) for p in pinned)
+    _worst_1 = max(float(live[p] / pinned[p]) for p in pinned)
     record_property('margin:test_short_slab_matches_pinned_cell:1',
-                    float(_p3a_worst_1))
+                    float(_worst_1))
     record_property('limit:test_short_slab_matches_pinned_cell:1',
                     float(DRIFT))
 

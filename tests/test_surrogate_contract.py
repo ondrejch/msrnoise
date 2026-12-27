@@ -1,12 +1,12 @@
-"""TASK-20261015-01 P1: the diffusion-surrogate contract (msrnoise.surrogate).
+"""The diffusion-surrogate contract (msrnoise.surrogate).
 
-Card criteria C1.1-C1.6 on synthetic artifacts only (no OpenMC, no deck
-data, no 00runs/ input). Every reference is built here: the synthetic sets,
+Criteria C1.1-C1.6 on synthetic artifacts only (no OpenMC, no deck
+data, no stored run records). Every reference is built here: the synthetic sets,
 the npz re-packer that makes the mutated artifacts of C1.2 (np.savez, not
 the module's writer, with the manifest hashes recomputed so that each
 refusal comes from the validation and not from a hash check), the sha256
-checks (hashlib over the file and over each zip member), the card's D1
-provenance key list and D13 approximation items, the cell-to-region map by
+checks (hashlib over the file and over each zip member), the specified
+provenance key list and the approximation items of the labels, the cell-to-region map by
 cell centre, and the directly built flowing medium and mpact.BasisState of
 ``configs/materials/msr_2g_flowing.yaml``.
 
@@ -14,33 +14,32 @@ cell centre, and the directly built flowing medium and mpact.BasisState of
   re-derived; a second write is refused (ArtifactExistsError, a
   FileExistsError and a ValueError) and leaves the first artifact intact;
   the manifest is the completion marker (a failed npz write leaves none).
-* C1.2 refusals: V1-V10 (plus the implementer's extra refusals, card call
-  6), each in memory, and the first of each rule (V1 .. V10, x) on a
-  re-packed artifact (read() ends in the same validation; TASK-20261130-01
-  P3); the message names the rule (e.g. ``V3``), so a refusal by another
-  rule does not count.
+* C1.2 refusals: V1-V10 (plus further refusals), each in memory, and the first
+  of each rule (V1 .. V10, x) on a re-packed artifact (read() ends in the same
+  validation as build()); the message names the rule (e.g. ``V3``), so a
+  refusal by another rule does not count.
 * C1.3 adapter identity: A1's medium dict equals the YAML medium key by key
   and bitwise after ``flowing._group_arrays``; ``flowing.coupled_block`` on
   ``slab_1d(100, 20)`` at omega = 10 rad/s is bitwise equal (dense).
 * C1.4 YAML round trip: ``config.validate(..., 'material_set')``, bitwise
   reload, no ``[0-9]e[0-9]`` anywhere in the text (the header's sha256 is
-  upper-case hex, card call 1).
+  upper-case hex, specified call 1).
 * C1.5 basis: A4 equals a directly built BasisState (arrays bitwise) and
   ``mpact.noise_kernel`` from both is bitwise equal on 10 cells at
   omega in {1, 100} rad/s.
 * C1.6 orientation: downscatter stays at scatter[1, 0] in A1 and A2,
   increasing group edges are refused, upscatter is accepted.
-* read() hardening (REV-a524815-01, -03; REV-be57262-01): the manifest's
+* read() hardening: the manifest's
   labels block (each key, an extra key, missing, not a mapping), false
   shape and dtype entries, the npz name and the format checks, the
   manifest metadata key by key, duplicate and non-.npy members, zip faults
   (CRC-32, compression method 99, the encryption flag; patched by the
-  test author's own zip header parser) and deep JSON, each a ValueError
+  test's own zip header parser) and deep JSON, each a ValueError
   with the cause chained; provenance key and value types.
-* The YAML header (REV-a524815-02, -04): the D13 normalization and the
+* The YAML header: the normalization of the labels and the
   set's approximation list, free text on one line (YAML line breaks
   collapsed) with signed exponents, and no "MPACT" in any case.
-* read() strictness (REV-b18da95-01, REV-39ad896-01): an extra null label,
+* read() strictness: an extra null label,
   the metadata member's own sha256, every digit of the file sha256; the
   integer fields by type (no bool or float); the manifest metadata copy as
   JSON text (1, 1.0, true and -0.0 differ; key order does not); member
@@ -50,15 +49,14 @@ cell centre, and the directly built flowing medium and mpact.BasisState of
   nested headers; unknown members refused before they are inflated;
   provenance nested 64 levels accepted, 65 and deeper a ValueError in
   memory, after write and on a re-packed artifact.
-* read() at REV-fd272a8-01 and REV-69e7df1-01 (04334bd): the manifest
-  metadata block missing or not a mapping; a code point above U+10FFFF at
-  any position; a Fortran-order member read with the same values into an
-  F-contiguous array; header dimensions that are bools (each position)
-  and, beside a 0 dimension, 2**63 - 1 (numpy's largest), 2**63, 2**64 and
-  negative, each a ValueError with nothing allocated, a spy on numpy's
-  read_array telling which refusals come before it.
+* read() on malformed members: the manifest metadata block missing or not a
+  mapping; a code point above U+10FFFF at any position; a Fortran-order member
+  read with the same values into an F-contiguous array; header dimensions that
+  are bools (each position) and, beside a 0 dimension, 2**63 - 1 (numpy's
+  largest), 2**63, 2**64 and negative, each a ValueError with nothing
+  allocated, a spy on numpy's read_array telling which refusals come before it.
 
-Opt-in (``MSRNOISE_WP2_P1_FULL=1``): a 2.1 s wall-clock determinism check
+Opt-in (``MSRNOISE_SURROGATE_CONTRACT_FULL=1``): a 2.1 s wall-clock determinism check
 (two writes in different DOS seconds give equal bytes; the default suite
 uses a patched clock and the member times instead) and a 20016-double YAML
 round trip (default: 600 doubles).
@@ -90,26 +88,26 @@ from msrnoise.mesh import Mesh1D, slab_1d
 
 ROOT = Path(__file__).resolve().parents[1]
 MSR_2G = ROOT / 'configs' / 'materials' / 'msr_2g_flowing.yaml'
-FULL = os.environ.get('MSRNOISE_WP2_P1_FULL') == '1'
-full_only = pytest.mark.skipif(not FULL, reason='opt-in: MSRNOISE_WP2_P1_FULL=1')
+FULL = os.environ.get('MSRNOISE_SURROGATE_CONTRACT_FULL') == '1'
+full_only = pytest.mark.skipif(not FULL, reason='opt-in: MSRNOISE_SURROGATE_CONTRACT_FULL=1')
 
-# Card D1, provenance, transcribed here (not read from the module): generator
+# Provenance, transcribed here (not read from the module): generator
 # 'openmc.mgxs' and the OpenMC python version, executable and libopenmc
 # sha256, printed commit, build record sha256, deck path and deck_sha256,
 # cross-section file and sha256, state point sha256 per replica, seeds,
 # particles, batches, inactive, the MGXS types and options, the tallied
 # structure and the condensation, the domain definition, the truncation
 # record, host.
-CARD_PROVENANCE_KEYS = (
+SPEC_PROVENANCE_KEYS = (
     'generator', 'openmc_version', 'executable_sha256', 'libopenmc_sha256',
     'openmc_commit', 'build_record_sha256', 'deck_path', 'deck_sha256',
     'cross_sections', 'cross_sections_sha256', 'statepoint_sha256', 'seeds',
     'particles', 'batches', 'inactive', 'mgxs', 'tallied_structure',
     'condensation', 'domain', 'truncation', 'host')
-CARD_SHA_KEYS = ('executable_sha256', 'libopenmc_sha256', 'build_record_sha256',
+SPEC_SHA_KEYS = ('executable_sha256', 'libopenmc_sha256', 'build_record_sha256',
                  'deck_sha256', 'cross_sections_sha256')
-# Card D13, one keyword set per approximation (1)-(9).
-CARD_D13_KEYWORDS = (
+# Labels: one keyword set per approximation (1)-(9).
+SPEC_LABEL_KEYWORDS = (
     ('homogenization', 'slice'), ("Fick", '3 sigma_tr'), ('P0', 'reduced absorption'),
     ('one precursor set',), ('condensation', 'static CE spectrum'),
     ('1e-8', 'open inlet'), ('truncated', 'zero-flux'), ('transverse',),
@@ -279,8 +277,8 @@ def _npy(data: bytes) -> np.ndarray:
     return np.lib.format.read_array(io.BytesIO(data), allow_pickle=False)
 
 
-def _d13_labels(md: dict, base_labels: dict, file_sha: str) -> dict:
-    """The card's D13 labels of a packed artifact, derived here: the
+def _spec_labels(md: dict, base_labels: dict, file_sha: str) -> dict:
+    """The specified labels of a packed artifact, derived here: the
     generator from the provenance, the label and the approximation list
     from the metadata, the sha256 of the npz file itself (hashlib), and the
     base artifact's normalization."""
@@ -298,12 +296,12 @@ def _d13_labels(md: dict, base_labels: dict, file_sha: str) -> dict:
 def pack(parts: dict, dst: Path, base_manifest: dict, *, edit_manifest=None,
          extra_members: dict | None = None, metadata_member=None, indent: int | None = 2,
          ensure_ascii: bool = True) -> Path:
-    """The test author's artifact writer: np.savez of parts' arrays and the
+    """The test's artifact writer: np.savez of parts' arrays and the
     metadata (base metadata updated with parts['meta']; ``metadata_member``
     replaces the member), then a manifest with recomputed hashes (file
-    sha256, sha256 of each member's .npy bytes) and the D13 labels of
+    sha256, sha256 of each member's .npy bytes) and the specified labels of
     ``_d13_labels`` (labels.surrogate_sha256 the new file's sha256). Not
-    canonical bytes (card call 3). ``indent=None`` writes the manifest with
+    canonical bytes (specified call 3). ``indent=None`` writes the manifest with
     json's C encoder (deep data); ``ensure_ascii=False`` keeps non-ASCII
     code points raw in the metadata member."""
     md = json.loads(json.dumps(base_manifest['metadata']))
@@ -321,7 +319,7 @@ def pack(parts: dict, dst: Path, base_manifest: dict, *, edit_manifest=None,
         table[k] = dict(sha256=_sha(data), shape=list(arr.shape), dtype=arr.dtype.str)
     man = json.loads(json.dumps(base_manifest))
     man.update(surrogate_sha256=_sha(raw), arrays=table, metadata=md,
-               labels=_d13_labels(md, base_manifest['labels'], _sha(raw)))
+               labels=_spec_labels(md, base_manifest['labels'], _sha(raw)))
     if edit_manifest is not None:
         edit_manifest(man)
     (dst / 'manifest.json').write_text(json.dumps(man, indent=indent, allow_nan=True))
@@ -402,7 +400,7 @@ def test_c11_second_write_refused_first_artifact_intact(tmp_path):
     f.write_text('x')
     with pytest.raises(ValueError):
         s.write(f)
-    # card call 5: an empty existing directory is accepted
+    # specified call 5: an empty existing directory is accepted
     empty = tmp_path / 'empty'
     empty.mkdir()
     s.write(empty)
@@ -443,14 +441,14 @@ def test_c11_tampering_refused(tmp_path, base_artifact):
             (d / p.name).write_bytes(p.read_bytes())
         return d
 
-    # M9: one member hash in the manifest (file sha256 unchanged)
+    # one member hash in the manifest (file sha256 unchanged)
     d = copy('member')
     m = json.loads((d / 'manifest.json').read_text())
     m['arrays']['scatter']['sha256'] = _hx('tampered')
     (d / 'manifest.json').write_text(json.dumps(m))
     with pytest.raises(ValueError, match='scatter'):
         sg.read(d)
-    # M10: the file sha256 in the manifest
+    # the file sha256 in the manifest
     d = copy('file')
     m = json.loads((d / 'manifest.json').read_text())
     m['surrogate_sha256'] = _hx('tampered')
@@ -464,7 +462,7 @@ def test_c11_tampering_refused(tmp_path, base_artifact):
     (d / 'surrogate.npz').write_bytes(bytes(raw))
     with pytest.raises(ValueError):
         sg.read(d)
-    # M32: provenance edited in the manifest only
+    # provenance edited in the manifest only
     d = copy('meta')
     m = json.loads((d / 'manifest.json').read_text())
     m['metadata']['provenance']['host'] = 'elsewhere'
@@ -482,9 +480,9 @@ def test_c11_tampering_refused(tmp_path, base_artifact):
 
 def test_c11_member_set_must_match(tmp_path, base_artifact):
     _, man, _ = base_artifact
-    # control: the test author's (non-canonical) writer is read back bitwise;
+    # control: the test's own (non-canonical) writer is read back bitwise;
     # its labels carry the FILE sha256, which differs from the sha256 of the
-    # module's canonical bytes of the same set (M36)
+    # module's canonical bytes of the same set
     parts = base_parts()
     d = pack(parts, tmp_path / 'control', man)
     file_sha = _sha((d / 'surrogate.npz').read_bytes())
@@ -496,13 +494,13 @@ def test_c11_member_set_must_match(tmp_path, base_artifact):
                                                else np.float64)), k
     assert r.sha256 == file_sha
     assert r.labels()['surrogate_sha256'] == file_sha
-    # the same artifact labeled with the canonical sha256 is refused (M36)
+    # the same artifact labeled with the canonical sha256 is refused
 
     def canonical_label(m):
         m['labels']['surrogate_sha256'] = man['surrogate_sha256']
     with pytest.raises(ValueError, match=r'labels.*surrogate_sha256'):
         sg.read(pack(parts, tmp_path / 'canonical-label', man, edit_manifest=canonical_label))
-    # M33: an extra member, listed in the manifest
+    # an extra member, listed in the manifest
     with pytest.raises(ValueError, match='extra'):
         sg.read(pack(base_parts(), tmp_path / 'extra', man,
                      extra_members={'extra': np.zeros(3)}))
@@ -522,7 +520,7 @@ def test_c11_member_set_must_match(tmp_path, base_artifact):
         m['arrays']['ghost'] = dict(m['arrays']['D'])
     with pytest.raises(ValueError, match='ghost'):
         sg.read(pack(base_parts(), tmp_path / 'ghost', man, edit_manifest=ghost))
-    # metadata counts must agree with the arrays (own mutant)
+    # metadata counts must agree with the arrays
     p = base_parts()
     p['meta']['regions'] = 4
     with pytest.raises(ValueError, match='regions'):
@@ -531,8 +529,8 @@ def test_c11_member_set_must_match(tmp_path, base_artifact):
 
 def test_c11_deterministic_npz_patched_clock(tmp_path):
     """Two writes of one set under clocks a day apart give equal bytes, and
-    the in-memory sha256 equals the file's (M26). The opt-in variant below
-    uses the real clock."""
+    the in-memory sha256 equals the file's. The opt-in variant below uses the
+    real clock."""
     s = build(base_parts())
     t0 = time.time()
     real_localtime = time.localtime
@@ -599,8 +597,8 @@ def test_c11_std_defaults_to_zeros_and_axial_optional(tmp_path):
     assert _same(r.D_std, np.zeros((3, 2)))
 
 
-# -- labels (A5, D13) ----------------------------------------------------------
-def test_labels_d13(tmp_path):
+# -- labels (A5) ----------------------------------------------------------
+def test_labels_specified(tmp_path):
     s = build(base_parts())
     lab = s.labels()
     assert {'generator', 'model_fidelity', 'surrogate_sha256', 'normalization',
@@ -620,14 +618,14 @@ def test_labels_d13(tmp_path):
     assert sg.read(tmp_path / 'a').labels()['surrogate_sha256'] == sha
 
 
-def test_default_label_and_approximations_are_d13():
+def test_default_label_and_approximations_are_as_specified():
     parts = base_parts()
     del parts['meta']['model_fidelity'], parts['meta']['approximations']
     s = build(parts)
     assert s.model_fidelity == LABEL
     approx = list(s.approximations)
     assert len(approx) == 9
-    for i, (text, words) in enumerate(zip(approx, CARD_D13_KEYWORDS), start=1):
+    for i, (text, words) in enumerate(zip(approx, SPEC_LABEL_KEYWORDS), start=1):
         assert text.startswith(f'({i})'), text
         for w in words:
             assert w in text, (i, w, text)
@@ -747,8 +745,8 @@ REFUSALS = [
         ' diffusion_surrogate', 'diffusion_surrogate_v2', 'mpact', 'MPACT',
         'multigroup_transport_random_ray', 'continuous_energy_monte_carlo', '', None))],
     # V7
-    *[(f'V7-missing-{k}', r'\bV7\b', _prov_del(k)) for k in CARD_PROVENANCE_KEYS],
-    *[(f'V7-{k}-{j}', r'\bV7\b', _prov_set(k, bad)) for k in CARD_SHA_KEYS
+    *[(f'V7-missing-{k}', r'\bV7\b', _prov_del(k)) for k in SPEC_PROVENANCE_KEYS],
+    *[(f'V7-{k}-{j}', r'\bV7\b', _prov_set(k, bad)) for k in SPEC_SHA_KEYS
       for j, bad in enumerate((_hx(k).upper(), _hx(k)[:63], _hx(k) + '0',
                                'g' + _hx(k)[1:], ' ' + _hx(k)[1:], 12345))],
     ('V7-statepoint-empty', r'\bV7\b', _both(_prov_set('statepoint_sha256', []),
@@ -782,7 +780,7 @@ REFUSALS = [
                 'beta_region', 'lambda_region', 'axial_current', 'group_edges_ev',
                 'z_edges_cm', 'D_std', 'scatter_std', 'flux_std', 'lambda_std',
                 'axial_current_std')],
-    # card call 6: the implementer's further refusals
+    # specified call 6: further refusals
     *[(f'x-{k}-{j}', re.escape(k), _set(k, (1,)*np.ndim(base_parts()['arrays'][k]), bad))
       for k in ('sigma_t', 'flux', 'fission_production', 'beta_region', 'lambda_region')
       for j, bad in enumerate((-1e-9, INF))],
@@ -810,12 +808,12 @@ def test_c12_refusal_in_memory(case):
 
 
 def _refusal_class(cid: str) -> str:
-    """The rule of a ``REFUSALS`` row: ``V1`` .. ``V10``, or ``x`` (card call
-    6, the implementer's further refusals)."""
+    """The rule of a ``REFUSALS`` row: ``V1`` .. ``V10``, or ``x`` (further
+    refusals)."""
     return cid.split('-')[0]
 
 
-# TASK-20261130-01 P3: read() ends in the same validation as build() (the
+# read() ends in the same validation as build() (the
 # SurrogateSet constructor), so on disk runs the first row of each class; in
 # memory runs every row.
 REFUSALS_BY_CLASS = [c for i, c in enumerate(REFUSALS)
@@ -832,7 +830,7 @@ def test_c12_every_refusal_class_on_disk():
 
 @pytest.mark.parametrize('case', REFUSALS_BY_CLASS, ids=[c[0] for c in REFUSALS_BY_CLASS])
 def test_c12_refusal_on_disk(case, tmp_path, base_artifact):
-    """The same mutation on an artifact the test author packs (hashes
+    """The same mutation on an artifact the test packs (hashes
     recomputed, so only the validation can refuse), once per class."""
     _, pattern, mutate = case
     _, man, _ = base_artifact
@@ -844,7 +842,7 @@ def test_c12_refusal_on_disk(case, tmp_path, base_artifact):
 
 
 def test_c12_one_group_chi_prompt_exactly_one(tmp_path, base_artifact):
-    """G = 1: chi_prompt exactly 1.0 (flowing's rule, card call 6); 1 - 1e-13
+    """G = 1: chi_prompt exactly 1.0 (flowing's rule, specified call 6); 1 - 1e-13
     lies inside the 1e-12 sum rule and is refused all the same."""
     def one_group(chi):
         p = base_parts(axial=False)
@@ -993,7 +991,7 @@ def test_c14_yaml_of_msr_2g_set(tmp_path):
     assert m is not None and m.group(1) == m.group(1).upper()
     s.write(tmp_path / 'art')
     assert m.group(1).lower() == _sha((tmp_path / 'art' / 'surrogate.npz').read_bytes())
-    # card call 2: u defaults to 0.0
+    # specified call 2: u defaults to 0.0
     assert s.material_set(0)['medium']['u'] == 0.0
     t0 = config.load_yaml(_write(tmp_path / 'u0.yaml', s.material_yaml(0)))
     _same_tree(t0['medium']['u'], 0.0)
@@ -1189,7 +1187,7 @@ def test_c15_basis_state_refusals():
     # a cell straddling a region edge (x = 6 cm inside [5.5, 11])
     with pytest.raises(ValueError, match='straddles'):
         s.basis_state(slab_1d(44.0, 8), _phi0(2, 8), 1.0)
-    # card call 7: faces within 1e-9 L of an edge count as on it (L = 44 cm);
+    # specified call 7: faces within 1e-9 L of an edge count as on it (L = 44 cm);
     # pinned at 0.1x (accepted) and 10x (refused) that tolerance
     for d, ok in ((0.1e-9*44.0, True), (10e-9*44.0, False)):
         w = np.array([6.0 + d, 12.0 - d, 26.0])
@@ -1205,7 +1203,7 @@ def test_c15_basis_state_refusals():
         s.basis_state(slab_1d(40.0, 20), _phi0(2, 20), 1.0)
     with pytest.raises(ValueError):
         s.basis_state(object(), _phi0(2, 20), 1.0)
-    # regions with different scatter: no uniform scatter, no basis (M20)
+    # regions with different scatter: no uniform scatter, no basis
     t = build(base_parts())
     with pytest.raises(ValueError, match='scatter'):
         t.uniform_scatter()
@@ -1290,7 +1288,7 @@ def test_a2_cell_arrays():
     assert c['scatter'][1, 0, 3] == 9.1e-3 and c['scatter'][0, 1, 5] == 1.0e-5
     assert c['u'] == 3.0 and c['groups'] == 2
     assert _same(np.asarray(c['region']), reg)
-    # every m of D6
+    # every m of the frequency list
     for mm in (1, 4, 8):
         cm = s.cell_arrays(mm, 0.0)
         assert cm['mesh'].n_cells == 3*mm
@@ -1300,7 +1298,7 @@ def test_a2_cell_arrays():
             s.cell_arrays(bad, 1.0)
 
 
-# -- read() hardening (REV-a524815-01, -03; REV-be57262-01) ------------------------------
+# -- read() hardening ------------------------------
 MISSING = object()
 
 
@@ -1433,7 +1431,7 @@ LABEL_TAMPERS = [
     ('approx-joined', 'approximations',
      lambda L: L.update(approximations='; '.join(L['approximations']))),
     ('extra-key', 'reviewed_by', lambda L: L.update(reviewed_by='x')),
-    ('extra-key-null', 'reviewed_by', lambda L: L.update(reviewed_by=None)),     # V57
+    ('extra-key-null', 'reviewed_by', lambda L: L.update(reviewed_by=None)),
     *[(f'missing-{k}', k, (lambda k: lambda L: L.pop(k))(k))
       for k in ('generator', 'model_fidelity', 'surrogate_sha256', 'normalization',
                 'approximations')],
@@ -1442,7 +1440,7 @@ LABEL_TAMPERS = [
 
 @pytest.mark.parametrize('case', LABEL_TAMPERS, ids=[c[0] for c in LABEL_TAMPERS])
 def test_read_refuses_tampered_labels(case, tmp_path, base_artifact):
-    """M34, M35: each D13 label of the manifest, alone; the message names it."""
+    """Each specified label of the manifest, alone; the message names it."""
     _, key, fn = case
     src, _, _ = base_artifact
     d = _edit(_copy_art(src, tmp_path / 'a'), lambda m: fn(m['labels']))
@@ -1468,9 +1466,9 @@ def test_read_refuses_missing_or_non_mapping_labels(block, tmp_path, base_artifa
 
 
 def test_labels_generator_from_provenance(tmp_path):
-    """V32: labels()['generator'] is the provenance generator (the fixtures
-    elsewhere use 'openmc.mgxs'), in memory, in the manifest, after read
-    and in the YAML header; a manifest naming 'openmc.mgxs' is refused."""
+    """Labels()['generator'] is the provenance generator (the fixtures
+    elsewhere use 'openmc.mgxs'), in memory, in the manifest, after read and in
+    the YAML header; a manifest naming 'openmc.mgxs' is refused."""
     gen = 'synthetic.condenser 2'
     p = base_parts()
     p['meta']['provenance']['generator'] = gen
@@ -1490,7 +1488,7 @@ def test_labels_generator_from_provenance(tmp_path):
 
 
 def test_labels_normalization_argument():
-    """V09: the normalization override must be a non-empty string."""
+    """The normalization override must be a non-empty string."""
     s = build(base_parts())
     assert s.labels()['normalization'] == sg.DEFAULT_NORMALIZATION
     assert s.labels(normalization='per unit production')['normalization'] == \
@@ -1533,8 +1531,8 @@ DTYPE_TAMPERS = [
 
 @pytest.mark.parametrize('case', SHAPE_TAMPERS, ids=[c[0] for c in SHAPE_TAMPERS])
 def test_read_refuses_false_shape_entry(case, tmp_path, base_artifact, yaml_artifact):
-    """M37, M39: the arrays entry's shape is a list of ints equal to the
-    member's (a bool or float 1 compares equal in Python and is refused)."""
+    """The arrays entry's shape is a list of ints equal to the member's (a bool
+    or float 1 compares equal in Python and is refused)."""
     _, which, key, val = case
     src = (base_artifact if which == 'base' else yaml_artifact)[0]
 
@@ -1551,8 +1549,8 @@ def test_read_refuses_false_shape_entry(case, tmp_path, base_artifact, yaml_arti
 
 @pytest.mark.parametrize('case', DTYPE_TAMPERS, ids=[c[0] for c in DTYPE_TAMPERS])
 def test_read_refuses_false_dtype_entry(case, tmp_path, base_artifact):
-    """M38: the arrays entry's dtype is the member's dtype.str exactly
-    (an equivalent spelling such as 'float64' or '=f8' is refused too)."""
+    """The arrays entry's dtype is the member's dtype.str exactly (an
+    equivalent spelling such as 'float64' or '=f8' is refused too)."""
     _, key, val = case
     src = base_artifact[0]
 
@@ -1573,9 +1571,9 @@ def test_read_refuses_false_dtype_entry(case, tmp_path, base_artifact):
                          ids=['int', 'null', 'bool', 'float', 'list', 'mapping', 'other',
                               'dot-slash', 'trailing-space', 'upper', 'missing'])
 def test_read_refuses_npz_name(name, tmp_path, base_artifact):
-    """V04, M40: the manifest's npz name is checked before any path is
-    joined (a ValueError, not a TypeError), and a file under the other name
-    beside surrogate.npz does not help."""
+    """The manifest's npz name is checked before any path is joined (a
+    ValueError, not a TypeError), and a file under the other name beside
+    surrogate.npz does not help."""
     src, _, _ = base_artifact
     d = _copy_art(src, tmp_path / 'a')
     (d / 'other.npz').write_bytes((d / 'surrogate.npz').read_bytes())
@@ -1597,9 +1595,9 @@ def test_read_refuses_npz_name(name, tmp_path, base_artifact):
     ids=['fv-2', 'fv-0', 'fv-str', 'fv-null', 'fv-missing', 'fv-true', 'fv-float', 'fv-list',
          'format-2', 'format-tfm', 'format-null', 'format-missing'])
 def test_read_refuses_manifest_format(key, val, tmp_path, base_artifact):
-    """V05, M50: the manifest's own format and format_version, an integer
-    (JSON true and 1.0 equal 1 in Python and are refused); the npz metadata
-    keeps its own, only the manifest's top level is edited."""
+    """The manifest's own format and format_version, an integer (JSON true and
+    1.0 equal 1 in Python and are refused); the npz metadata keeps its own,
+    only the manifest's top level is edited."""
     src, _, _ = base_artifact
 
     def fn(m):
@@ -1615,8 +1613,8 @@ def test_read_refuses_manifest_format(key, val, tmp_path, base_artifact):
                                   '[' * 100000 + ']' * 100000],
                          ids=['list', 'string', 'null', 'truncated', 'deep'])
 def test_read_refuses_malformed_manifest(text, tmp_path, base_artifact):
-    """M43: a manifest that is not a JSON mapping, including valid JSON
-    nested beyond the recursion limit (RecursionError chained)."""
+    """A manifest that is not a JSON mapping, including valid JSON nested
+    beyond the recursion limit (RecursionError chained)."""
     src, _, _ = base_artifact
     d = _copy_art(src, tmp_path / 'a')
     (d / 'manifest.json').write_text(text)
@@ -1638,8 +1636,8 @@ META_TAMPERS = [
                          ids=[f'{k}-{"missing" if v is MISSING else i}'
                               for i, (k, v) in enumerate(META_TAMPERS)])
 def test_read_refuses_manifest_metadata_key_by_key(key, val, tmp_path, base_artifact):
-    """V43: the manifest metadata equals the npz metadata in every key, not
-    only in the provenance."""
+    """The manifest metadata equals the npz metadata in every key, not only in
+    the provenance."""
     src, _, _ = base_artifact
 
     def fn(m):
@@ -1652,7 +1650,7 @@ def test_read_refuses_manifest_metadata_key_by_key(key, val, tmp_path, base_arti
 
 
 def test_read_refuses_duplicate_and_non_npy_members(tmp_path, base_artifact):
-    """V45: duplicate member names and members that are not .npy."""
+    """Duplicate member names and members that are not .npy."""
     src, _, s = base_artifact
     members = _zip_members(src / 'surrogate.npz')
     entries = [(k + '.npy', v) for k, v in members.items()]
@@ -1687,9 +1685,9 @@ def test_read_refuses_duplicate_and_non_npy_members(tmp_path, base_artifact):
     (dict(flag_or=0x1), RuntimeError),
 ], ids=['crc-bit0', 'crc-bit31', 'method-99', 'encrypted'])
 def test_read_zip_faults_are_valueerrors(kw, cause, tmp_path, base_artifact):
-    """M41, M42: a corrupted CRC-32, compression method 99 and the
-    encryption flag on member D.npy, the file sha256 re-hashed: zipfile's
-    error (checked here without the module) is chained under a ValueError."""
+    """A corrupted CRC-32, compression method 99 and the encryption flag on
+    member D.npy, the file sha256 re-hashed: zipfile's error (checked here
+    without the module) is chained under a ValueError."""
     src, _, _ = base_artifact
     d = _copy_art(src, tmp_path / 'a')
     raw = (d / 'surrogate.npz').read_bytes()
@@ -1735,8 +1733,8 @@ def test_read_member_not_npy_is_valueerror(tmp_path, base_artifact):
 
 @pytest.mark.parametrize('kind', ['shape-1', 'bytes', 'shape-1x1', 'deep'])
 def test_read_refuses_metadata_member(kind, tmp_path, base_artifact):
-    """M43, M44: the metadata member is a 0-d str array holding JSON (deep
-    JSON chains its RecursionError); re-packed with consistent hashes."""
+    """The metadata member is a 0-d str array holding JSON (deep JSON chains
+    its RecursionError); re-packed with consistent hashes."""
     _, man, _ = base_artifact
     text = json.dumps(man['metadata'])
     mm = {'shape-1': np.array([text]), 'bytes': np.array(text.encode()),
@@ -1754,7 +1752,7 @@ def test_read_refuses_metadata_member(kind, tmp_path, base_artifact):
         sg.read(pack(base_parts(), tmp_path / 'ok', man, metadata_member=np.array(text)))
 
 
-# -- provenance key and value types (REV-be57262-01: V26, V27, V44) ------------------------
+# -- provenance key and value types ------------------------
 @pytest.mark.parametrize('where', ['top', 'nested', 'in-list'])
 @pytest.mark.parametrize('key', [1, None, (1, 2), b'host', 2.5, True],
                          ids=['int', 'None', 'tuple', 'bytes', 'float', 'bool'])
@@ -1781,8 +1779,8 @@ INF_PROVENANCE = [
 @pytest.mark.parametrize('key,val', INF_PROVENANCE,
                          ids=[f'{k}-{i}' for i, (k, _) in enumerate(INF_PROVENANCE)])
 def test_provenance_infinite_floats_refused(key, val, tmp_path, base_artifact):
-    """V27: infinite floats, in memory and on a re-packed artifact (JSON
-    Infinity equals itself, so only the validation refuses)."""
+    """Infinite floats, in memory and on a re-packed artifact (JSON Infinity
+    equals itself, so only the validation refuses)."""
     p = base_parts()
     p['meta']['provenance'][key] = val
     with pytest.raises(ValueError, match='non-finite'):
@@ -1793,9 +1791,9 @@ def test_provenance_infinite_floats_refused(key, val, tmp_path, base_artifact):
 
 
 def test_provenance_numpy_scalars_converted(tmp_path):
-    """V44: numpy integer, float and bool scalars are stored as Python int,
-    float and bool, and the set equals (sha256 included) the one built from
-    the plain values; numpy values that are not JSON scalars are refused."""
+    """Numpy integer, float and bool scalars are stored as Python int, float
+    and bool, and the set equals (sha256 included) the one built from the plain
+    values; numpy values that are not JSON scalars are refused."""
     def with_values(conv):
         p = base_parts()
         prov = p['meta']['provenance']
@@ -1825,13 +1823,13 @@ def test_provenance_numpy_scalars_converted(tmp_path):
             build(p)
 
 
-# -- the YAML header (REV-a524815-02, -04) -------------------------------------------------
+# -- the YAML header -------------------------------------------------
 _FREE_EXP = re.compile(r'[0-9.][eE][0-9]')
 _YAML_BREAKS = '\r\x85  '
 
 
 def _own_comment_text(text: str) -> str:
-    """Free text as the card's C1.4 rule needs it, re-derived: whitespace
+    """Free text as the specified C1.4 rule needs it, re-derived: whitespace
     runs (YAML line breaks included) collapsed to one space, unsigned
     exponents signed."""
     return re.sub(r'(?<=[0-9.])([eE])(?=[0-9])', r'\1+', ' '.join(text.split()))
@@ -1841,12 +1839,12 @@ def _comments(text: str) -> list[str]:
     return [ln.lstrip('#').strip() for ln in text.split('\n') if ln.startswith('#')]
 
 
-@pytest.mark.parametrize('default_list', [False, True], ids=['set-list', 'D13-default'])
-def test_yaml_header_carries_d13_labels(default_list):
-    """M45, M46, M49: the header holds the label, the generator, the sha256,
-    the normalization and every approximation of the SET (not the default
-    list unless the set has it), each on its own line, in order; no
-    'MPACT' in any case anywhere in the text."""
+@pytest.mark.parametrize('default_list', [False, True], ids=['set-list', 'labels-default'])
+def test_yaml_header_carries_the_specified_labels(default_list):
+    """The header holds the label, the generator, the sha256, the normalization
+    and every approximation of the SET (not the default list unless the set has
+    it), each on its own line, in order; no 'MPACT' in any case anywhere in the
+    text."""
     p = base_parts()
     if default_list:
         del p['meta']['approximations']
@@ -1875,10 +1873,10 @@ def test_yaml_header_carries_d13_labels(default_list):
 @pytest.mark.parametrize('br', ['\n', '\r', '\r\n', '\x85', ' ', ' ', '\n\n  \t'],
                          ids=['LF', 'CR', 'CRLF', 'NEL', 'LS', 'PS', 'LF-LF-indent'])
 def test_yaml_header_free_text_on_one_line(br, tmp_path):
-    """M47: a YAML line break in an approximation, the group structure or
-    the generator cannot start a YAML line: the text loads to
-    material_set(r) bitwise (no injected key) and has as many lines as the
-    same set with spaces."""
+    """A YAML line break in an approximation, the group structure or the
+    generator cannot start a YAML line: the text loads to material_set(r)
+    bitwise (no injected key) and has as many lines as the same set with
+    spaces."""
     def parts(sep):
         p = base_parts()
         p['meta']['approximations'] = MY_APPROXIMATIONS[:-1] + [f'(9) zero power,{sep}zzz_a: 1']
@@ -1897,7 +1895,7 @@ def test_yaml_header_free_text_on_one_line(br, tmp_path):
 
 
 def test_yaml_header_free_text_exponents_signed(tmp_path):
-    """M48: unsigned exponents in free text (either case, after a digit or a
+    """Unsigned exponents in free text (either case, after a digit or a
     dot) are written signed in the header; signed ones are kept."""
     p = base_parts()
     p['meta']['approximations'] = MY_APPROXIMATIONS[:-3] + [
@@ -1907,8 +1905,8 @@ def test_yaml_header_free_text_exponents_signed(tmp_path):
     s = build(p)
     text = s.material_yaml(0)
     com = _comments(text)
-    # the card's C1.4 regex on the whole text; either case on the free text
-    # (the sha256 line is upper-case hex, e.g. '2E1', by card call 1)
+    # the specified C1.4 regex on the whole text; either case on the free text
+    # (the sha256 line is upper-case hex, e.g. '2E1', by specified call 1)
     assert _UNSIGNED.search(text) is None
     assert not any(_FREE_EXP.search(c) for c in com if 'sha256' not in c)
     for want in ('(7) u = 1e+5 cm/s', '(8) 2.5E+3 particles, 1.e+7 histories',
@@ -1920,7 +1918,7 @@ def test_yaml_header_free_text_exponents_signed(tmp_path):
     assert s.labels()['approximations'][6] == '(7) u = 1e5 cm/s'
 
 
-# -- read() strictness (REV-b18da95-01 at 69e7df1; REV-39ad896-01) -------------------------
+# -- read() strictness -------------------------
 MiB = 2**20
 
 
@@ -2015,12 +2013,12 @@ def _read_peak_assert_msg(peak: int, bound: int, A: int, st_blksize: int) -> str
             f'(st_blksize={st_blksize})')
 
 
-def test_test_author_npy_writer_and_tracer_controls(base_artifact):
+def test_own_npy_writer_and_tracer_controls(base_artifact):
     """Controls: the .npy writer above gives the bytes write() wrote for D;
     tracemalloc sees a 32 MiB numpy allocation (so the peak bounds below
     are not vacuous) and about 0.2 MiB for a read() of the base artifact,
-    plus the filesystem's buffered-reader buffer (4 MiB on the handoff
-    host, 4 KiB on owl)."""
+    plus the filesystem's buffered-reader buffer (4 MiB on one
+    host, 4 KiB on another)."""
     src, _, s = base_artifact
     npz = src / 'surrogate.npz'
     st_blksize, A = _reader_allowance(npz)
@@ -2035,14 +2033,13 @@ def test_test_author_npy_writer_and_tracer_controls(base_artifact):
     assert exc is None and peak < 2*MiB + A, _read_peak_assert_msg(peak, 2*MiB, A, st_blksize)
 
 
-# REV-39ad896-01: V57 is the 'extra-key-null' label tamper above; V63 and V65 here.
 @pytest.mark.parametrize('how', ['reordered', 'indented'])
 def test_read_checks_the_metadata_member_sha256(how, tmp_path, base_artifact):
-    """V63: the metadata member is held to its manifest sha256 like every
-    member. The same JSON re-encoded (keys reversed: same length, shape and
-    dtype; indent=1: the entry's dtype updated), the file sha256 re-hashed
-    and the entry's sha256 left old, is refused; with the entry's sha256
-    updated too it is accepted (control: only the sha256 check refuses)."""
+    """The metadata member is held to its manifest sha256 like every member.
+    The same JSON re-encoded (keys reversed: same length, shape and dtype;
+    indent=1: the entry's dtype updated), the file sha256 re-hashed and the
+    entry's sha256 left old, is refused; with the entry's sha256 updated too it
+    is accepted (control: only the sha256 check refuses)."""
     src, man, s = base_artifact
     old = _npy(_zip_members(src / 'surrogate.npz')['metadata'])
     meta = json.loads(str(old[()]))
@@ -2073,9 +2070,9 @@ def test_read_checks_the_metadata_member_sha256(how, tmp_path, base_artifact):
 
 @pytest.mark.parametrize('pos', [0, 15, 16, 31, 48, 63])
 def test_read_compares_every_digit_of_the_file_sha256(pos, tmp_path, base_artifact):
-    """V65: one hex digit of the manifest's surrogate_sha256 changed (the
-    labels' copy left true, so the labels check cannot refuse) is refused
-    at every position."""
+    """One hex digit of the manifest's surrogate_sha256 changed (the labels'
+    copy left true, so the labels check cannot refuse) is refused at every
+    position."""
     src, man, _ = base_artifact
     true = man['surrogate_sha256']
     bad = true[:pos] + ('0' if true[pos] != '0' else '1') + true[pos+1:]
@@ -2102,9 +2099,9 @@ NPZ_INT_FIELDS = [
 @pytest.mark.parametrize('case', NPZ_INT_FIELDS, ids=[c[0] for c in NPZ_INT_FIELDS])
 def test_read_refuses_npz_metadata_integers_by_type(case, tmp_path, base_artifact,
                                                      yaml_artifact):
-    """M51, M52: format_version and the counts regions, groups and families
-    of the npz metadata are JSON integers. true and 1.0 equal 1 in Python
-    (so they equal the arrays' counts; R = 1 and C = 1 on the one-region
+    """format_version and the counts regions, groups and families of the npz
+    metadata are JSON integers. true and 1.0 equal 1 in Python (so they equal
+    the arrays' counts; R = 1 and C = 1 on the one-region
     set) and are refused, the manifest's copy agreeing (re-packed); the
     same artifact with the integer is accepted (control)."""
     _, which, key, val = case
@@ -2136,11 +2133,10 @@ class _Seed(enum.IntEnum):
                                    [2101, np.float64(2102.0)], [True, False]],
                          ids=['int-subclass', 'numpy-bool', 'numpy-float', 'bools'])
 def test_seeds_are_exact_integers_in_memory(seeds):
-    """M53: V7 seeds are int itself, in memory: an int subclass (IntEnum),
-    a numpy bool and a numpy float are refused (the JSON forms true and
-    2102.0 are in REFUSALS, in memory; the on-disk grid keeps one V7 row
-    since TASK-20261130-01 P3); numpy integers are converted to
-    int and accepted (control)."""
+    """V7 seeds are int itself, in memory: an int subclass (IntEnum), a numpy
+    bool and a numpy float are refused (the JSON forms true and 2102.0 are in
+    REFUSALS, in memory; the on-disk grid keeps one V7 row since the shared
+    validation); numpy integers are converted to int and accepted (control)."""
     p = base_parts()
     p['meta']['provenance']['seeds'] = seeds
     with pytest.raises(ValueError, match=r'\bV7\b'):
@@ -2172,10 +2168,10 @@ COPY_TEXT_TAMPERS = [
 
 @pytest.mark.parametrize('case', COPY_TEXT_TAMPERS, ids=[c[0] for c in COPY_TEXT_TAMPERS])
 def test_read_compares_manifest_metadata_as_json_text(case, tmp_path, base_artifact):
-    """M54: the manifest's metadata copy equals the npz metadata as JSON
-    text: a copy that equals it in Python (1 == 1.0 == true, -0.0 == 0.0)
-    but not in type or sign is refused, in either direction (re-packed,
-    hashes and labels consistent)."""
+    """The manifest's metadata copy equals the npz metadata as JSON text: a
+    copy that equals it in Python (1 == 1.0 == true, -0.0 == 0.0) but not in
+    type or sign is refused, in either direction (re-packed, hashes and labels
+    consistent)."""
     _, path, npz_val, man_val = case
     _, man, _ = base_artifact
     parts = base_parts()
@@ -2194,11 +2190,10 @@ def test_read_compares_manifest_metadata_as_json_text(case, tmp_path, base_artif
 
 
 def test_read_manifest_metadata_key_order_and_untyped_values(tmp_path, base_artifact):
-    """M55 (control): the manifest copy with every mapping's keys reversed
-    is accepted (the text is compared with keys sorted); the npz and its
-    copy both holding particles 100000.0 is accepted and keeps the float
-    (provenance values that V7 does not check are untyped; read() converts
-    nothing)."""
+    """The manifest copy with every mapping's keys reversed is accepted (the
+    text is compared with keys sorted); the npz and its copy both holding
+    particles 100000.0 is accepted and keeps the float (provenance values that
+    V7 does not check are untyped; read() converts nothing)."""
     _, man, s = base_artifact
     d = pack(base_parts(), tmp_path / 'reversed', man,
              edit_manifest=lambda m: m.update(metadata=_reversed_keys(m['metadata'])))
@@ -2242,14 +2237,14 @@ MEMBER_DTYPES = [
 
 @pytest.mark.parametrize('case', MEMBER_DTYPES, ids=[c[0] for c in MEMBER_DTYPES])
 def test_read_refuses_member_dtype(case, tmp_path, base_artifact):
-    """M63, M64, M65: float members (the _std partners and the group and
-    spatial edges included) are '<f8' and chi_fallback '|b1', what write()
-    writes; another dtype (values that convert exactly) is refused at the
-    member's header, the entry agreeing (re-packed by np.savez, hashes
-    consistent). The message names the npz file, the member, 'dtype' and
-    the member's dtype string, so a later refusal of the converted array
-    by the constructor (chi_fallback must be bool there too) does not
-    count; the same set with '<f8' members is accepted (control)."""
+    """Float members (the _std partners and the group and spatial edges
+    included) are '<f8' and chi_fallback '|b1', what write() writes; another
+    dtype (values that convert exactly) is refused at the member's header, the
+    entry agreeing (re-packed by np.savez, hashes consistent). The message
+    names the npz file, the member, 'dtype' and the member's dtype string, so a
+    later refusal of the converted array by the constructor (chi_fallback must
+    be bool there too) does not count; the same set with '<f8' members is
+    accepted (control)."""
     _, key, conv, layout = case
     _, man, _ = base_artifact
     p = base_parts()
@@ -2270,8 +2265,8 @@ def test_read_refuses_member_dtype(case, tmp_path, base_artifact):
 
 @pytest.mark.parametrize('byte', [2, 255])
 def test_read_refuses_chi_fallback_bytes_other_than_0_and_1(byte, tmp_path, base_artifact):
-    """M66: a '|b1' chi_fallback holding byte 2 or 255 (numpy reads it as
-    true) is refused; write() writes bytes 0 and 1."""
+    """A '|b1' chi_fallback holding byte 2 or 255 (numpy reads it as true) is
+    refused; write() writes bytes 0 and 1."""
     _, man, _ = base_artifact
     p = base_parts()
     p['arrays']['chi_fallback'] = np.frombuffer(bytes([0, byte, 0]), dtype='|b1').copy()
@@ -2284,7 +2279,7 @@ def test_read_refuses_chi_fallback_bytes_other_than_0_and_1(byte, tmp_path, base
 
 
 def test_read_metadata_member_dtype_and_code_points(tmp_path, base_artifact):
-    """M67: the metadata member is a 0-d '<U' string. The same text as '>U'
+    """The metadata member is a 0-d '<U' string. The same text as '>U'
     (big-endian) is refused, and so is a code point above U+10FFFF (numpy
     cannot make a str of it: a ValueError here, not numpy's SystemError);
     U+10FFFF itself, raw in the metadata text, is accepted (control)."""
@@ -2327,11 +2322,11 @@ D_HEADER_CASES = [
 
 @pytest.mark.parametrize('case', D_HEADER_CASES, ids=[c[0] for c in D_HEADER_CASES])
 def test_read_checks_npy_header_against_data_length(case, tmp_path, base_artifact):
-    """M57-M60: member D's header shape agrees with its arrays entry, but
-    the data bytes after the header are not shape x itemsize (10**12
-    doubles over 48 bytes, trailing or missing bytes, a count taken for
-    bytes) or a dimension is negative: a ValueError naming D, never a
-    MemoryError ('negative' named for negative dimensions)."""
+    """Member D's header shape agrees with its arrays entry, but the data bytes
+    after the header are not shape x itemsize (10**12 doubles over 48 bytes,
+    trailing or missing bytes, a count taken for bytes) or a dimension is
+    negative: a ValueError naming D, never a MemoryError ('negative' named for
+    negative dimensions)."""
     cid, shape, entry_shape, payload = case
     src, _, s = base_artifact
     data = _npy_raw('<f8', shape, payload(np.asarray(s.D).tobytes()))
@@ -2345,10 +2340,9 @@ def test_read_checks_npy_header_against_data_length(case, tmp_path, base_artifac
 
 
 def test_read_declared_shape_allocates_nothing(tmp_path, base_artifact):
-    """M57, M58: a D header declaring 2**22 doubles (32 MiB) over D's 48
-    data bytes is refused before any array is made: the traced peak of
-    read() stays below 8 MiB plus the filesystem's buffered-reader
-    allowance."""
+    """A D header declaring 2**22 doubles (32 MiB) over D's 48 data bytes is
+    refused before any array is made: the traced peak of read() stays below 8
+    MiB plus the filesystem's buffered-reader allowance."""
     src, _, s = base_artifact
     npz = src / 'surrogate.npz'
     st_blksize, A = _reader_allowance(npz)
@@ -2366,9 +2360,9 @@ def test_read_declared_shape_allocates_nothing(tmp_path, base_artifact):
                                         ((1, 1), False), ((9, 9), False), ((0, 0), False)],
                          ids=['1.0', '2.0', '3.0', '1.1', '9.9', '0.0'])
 def test_read_npy_format_versions(version, ok, tmp_path, base_artifact):
-    """M62: .npy format 1.0 and 2.0 members are read (2.0 with a 4-byte
-    header length); 3.0, which numpy reads, and any other version are
-    refused, the message naming the member."""
+    """.npy format 1.0 and 2.0 members are read (2.0 with a 4-byte header
+    length); 3.0, which numpy reads, and any other version are refused, the
+    message naming the member."""
     src, _, s = base_artifact
     data = _npy_raw('<f8', '(3, 2)', np.asarray(s.D).tobytes(), version=version)
     assert data[6:8] == bytes(version)
@@ -2401,11 +2395,11 @@ NPY_HEADER_FAULTS = [
 
 @pytest.mark.parametrize('case', NPY_HEADER_FAULTS, ids=[c[0] for c in NPY_HEADER_FAULTS])
 def test_read_malformed_npy_header_is_valueerror(case, tmp_path, base_artifact):
-    """M61: a header nested deeper than Python's parser takes (3000
-    parentheses or 2000 braces: numpy raises tokenize.TokenError), not a
-    dict, missing or extra keys, a float dimension, a bad descr, a call,
-    longer than numpy's 10000-byte limit, or cut short: a ValueError
-    naming D with the .npy error chained (sha256 consistent)."""
+    """A header nested deeper than Python's parser takes (3000 parentheses or
+    2000 braces: numpy raises tokenize.TokenError), not a dict, missing or
+    extra keys, a float dimension, a bad descr, a call, longer than numpy's
+    10000-byte limit, or cut short: a ValueError naming D with the .npy error
+    chained (sha256 consistent)."""
     cid, header = case
     src, _, s = base_artifact
     b = np.asarray(s.D).tobytes()
@@ -2423,9 +2417,9 @@ def test_read_malformed_npy_header_is_valueerror(case, tmp_path, base_artifact):
 @pytest.mark.parametrize('name', ['extra', 'lambda_', 'D_std_std', 'Metadata'])
 @pytest.mark.parametrize('kind', ['not-npy', 'huge-header', 'valid'])
 def test_read_refuses_unknown_member_before_parsing(name, kind, tmp_path, base_artifact):
-    """M56: an npz member no set has (listed in the manifest with its true
-    sha256, shape and dtype) is refused as unknown, whatever its bytes: not
-    a .npy, a header declaring 10**12 doubles, or a valid array."""
+    """An npz member no set has (listed in the manifest with its true sha256,
+    shape and dtype) is refused as unknown, whatever its bytes: not a .npy, a
+    header declaring 10**12 doubles, or a valid array."""
     src, _, s = base_artifact
     b = np.asarray(s.D).tobytes()
     data, shape = {'not-npy': (b'not an array', [3, 2]),
@@ -2441,9 +2435,9 @@ def test_read_refuses_unknown_member_before_parsing(name, kind, tmp_path, base_a
 
 
 def test_read_unknown_member_is_not_inflated(tmp_path, base_artifact):
-    """M56: an unknown deflated member that inflates to 32 MiB (a valid .npy
-    of zeros, listed with its true sha256) is refused before it is read:
-    the traced peak of read() stays below 8 MiB plus the filesystem's
+    """An unknown deflated member that inflates to 32 MiB (a valid .npy of
+    zeros, listed with its true sha256) is refused before it is read: the
+    traced peak of read() stays below 8 MiB plus the filesystem's
     buffered-reader allowance."""
     src, _, _ = base_artifact
     npz = src / 'surrogate.npz'
@@ -2515,10 +2509,9 @@ def _deep_parts(levels: int, kind: str = 'list') -> dict:
 
 @pytest.mark.parametrize('kind', ['list', 'dict', 'mixed'])
 def test_provenance_nests_at_most_64_levels(kind, tmp_path, base_artifact):
-    """M68, M69: provenance (the mapping itself level 1) nested exactly 64
-    levels is accepted in memory, after write() and on a re-packed
-    artifact; 65 levels is a ValueError naming the limit, in memory and on
-    a re-packed artifact."""
+    """Provenance (the mapping itself level 1) nested exactly 64 levels is
+    accepted in memory, after write() and on a re-packed artifact; 65 levels is
+    a ValueError naming the limit, in memory and on a re-packed artifact."""
     _, man, _ = base_artifact
     s = build(_deep_parts(64, kind))
     assert _levels(s.provenance) == 64 == _levels(s.metadata()['provenance'])
@@ -2537,10 +2530,10 @@ def test_provenance_nests_at_most_64_levels(kind, tmp_path, base_artifact):
 
 @pytest.mark.parametrize('levels', [66, 500, 5000])
 def test_provenance_deeper_is_a_valueerror(levels, tmp_path, base_artifact):
-    """M68: provenance nested 500 levels (within Python's recursion limit,
-    so accepted without the bound) and 5000 levels (a RecursionError
-    without it) is a ValueError in memory and on a re-packed artifact
-    (json reads and writes 5000 levels)."""
+    """Provenance nested 500 levels (within Python's recursion limit, so
+    accepted without the bound) and 5000 levels (a RecursionError without it)
+    is a ValueError in memory and on a re-packed artifact (json reads and
+    writes 5000 levels)."""
     _, man, _ = base_artifact
     with pytest.raises(ValueError, match=r'\b64 levels\b'):
         build(_deep_parts(levels))
@@ -2563,17 +2556,16 @@ def _json_depth_limit() -> int:
 
 
 def test_read_metadata_at_the_json_depth_limit_is_a_valueerror(tmp_path, base_artifact):
-    """M70 (equivalent on this interpreter, kept as a guard): an npz
-    metadata member nested to the deepest level json.loads accepts here,
-    the manifest copy shallow, is a ValueError (the metadata comparison or
-    the 64-level bound), never a RecursionError; json.dumps writes that
+    """An npz metadata member nested to the deepest level json.loads accepts
+    here, the manifest copy shallow, is a ValueError (the metadata comparison
+    or the 64-level bound), never a RecursionError; json.dumps writes that
     depth here too."""
     _, man, _ = base_artifact
     n = _json_depth_limit()
     md = json.loads(json.dumps(man['metadata']))
     md['provenance']['domain'] = 'DEEPMARK'
     # Built as text: from Python 3.14 json.dumps refuses (RecursionError, C-stack guard) at
-    # the depth json.loads still accepts (TASK-20261204-04 F5).
+    # the depth json.loads still accepts.
     k = n - 2                                                 # metadata 1, provenance 2
     text = json.dumps(md).replace('"DEEPMARK"', '[' * k + ']' * k)
     assert text.count('DEEPMARK') == 0
@@ -2584,7 +2576,7 @@ def test_read_metadata_at_the_json_depth_limit_is_a_valueerror(tmp_path, base_ar
     assert 'metadata' in _msg(exc), _msg(exc)
 
 
-# -- REV-fd272a8-01 (V3-14, V3-27, V3-42); header dimensions (REV-69e7df1-01, 04334bd) --------
+# -- header dimensions --------
 INTP_MAX = 2**63 - 1          # numpy's largest dimension (npy_intp) on a 64-bit host
 
 
@@ -2626,10 +2618,10 @@ def test_read_array_spy_control(monkeypatch, base_artifact):
                          ids=['missing', 'null', 'list', 'json-text', 'int', 'empty'])
 def test_read_refuses_missing_or_non_mapping_manifest_metadata(copy, tmp_path,
                                                                base_artifact):
-    """V3-42: the manifest's metadata block removed, null, a list, the
-    metadata's JSON text as a string, a number or an empty mapping (the
-    npz untouched, so the file sha256 and the labels agree) is refused,
-    the message naming the manifest and its metadata."""
+    """The manifest's metadata block removed, null, a list, the metadata's JSON
+    text as a string, a number or an empty mapping (the npz untouched, so the
+    file sha256 and the labels agree) is refused, the message naming the
+    manifest and its metadata."""
     src, man, _ = base_artifact
     if copy == 'metadata-text':
         copy = json.dumps(man['metadata'])
@@ -2652,13 +2644,12 @@ def test_read_refuses_missing_or_non_mapping_manifest_metadata(copy, tmp_path,
 @pytest.mark.parametrize('where', ['short-5', 'second', 'middle', 'last'])
 def test_read_refuses_code_point_above_u10ffff_anywhere(where, cp, tmp_path, base_artifact,
                                                        monkeypatch):
-    """V3-14: a metadata code point above U+10FFFF is refused wherever it
-    lies, not only at position 0: position 5 of a 0-d '<U8', and the
-    second, middle and last code point of the true metadata text (raw
-    UTF-32 words; 0x80000000 and 0xFFFFFFFF are negative as int32). A
-    ValueError naming the metadata, raised before the member reaches
-    read_array (numpy makes a str of it only by SystemError or an invalid
-    str)."""
+    """A metadata code point above U+10FFFF is refused wherever it lies, not
+    only at position 0: position 5 of a 0-d '<U8', and the second, middle and
+    last code point of the true metadata text (raw UTF-32 words; 0x80000000 and
+    0xFFFFFFFF are negative as int32). A ValueError naming the metadata, raised
+    before the member reaches read_array (numpy makes a str of it only by
+    SystemError or an invalid str)."""
     _, man, _ = base_artifact
     if where == 'short-5':
         codes = np.frombuffer('{"a":1}'.encode('utf-32-le') + b'\0' * 4, '<u4').copy()
@@ -2686,13 +2677,12 @@ FORTRAN_MEMBERS = ['D', 'scatter', 'beta_region', 'axial_current', 'chi_fallback
 
 @pytest.mark.parametrize('key', FORTRAN_MEMBERS)
 def test_read_fortran_order_member_same_values(key, tmp_path, base_artifact):
-    """V3-27: a member in Fortran order (fortran_order True, the data bytes
-    the array's F layout: the C bytes of its transpose; header written
-    here) reads with the same values, bitwise, into an F-contiguous array,
-    as the module docstring and DIFFUSION_SURROGATE.md section 4 state; the
-    rest of the set is unchanged, and write() writes the read set in C
-    order: the npz bytes equal the base artifact's. chi_fallback (1-d,
-    '|b1') is a control: its F and C bytes are the same."""
+    """A member in Fortran order (fortran_order True, the data bytes the
+    array's F layout: the C bytes of its transpose; header written here) reads
+    with the same values, bitwise, into an F-contiguous array, as the module
+    docstring states; the rest of the set is unchanged, and write() writes the
+    read set in C order: the npz bytes equal the base artifact's. chi_fallback
+    (1-d, '|b1') is a control: its F and C bytes are the same."""
     src, _, s = base_artifact
     arr = np.asarray(s.arrays()[key])
     descr = '|b1' if key == 'chi_fallback' else '<f8'
@@ -2771,14 +2761,13 @@ BOOL_DIMS = [
 
 @pytest.mark.parametrize('case', BOOL_DIMS, ids=[c[0] for c in BOOL_DIMS])
 def test_read_refuses_bool_header_dimension(case, tmp_path, ones_artifacts, monkeypatch):
-    """REV-69e7df1-01 (1), M71, M72, M77, M78: a header dimension True or
-    False at each position of a 1-, 2- and 3-d member, the arrays entry
-    the member's int shape (equal as a list: [1, 1] == [True, True]), the
-    data bytes the member's own. numpy's reader fails on it (TypeError on
-    numpy 2.5.3); read() raises a ValueError naming the member before the
-    member reaches read_array, and nothing is allocated (traced peak below
-    8 MiB plus the filesystem's buffered-reader allowance). The same bytes
-    under the int header read bitwise (control)."""
+    """A header dimension True or False at each position of a 1-, 2- and 3-d
+    member, the arrays entry the member's int shape (equal as a list: [1, 1] ==
+    [True, True]), the data bytes the member's own. numpy's reader fails on it
+    (TypeError on numpy 2.5.3); read() raises a ValueError naming the member
+    before the member reaches read_array, and nothing is allocated (traced peak
+    below 8 MiB plus the filesystem's buffered-reader allowance). The same
+    bytes under the int header read bitwise (control)."""
     _, C, key, bools = case
     src, s = ones_artifacts[C]
     npz = src / 'surrogate.npz'
@@ -2834,16 +2823,15 @@ BIG_DIMS = [
 
 @pytest.mark.parametrize('case', BIG_DIMS, ids=[c[0] for c in BIG_DIMS])
 def test_read_header_dimension_bounds(case, tmp_path, base_artifact, monkeypatch):
-    """REV-69e7df1-01 (2), M73-M77: header dimensions beside a 0 dimension
-    (0 elements, so no data bytes and the length check passes), the arrays
-    entry agreeing; each is a ValueError naming the member, with nothing
-    allocated (traced peak below 8 MiB plus the filesystem's buffered-reader
-    allowance). Dimensions from 0 to 2**63 - 1 (numpy's largest) pass the
-    header's dimension rule and reach read_array: 'numpy', a '<f8' member
-    numpy refuses ("array is too big", chained as the cause); 'set', a
-    '|b1' member numpy makes empty and the set's shape rule (V1) refuses.
-    Larger ones (2**63, 2**64 - 1, 2**64 and up, at any position: numpy
-    raised OverflowError from 2**64) and negative ones ('negative' named)
+    """Header dimensions beside a 0 dimension (0 elements, so no data bytes and
+    the length check passes), the arrays entry agreeing; each is a ValueError
+    naming the member, with nothing allocated (traced peak below 8 MiB plus the
+    filesystem's buffered-reader allowance). Dimensions from 0 to 2**63 - 1
+    (numpy's largest) pass the header's dimension rule and reach read_array:
+    'numpy', a '<f8' member numpy refuses ("array is too big", chained as the
+    cause); 'set', a '|b1' member numpy makes empty and the set's shape rule
+    (V1) refuses. Larger ones (2**63, 2**64 - 1, 2**64 and up, at any position:
+    numpy raised OverflowError from 2**64) and negative ones ('negative' named)
     are refused before the member reaches read_array."""
     _, key, shape, who = case
     src, _, _ = base_artifact

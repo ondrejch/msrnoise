@@ -201,7 +201,7 @@ def _resolve(anchor: Path, value: str) -> Path:
 
 
 def _require_stagnant_one_group(material: dict) -> None:
-    """The stagnant solver path (operators/reference/noise, analytical gate)
+    """The stagnant solver path (operators/reference/noise, analytical check)
     is 1-group with scalar coefficients. The material schema also admits
     multigroup lists, which that path cannot take (numpy truth-testing or
     list arithmetic would fail at run time), so reject them at load."""
@@ -258,14 +258,14 @@ def load_case(path: str | Path) -> dict:
         if merged["material"]["medium"]["u"] <= 0:
             raise ConfigError("a flowing case requires material medium u > 0")
         # The stagnant default tolerances below (rtol 1e-8, backward error
-        # 1e-12) cannot be met by a flowing gate (FV upwind vs expm, ~5e-3 at
+        # 1e-12) cannot be met by a flowing case (FV upwind vs expm, ~5e-3 at
         # the shipped meshes): a flowing case must state its own.
         if case.get("verification") is None:
             raise ConfigError(
                 "a flowing case must set an explicit 'verification' block "
                 "(rtol, max_backward_error): the stagnant default rtol 1e-8 / "
                 "max_backward_error 1e-12 cannot be met by the first-order FV "
-                "vs expm flowing gate")
+                "vs expm comparison of a flowing case")
         out["flowing"] = {"config": case["flowing"], "path": None,
                           "sha256": config_hash(case["flowing"])}
         merged["flowing"] = case["flowing"]
@@ -275,7 +275,7 @@ def load_case(path: str | Path) -> dict:
                               "add a 'flowing' section for u > 0")
         _require_stagnant_one_group(merged["material"])
         # The stagnant path (operators/reference/noise, the analytical
-        # uniform-medium gate) is reflecting-only; zero_flux faces exist in
+        # uniform-medium check) is reflecting-only; zero_flux faces exist in
         # the flowing solvers (FV and expm) only.
         if merged["geometry"]["bc"] != "reflecting":
             raise ConfigError(
@@ -292,7 +292,7 @@ def load_case(path: str | Path) -> dict:
     return out
 
 
-# ------------------------------------------------------------- TFM-C cases
+# ------------------------------------------------------------- TFM kernel cases
 
 TFM_OPERATOR_DEFAULTS = {'grouping': 'pooled', 'normalization': 'critical',
                          'delayed_kernel': 'element', 'shape_source': 'own',
@@ -305,10 +305,9 @@ TFM_DEFAULT_FV_RTOL = 1e-9
 TFM_PRIMARY_LABEL = 'primary'
 # run_tfm's label of the cross-mesh operator's flow network in a flowing exports
 # case (flow_volume_records, the manifest's inputs.flow.networks and
-# flow.networks; TASK-20261012-04 P6): there a variant id may not take it
-# (REV-6be94b0-02)
+# flow.networks): there a variant id may not take it
 TFM_CROSS_MESH_LABEL = 'cross_mesh'
-# TFM-C V6 identity gates (card TASK-20261002-02, P5): the preregistered defaults
+# identity checks of an exports case: the defaults
 TFM_IDENTITY_DEFAULTS = {'parameters_rtol': 1e-10, 'k_rtol': 1e-12, 'k_over_sum_M_atol': 1e-12,
                          'no_kernel_share_max': 1e-3}
 TFM_RESIDUE_DEFAULTS = {'h': 1e-8, 'delay_rtol': 1e-12, 'flight_rtol': 1e-10}
@@ -371,7 +370,7 @@ def _tfm_physics_policy(policy: str) -> str:
     """A kernel policy for physics_sha256: forms trimmed and repeats dropped
     (the first occurrence kept). Each element takes the first form available
     to it, so a repeated form is never reached: ``exact>exact`` and ``exact``
-    are the same physics (REV-beed655-01)."""
+    are the same physics."""
     forms = []
     for form in policy.split('>'):
         form = form.strip()
@@ -385,7 +384,7 @@ def _tfm_physics_types(types, n_families: int | None):
     sorted and deduplicated, and on a manufactured source (whose family count
     is known at load) a set equal to a keyword's types written as that
     keyword, so ``all``, ``prompt``, ``delayed`` and their explicit lists
-    hash alike (REV-beed655-01). An exports source's family count is known
+    hash alike. An exports source's family count is known
     only at run time, so there a keyword and a list still differ."""
     if isinstance(types, str):
         return types
@@ -434,10 +433,10 @@ def _tfm_fs_pin(fs: dict, anchor: Path, mesh: str) -> dict:
         out = {'id': fs['id'], 'mesh': mesh, 'replicas': [pin(k) for k in fs['replicas']]}
     else:
         out = dict(pin(fs), mesh=mesh)
-    for key in TFM_FS_OPTIONS:          # TASK-20261121-03 P1c: only when given
+    for key in TFM_FS_OPTIONS:          # only when given
         if key in fs:
             out[key] = fs[key]
-    if 'sources' in fs:                 # TASK-20261121-03 P5t: only when given
+    if 'sources' in fs:                 # only when given
         out['sources'] = fs['sources']
     if 'source_sha256' in fs:
         out['source_sha256'] = {k: v.lower() for k, v in fs['source_sha256'].items()}
@@ -446,12 +445,13 @@ def _tfm_fs_pin(fs: dict, anchor: Path, mesh: str) -> dict:
 
 def _tfm_cluster_build_record(item, has_fs: bool, has_cross_fs: bool,
                               anchor: Path) -> dict | None:
-    """TASK-20261121-03 P4t: the resolved ``source.cluster_build_record`` {path,
+    """The resolved ``source.cluster_build_record`` {path,
     resolved_path, sha256} (None when absent). ConfigError when it is given without a
     fixed-source binding (``source.fixed_source`` or ``reporting.cross_mesh.fixed_source``)
-    or its sha256 is not the package pin
-    (:data:`msrnoise.tfm.readers.TFM_C_NECLUSTER_BUILD_RECORD_SHA256`). The file itself is
-    hashed when a kernel opens (criterion C6); run_tfm refuses a record that no opened kernel
+    or its sha256 is not the one that the optional module for such records knows
+    (:func:`msrnoise.tfm.readers.build_record_pin`; without that module every record is
+    refused). The file itself is
+    hashed when a kernel opens; run_tfm refuses a record that no opened kernel
     uses."""
     if item is None:
         return None
@@ -461,7 +461,10 @@ def _tfm_cluster_build_record(item, has_fs: bool, has_cross_fs: bool,
                           '(source.fixed_source or reporting.cross_mesh.fixed_source); none '
                           'is given')
     sha = item['sha256'].lower()
-    pin = tfm_readers.TFM_C_NECLUSTER_BUILD_RECORD_SHA256
+    pin = tfm_readers.build_record_pin()
+    if pin is None:
+        raise ConfigError('source.cluster_build_record is read by an optional module that is not '
+                          'part of this installation: leave it out')
     if sha != pin:
         raise ConfigError(f'source.cluster_build_record: sha256 {sha} is not the pinned cluster '
                           f'build record {pin}')
@@ -469,17 +472,17 @@ def _tfm_cluster_build_record(item, has_fs: bool, has_cross_fs: bool,
             'sha256': sha}
 
 
-# TASK-20261121-03 P1c: options of a fixed-source binding (born, support, kernel_term)
+# options of a fixed-source binding (born, support, kernel_term)
 TFM_FS_OPTIONS = ('born', 'support', 'kernel_term')
 TFM_JACKKNIFE_MIN_KERNELS = 3
 
 
 def _tfm_sources_rules(fs: dict | None, cfs: dict | None) -> None:
-    """TASK-20261121-03 P5t (owner OQ-55): the loader rules of a kernel set on
-    independent sources, each a ConfigError. A3: ``sources: independent`` on
+    """The loader rules of a kernel set on
+    independent sources, each a ConfigError. ``sources: independent`` on
     source.fixed_source needs ``kernel_term: jackknife`` and ``source_sha256``;
-    ``source_sha256`` without ``sources: independent`` is refused (either binding). A4:
-    on reporting.cross_mesh.fixed_source ``independent`` (with its own
+    ``source_sha256`` without ``sources: independent`` is refused (either binding).
+    On reporting.cross_mesh.fixed_source ``independent`` (with its own
     ``source_sha256``) is accepted only when source.fixed_source is ``independent``
     with jackknife and the same number of kernels (the same runs on another mesh,
     checked at binding)."""
@@ -511,7 +514,7 @@ def _tfm_sources_rules(fs: dict | None, cfs: dict | None) -> None:
 
 def _tfm_born_rules(kind: str, source: dict, operator: dict, variants: list,
                     reporting: dict | None) -> None:
-    """The P1c rules (TASK-20261121-03) the schema cannot state, each a ConfigError:
+    """The rules the schema cannot state on born groups and the kernel term, each a ConfigError:
     born_kernels on a manufactured source; a resolved operator whose fixed-source binding
     (on its mesh) does not declare born: prompt; born: prompt with grouping blind on an
     operator that takes the binding; kernel_term jackknife with fewer than
@@ -578,14 +581,16 @@ def _tfm_flow_bins(region: dict, where: str) -> list:
 
 
 def _tfm_flow(spec: dict, kind: str, where: str) -> dict:
-    """The resolved flow block of an operator (TASK-20261012-04 P6;
-    ``schemas/tfm_case.schema.json`` ``$defs.flow``). ConfigError on the
+    """The resolved flow block of an operator (``schemas/tfm_case.schema.json``
+    ``$defs.flow``). ConfigError on the
     shape of the other source kind and on what the schema cannot state.
 
     * manufactured: ``{'loop_time_s': tau_L or None}`` plus
       ``return_fraction`` (default 1) with a loop; a return fraction with an
       open inlet is refused.
-    * exports: ``{'volume_record': {'path', 'sha256'}, 'network': ...}`` with
+    * exports: ``{'volume_record': {'path', 'sha256'}, 'network': ...}``, or
+      the network alone (the volumes of the exports of tools/tfm_openmc.py;
+      :func:`_tfm_flow_without_record`), with
       the network defaults resolved (msre: ``heads`` mixed, ``return_fraction``
       1; explicit: ``bin_range`` written as ``bins``, the loop's
       ``return_fraction`` 1). An explicit network's structure (unique ids,
@@ -594,7 +599,7 @@ def _tfm_flow(spec: dict, kind: str, where: str) -> dict:
       :data:`msrnoise.tfm.flow.FRACTION_TOL`, known nodes, no connection of
       a stagnant region, a loop with an inflow) is checked here by building
       the :class:`msrnoise.tfm.flow.FlowNetwork` on unit volumes; whether
-      its bins hold salt is checked at run time against the volume record."""
+      its bins hold salt is checked at run time against the volumes."""
     if kind == 'manufactured':
         if 'loop_time_s' not in spec:
             raise ConfigError(f'{where}: a manufactured source takes the flow keys loop_time_s '
@@ -611,7 +616,9 @@ def _tfm_flow(spec: dict, kind: str, where: str) -> dict:
     if 'network' not in spec:
         raise ConfigError(f'{where}: an exports source takes the flow keys volume_record and '
                           'network (a flow network on the mesh bins), not loop_time_s and '
-                          'return_fraction')
+                          'return_fraction. Leave volume_record out for exports of '
+                          'tools/tfm_openmc.py, which carry the salt volumes: only an optional '
+                          'module, not part of every installation, reads such a record')
     net = dict(spec['network'])
     if net['kind'] == 'msre':
         net.setdefault('heads', 'mixed')
@@ -634,9 +641,24 @@ def _tfm_flow(spec: dict, kind: str, where: str) -> dict:
             FlowNetwork(n, regions, net['connections'], net.get('loop'), volumes=np.ones(n))
         except (ValueError, TFMDataError) as exc:
             raise ConfigError(f'{where}: {exc}') from None
+    if 'volume_record' not in spec:
+        return {'network': net}
     return {'volume_record': {'path': spec['volume_record']['path'],
                               'sha256': spec['volume_record']['sha256'].lower()},
             'network': net}
+
+
+def _tfm_flow_without_record(case: dict) -> list:
+    """The JSON paths of the flow blocks of an exports case that name no
+    volume record, in the order of the schema's messages. Only exports that
+    carry the volumes themselves can do without one, which the loader cannot
+    see: run_tfm refuses the others with the schema's words."""
+    blocks = [('$.operator', case['operator'])]
+    blocks += [(f'$.variants[{i}]', v) for i, v in enumerate(case.get('variants', []))]
+    cross = (case.get('reporting') or {}).get('cross_mesh') or {}
+    blocks += [('$.reporting.cross_mesh.operator', cross.get('operator') or {})]
+    return sorted(f'{path}.flow' for path, op in blocks
+                  if 'flow' in op and 'volume_record' not in op['flow'])
 
 
 def _tfm_flow_physics(op: dict) -> dict:
@@ -650,8 +672,8 @@ def _tfm_flow_physics(op: dict) -> dict:
 
 
 def _tfm_dc(spec, mesh: str, where: str):
-    """The resolved ``delayed_columns`` key of an operator (TASK-20261012-04
-    P7b; ``schemas/tfm_case.schema.json`` ``$defs.delayed_columns``): None
+    """The resolved ``delayed_columns`` key of an operator
+    (``schemas/tfm_case.schema.json`` ``$defs.delayed_columns``): None
     stays None (a variant's eigen columns); a set gets its mesh (default the
     operator's ``mesh``; another value is refused) and its kernels' sha256 in
     lower case, paths as given."""
@@ -667,21 +689,21 @@ def _tfm_dc(spec, mesh: str, where: str):
 
 
 def _tfm_dc_rules(op: dict, where: str) -> None:
-    """What an operator with a delayed-column set must be (card W3.4 (h)):
-    grouping pooled (owner Q35), a kernel policy of eigenvalue-moment forms
-    (no binned form) and ``delayed_kernel: element`` (owner 2026-10-23,
-    REV-aa9f779-01: ``instantaneous`` would give the replaced delayed types
-    F = 1 instead of their own moment kernels, Q34)."""
+    """What an operator with a delayed-column set must be:
+    grouping pooled, a kernel policy of eigenvalue-moment forms
+    (no binned form) and ``delayed_kernel: element``
+    (``instantaneous`` would give the replaced delayed types
+    F = 1 instead of their own moment kernels)."""
     if op.get('delayed_columns') is None:
         return
     if op['delayed_kernel'] != 'element':
         raise ConfigError(f'{where}: delayed_kernel {op["delayed_kernel"]!r} is refused with '
-                          'delayed_columns (the replaced columns take their own moment kernels, '
-                          'owner Q34): set delayed_kernel: element, or give the operator '
+                          'delayed_columns (the replaced columns take their own moment '
+                          'kernels): set delayed_kernel: element, or give the operator '
                           'delayed_columns: null (a variant) for eigen columns')
     if op['grouping'] != 'pooled':
         raise ConfigError(f'{where}: delayed_columns replace the delayed-born columns of the '
-                          f'pooled grouping only (owner Q35); grouping {op["grouping"]!r} is '
+                          f'pooled grouping only; grouping {op["grouping"]!r} is '
                           'refused (give the variant delayed_columns: null for eigen columns)')
     forms = [f.strip() for f in op['kernel_policy'].split('>')]
     from .tfm.kernels import BINNED_FORMS
@@ -697,8 +719,8 @@ def _tfm_dc_rules(op: dict, where: str) -> None:
 
 def _tfm_dc_physics(op: dict) -> dict:
     """An operator configuration for physics_sha256: a delayed-column set as
-    its kernels' npz sha256 in set order with the mesh (the TFM-C P7b3
-    rule); a variant's null stays null; unchanged without the key (the same
+    its kernels' npz sha256 in set order with the mesh, so the paths do
+    not enter; a variant's null stays null; unchanged without the key (the same
     object)."""
     if 'delayed_columns' not in op:
         return op
@@ -711,9 +733,9 @@ def _tfm_physics_operator(op: dict) -> dict:
     """An operator configuration for physics_sha256: the flow's volume
     record by its sha256 only (paths are not physics), a delayed-column set
     by its kernels' sha256 and mesh (:func:`_tfm_dc_physics`) and the kernel
-    policy trimmed with repeated forms dropped (REV-beed655-01)."""
+    policy trimmed with repeated forms dropped."""
     op = _tfm_dc_physics(_tfm_flow_physics(op))
-    if op.get('born_kernels') == 'independent':     # TASK-20261121-03 P1c: the default
+    if op.get('born_kernels') == 'independent':     # the default
         op = {k: v for k, v in op.items() if k != 'born_kernels'}
     policy = op.get('kernel_policy')
     if policy is None:
@@ -745,15 +767,16 @@ def _tfm_pk_pairs(block: dict, modes: dict, detectors: dict, where: str) -> None
 
 
 TFM_IDENTITY_ANALYSIS_KIND = 'analysis'
-TFM_IDENTITY_ANALYSIS_PHASE = 'TFM-B P3'
 
 
 def _tfm_identity_analysis(item: dict, anchor: Path) -> dict:
-    """TASK-20261121-03 P5t (owner OQ-54): the resolved ``verification.identity.analysis``
+    """The resolved ``verification.identity.analysis``
     {path, sha256} (sha256 lower case), after checking at load that the file's sha256
-    equals the pin and that it is a ``tools/tfm_b_p3.py analyze`` result (JSON ``kind``
-    'analysis', ``phase`` 'TFM-B P3', a ``replicas`` list); ConfigError otherwise. The
-    file is hashed again at run time (run_tfm)."""
+    equals the pin and that it is the analysis of an eigenvalue replica set (JSON ``kind``
+    'analysis', ``phase`` that of :data:`msrnoise.tfm.readers.IDENTITY_ANALYSIS_PHASE`, a
+    ``replicas`` list); ConfigError otherwise. The file is hashed again at run time
+    (run_tfm)."""
+    from .tfm import readers as tfm_readers
     where = 'verification.identity.analysis'
     path = _resolve(anchor, item['path'])
     sha = item['sha256'].lower()
@@ -770,28 +793,30 @@ def _tfm_identity_analysis(item: dict, anchor: Path) -> dict:
         raise ConfigError(f'{where}: {item["path"]!r} is not JSON: {exc}') from exc
     if not isinstance(doc, dict) or doc.get('kind') != TFM_IDENTITY_ANALYSIS_KIND:
         raise ConfigError(f'{where}: kind {doc.get("kind") if isinstance(doc, dict) else None!r}'
-                          f', not {TFM_IDENTITY_ANALYSIS_KIND!r} (a tools/tfm_b_p3.py analyze '
-                          'analysis.json)')
-    if doc.get('phase') != TFM_IDENTITY_ANALYSIS_PHASE:
+                          f', not {TFM_IDENTITY_ANALYSIS_KIND!r} (the analysis.json of '
+                          'an eigenvalue replica set)')
+    if doc.get('phase') != tfm_readers.IDENTITY_ANALYSIS_PHASE:
         raise ConfigError(f'{where}: phase {doc.get("phase")!r}, not '
-                          f'{TFM_IDENTITY_ANALYSIS_PHASE!r}')
+                          f'{tfm_readers.IDENTITY_ANALYSIS_PHASE!r}')
     if not isinstance(doc.get('replicas'), list):
         raise ConfigError(f'{where}: no replicas list')
     return {'path': item['path'], 'sha256': sha}
 
 
-def _tfm_p5_blocks(case: dict, ver: dict, source: dict, operator: dict, variants: list,
-                   mode_list: list, det_list: list, region_bins: dict, anchor: Path):
-    """Resolve and check the exports-only P5 blocks: ``verification.
-    identity`` (the V6 identity gates; defaults the card's values) and
+def _tfm_identity_reporting(case: dict, ver: dict, source: dict, operator: dict, variants: list,
+                            mode_list: list, det_list: list, region_bins: dict, anchor: Path):
+    """Resolve and check the blocks of exports cases only: ``verification.
+    identity`` (the identity checks, with their defaults) and
     ``reporting`` (the reported diagnostics). Returns (verification,
     reporting or None). ConfigError on unknown ids and on combinations the
-    run cannot honour. ``reporting.wp5`` (TFM-C P8a, WP5 comparability,
+    run cannot honour. ``reporting.wp5`` (the quantities of the RAPID-slow model,
     reported only) is resolved as given, with no default key inserted; it
     needs a pooled, critical, ``delayed_kernel: element`` primary, known
     mode and detector ids, no absorption mode or detector and no
     ``production_kinetics`` detector among them, and an increasing
-    ``overflow_bin_s``."""
+    ``overflow_bin_s``. ``verification.identity`` is refused unless an
+    optional module that reads its reference files is present."""
+    from .tfm import readers as tfm_readers
     modes = {m['id']: m for m in mode_list}
     dets = {d['id']: d for d in det_list}
     labels = {TFM_PRIMARY_LABEL} | {v['id'] for v in variants}
@@ -802,8 +827,13 @@ def _tfm_p5_blocks(case: dict, ver: dict, source: dict, operator: dict, variants
     ver = dict(ver)
     ident = ver.get('identity')
     if ident is not None:
+        if tfm_readers.IDENTITY_ANALYSIS_PHASE is None:
+            raise ConfigError('verification.identity: this package cannot run this check; it '
+                              'compares with reference files that no tool of this package '
+                              'writes, and it is not available for the exports of '
+                              'tools/tfm_openmc.py. Remove the key identity from the case')
         ident = dict(TFM_IDENTITY_DEFAULTS, **ident)
-        if 'analysis' in ident:            # TASK-20261121-03 P5t (owner OQ-54)
+        if 'analysis' in ident:
             ident['analysis'] = _tfm_identity_analysis(ident['analysis'], anchor)
         elif ident['gate_record'] not in gate_ids:
             raise ConfigError(f'verification.identity.gate_record: unknown gate record id '
@@ -846,7 +876,7 @@ def _tfm_p5_blocks(case: dict, ver: dict, source: dict, operator: dict, variants
                                  'parts partition its region')
                 if tot is None:
                     raise ConfigError(regional_rule)
-                # TASK-20261012-04 P4 (REV-2408112-01): the gate records each total once
+                # the check records each total once
                 if part['total'] in totals:
                     raise ConfigError(f'verification.identity.additivity: total '
                                       f'{part["total"]!r} is given by more than one partition; '
@@ -865,7 +895,7 @@ def _tfm_p5_blocks(case: dict, ver: dict, source: dict, operator: dict, variants
                         raise ConfigError(f'verification.identity.additivity: the regions of '
                                           f'the parts of {tot["id"]} overlap')
                     seen |= cells
-                # REV-2408112-01: one part covering a regional total's region is that
+                # one part covering a regional total's region is that
                 # region, a vacuous identity (a uniform total's one-part partition is
                 # refused at run time, where the bin count is known)
                 if 'region' in tot and len(part['parts']) < 2:
@@ -874,7 +904,7 @@ def _tfm_p5_blocks(case: dict, ver: dict, source: dict, operator: dict, variants
                                       f'({part["parts"][0]!r}); one part partitions its region '
                                       'only as that region itself, a vacuous identity: give at '
                                       'least two parts')
-                # TASK-20261012-04 P4 (owner 2026-10-20): a regional total; its parts
+                # a regional total; its parts
                 # partition its region (a uniform total's coverage of the mesh is
                 # checked at run time, where the bin count is known)
                 if 'region' in tot and seen != set(region_bins[tot['region']]):
@@ -927,7 +957,7 @@ def _tfm_p5_blocks(case: dict, ver: dict, source: dict, operator: dict, variants
                               'variant for the same mesh)')
         from .tfm.operator import DEFAULT_BINNED_POLICY, DEFAULT_POLICY
         cfs = cm.get('fixed_source')
-        if cfs is not None:            # the cross binding (TFM-C P7b3): the cross mesh only
+        if cfs is not None:            # the cross binding: the cross mesh only
             if cfs.get('mesh', cm['mesh']) != cm['mesh']:
                 raise ConfigError(f'reporting.cross_mesh.fixed_source: mesh {cfs["mesh"]!r} '
                                   f'differs from cross_mesh.mesh {cm["mesh"]!r} (the cross '
@@ -976,7 +1006,7 @@ def _tfm_p5_blocks(case: dict, ver: dict, source: dict, operator: dict, variants
                            'require_registered': bool(reg.get('require_registered', False))}
     wp = rep.get('wp5')
     if wp is not None:
-        # TFM-C P8a (card P8 addendum 2026-10-10): WP5 comparability, reported only.
+        # The quantities of the RAPID-slow model, reported only.
         # Resolved as given (no default key is inserted); the RAPID-slow variant
         # splits the primary's pooled blocks by born group, so the primary must be
         # pooled, critical and delayed_kernel element
@@ -1019,7 +1049,7 @@ def _tfm_p5_blocks(case: dict, ver: dict, source: dict, operator: dict, variants
 def _tfm_binned_policies(kind: str, source_mesh, fs_mesh, operator: dict, variants: list,
                          cross_operator: dict | None = None):
     """Refuse at load the primary and variant kernel policies that run_tfm
-    can only refuse at the first operator build (TASK-20261007-03): run_tfm
+    can only refuse at the first operator build: run_tfm
     gives the fixed-source binding to the primary and the variants only when
     it is on the source mesh, and :func:`msrnoise.tfm.operator.parse_policy`
     refuses a policy whose last form is binned. The primary (``operator``) is
@@ -1037,10 +1067,10 @@ def _tfm_binned_policies(kind: str, source_mesh, fs_mesh, operator: dict, varian
     ``fs_mesh`` is the binding's resolved mesh (None without a binding). The
     cross-mesh operator (``cross_operator``, the resolved
     ``reporting.cross_mesh.operator``; exports only) keeps its own binding
-    rule (:func:`_tfm_p5_blocks`, which has run before) and gets the
+    rule (:func:`_tfm_identity_reporting`, which has run before) and gets the
     last-form rule here, after the primary and the variants, with the prefix
-    ``reporting.cross_mesh`` (TASK-20261011-01 B91: until then a cross-mesh
-    policy ending in a binned form was refused only when run_tfm built the
+    ``reporting.cross_mesh`` (without it a cross-mesh
+    policy ending in a binned form would be refused only when run_tfm built the
     cross-mesh operator)."""
     from .tfm.kernels import BINNED_FORMS
     bound = fs_mesh is not None and fs_mesh == source_mesh
@@ -1059,7 +1089,7 @@ def _tfm_binned_policies(kind: str, source_mesh, fs_mesh, operator: dict, varian
                               f'{forms[-1]!r}: a kernel policy must end in a form available '
                               'on every element (an eigenvalue-moment form, instantaneous '
                               'or exact)')
-    if cross_operator is not None:         # B91: the last-form rule only, as above
+    if cross_operator is not None:         # the last-form rule only, as above
         policy = cross_operator['kernel_policy']
         forms = [p.strip() for p in policy.split('>')]
         if forms[-1] in BINNED_FORMS:
@@ -1074,11 +1104,12 @@ TFM_GATE_WAIVABLE = ('R4_lambda',)
 
 
 def _tfm_gate_waiver(item: dict, anchor: Path) -> dict:
-    """A gate record's opt-in waiver (owner 2026-11-22, TASK-20261012-04
-    P11c): the pinned owner-ruling record must exist with its sha256, be of
-    kind :data:`TFM_GATE_WAIVER_KIND`, name this gate record by its pinned
-    sha256 and waive exactly :data:`TFM_GATE_WAIVABLE` (R4_lambda only);
-    anything else is a ConfigError."""
+    """The ``waiver`` of an entry of ``source.gate_records``: a JSON file that names the entry's
+    record by its sha256 and the one failed check of it that is accepted. Both files are read by
+    an optional module; without it :func:`msrnoise.tfm.validate.load_gate_record` refuses every
+    entry, with or without this key. Here the file must exist with its sha256, be of kind
+    :data:`TFM_GATE_WAIVER_KIND`, name the record's sha256, and list exactly
+    :data:`TFM_GATE_WAIVABLE`; anything else is a ConfigError."""
     w = item['waiver']
     where = f'source.gate_records[{item["id"]}].waiver'
     p = _resolve(anchor, w['path']).resolve()
@@ -1106,7 +1137,7 @@ def _tfm_gate_waiver(item: dict, anchor: Path) -> dict:
 
 
 def load_tfm_case(path: str | Path) -> dict:
-    """Load and validate a TFM-C case (``schemas/tfm_case.schema.json``;
+    """Load and validate a TFM kernel case (``schemas/tfm_case.schema.json``;
     ``python -m msrnoise.workflows.run_tfm``).
 
     Beyond the schema (ConfigError, CLI exit 2): duplicate YAML keys and
@@ -1124,7 +1155,7 @@ def load_tfm_case(path: str | Path) -> dict:
     centers in [lo, hi)); the default kernel policy is ``exact``; the
     absorption detector is refused (its two-moment absorption kernel is not
     exact; use ``flux``); ``shape_source`` must be ``own``; the FV reference
-    gate defaults to rtol 1e-9; absorption modes are labeled exact
+    comparison defaults to rtol 1e-9; absorption modes are labeled exact
     (``one_group``: closure B is exact in 1-G FV). The kernel-form report
     (``verification.kernel_forms``) must name the uniform nu mode
     (production_scaling, all types, no region) and the total births detector
@@ -1137,7 +1168,7 @@ def load_tfm_case(path: str | Path) -> dict:
     across replicas, kernels (a kernel set's id and its kernels' ids, in
     ``source.fixed_source`` and ``reporting.cross_mesh.fixed_source``) and
     gate records; a fixed-source binding is one kernel or a kernel replica
-    set (``replicas``, at least two kernels, TFM-C P7b3); the default kernel policy is
+    set (``replicas``, at least two kernels); the default kernel policy is
     resolved here as :func:`msrnoise.tfm.operator.build_operator` resolves
     it (``binned_moment>two_moment`` with a fixed-source binding on the
     source mesh, else ``two_moment``; the binding's mesh is
@@ -1151,22 +1182,22 @@ def load_tfm_case(path: str | Path) -> dict:
     source mesh (exports only). On both source kinds, a primary or variant
     kernel policy that ends in a binned form is refused, with or without the
     binding (checked after the binding rule, by :func:`_tfm_binned_policies`
-    after every other load-time refusal; TASK-20261007-03: until then
-    run_tfm refused both shapes only at the first operator build). So is a
+    after every other load-time refusal; without it
+    run_tfm would refuse both shapes only at the first operator build). So is a
     cross-mesh operator policy (``reporting.cross_mesh.operator``) that ends
     in a binned form, after the primary and the variants (message prefix
-    ``reporting.cross_mesh:``; TASK-20261011-01 B91). The TFM-C P5 blocks
+    ``reporting.cross_mesh:``). The identity and reporting blocks
     (exports only; refused on a manufactured source) are resolved by
-    :func:`_tfm_p5_blocks`: ``verification.identity`` (the V6 identity
-    gates, defaults :data:`TFM_IDENTITY_DEFAULTS`, :data:`TFM_RESIDUE_DEFAULTS`,
+    :func:`_tfm_identity_reporting`: ``verification.identity`` (the identity
+    checks, defaults :data:`TFM_IDENTITY_DEFAULTS`, :data:`TFM_RESIDUE_DEFAULTS`,
     :data:`TFM_PK_DEFAULTS`, :data:`TFM_ADDITIVITY_RTOL`; a known gate record;
     PK modes and detectors the matched total forms; the Lambda-conventions
     ``eigen_variant`` an operator with eigenvalue-moment kernels
     (:data:`TFM_EIGEN_FORMS`, delayed_kernel element); the kernel check only
     with the binding on the source mesh and a binned_moment primary;
     additivity parts regional modes of the total's kind and types on
-    disjoint regions; the total the uniform mode, or since TASK-20261012-04
-    P4 a regional mode whose region the parts' regions partition exactly,
+    disjoint regions; the total the uniform mode, or
+    a regional mode whose region the parts' regions partition exactly,
     with at least two parts; each total in one partition only)
     and ``reporting`` (known ids; the cross-mesh operator
     resolved with the defaults, a binned policy only on the binding's mesh;
@@ -1189,36 +1220,38 @@ def load_tfm_case(path: str | Path) -> dict:
     ``x_range_cm`` spellings of one set of cells hash alike) kept.
     ``sha256`` (case_sha256) covers the full resolved config.
 
-    Flowing fuel (TASK-20261012-04 P6, ``operator.flow``; :func:`_tfm_flow`;
+    Flowing fuel (``operator.flow``; :func:`_tfm_flow`;
     a case without it resolves exactly as before, no key added): on a
     manufactured source the flow is the slab's own channel (``loop_time_s``,
     null for an open inlet, and ``return_fraction``), the material must move
     (1-group scalar, medium u > 0), variants may not set flow and
     ``verification.kernel_forms`` is refused. On an exports source the flow
-    is a pinned TFM-MSRE volume record and a network (``msre``, ``stagnant``
+    is a pinned volume record and a network (``msre``, ``stagnant``
     or ``explicit``); a variant may replace the primary's flow but not add
     one to a static primary; the cross-mesh operator
     (``reporting.cross_mesh.operator.flow``) flows exactly when the primary
     does; a fixed-source binding and ``reporting.wp5`` are refused. On both
-    kinds grouping ``blind`` is refused with flow. The volume records'
+    kinds grouping ``blind`` is refused with flow. An exports flow without
+    ``volume_record`` takes the volumes of the exports; the JSON paths of
+    such blocks go to ``flow_without_volume_record`` (no key without any),
+    and run_tfm refuses exports that carry no volumes. The volume records'
     absolute paths go to ``flow_volume_records`` (by operator label and
     ``cross_mesh``, :data:`TFM_CROSS_MESH_LABEL`, which a variant id may not
     take in a flowing case with ``reporting.cross_mesh``); physics_sha256
     holds the flow with the volume record by its sha256 only
     (:func:`_tfm_flow_physics`).
 
-    Replaced delayed-born columns (TASK-20261012-04 P7b, card W3;
-    ``operator.delayed_columns: {id, mesh, replicas}``, :func:`_tfm_dc`; a
-    case without the key resolves exactly as before, no key added): exports
-    sources only (a manufactured source is refused); the mesh defaults to
-    the operator's (``source.mesh``; ``reporting.cross_mesh.mesh`` for the
-    cross-mesh operator) and another mesh is refused; a variant inherits the
-    primary's set, replaces it, or sets ``null`` for eigen columns, and may
-    not add one to a case whose primary has none; the cross-mesh operator
-    binds a set exactly when the primary does; an operator with a set must
-    be grouping ``pooled`` (owner Q35) with a kernel policy of the
+    Replaced delayed-born columns (``operator.delayed_columns: {id, mesh,
+    replicas}``, :func:`_tfm_dc`; a case without the key resolves exactly as
+    before, no key added): exports sources only (a manufactured source is
+    refused); the mesh defaults to the operator's (``source.mesh``;
+    ``reporting.cross_mesh.mesh`` for the cross-mesh operator) and another mesh
+    is refused; a variant inherits the primary's set, replaces it, or sets
+    ``null`` for eigen columns, and may not add one to a case whose primary has
+    none; the cross-mesh operator binds a set exactly when the primary does; an
+    operator with a set must be grouping ``pooled`` with a kernel policy of the
     eigenvalue-moment forms (a binned form is refused) and ``delayed_kernel:
-    element`` (owner 2026-10-23; :func:`_tfm_dc_rules`);
+    element`` (:func:`_tfm_dc_rules`);
     a fixed-source binding, ``reporting.wp5`` and absorption modes and
     detectors are refused with the key;
     one set id names one set (given again, e.g. on the cross mesh, it must
@@ -1226,7 +1259,7 @@ def load_tfm_case(path: str | Path) -> dict:
     join the one id namespace and one file per sha256 of the pinned inputs.
     The kernels' absolute paths go to ``delayed_columns_sets`` (by set id);
     physics_sha256 holds a set as its kernels' sha256 in set order with the
-    mesh (:func:`_tfm_dc_physics`, the TFM-C P7b3 rule)."""
+    mesh (:func:`_tfm_dc_physics`)."""
     path = Path(path).resolve()
     case = load_yaml(path)
     validate(case, 'tfm_case')
@@ -1257,17 +1290,17 @@ def load_tfm_case(path: str | Path) -> dict:
         default_policy = DEFAULT_BINNED_POLICY if fs_mesh == src['mesh'] else DEFAULT_POLICY
     operator = dict(TFM_OPERATOR_DEFAULTS, kernel_policy=default_policy)
     operator.update(case.get('operator', {}))
-    # TASK-20261012-04 P6: flowing fuel (operator.flow; no key without flow)
+    # flowing fuel (operator.flow; no key without flow)
     flowing = 'flow' in operator
     if flowing:
         operator['flow'] = _tfm_flow(operator['flow'], kind, 'operator.flow')
-    # TASK-20261012-04 P7b: replaced delayed-born columns (operator.delayed_columns;
+    # replaced delayed-born columns (operator.delayed_columns;
     # no key without them)
     cross_raw = (((case.get('reporting') or {}).get('cross_mesh') or {}).get('operator') or {})
     dcols = 'delayed_columns' in operator
     if kind == 'manufactured' and (dcols or 'delayed_columns' in cross_raw or any(
             'delayed_columns' in v for v in case.get('variants', []))):
-        raise ConfigError('delayed_columns applies to exports sources only (TFM-MSRE '
+        raise ConfigError('delayed_columns applies to exports sources only ('
                           'delayed-column kernels replace the delayed-born columns of eigenvalue '
                           'exports); refused on a manufactured source')
     if dcols:
@@ -1312,7 +1345,7 @@ def load_tfm_case(path: str | Path) -> dict:
             sub[key] = {'config': data, 'path': str(sub_path), 'sha256': config_hash(data),
                         'file_sha256': hashlib.sha256(sub_path.read_bytes()).hexdigest()}
         material, geometry = sub['material']['config'], sub['geometry']['config']
-        if flowing:                        # P6: the flowing manufactured slab (V9)
+        if flowing:                        # the flowing manufactured slab
             if material['groups'] != 1 or any(
                     isinstance(material['medium'][k], list)
                     for k in ('D', 'v', 'sigma_a', 'nu_sigma_f', 'u')) or any(
@@ -1348,7 +1381,7 @@ def load_tfm_case(path: str | Path) -> dict:
         ver.setdefault('fv_reference', {'rtol': TFM_DEFAULT_FV_RTOL})
         if 'identity' in ver or 'reporting' in case:
             raise ConfigError('verification.identity and reporting apply to exports sources '
-                              'only (the TFM-C V6 identity gates and the P5 reported '
+                              'only (the identity checks and the reported '
                               'diagnostics)')
         out['source'] = {'kind': kind, **sub, 'n_cells': n}
         resolved_source.update(material=material, geometry=geometry)
@@ -1364,16 +1397,16 @@ def load_tfm_case(path: str | Path) -> dict:
         for key in ('fv_reference', 'kernel_forms'):
             if key in ver:
                 raise ConfigError(f'verification.{key} applies to manufactured sources only')
-        if flowing:                        # P6: what a flowing exports case cannot carry
+        if flowing:                        # what a flowing exports case cannot carry
             rep_in = case.get('reporting') or {}
             if 'fixed_source' in src or 'fixed_source' in (rep_in.get('cross_mesh') or {}):
                 raise ConfigError('operator.flow with a fixed-source binding is not supported '
                                   '(the flowing exports path takes eigenvalue-moment kernels)')
             if 'wp5' in rep_in:
                 raise ConfigError('reporting.wp5 is refused with operator.flow: the RAPID-slow '
-                                  'model has no flow (WP5 quantities of the static case only)')
+                                  'model has no flow (its quantities are those of a static case)')
         dc_sets = {}
-        if dcols:                          # P7b: what a delayed-column case cannot carry
+        if dcols:                          # what a delayed-column case cannot carry
             rep_in = case.get('reporting') or {}
             if 'fixed_source' in src or 'fixed_source' in (rep_in.get('cross_mesh') or {}):
                 raise ConfigError('operator.delayed_columns with a fixed-source binding is not '
@@ -1381,7 +1414,7 @@ def load_tfm_case(path: str | Path) -> dict:
                                   'kernels from their own moments; no binned kernel)')
             if 'wp5' in rep_in:
                 raise ConfigError('reporting.wp5 is refused with operator.delayed_columns: the '
-                                  'WP5 quantities are defined on the eigen columns of the static '
+                                  'quantities of that block use the eigen columns of the static '
                                   'case')
             for item in case['modes'] + case['detectors']:
                 if item['kind'] == 'absorption':
@@ -1408,7 +1441,7 @@ def load_tfm_case(path: str | Path) -> dict:
         dc_ids = [x for dc in dc_sets.values() for x in [{'id': dc['id']}] + dc['replicas']]
         dc_shas = [k for dc in dc_sets.values() for k in dc['replicas']]
         # every pinned input, kernel-set members and the cross-mesh binding
-        # (reporting.cross_mesh.fixed_source, TFM-C P7b3) included: one id
+        # (reporting.cross_mesh.fixed_source) included: one id
         # namespace and one file per sha256
         cross_fs = ((case.get('reporting') or {}).get('cross_mesh') or {}).get('fixed_source')
         fs_ids, fs_shas = _tfm_fs_items(src.get('fixed_source'), 'source.fixed_source')
@@ -1431,7 +1464,7 @@ def load_tfm_case(path: str | Path) -> dict:
 
         def gate_pin(item):
             out_g = pin(item)
-            if 'waiver' in item:           # owner 2026-11-22: opt-in waiver of a failed R4
+            if 'waiver' in item:           # opt-in waiver of a failed R4_lambda item
                 out_g['waiver'] = _tfm_gate_waiver(item, anchor)
             return out_g
         res = {'kind': kind, 'mesh': src['mesh'],
@@ -1446,7 +1479,7 @@ def load_tfm_case(path: str | Path) -> dict:
             raise ConfigError('shape_source pooled needs at least two replicas')
         cbr = _tfm_cluster_build_record(src.get('cluster_build_record'), 'fixed_source' in src,
                                         cross_fs is not None, anchor)
-        if cbr is not None:                # TASK-20261121-03 P4t: only when given
+        if cbr is not None:                # only when given
             res['cluster_build_record'] = cbr
         out['source'] = res
         resolved_source.update({k: v for k, v in src.items() if k != 'kind'})
@@ -1462,12 +1495,12 @@ def load_tfm_case(path: str | Path) -> dict:
                        'mesh': fs_mesh}
         else:
             fs_phys = {'sha256': fs_in['sha256'].lower(), 'mesh': fs_mesh}
-        if fs_in is not None:              # TASK-20261121-03 P1c: physics options only
+        if fs_in is not None:              # physics options only
             if fs_in.get('born') is not None:
                 fs_phys['born'] = fs_in['born']
             if fs_in.get('support', 'own') != 'own':
                 fs_phys['support'] = fs_in['support']
-            if fs_in.get('sources') == 'independent':      # TASK-20261121-03 P5t
+            if fs_in.get('sources') == 'independent':
                 fs_phys['sources'] = 'independent'
                 fs_phys['source_sha256'] = {k: v.lower()
                                             for k, v in fs_in.get('source_sha256', {}).items()}
@@ -1477,7 +1510,7 @@ def load_tfm_case(path: str | Path) -> dict:
                           'gate_records': [g['sha256'].lower()
                                            for g in src.get('gate_records', [])],
                           'allow_typeblind': res['allow_typeblind']}
-        if cbr is not None:                # TASK-20261121-03 P4t: only when given
+        if cbr is not None:                # only when given
             physics_source['cluster_build_record'] = cbr['sha256']
     region_bins = {rid: _tfm_region_cells(r, n, centers) for rid, r in regions.items()}
     mode_list = []
@@ -1529,10 +1562,10 @@ def load_tfm_case(path: str | Path) -> dict:
         ver['kernel_forms'] = kf
     reporting = None
     if kind == 'exports':
-        ver, reporting = _tfm_p5_blocks(case, ver, out['source'], operator, variants, mode_list,
-                                        det_list, region_bins, anchor)
+        ver, reporting = _tfm_identity_reporting(case, ver, out['source'], operator, variants,
+                                                 mode_list, det_list, region_bins, anchor)
         ia = (ver.get('identity') or {}).get('analysis')
-        if ia is not None:                 # TASK-20261121-03 P5t: only when given
+        if ia is not None:                 # only when given
             out['identity_analysis'] = dict(ia, resolved_path=str(_resolve(anchor, ia['path'])
                                                                   .resolve()))
             physics_source['identity_analysis'] = ia['sha256']
@@ -1573,9 +1606,13 @@ def load_tfm_case(path: str | Path) -> dict:
             label: str(_resolve(anchor, op['flow']['volume_record']['path']).resolve())
             for label, op in [(TFM_PRIMARY_LABEL, operator)] + [(v['id'], v) for v in variants]
             + ([(TFM_CROSS_MESH_LABEL, reporting['cross_mesh']['operator'])]
-               if (reporting or {}).get('cross_mesh') is not None else [])}
-    # after every other load-time refusal, so each keeps its message (TASK-20261007-03);
-    # the cross-mesh operator last (TASK-20261011-01 B91)
+               if (reporting or {}).get('cross_mesh') is not None else [])
+            if 'volume_record' in op['flow']}
+        without = _tfm_flow_without_record(case)
+        if without:
+            out['flow_without_volume_record'] = without
+    # after every other load-time refusal, so each keeps its message;
+    # the cross-mesh operator last
     cross_operator = ((reporting or {}).get('cross_mesh') or {}).get('operator')
     _tfm_binned_policies(kind, src.get('mesh'), fs_mesh, operator, variants, cross_operator)
     _tfm_born_rules(kind, out['source'], operator, variants, reporting)
@@ -1599,7 +1636,7 @@ def load_tfm_case(path: str | Path) -> dict:
         # x_range_cm spellings of the same cells are the same physics; on a
         # manufactured source a region covering the whole mesh is no region,
         # and a production types set matching a keyword is written as that
-        # keyword (REV-beed655-01)
+        # keyword
         x = _strip(item)
         if x.get('kind') == 'production_scaling':
             x['types'] = _tfm_physics_types(x.get('types', 'all'), physics_families)
@@ -1621,11 +1658,11 @@ def load_tfm_case(path: str | Path) -> dict:
     return out
 
 
-# ---------------------------------------------- literature benchmarks (TASK-20261003-01)
+# ---------------------------------------------- literature benchmarks
 
-BENCHMARK_MAX_ANCHORS = 20      # per figure (owner decision OD-4)
+BENCHMARK_MAX_ANCHORS = 20      # per figure, so that no figure is copied whole
 # the interpretation keys an earlier preregistration record covers (relaxes and
-# provenance were declared later, TASK-20261003-01 P3; an extends check hashes
+# provenance were declared later; an extends check hashes
 # the earlier interpretations restricted to these keys)
 BENCHMARK_PREREG_ORIGINAL_KEYS = ('id', 'description', 'settings')
 
@@ -1642,7 +1679,7 @@ def benchmark_prereg_sha256(figure: dict, part: str) -> str:
         rec = {'anchor_positions': [
             [a['panel'], a['curve'], a.get('kind', 'value'), a['x']]
             for a in figure.get('anchors', [])]}
-        if 'normalization' in figure:      # TASK-20261003-01 P3: the scale reference point
+        if 'normalization' in figure:      # the scale reference point
             rec['normalization'] = figure['normalization']
         return config_hash(rec)
     raise ValueError(f'unknown preregistration part {part!r}')
@@ -1726,7 +1763,7 @@ def _benchmark_rules(d: dict) -> None:
         anchors = f.get('anchors', [])
         if len(anchors) > BENCHMARK_MAX_ANCHORS:
             raise ConfigError(f'figure {fid}: {len(anchors)} anchors; at most '
-                              f'{BENCHMARK_MAX_ANCHORS} per figure (OD-4)')
+                              f'{BENCHMARK_MAX_ANCHORS} per figure')
         if (f['status'] == 'anchors') != bool(anchors):
             raise ConfigError(f'figure {fid}: status {f["status"]!r} with {len(anchors)} anchors '
                               "(status 'anchors' iff anchors are given)")
@@ -1774,7 +1811,7 @@ def _benchmark_rules(d: dict) -> None:
             if norm.get('per_panel') and norm['panel'] != f['panels'][0]['id']:
                 raise ConfigError(f'figure {fid}: a per_panel normalization names the first panel '
                                   f'{f["panels"][0]["id"]!r} (got {norm["panel"]!r})')
-            # P4c: per_panel applies the reference rule in every panel (one factor per panel)
+            # per_panel applies the reference rule in every panel (one factor per panel)
             for pid in ([p['id'] for p in f['panels']] if norm.get('per_panel')
                         else [norm['panel']]):
                 curve_ids = [c['id'] for c in panels[pid]['curves']]
@@ -1874,7 +1911,7 @@ def _benchmark_rules(d: dict) -> None:
             if q['assumption'] not in known_assumptions:
                 raise ConfigError(f'figure {f["id"]}: verdict qualifier cites unknown '
                                   f'assumption {q["assumption"]!r}')
-        # history interpretations (TASK-20261003-01 P4a): kept with their earlier outcome,
+        # history interpretations: kept with their earlier outcome,
         # excluded from every verdict rule
         ids = [i['id'] for i in f['interpretations']]
         hist = {i['id']: i['history'] for i in f['interpretations'] if 'history' in i}
@@ -1895,7 +1932,7 @@ def _benchmark_rules(d: dict) -> None:
                     raise ConfigError(f'{where}: unknown successor {t!r}')
                 if t in hist:
                     raise ConfigError(f'{where}: successor {t!r} is itself history')
-    # repository sources and path locators (TASK-20261012-01 P2): a file of a git repository
+    # repository sources and path locators: a file of a git repository
     # is pinned by its commit and blob; a path locator names such a file, a page locator a
     # paginated source
     all_sources = [main] + list(d.get('related_sources', []))
@@ -1941,22 +1978,22 @@ def _benchmark_rules(d: dict) -> None:
 
 
 def load_benchmark(path: str | Path) -> dict:
-    """Load one literature benchmark definition file (``configs/benchmarks/``,
-    ``schemas/benchmark.schema.json``; TASK-20261003-01). Beyond the schema
+    """Load one literature benchmark definition file (a YAML file of the form of
+    ``schemas/benchmark.schema.json``). Beyond the schema
     (ConfigError): duplicate YAML keys and non-finite numbers; duplicate
     benchmark, figure, panel, curve, interpretation, equation and
     assumption ids; locators naming an unknown source; a ``printed`` value
     that does not parse to ``value``; check bands with lo >= hi; unknown
     benchmark, system, panel or curve references; more than
-    :data:`BENCHMARK_MAX_ANCHORS` anchors per figure (OD-4); a status that
+    :data:`BENCHMARK_MAX_ANCHORS` anchors per figure; a status that
     disagrees with the anchors; duplicate anchors; nonpositive log-axis
     values; curve_maxima (a figure's digitized stroke maxima for its
     per_curve_maximum interpretations) naming an unknown panel or curve, a
     panel without x_calibration, a duplicate curve or visible_columns
     runs that are not increasing and disjoint; a normalization block
-    (TASK-20261003-01 P3) on an unknown panel, with a common_curve not on
+    on an unknown panel, with a common_curve not on
     that panel, or, with anchors, without a value anchor at its reference_x
-    for every curve of that panel (with ``per_panel: true``, P4c: of every
+    for every curve of that panel (with ``per_panel: true``: of every
     panel, and its ``panel`` must be the figure's first); a preregistration record whose sha256
     (:func:`benchmark_prereg_sha256`) no longer matches the
     interpretations or anchor positions; an interpretations record that
@@ -1972,18 +2009,18 @@ def load_benchmark(path: str | Path) -> dict:
     settings scale common or per_curve must equal it; a normalization
     per_curve_maximum is per_curve and every other normalization is not);
     a figure qualifier (``qualifiers``, a text every reproduction claim by
-    the named interpretations carries; owner decision 2026-10-07) naming an
+    the named interpretations carries) naming an
     unknown interpretation, an interpretation qualified twice, or an
     unknown assumption; a verdict qualifier (``verdict_qualifiers``, a text
     every statement of the figure's main verdict carries, reproduced or
-    not; B129b) citing an unknown assumption; a check naming a system that
+    not) citing an unknown assumption; a check naming a system that
     is not one of its
-    benchmark's (``system``, P4a); a history interpretation (``history``, P4a:
+    benchmark's (``system``); a history interpretation (``history``:
     kept with its earlier outcome and excluded from every verdict) citing an
     unknown assumption, a superseded one without successors, a successor
     listed twice, unknown or itself history, and a figure whose
-    interpretations are all history. Repository sources (TASK-20261012-01
-    P2; ``repository``, ``commit``, ``blob``): a source with a repository
+    interpretations are all history. Repository sources (``repository``,
+    ``commit``, ``blob``): a source with a repository
     without its commit, or on disk without its file (the path in the
     repository), file_sha256 or blob; a commit or blob without a
     repository; a ``path`` locator (the schema allows exactly one of
@@ -2000,7 +2037,7 @@ def load_benchmark(path: str | Path) -> dict:
             'file_sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
 
 
-# ------------------------------------ noise-output simulation (TASK-20261003-02 P2)
+# ------------------------------------ noise-output simulation
 
 NOISE_TERM_DEFAULT_UNIT = {'absorption': 'relative', 'fission': 'relative',
                            'source': 'n/(cm^3 s)'}
@@ -2014,7 +2051,7 @@ def noise_frequency_axes(freq: dict):
     exactly, f = omega/(2 pi). Unit Hz: omega = 2 pi x the grid
     (:func:`msrnoise.spectra.omega_from_hz`) and f = omega/(2 pi)
     (:func:`msrnoise.spectra.frequency_axes`, the one definition of f_hz),
-    which equals the stated grid only to within an ulp (REV-79c4898-04)."""
+    which equals the stated grid only to within an ulp."""
     from . import spectra
     from .noise import frequency_grid
     grid = frequency_grid(dict(freq, unit='rad/s'))     # the numbers, in freq['unit']
@@ -2077,7 +2114,7 @@ NOISE_FEEDBACK_THERMAL_DEFAULTS = {'loop_return_fraction_T': 0.0, 'nodes': 1}
 
 
 NOISE_INLET_KIND = 'inlet_temperature'
-# card TASK-20261211-02 DV5: density and void feedback in run_noise
+# density and void feedback in run_noise
 NOISE_PRESSURE_KIND = 'pressure'
 NOISE_SHARE_KEYS = ('salt_share_sigma_a', 'salt_share_nu_sigma_f', 'salt_share_D',
                     'salt_share_scatter')
@@ -2118,9 +2155,9 @@ def noise_void_law(feedback: dict | None):
 
 
 def _density_stand_in():
-    """feedback.DerivativeChannels named 'density' (its form), so a rule A
-    or rule B message at load names the part as the YAML does
-    (REV-70f9a37-01); the loader's stand-in only."""
+    """feedback.DerivativeChannels named 'density' (its form), so a message on a part
+    given twice, or beside a mode of the same effect, names it as the YAML does;
+    the loader's stand-in only."""
     from . import feedback as fb
 
     class DensityStandIn(fb.DerivativeChannels):
@@ -2130,13 +2167,13 @@ def _density_stand_in():
 
 def noise_channels(ch: dict, law, system=None):
     """The feedback channel object of a resolved ``feedback.channels`` entry
-    (card TASK-20261211-02 DV5; one builder for the loader and run_noise):
+    (one builder for the loader and run_noise):
     production and derivative (salt_effect passed only when given),
     density (feedback.density_channels on the critical system; with system
     None a stand-in DerivativeChannels with the same effects, the loader's
     accounting), expansion (density_void.SaltExpansion), void
     (density_void.VoidChannels with law), set (density_void.ChannelSet of
-    its parts in order; rule A). ValueError from the library classes."""
+    its parts in order, no effect given twice). ValueError from the library classes."""
     from . import density_void as dv
     from . import feedback as fb
     form = ch['form']
@@ -2197,8 +2234,8 @@ def _noise_channels(ch: dict, G: int, has_law: bool, what: str) -> dict:
 
 
 def _noise_accounting(feedback: dict, modes: list) -> None:
-    """The accounting rules of density_void.accounting (card
-    TASK-20261211-02 D6: A, B, C, D, F) on the resolved feedback channels
+    """The accounting rules of density_void.accounting (rules
+    A, B, C, D and F there) on the resolved feedback channels
     and modes at load, each refusal a ConfigError. The modes are stand-ins
     that carry what the rules read (name, effect, role, void law): a mode
     with terms is a one-term noise_sim.Mode, attributed when it has an
@@ -2223,8 +2260,8 @@ def _noise_accounting(feedback: dict, modes: list) -> None:
 
 
 def _noise_feedback(block: dict, G: int, n_cells: int, length: float, flowing: bool) -> dict:
-    """The resolved ``feedback`` block of a noise-sim case (card
-    TASK-20261027-03 P2): defaults resolved, every value a float, the
+    """The resolved ``feedback`` block of a noise-sim case:
+    defaults resolved, every value a float, the
     library's own checks (``feedback.ThermalModel``, the channel classes and
     the node partition of the base case mesh ``mesh.slab_1d(L, n)``) run at
     load, so that each refusal is a ConfigError."""
@@ -2258,7 +2295,7 @@ def _noise_feedback(block: dict, G: int, n_cells: int, length: float, flowing: b
     except ValueError as exc:
         raise ConfigError(f'feedback.thermal: {exc}') from None
     void_law = None
-    if 'void_law' in block:               # card TASK-20261211-02 DV5; absent: not hashed
+    if 'void_law' in block:               # absent: not hashed
         void_law = {k: float(block['void_law'][k]) for k in NOISE_VOID_LAW_KEYS}
         try:
             noise_void_law({'void_law': void_law})
@@ -2288,8 +2325,8 @@ def _noise_feedback(block: dict, G: int, n_cells: int, length: float, flowing: b
 
 def load_noise_sim(path: str | Path) -> dict:
     """Load and validate a noise-output simulation case
-    (``schemas/noise_sim.schema.json``; ``python -m msrnoise.workflows.run_noise``;
-    card TASK-20261003-02 P2).
+    (``schemas/noise_sim.schema.json``; ``python -m
+    msrnoise.workflows.run_noise``).
 
     The base case (``base_case``, a run_case case YAML relative to this file)
     is loaded by :func:`load_case` with all its rules. Beyond the schema
@@ -2301,7 +2338,7 @@ def load_noise_sim(path: str | Path) -> dict:
     outside [0, L] or with x_lo >= x_hi; a point outside [0, L]; an
     advected shape on a stagnant base case; explicit shape values (and
     values_imag) not one per cell, or all zero (values_imag absent or all
-    zero too; TASK-20261025-01 B77); the terms of one mode in different
+    zero too); the terms of one mode in different
     amplitude units; a source level that is a scalar with two or more modes,
     a list of the wrong length, or a matrix of the wrong shape or not
     Hermitian positive semidefinite (``spectra.check_csd``); level_imag
@@ -2310,7 +2347,7 @@ def load_noise_sim(path: str | Path) -> dict:
     unknown detector; a band variance with band_hz[0] >= band_hz[1], fewer
     than two grid points, or (below_band refuse) a first grid point below
     the verified band's lower edge (the base case's grid minimum, in Hz).
-    An optional ``feedback`` block (card TASK-20261027-03 P2; ``msrnoise.feedback``)
+    An optional ``feedback`` block (``msrnoise.feedback``)
     is refused when: sink_conductance_W_per_K is missing on a stagnant base
     case or given on a flowing one; node edges are not strictly increasing,
     not on a cell face of the base case mesh (within 1e-12 L), or do not
@@ -2320,13 +2357,13 @@ def load_noise_sim(path: str | Path) -> dict:
     schema already bounds the thermal values and shares). A mode of kind
     inlet_temperature (feedback's inlet-temperature mode, no terms) is
     refused on a stagnant base case and without a feedback block; its
-    source_csd entries (card TASK-20261027-03 P2b: the inlet-temperature
+    source_csd entries (the inlet-temperature
     noise source, the density of dT_in in K^2 per frequency unit on the
     diagonal, K x the unit of mode j off it) follow the rules of every
-    other mode (P2's level-0 rule is lifted). ``feedback.route`` (augmented
+    other mode. ``feedback.route`` (augmented
     or loop) is hashed only when given (absent: augmented).
 
-    Density and void feedback (card TASK-20261211-02 DV5): channel forms
+    Density and void feedback: channel forms
     expansion (density_void.SaltExpansion), void (density_void.VoidChannels)
     and set (density_void.ChannelSet of production, derivative, density,
     expansion and void parts), an optional salt_effect on production and
@@ -2343,7 +2380,7 @@ def load_noise_sim(path: str | Path) -> dict:
     pressure shares default to 1.0 (salt_share_sigma_a required).
 
     Defaults resolved (and hashed): a term's unit (relative for cross
-    sections, OD-3; n/(cm^3 s) for a source), shape (uniform), coefficient
+    sections; n/(cm^3 s) for a source), shape (uniform), coefficient
     (1.0) and groups (0 for one group); band-variance below_band (refuse)
     and rule (trapezoid_log_f); detector-noise levels of detectors not
     named (0.0, listed in detector order); verification.max_backward_error
@@ -2383,7 +2420,7 @@ def load_noise_sim(path: str | Path) -> dict:
     _noise_unique(case['modes'], 'mode')
     modes = []
     for m in case['modes']:
-        if m.get('kind') == NOISE_INLET_KIND:     # feedback's inlet-temperature mode (P2)
+        if m.get('kind') == NOISE_INLET_KIND:     # feedback's inlet-temperature mode
             what = f'mode {m["name"]}'
             if not flowing:
                 raise ConfigError(f'{what}: an inlet-temperature mode needs a flowing base case '
@@ -2396,7 +2433,7 @@ def load_noise_sim(path: str | Path) -> dict:
                               **({'description': m['description']} if 'description' in m
                                  else {})))
             continue
-        if m.get('kind') == NOISE_PRESSURE_KIND:  # card TASK-20261211-02 DV5
+        if m.get('kind') == NOISE_PRESSURE_KIND:
             what = f'mode {m["name"]}'
             if 'feedback' not in case or 'void_law' not in case['feedback']:
                 raise ConfigError(f'{what}: a pressure mode needs a feedback block with '
@@ -2407,7 +2444,7 @@ def load_noise_sim(path: str | Path) -> dict:
                               **({'description': m['description']} if 'description' in m
                                  else {})))
             continue
-        if 'effect' in m:                         # card TASK-20261211-02 DV5 (rule B, D6)
+        if 'effect' in m:                         # rule B of density_void.accounting
             from .density_void import EFFECTS
             what = f'mode {m["name"]}'
             if 'feedback' not in case:
@@ -2433,7 +2470,7 @@ def load_noise_sim(path: str | Path) -> dict:
                 if 'values_imag' in shape and len(shape['values_imag']) != n_cells:
                     raise ConfigError(f'{what}: explicit shape values_imag has '
                                       f'{len(shape["values_imag"])} values for {n_cells} cells')
-                if (all(v == 0.0 for v in shape['values'])      # TASK-20261025-01 B77
+                if (all(v == 0.0 for v in shape['values'])
                         and all(v == 0.0 for v in shape.get('values_imag', ()))):
                     raise ConfigError(f'{what}: explicit shape values are all zero (and '
                                       'values_imag absent or all zero): a zero-forcing term')
@@ -2546,7 +2583,7 @@ def load_noise_sim(path: str | Path) -> dict:
 
     feedback = (None if 'feedback' not in case else
                 _noise_feedback(case['feedback'], G, n_cells, length, flowing))
-    if feedback is not None:                  # card TASK-20261211-02 DV5: rules A, B, C, D, F
+    if feedback is not None:                  # rules A, B, C, D, F
         _noise_accounting(feedback, modes)
 
     resolved = {'name': case['name'],

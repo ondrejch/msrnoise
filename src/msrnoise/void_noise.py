@@ -1,4 +1,4 @@
-"""Void-fraction continuum noise on 1-D slabs (card TASK-20261025-07, P1).
+"""Void-fraction continuum noise on 1-D slabs.
 
 A continuum void fraction alpha(x, t) driven by the pump-bowl pressure
 (M-C1) and, as a labeled option, by a gas-mass fluctuation carried through
@@ -6,7 +6,7 @@ a dispersive loop (M-C2), grounded in the MSRE reports ORNL-TM-2315
 (Fry, Kryter, Robinson 1968, helium void fraction from neutron noise) and
 ORNL-TM-2318 (Robinson, Fry 1969, void fraction from pump-bowl pressure
 perturbations). Every named input below carries its grounding status from
-the card's Table A — grounded in the reports, a labeled assumption, or not
+one table: grounded in the reports, a labeled assumption, or not
 supported by the reports; the module records the status per input in
 describe().
 
@@ -71,8 +71,8 @@ Model (core coordinate x in [0, L] along the upward flow, salt speed u):
   mode and 0 elsewhere, and S_e,aug's pressure row is 0), as the reports'
   pressure-and-flux experiment had.
 
-Standing localized sources (card TASK-20261025-07, P2a: V8, a blockage as
-an absorber of variable strength; V10, a standing hot spot). A source q is
+Standing localized sources (a blockage as an absorber of variable strength,
+or a standing hot spot). A source q is
 one real scalar process q(omega) with a fixed spatial factor s_q(x),
 p_q(x, omega) = q(omega) s_q(x):
 
@@ -101,7 +101,7 @@ p_q(x, omega) = q(omega) s_q(x):
   default (positive definite S_aug required and checked first, naming the
   source or detector; factor='eigh' the opt-in).
 
-The salt-carried hot spot (card TASK-20261025-07, P2b: V10 plume, with heat
+The salt-carried hot spot (a plume with heat
 exchange). A salt temperature fluctuation T_s(omega) (K) imposed at x_s is
 carried downstream at u and exchanges heat with the graphite, the continuum
 limit of msrnoise.feedback's salt and graphite rows (single pass):
@@ -116,22 +116,22 @@ limit of msrnoise.feedback's salt and graphite rows (single pass):
 * Transfer h = K_T,salt w + [a_g/(i omega + a_g)] K_T,graphite w; CSD and
   records through localized_csd and localized_records unchanged.
 
-A blockage as a flow change in one channel (card TASK-20261025-07, P2c:
-V9). On an msrnoise.fv2d x-z system, one real scalar salt-speed
+A blockage as a flow change in one channel.
+On an msrnoise.fv2d x-z system, one real scalar salt-speed
 fluctuation delta_u(t) (cm/s) acts uniformly along z on every column of a
 set B (the channel; k = 0, no carried speed pattern):
 
-* V9-M1 source: per unit delta_u the column speeds move by c_j;
+* Source: per unit delta_u the column speeds move by c_j;
   redistribution 'none': c_j = 1 on B, 0 elsewhere (the total flow
   changes); 'conserved': c_j = 1 on B and -A_B/A_R on the rest R (A_j =
   grid.column_areas(), A_B and A_R the sums over B and R, so sum_j c_j A_j
   = 0); 'conserved' with R empty is refused.
-* V9-M2 forcing: b = -sum_j c_j (dA/du_j)|_(omega = 0) x0 = -(D_B x0) +
+* Forcing: b = -sum_j c_j (dA/du_j)|_(omega = 0) x0 = -(D_B x0) +
   (A_B/A_R)(D_R x0) (the second term for 'conserved' only), D_S =
   fv2d.block_velocity_derivative(sys2, 0.0, S), x0 = sys2.pack(phi0, c0):
   precursor rows only, the linearized upwind product delta_u C about the
   static state with the loop time held and the loop transit unmodulated.
-  A mixed inlet adds (corrected 2026-12-21, TASK-20261221-02)
+  A mixed inlet adds
   (u_i/dz_0) [h_c(omega) - h_c(0)] sum_j dw_j C0_(c,j,out) to the inlet
   rows, dw_j = (c_j A_j - w_j sum_l c_l A_l)/Q, w_j = u_j A_j/Q, Q = sum_k
   u_k A_k, h_c = transport.loop_transfer: the salt that enters now carries
@@ -142,24 +142,24 @@ set B (the channel; k = 0, no carried speed pattern):
   would then have is omitted; under 'conserved' the total flow, and so that
   transit, is unchanged. A channel inlet (one loop per column) holds its
   loop times under both.
-* V9-M3 transfer: h_d(omega) = E_d(omega) N_d y_d(omega)^T b, y_d =
+* Transfer: h_d(omega) = E_d(omega) N_d y_d(omega)^T b, y_d =
   A(omega)^{-T} r_d (fv2d.importance; method 'adjoint', default) or r_d^T
   x, x = fv2d.solve(sys2, omega, source_c=<b's precursor part>)['x']
   (method 'forward'); N_d = 1/y0_d for 'own' detectors, else 1. Per unit
   delta_u (cm/s); x-z only.
-* V9-M4 flags: advected_above_omega_res above fv2d.advected_omega_res
+* Flags: advected_above_omega_res above fv2d.advected_omega_res
   (reported, not refused); exact_route_checked False at every omega; the
   band flags.
-* V9-M5: a FlowSource is accepted by localized_csd and localized_records
+* Records: a FlowSource is accepted by localized_csd and localized_records
   wherever a LocalizedSource is; its record channel is 'q:<name>' with unit
   'cm/s'.
 
-The flow source on the cylinder (card TASK-20261025-07, P2d: V9 on an
+The flow source on the cylinder (the same on an
 msrnoise.fv2d r-z system, by azimuthal orders m = 0..m_max):
 
-* V9c-M1 source: one real scalar delta_u(t) (cm/s), uniform along z. A ring
+* Source: one real scalar delta_u(t) (cm/s), uniform along z. A ring
   (a FlowSource on radial columns; azimuthally uniform, order 0 only): the
-  columns move by c_j exactly as V9-M1, A_j = grid.column_areas() (the
+  columns move by c_j exactly as in x-z, A_j = grid.column_areas() (the
   annuli). An azimuthally localized channel (DiskFlowSource, a
   modal.disk_channel section S): the speed field delta_u 1_S(r, theta),
   whose order projections on the radial columns are w_c,m,i, w_s,m,i =
@@ -168,25 +168,26 @@ msrnoise.fv2d r-z system, by azimuthal orders m = 0..m_max):
   sum_i w_c,0,i A_i, A_R = sum_i A_i - A_S): the weights w_c,0 - (A_S/A_R)(1
   - w_c,0) at order 0 and (1 + A_S/A_R) w_m at m >= 1; refused when A_R <= 0.
   The static state is the system's own (axisymmetric).
-* V9c-M2 forcing per order m: b_c,m = -sum_i w_c,m,i D_i^(m) x0 (b_s,m
+* Forcing per order m: b_c,m = -sum_i w_c,m,i D_i^(m) x0 (b_s,m
   likewise), D_i^(m) = fv2d.block_velocity_derivative(sys2, 0.0, [i],
   order=m) (a mixed inlet's weight term at order 0 only, there with
-  h_c(omega) by the addition of V9-M2 with c = w_c,0, its static inflow
+  h_c(omega) by the addition of the x-z forcing with c = w_c,0, its static inflow
   with h_c(0) at every order: + w_m,i C0_in/dz_0 on the inlet rows at m >=
-  1, amended 2026-11-20; a channel inlet's loop term at every order); a
-  ring at order 0 in P2c's set form -(D_B x0) + (A_B/A_R)(D_R x0). Precursor
-  rows only; orders whose weights are all zero are not solved.
-* V9c-M3 transfer: h_d = E_d N_d sum_m [c_d,m y_d,m^T b_c,m + s_d,m y_d,m^T
+  1; a channel inlet's loop term at every order); a
+  ring at order 0 in the x-z form -(D_B x0) +
+  (A_B/A_R)(D_R x0). Precursor rows only; orders whose weights are all zero are
+  not solved.
+* Transfer: h_d = E_d N_d sum_m [c_d,m y_d,m^T b_c,m + s_d,m y_d,m^T
   b_s,m], y_d,m = A_m(omega)^{-T} r_d,m (splu of sys2.block(omega,
   order=m), transposed solve; 'adjoint', default) or r_d,m^T x per cos and
   sin with x = fv2d.solve(..., order=m) ('forward'); r_d,m, c_d,m, s_d,m
   and y0 (order 0) from fv2d.rz_detector_rows; N_d = 1/y0_d for 'own';
   partial sums at the requested checkpoints.
-* V9c-M4, M5: the flags of V9-M4 (no exact route); a DiskFlowSource is
+* Flags and records: the flags of the x-z source (no exact route); a DiskFlowSource is
   accepted by localized_csd and localized_records (channel 'q:<name>', unit
   'cm/s').
 
-The labeled synthetic bubble stream (card TASK-20261025-07, P1s; every
+The labeled synthetic bubble stream (every
 public name carries 'synthetic'; synthetic: no bubble size, rate, slip
 value or stripping efficiency is given in the MSRE reports). A Poisson
 stream of bubble size classes c on a 1-D slab, x in [0, L] along the flow:
@@ -270,22 +271,22 @@ spread 1/sqrt(n)); or 'plug', phi = exp(-i omega tau_L)."""
 
 GROUNDING_STATUSES = ('grounded', 'labeled assumption',
                       'not supported by the MSRE reports')
-"""The statuses describe() reports per input, from the card's grounding
+"""The statuses describe() reports per input, from the grounding
 table (MSRE ORNL-TM-2315/-2318)."""
 
 LOCALIZED_SHAPES = ('window', 'gaussian', 'explicit')
-"""Spatial factors of a standing localized source (P2a, L2): 'window'
+"""Spatial factors of a standing localized source: 'window'
 [x_lo, x_hi] (overlap fraction of each cell), 'gaussian' (x0, width)
 (exp(-(x_c - x0)^2/(2 width^2)) at the cell centers) and 'explicit' (a
 finite real per-cell array, not all zero); never normalized."""
 
 HOT_SPOT_FORMS = ('production', 'derivative', 'expansion')
-"""The hot-spot term forms of hot_spot_terms (P2a, L3; owner OQ-B2: all
+"""The hot-spot term forms of hot_spot_terms (all
 three), per kelvin of salt temperature."""
 
 LOCALIZED_KINDS = ('absorber', 'hot_spot')
-"""Kinds of standing localized source: 'absorber' (V8, a blockage as an
-absorber of variable strength) and 'hot_spot' (V10, a standing hot
+"""Kinds of standing localized source: 'absorber' (a blockage as an
+absorber of variable strength) and 'hot_spot' (a standing hot
 spot)."""
 
 _LOCALIZED_EXACT_ROUTE_NOTE = (
@@ -299,12 +300,9 @@ _LOCALIZED_LITERATURE = dict(
               'absorber (p. 1693), phase 174-180 deg for the absorber of '
               'variable strength; localization usable above 0.1 Hz (p. 1694); '
               'temperature coherence below 1 Hz (p. 1727)'),
-    ssl=('docs/kb/sources/chvala-2024-msrr-ssl.md: 8 radial positions to '
-         'identify a channel blockage (p. 5, sec. 3.4); local salt boiling '
-         'behind a blocked channel'),
     suzuki=('docs/kb/sources/suzuki-shimazu-2008-jnst45.md: MSR temperature '
             'coefficients (Table 3, p. 577)'),
-    note=('no kb card gives a blockage strength, a blockage spectrum, a '
+    note=('no source in docs/kb gives a blockage strength, a blockage spectrum, a '
           'hot-spot temperature spectrum or a hot-spot size: every such '
           'number is a labeled assumption'))
 
@@ -545,7 +543,7 @@ class VoidContinuum:
 
     def describe(self) -> dict:
         """Every constructor input as dict(value, status in
-        GROUNDING_STATUSES, note), the grounding table of the card; the
+        GROUNDING_STATUSES, note), the grounding table; the
         derived quantities under 'derived' (no status; plain arithmetic of
         the inputs)."""
         d = dict(
@@ -622,8 +620,9 @@ class VoidContinuum:
                 note='the slip model of the reports, u_g = S u with S = '
                      '(1 - alpha0)/(K - alpha0) (ORNL-TM-2318, p. 7), K '
                      'unvalued there; K = 1 gives S = 1 (no slip, as the '
-                     'single-velocity bubble models of [nt183] and '
-                     '[ssm13] assume)'),
+                     'single-velocity bubble models of Dykin and '
+                     'Pazsit, Nucl. Technol. 183 (2013) 354, and '
+                     'Pazsit et al., SSM Report 2013:04, assume)'),
         )
         d['derived'] = dict(
             transport=self.transport,
@@ -967,7 +966,7 @@ def continuum_records(h_inf_band, h_g_band, cont: VoidContinuum, fs, N,
 
 
 # ---------------------------------------------------------------------------
-# P2a: standing localized sources (V8 blockage, V10 standing hot spot)
+# Standing localized sources (blockage, standing hot spot)
 # ---------------------------------------------------------------------------
 
 def _omega_values(omega, name: str) -> np.ndarray:
@@ -1197,8 +1196,8 @@ class LocalizedSource:
 
     def describe(self) -> dict:
         """Every input with its grounding status: the strength (its PSD
-        level), spectrum, position and extent are labeled assumptions (no kb
-        card gives a value), with the literature pointers."""
+        level), spectrum, position and extent are labeled assumptions (no
+        source in docs/kb gives a value), with the literature pointers."""
         shape = dict(kind=self.shape, definition=_SHAPE_DEFINITIONS[self.shape])
         if self.shape == 'window':
             shape.update(x_lo_cm=self.x_lo_cm, x_hi_cm=self.x_hi_cm)
@@ -1211,9 +1210,9 @@ class LocalizedSource:
         return dict(
             name=self.name,
             kind=dict(value=self.kind,
-                      note=('absorber: V8, a blockage as an absorber of '
+                      note=('absorber: a blockage as an absorber of '
                             'variable strength' if self.kind == 'absorber'
-                            else 'hot_spot: V10, a standing hot spot (a '
+                            else 'hot_spot: a standing hot spot (a '
                                  'prescribed salt temperature, not driven by '
                                  'the flux)')),
             amplitude_unit=dict(value=self.amplitude_unit,
@@ -1280,7 +1279,8 @@ def hot_spot_terms(system, *, form, alpha_per_K=None, sigma_a_per_cm_K=None,
                    expansion_per_K=None, c_a=1.0, c_f=1.0,
                    c_r=1.0) -> tuple:
     """The element terms of a standing hot spot per kelvin of salt
-    temperature (P2a, L3; owner OQ-B2), exactly one form per call:
+    temperature (L3), exactly one form
+    per call:
 
     * 'production' (alpha_per_K, finite and nonzero, 1/K): one relative
       fission term, weight 1 on every group with nu_sigma_f > 0, coefficient
@@ -1292,8 +1292,8 @@ def hot_spot_terms(system, *, form, alpha_per_K=None, sigma_a_per_cm_K=None,
       are the derivatives and whose coefficient is 1.0 (a term whose
       derivatives are all zero is omitted); or channels=, a
       feedback.DerivativeChannels whose graphite arrays are all exactly
-      zero (refused otherwise: the graphite follows the salt only in P2b),
-      whose salt rows give the derivatives;
+      zero (refused otherwise: the graphite follows the salt only for a
+      plume_source), whose salt rows give the derivatives;
     * 'expansion' (expansion_per_K = beta_V > 0, 1/K): a temperature rise
       acts as a void of fraction beta_V dT, noise_field.void_terms(system,
       c_a=beta_V c_a, c_f=beta_V c_f, c_r=beta_V c_r) (removal included for
@@ -1359,7 +1359,7 @@ def hot_spot_terms(system, *, form, alpha_per_K=None, sigma_a_per_cm_K=None,
                     raise ValueError(f'channels.{key} must be all exactly zero: '
                                      'a standing hot spot has no graphite '
                                      'temperature (the graphite follows the '
-                                     'salt only in P2b)')
+                                     'salt only for a plume_source)')
             d_sa, d_nsf = channels.derivatives(system)
             d_sa, d_nsf = np.array(d_sa[0], dtype=float), np.array(d_nsf[0],
                                                                     dtype=float)
@@ -1476,8 +1476,8 @@ def slab_localized_transfers(system, detectors, terms, source,
 
 
 def _check_sources(sources) -> tuple:
-    """A nonempty sequence of LocalizedSource, PlumeSource (P2b), FlowSource
-    (P2c) or DiskFlowSource (P2d) with unique names."""
+    """A nonempty sequence of LocalizedSource, PlumeSource, FlowSource
+    or DiskFlowSource with unique names."""
     kinds = (LocalizedSource, PlumeSource, FlowSource, DiskFlowSource)
     if isinstance(sources, kinds):
         sources = (sources,)
@@ -1609,12 +1609,12 @@ def localized_records(h_band, sources, fs, N, band_hz, seed, *,
     built from the factors sqrt(S_q) k_q, each term exactly Hermitian (the
     detector block equals localized_csd's S_y on the band). h_band: (Q, |B|,
     D) or Q arrays (|B|, D) on the band bins; sources LocalizedSource,
-    PlumeSource (P2b; channel unit 'K'), FlowSource (P2c) or DiskFlowSource
-    (P2d) (channel unit 'cm/s'); noise_csd_band the detector
+    PlumeSource (channel unit 'K'), FlowSource or DiskFlowSource
+    (channel unit 'cm/s'); noise_csd_band the detector
     noise ((|B|, D, D) or (D, D)) or None; seed a numpy.random.SeedSequence
     or a nonnegative int.
 
-    factor 'cholesky' (default; owner 2026-11-07, OQ-B5) needs S_aug
+    factor 'cholesky' (default) needs S_aug
     positive definite: refused before the call (ValueError naming the
     source or the detector and the first band bin) when any S_q is not > 0
     at a band bin or any detector's noise level Re S_e,dd is not > 0 at a
@@ -1693,7 +1693,7 @@ def localized_records(h_band, sources, fs, N, band_hz, seed, *,
 
 
 # ---------------------------------------------------------------------------
-# P2b: the salt-carried hot spot (V10 plume) with heat exchange
+# The salt-carried hot spot (plume) with heat exchange
 # ---------------------------------------------------------------------------
 
 PLUME_SERIES_RADIUS = 0.5
@@ -1779,7 +1779,7 @@ def _plume_e1(z: np.ndarray) -> np.ndarray:
 
 @dataclasses.dataclass(frozen=True, eq=False)
 class PlumeSource:
-    """A salt-carried hot spot (V10 plume, P2b): a salt temperature
+    """A salt-carried hot spot (plume): a salt temperature
     fluctuation T_s(omega) (K; one real scalar process with one-sided per-Hz
     PSD psd, K^2/Hz, a nonnegative scalar or a callable of omega such as
     lorentzian_psd) imposed at x_s_cm in [0, core_length_cm), carried
@@ -1855,12 +1855,12 @@ class PlumeSource:
         return dict(
             name=self.name,
             kind=dict(value=self.kind,
-                      note='V10, a salt-carried hot spot (a prescribed salt '
+                      note='a salt-carried hot spot (a prescribed salt '
                            'temperature at x_s, not driven by the flux)'),
             amplitude_unit=dict(value=self.amplitude_unit,
                                 note='kelvin of salt temperature at x_s'),
             transport_law=dict(status='grounded', law=_PLUME_TRANSPORT_LAW,
-                               grounding='msrnoise.feedback thermal rows (D3), '
+                               grounding='msrnoise.feedback thermal rows, '
                                          'their continuum limit'),
             strength=dict(status=status, psd=_psd_describe(self.psd),
                           note='the temperature PSD level at x_s, K^2/Hz'),
@@ -2090,32 +2090,29 @@ def slab_plume_transfers(system, detectors, terms_salt, plume, omega_rad_s,
 
 
 # ---------------------------------------------------------------------------
-# P2c: V9, a blockage as a flow change in one channel (fv2d x-z)
+# A blockage as a flow change in one channel (fv2d x-z)
 # ---------------------------------------------------------------------------
 
 FLOW_REDISTRIBUTIONS = ('none', 'conserved')
-"""What the other columns do when the channel's salt speed moves by delta_u
-(P2c, V9-M1): 'none', nothing (the total volumetric flow changes);
+"""What the other columns do when the channel's salt speed moves by delta_u:
+'none', nothing (the total volumetric flow changes);
 'conserved', the rest R takes up the change as one common speed shift
 -A_B/A_R delta_u (A_j = grid.column_areas()), so the total flow is held."""
 
 _FLOW_METHODS = ('adjoint', 'forward')
 
-_FLOW_EXACT_ROUTE_NOTE = ('no exact route covers a 2-D flow source; FL5 '
+_FLOW_EXACT_ROUTE_NOTE = ('no exact route covers a 2-D flow source; a test '
                           'compares the one-dimensional reduction with the '
                           'exact 1-D reference')
 
 _FLOW_LITERATURE = dict(
-    ssl=('docs/kb/sources/chvala-2024-msrr-ssl.md: 8 radial positions to '
-         'identify a channel blockage (p. 5, sec. 3.4; line 181); flow '
-         'blockage, local salt boiling behind a blocked channel (line 225)'),
     ssm09=('docs/kb/sources/pazsit-2009-ssm2009-38.md: several channels at '
-           'different speeds, section 1.4 (lines 17, 38, 186-188)'),
+           'different speeds, section 1.4 (p. 14)'),
     ane90=('docs/kb/sources/dykin-2016-ane90.md: a velocity perturbation '
-           'enters only the precursor source, -du dC0/dx (line 49)'),
+           'enters only the precursor source, -du dC0/dx (Eq. (21), p. 97)'),
     williams=('docs/kb/sources/williams-1974-book.md: Seifritz, '
-              'coolant-velocity noise (line 392)'),
-    note=('no kb card gives a blockage speed, a speed-fluctuation spectrum, '
+              'coolant-velocity noise (pp. 103-106)'),
+    note=('no source in docs/kb gives a blockage speed, a speed-fluctuation spectrum, '
           'a channel width or a redistribution: every such number is a '
           'labeled assumption'))
 
@@ -2205,7 +2202,7 @@ def _flow_columns(columns, name: str) -> tuple:
 
 @dataclasses.dataclass(frozen=True, eq=False)
 class FlowSource:
-    """A blockage as a flow change in one channel (V9, P2c): one real scalar
+    """A blockage as a flow change in one channel: one real scalar
     salt-speed fluctuation delta_u(t) (cm/s; one-sided per-Hz PSD psd in
     (cm/s)^2/Hz, a nonnegative scalar or a callable of omega such as
     lorentzian_psd) applied uniformly along z to every column of columns
@@ -2264,7 +2261,7 @@ class FlowSource:
         return dict(
             name=self.name,
             kind=dict(value=self.kind,
-                      note='V9, a blockage as a flow change in one channel '
+                      note='a blockage as a flow change in one channel '
                            '(the salt speed of a set of columns fluctuates)'),
             amplitude_unit=dict(value=self.amplitude_unit,
                                 note='the salt-speed fluctuation delta_u of '
@@ -2355,7 +2352,7 @@ def _flow_sets(sys2, source: FlowSource) -> dict:
 
 
 def channel_flow_weights(sys2, source) -> np.ndarray:
-    """The speed change c_j (n_x,) of every column per unit delta_u (V9-M1):
+    """The speed change c_j (n_x,) of every column per unit delta_u:
     1.0 on the channel B; on the rest R 0.0 ('none') or -A_B/A_R
     ('conserved'), A_j = sys2.grid.column_areas() (x-z: dx_j), so that
     sum_j c_j A_j = 0 for 'conserved'. sys2 an x-z fv2d System2D (ValueError
@@ -2461,7 +2458,7 @@ def _channel_forcing_summary(source, sets: dict, weights, coef,
 
 
 def channel_flow_forcing(sys2, source, omega_rad_s=None) -> dict:
-    """The forcing of a channel flow source per unit delta_u (V9-M2):
+    """The forcing of a channel flow source per unit delta_u:
 
         b = -(D_B x0) + (A_B/A_R)(D_R x0)   (second term 'conserved' only),
 
@@ -2505,8 +2502,7 @@ def channel_flow_forcing(sys2, source, omega_rad_s=None) -> dict:
 def channel_flow_transfers(sys2, detectors, source, omega_rad_s, *,
                            method: str = 'adjoint') -> dict:
     """The detector transfer of a channel flow source per unit delta_u (cm/s)
-    at the omega axis (rad/s, a nonempty 1-D array, each finite and > 0)
-    (V9-M3):
+    at the omega axis (rad/s, a nonempty 1-D array, each finite and > 0):
 
         h_d(omega) = E_d(omega) N_d y_d(omega)^T b(omega),
         y_d = A(omega)^{-T} r_d,
@@ -2559,7 +2555,7 @@ def channel_flow_transfers(sys2, detectors, source, omega_rad_s, *,
     for i, w in enumerate(omega):
         w = float(w)
         b = _delayed_weight_forcing(sys2, b0, weight_rows, w)
-        max_b = max(max_b, float(np.abs(b).max()))
+        max_b = float(np.maximum(max_b, np.abs(b).max()))        # keeps a NaN, unlike max
         if method == 'adjoint':
             imp = fv2d.importance(sys2, detectors, w)
             raw = imp['importance']@b
@@ -2600,17 +2596,17 @@ def channel_flow_transfers(sys2, detectors, source, omega_rad_s, *,
 
 
 # ---------------------------------------------------------------------------
-# P2d: V9 on the cylinder, a ring and an azimuthally localized channel (r-z)
+# The flow source on the cylinder: a ring and an azimuthally localized channel (r-z)
 # ---------------------------------------------------------------------------
 
-_RZ_FLOW_EXACT_ROUTE_NOTE = ('no exact route covers a 2-D flow source; CF4 '
+_RZ_FLOW_EXACT_ROUTE_NOTE = ('no exact route covers a 2-D flow source; a test '
                              'compares the one-dimensional reduction with the '
-                             'landed x-z route')
+                             'x-z route')
 
 _RZ_FLOW_MODEL = (
     'delta u(r, theta, t) = delta_u(t) times a fixed speed pattern, uniform '
     'along z (k = 0; no carried speed pattern); one real scalar process '
-    'delta_u (cm/s); a ring (FlowSource on radial columns): c_j as V9-M1, '
+    'delta_u (cm/s); a ring (FlowSource on radial columns): c_j as in x-z, '
     'azimuthally uniform, order 0 only; an azimuthally localized channel '
     '(DiskFlowSource): the indicator 1_S of a modal.disk_channel section S, '
     'projected on the radial columns by azimuthal order (fv2d.rz_source_'
@@ -2657,7 +2653,7 @@ _RZ_FLOW_TRANSFER_DEFINITION = (
 
 @dataclasses.dataclass(frozen=True, eq=False)
 class DiskFlowSource:
-    """An azimuthally localized flow change on the cylinder (V9 in r-z, P2d):
+    """An azimuthally localized flow change on the cylinder (r-z):
     one real scalar salt-speed fluctuation delta_u(t) (cm/s; one-sided
     per-Hz PSD psd in (cm/s)^2/Hz, a nonnegative scalar or a callable of
     omega such as lorentzian_psd) applied uniformly along z inside a disk
@@ -2728,7 +2724,7 @@ class DiskFlowSource:
         return dict(
             name=self.name,
             kind=dict(value=self.kind,
-                      note='V9 on the cylinder (P2d), a blockage as a flow '
+                      note='on the cylinder, a blockage as a flow '
                            'change in an azimuthally localized channel (the '
                            'salt speed inside a disk section fluctuates)'),
             amplitude_unit=dict(value=self.amplitude_unit,
@@ -2835,7 +2831,7 @@ def _rz_checkpoints(checkpoints, m_max: int) -> list:
 
 def _rz_weights(fv2d, sys2, source, m_max: int) -> dict:
     """The order weights (cos, sin (m_max + 1, n_r)) of a ring or a channel
-    section on sys2, with the areas (V9c-M1)."""
+    section on sys2, with the areas."""
     nx = sys2.nx
     cos = np.zeros((m_max+1, nx))
     sin = np.zeros((m_max+1, nx))
@@ -2911,8 +2907,8 @@ def _rz_mixed_inflow(sys2) -> np.ndarray:
 
 def _rz_order_forcing(fv2d, sys2, source, wts: dict, m: int,
                       x0: np.ndarray) -> tuple:
-    """(b_cos, b_sin) (N,) complex of order m with every term at omega = 0
-    (V9c-M2, amended 2026-11-20); zeros when the order's weights are all
+    """(b_cos, b_sin) (N,) complex of order m with every term at omega = 0;
+    zeros when the order's weights are all
     zero. A mixed inlet at m >= 1 adds the static inflow w_m,i C0_in,c/dz_0
     on the inlet row of each column and family (_rz_mixed_inflow): salt
     entering now, h_c(0) at every omega. At order 0 the weight term of a
@@ -2967,8 +2963,8 @@ def _rz_order_forcing(fv2d, sys2, source, wts: dict, m: int,
 
 def rz_flow_weights(sys2, source, *, m_max) -> dict:
     """The order weights of a flow source on an r-z fv2d system per unit
-    delta_u (V9c-M1): cos and sin (m_max + 1, n_r). A ring (FlowSource on
-    radial columns): c_j of V9-M1 in row 0 of cos (1.0 on the ring B; on the
+    delta_u: cos and sin (m_max + 1, n_r). A ring (FlowSource on
+    radial columns): c_j of channel_flow_weights in row 0 of cos (1.0 on the ring B; on the
     rest 0.0 ('none') or -A_B/A_R ('conserved')), zeros elsewhere. A channel
     section (DiskFlowSource): the order projections w_c,m,i, w_s,m,i of its
     indicator by fv2d.rz_source_weights(sys2, shape, m_max) ('none');
@@ -2996,16 +2992,16 @@ def rz_flow_weights(sys2, source, *, m_max) -> dict:
 
 def rz_flow_forcing(sys2, source, order, *, m_max, omega_rad_s=None) -> dict:
     """The order-m forcing of a flow source on an r-z fv2d system per unit
-    delta_u (V9c-M2):
+    delta_u:
 
         b_c,m = -sum_i w_c,m,i D_i^(m) x0,  b_s,m = -sum_i w_s,m,i D_i^(m) x0,
 
     w the rz_flow_weights at m_max, D_i^(m) =
     fv2d.block_velocity_derivative(sys2, 0.0, [i], order=m), x0 =
-    sys2.pack(sys2.phi0, sys2.c0); a ring at order 0 in P2c's set form
-    -(D_B x0) + (A_B/A_R)(D_R x0) ('conserved' second term), zeros at m >=
-    1. A mixed inlet keeps its static inflow at every order (V9c-M2 as
-    amended 2026-11-20): D_i^(m) at m >= 1 is the open inlet's, so b gains
+    sys2.pack(sys2.phi0, sys2.c0); a ring at order 0 in the
+    x-z form -(D_B x0) + (A_B/A_R)(D_R x0) ('conserved' second term),
+    zeros at m >= 1. A mixed inlet keeps its static inflow at every
+    order: D_i^(m) at m >= 1 is the open inlet's, so b gains
     + w_m,i C0_in,c/dz_0 on the inlet row of column i and family c, C0_in,c
     = h_c(0) sum_j W_j C0_(c,j,out) (h_c(0) =
     transport.loop_transfer(0.0, lambda_c, loop_time_s, return_fraction), W
@@ -3054,7 +3050,7 @@ def rz_flow_forcing(sys2, source, order, *, m_max, omega_rad_s=None) -> dict:
                 redistribution=source.redistribution, areas=wts['areas'],
                 area_set=wts['area_set'], area_rest=wts['area_rest'],
                 conserved_coefficient=wts['conserved_coefficient'],
-                max_abs_b=float(max(np.abs(bc).max(), np.abs(bs).max())),
+                max_abs_b=float(np.maximum(np.abs(bc).max(), np.abs(bs).max())),
                 definition=_RZ_FLOW_FORCING_DEFINITION)
 
 
@@ -3073,7 +3069,7 @@ def rz_flow_transfers(sys2, detectors, source, omega_rad_s, *, m_max,
                       checkpoints=None, method: str = 'adjoint') -> dict:
     """The detector transfer of a flow source (a ring or a channel section)
     on an r-z fv2d system per unit delta_u (cm/s) at the omega axis (rad/s,
-    a nonempty 1-D array, each finite and > 0) (V9c-M3):
+    a nonempty 1-D array, each finite and > 0):
 
         h_d(omega) = E_d N_d sum_(m=0)^(m_max) [c_d,m y_d,m^T b_c,m
                                                + s_d,m y_d,m^T b_s,m],
@@ -3153,7 +3149,7 @@ def rz_flow_transfers(sys2, detectors, source, omega_rad_s, *, m_max,
             for k, w in enumerate(omega):
                 w = float(w)
                 bc = _delayed_weight_forcing(sys2, bc0, weight_rows, w)
-                top = max(top, float(np.abs(bc).max()))
+                top = float(np.maximum(top, np.abs(bc).max()))
                 has_c = bool(np.any(bc != 0.0))
                 if method == 'adjoint':
                     A = sys2.block(w, order=m)
@@ -3171,11 +3167,11 @@ def rz_flow_transfers(sys2, detectors, source, omega_rad_s, *, m_max,
                         sol = fv2d.solve(sys2, w, source_c=sys2.unpack(bc)[1],
                                          order=m)
                         rc = rows@sol['x']
-                        e = max(e, float(sol['backward_error']))
+                        e = float(np.maximum(e, sol['backward_error']))
                     if has_s:
                         sol = fv2d.solve(sys2, w, source_c=src_s, order=m)
                         rs = rows@sol['x']
-                        e = max(e, float(sol['backward_error']))
+                        e = float(np.maximum(e, sol['backward_error']))
                     be[k, m] = e
                 acc[k] = acc[k]+(cf*rc+sf*rs)
                 if not np.all(np.isfinite(acc[k])) or \
@@ -3238,7 +3234,7 @@ def rz_flow_transfers(sys2, detectors, source, omega_rad_s, *, m_max,
 
 
 # ---------------------------------------------------------------------------
-# P1s: the labeled synthetic bubble stream
+# The labeled synthetic bubble stream
 # ---------------------------------------------------------------------------
 
 GRAVITY_CM_S2 = 980.665
@@ -3264,19 +3260,19 @@ SYNTHETIC_ORIENTATIONS = ('up', 'down')
 
 SYNTHETIC_NOTE = ('synthetic: no bubble size, rate, slip value or stripping '
                   'efficiency is given in the MSRE reports ([ornl2315] '
-                  '`:122-123`, `:218-223`; [ornl2318] `:231-233`)')
-"""The label every synthetic population carries (card TASK-20261025-07,
-addendum J): [ornl2315] = docs/kb/sources/fry-1968-ornltm2315.md,
+                  'pp. 4, 10, 15; [ornl2318] p. 7)')
+"""The label every synthetic population carries, with pages of the reports:
+[ornl2315] = docs/kb/sources/fry-1968-ornltm2315.md,
 [ornl2318] = docs/kb/sources/robinson-fry-1969-ornltm2318.md."""
 
 _SYNTHETIC_SOURCES = dict(
     ornl2315='docs/kb/sources/fry-1968-ornltm2315.md',
     ornl2318='docs/kb/sources/robinson-fry-1969-ornltm2318.md',
-    survival=('[ornl2315] `:104`: the earlier "bubble stripping efficiency" '
-              'of 50-100 % (p. 4) is not defined per pass, so the input is '
+    survival=('[ornl2315] p. 4: the earlier "bubble stripping efficiency" '
+              'of 50-100 % is not defined per pass, so the input is '
               'the per-pass survival probability q itself'),
-    dispersion=('[ornl2318] `:231-233`: the plug-flow humps are absent from '
-                'the data (p. 39, mixing suspected): the gamma loop law is '
+    dispersion=('[ornl2318] p. 39: the plug-flow humps are absent from '
+                'the data (mixing suspected): the gamma loop law is '
                 'the dispersive option, plug its sharp-peak limit'))
 
 _SYNTHETIC_FORM_SERIES_RADIUS = 1.0
@@ -3981,14 +3977,14 @@ def conventions() -> dict:
     synthesis, factorization, draws, record variance, lag and estimator
     keys, the synthesize_modes draw order included) plus the continuum's
     compression, transported-option, loop-law, carrier-slip, mode,
-    channel and PSD definitions, the standing localized sources' (P2a)
+    channel and PSD definitions, the standing localized sources'
     source, spectrum, shape, hot-spot form, transfer, CSD and record
-    definitions, the salt-carried plume's (P2b) transport law, factor
-    and transfer, and the channel flow source's (P2c) model, weights,
-    forcing, transfer and records, the flow source on the cylinder's (P2d)
+    definitions, the salt-carried plume's transport law, factor
+    and transfer, and the channel flow source's model, weights,
+    forcing, transfer and records, the flow source on the cylinder's
     model, weights, forcing, transfer and records, and the labeled synthetic
     bubble
-    stream's (P1s) population, slip, form, recirculation, CSD, record,
+    stream's population, slip, form, recirculation, CSD, record,
     pass-time, summation and draw definitions."""
     return dict(
         synthesis.conventions(),
@@ -4063,7 +4059,7 @@ def conventions() -> dict:
                            '\'cholesky\' by default (S_q > 0 and detector '
                            'noise > 0 at every band bin, refused otherwise), '
                            '\'eigh\' the opt-in'),
-        plume=('salt-carried hot spot (P2b): ' + _PLUME_TRANSPORT_LAW),
+        plume=('salt-carried hot spot: ' + _PLUME_TRANSPORT_LAW),
         plume_factor=('w_k = (l_k/dx_k) exp(-kappa (alpha_k - x_s)) E1(kappa '
                       'l_k), E1(z) = (1 - exp(-z))/z (series where |z| < '
                       f'{PLUME_SERIES_RADIUS}), the exact cell average over '
@@ -4073,7 +4069,7 @@ def conventions() -> dict:
                         'omega + a_g) element_kernel(terms_graphite) @ w; '
                         'exact_route_checked False at every omega: ' +
                         _PLUME_EXACT_ROUTE_NOTE + '; ' + PLUME_THERMAL_NOTE),
-        flow_source=('blockage as a flow change in one channel (P2c, V9): ' +
+        flow_source=('blockage as a flow change in one channel: ' +
                      _FLOW_MODEL + '; transport law: ' + _FLOW_TRANSPORT_LAW),
         flow_weights=('c_j per unit delta_u: 1 on the channel B; \'none\' 0 '
                       'elsewhere; \'conserved\' -A_B/A_R on the rest R, A_j = '
@@ -4089,7 +4085,7 @@ def conventions() -> dict:
                       'localized_records wherever a LocalizedSource is '
                       '(arithmetic unchanged); record channel \'q:<name>\', '
                       'unit \'cm/s\''),
-        rz_flow_source=('flow source on the cylinder (P2d, V9 in r-z): ' +
+        rz_flow_source=('flow source on the cylinder (r-z): ' +
                         _RZ_FLOW_MODEL),
         rz_flow_weights=_RZ_FLOW_WEIGHTS_DEFINITION,
         rz_flow_forcing=_RZ_FLOW_FORCING_DEFINITION,

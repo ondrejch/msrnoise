@@ -1,16 +1,17 @@
-# Noise-output example 6 (card TASK-20261211-02 DV5): density and void
-# feedback. The base case, grid, detectors, detector noise, band variances
-# and thermal model of example 5 (flowing_slab_1g_feedback_inlet.yaml: the
-# 1-G flowing slab msr_1g_flowing, 100 cm, 512 cells, 8 s loop, the AP-toy
-# thermal values of card TASK-20261027-03 D10, one thermal node per cell,
-# r_T = 0), with the feedback channels split into one part per physical
-# effect (a ChannelSet, density_void; each effect counted once):
+# Noise-output example 6: density and void feedback. The base case, grid,
+# detectors, detector noise, band variances and thermal model of example 5
+# (flowing_slab_1g_feedback_inlet.yaml: the 1-G flowing slab
+# msr_1g_flowing, 100 cm, 512 cells, 8 s loop, the toy thermal values of
+# example 4, one thermal node per cell, r_T = 0), with the feedback
+# channels split into one part per physical effect (a ChannelSet,
+# density_void; each effect counted once):
 #   * production, salt_effect salt_temperature.spectral: every
 #     salt-temperature effect but the expansion (Doppler broadening,
-#     spectral shift), alpha_salt = -4.712e-5 /K (a toy split of the AP-toy
-#     total -8.712e-5 /K: the total less -0.2 beta_V = -4.0e-5 /K, the
-#     expansion's coefficient on a nearly flat reflecting 1-G slab with the
-#     shares below), and the AP-toy graphite coefficient -6.66e-5 /K;
+#     spectral shift), alpha_salt = -4.712e-5 /K (a toy split of the total
+#     of example 4, -8.712e-5 /K: the total less -0.2 beta_V = -4.0e-5 /K,
+#     the expansion's coefficient on a nearly flat reflecting 1-G slab with
+#     the shares below), and the graphite coefficient of example 4,
+#     -6.66e-5 /K;
 #   * expansion: salt thermal expansion, beta_V = 2.0e-4 /K, with leakage
 #     and removal; salt shares sigma_a 0.8 (the rest of sigma_a is taken as
 #     graphite's), nu_sigma_f 1.0, D 0.9, scatter 0.7 (scatter does not
@@ -18,10 +19,10 @@
 #   * void: the temperature part of the void law, same shares; its
 #     coefficient on this slab is about -1.06e-6 /K, so the salt-temperature
 #     coefficient of the three parts together is about -8.82e-5 /K, 1.2%
-#     above the AP-toy total in magnitude (a toy value; the split does not
+#     above that of example 4 in magnitude (a toy value; the split does not
 #     include the void part).
-# The void law is the ideal-gas law (card D4): mean void fraction 6.0e-3,
-# gas at the salt temperature 922 K, salt expansion 2.0e-4 /K, so c_T =
+# The void law is the ideal-gas law: mean void fraction 6.0e-3, gas at the
+# salt temperature 922 K, salt expansion 2.0e-4 /K, so c_T =
 # alpha0 (1 - alpha0)(1/T - beta_V) and c_P = -alpha0 (1 - alpha0).
 # Modes, in source_csd order:
 #   T_inlet: the inlet salt temperature deviation dT_in (K), a driver;
@@ -32,10 +33,10 @@
 #            attributed to void.gas_mass (the transported gas mass, which
 #            no channel or driver carries; a stand-in: only sigma_a).
 # An absorption mode attributed to salt_temperature.density here, for a
-# temperature-driven density change, would be refused at load (rule B):
-# the expansion part already carries it through T_inlet's column.
+# temperature-driven density change, would be refused at load: the
+# expansion part already carries it through T_inlet's column.
 # Toy source levels (no measured spectrum): dT_in 1.0e-2 K^2/Hz, dP/P0
-# 1.0e-8 /Hz, A_gas 1.0e-6 /Hz, one-sided, independent. Not a CI case.
+# 1.0e-8 /Hz, A_gas 1.0e-6 /Hz, one-sided, independent.
 # YAML exponents are signed.
 name: flowing_slab_1g_feedback_density_void
 description: >-

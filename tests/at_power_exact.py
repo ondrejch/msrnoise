@@ -1,20 +1,20 @@
-"""Independent references for msrnoise.at_power (card TASK-20261111-01 P1).
+"""Independent references for msrnoise.at_power.
 
-Written from the card (fixture AP-M, AP-D, D1-D4 and SS-1..SS-7), not from
+Written from the specification (fixture AP-M, AP-D, the state definitions, and SS-1..SS-7), not from
 msrnoise.at_power, which this module never imports. It holds:
 
-* the card's fixture AP-M (the P5c 235U numbers: L = 170.027 cm, D = 1 cm,
+* the specified fixture AP-M (a slab with 235U delayed neutrons; its numbers: L = 170.027 cm, D = 1 cm,
   nu_sigma_f = 1e-2 /cm, v = 1/(2.4e-4 x 1e-2) cm/s, u = L/8.46 cm/s, six
-  families of configs/feedback/msre_235u.yaml scaled to beta 6.66e-3,
+  families of 235U (DECAY_CONSTANTS, YIELDS) scaled to beta 6.66e-3,
   zero-flux faces, loop 16.73 s, return fraction 1, sigma_a scanned
   critical by noise_sim.flowing_system) and the thermal numbers (Wc =
   3.6e5 W/K, M_f = Wc x 8.46 s, M_g = 6.444e6 J/K, hA = 3.6e4 W/K,
   gamma = 0.934, production channels -8.712e-5 and -6.66e-5 /K, 8 MW);
-* fv_state: the D1-D3 fixed point on the FV lambda mode
+* fv_state: the fixed point on the FV lambda mode
   (surrogate.lambda_mode on the per-cell cross sections), written here
   with its own node partition, cross-section law, power fractions and
   thermal field; it iterates on the node power fractions (not on the
-  temperatures, as D4 does), starting from the isothermal flux, and stops
+  temperatures, as the stopping rule does), starting from the isothermal flux, and stops
   at the roundoff floor, so it is the converged fixed point itself;
 * exact_nodes: the exact node-wise state of SS-4: one region per thermal
   node (nu_sigma_f,j = nu_ref (1 + a_s T_j + a_g Gamma_j), sigma_a held at
@@ -23,26 +23,28 @@ msrnoise.at_power, which this module never imports. It holds:
   exact integrals of the regions' static_reference_cell_averages on a mesh
   whose cells are the nodes, iterated to its own fixed point; the analog
   of k_hot/k_iso is s_iso/s;
-* the D3 thermal field and its balances in closed form.
+* the steady thermal field and its balances in closed form.
 
 Temperatures are differences from the reference temperature (K).
 """
 from __future__ import annotations
 
 import functools
-from pathlib import Path
 
 import numpy as np
-import yaml
 
 from msrnoise import flowing, noise_sim as ns
 from msrnoise.mesh import Mesh1D, slab_1d
 from msrnoise.surrogate import lambda_mode
 
-ROOT = Path(__file__).resolve().parents[1]
-MSRE_235U = ROOT/'configs'/'feedback'/'msre_235u.yaml'
+# delayed neutrons of thermal fission of 235U, ENDF/B-VII.1 (neutron/U235.h5, MT 18): decay constants
+# (1/s), and yields per fission at the first energy point
+DECAY_CONSTANTS = (0.013335999999999999, 0.032739, 0.12077999999999998,
+                   0.30278, 0.8494900000000001, 2.853)
+YIELDS = (0.0005548697507304625, 0.002864066899610035, 0.0027342870801430616,
+          0.006130497204574581, 0.002513417297012594, 0.001052861767929265)
 
-# --- fixture AP-M (card, "Design (fixed now)") -----------------------------
+# --- fixture AP-M (fixed design) -----------------------------
 L_CM = 170.027
 CORE_TRANSIT_S = 8.46
 U_CM_S = L_CM/CORE_TRANSIT_S
@@ -67,16 +69,15 @@ BETA_V = 2.0e-4
 SHARE_SA = 0.5
 SHARE_NF = 1.0
 
-# planner probe F-9 (four equal nodes, exact, 8 MW): node salt temperatures
+# Exact values for four equal nodes at 8 MW: node salt temperatures
 F9_EXACT_SALT_K = (3.245619, 11.058787, 18.914326, 22.222222)
 F9_S_ISO_OVER_S_MINUS_1 = -3.463574366e-3
 
 
 def precursors() -> list[dict]:
-    """The six families of msre_235u.yaml, yields scaled to sum 6.66e-3."""
-    d = yaml.safe_load(MSRE_235U.read_text())['delayed']
-    lam = [float(v) for v in d['decay_constants_per_s']]
-    y = np.asarray(d['yields'], dtype=float)
+    """The six families of 235U, yields scaled to sum 6.66e-3."""
+    lam = [float(v) for v in DECAY_CONSTANTS]
+    y = np.asarray(YIELDS, dtype=float)
     beta = y*(BETA_TOTAL/y.sum())
     return [{'beta': float(b), 'lambda': lv} for b, lv in zip(beta, lam)]
 
@@ -96,7 +97,7 @@ def ap_m(n: int, loop: bool = True, D: float = D_CM, grading: float | None = Non
          return_fraction: float = RETURN_FRACTION):
     """The AP-M noise_sim system on n cells (uniform, or widths
     proportional to grading**i); loop=False: open inlet; return_fraction:
-    the precursor return fraction of the loop (the card's AP-M: 1)."""
+    the precursor return fraction of the loop (the specified AP-M: 1)."""
     mesh = slab_1d(L_CM, int(n)) if grading is None else graded_mesh(int(n), grading)
     return ns.flowing_system(mesh, medium(D), precursors(),
                              LOOP_S if loop else None, float(return_fraction),
@@ -105,7 +106,7 @@ def ap_m(n: int, loop: bool = True, D: float = D_CM, grading: float | None = Non
                              left='zero_flux', right='zero_flux')
 
 
-# --- partition and D1 ----------------------------------------------------------
+# --- partition and cross sections ----------------------------------------------------------
 
 def node_of_cell(system, nodes) -> tuple[np.ndarray, np.ndarray]:
     """(node index per cell, node weight = node length / L): nodes 1,
@@ -143,7 +144,7 @@ def density_derivatives(system, beta_v=BETA_V, share_sa=SHARE_SA, share_nf=SHARE
 
 
 def cross_sections(system, node, T, Gm, d_sa, d_nf):
-    """D1 per cell (G, n)."""
+    """Cross sections per cell (G, n)."""
     sa0 = np.asarray(system.group_values('sigma_a'), dtype=float)
     nf0 = np.asarray(system.group_values('nu_sigma_f'), dtype=float)
     Tc, Gc = np.asarray(T)[node], np.asarray(Gm)[node]
@@ -152,10 +153,10 @@ def cross_sections(system, node, T, Gm, d_sa, d_nf):
     return sa, nf
 
 
-# --- D3 ------------------------------------------------------------------------
+# --- thermal field ------------------------------------------------------------------------
 
 def thermal_field(p, *, P0, Wc, hA, gamma, w, rho=0.0, offset=0.0):
-    """(T_in, T_j, Gamma_j) of D3 for node power fractions p: the salt
+    """(T_in, T_j, Gamma_j) for node power fractions p: the salt
     rises by P0 p_j/Wc across node j (the node value is its outlet value);
     the graphite node j (heat capacity share w_j) sits (1 - gamma) P0 p_j
     /(w_j hA) above its salt; the inlet T_in = rho T_out + offset."""
@@ -186,7 +187,7 @@ def _eigen(system, sa, nf):
 
 def fv_state(system, nodes, *, P0=P0_W, Wc=WC, hA=HA, gamma=GAMMA, rho=0.0, offset=0.0,
              derivs=None, max_iter=100) -> dict:
-    """The D1-D3 fixed point on the FV lambda mode, iterated on the node
+    """The fixed point on the FV lambda mode, iterated on the node
     power fractions from the isothermal flux to the roundoff floor (the
     change of p stops falling, or is exactly 0)."""
     d_sa, d_nf = derivs if derivs is not None else production_derivatives(system)

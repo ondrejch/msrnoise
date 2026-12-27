@@ -1,8 +1,8 @@
-"""msrnoise.feedback, card TASK-20261027-03 P1: temperature reactivity
+"""msrnoise.feedback: temperature reactivity
 feedback and the closed-loop noise kernel.
 
-Criteria of the card, each against a reference written in
-tests/feedback_exact.py from the card (D1-D7, D10, D11), never from
+Criteria, each against a reference written in
+tests/feedback_exact.py from the specification (the model definitions), never from
 msrnoise.feedback:
 
 * Z-1  zero limit, bitwise against noise_sim.kernel (C1-C4 and the three
@@ -11,10 +11,10 @@ msrnoise.feedback:
 * Z-2  route A forced through the augmented block at zero coefficients:
        ||dx_A - dx_open||_inf <= 10 kappa_1(A_aug) eps ||dx_open||_inf;
 * PK-1 the stagnant tS (16, 64 and graded 32 cells), both node choices,
-       every channel setting, against D11 in mpmath at 50 digits:
+       every channel setting, against the point-kinetics reference in mpmath at 50 digits:
        |K - K_PK| <= 10 kappa_1(A_aug) eps |w|^T |dx_PK|, and the same
        relative rule on both temperatures and the power;
-* PK-2 D11 with Q = 0 against analytical.g_uniform_1g, and D11's
+* PK-2 the point-kinetics reference with Q = 0 against analytical.g_uniform_1g, and the point-kinetics
        production-form closed forms against the mpmath solve, <= 1e-13;
 * T-1  the thermal block driven by an exact cell-average power against the
        exact transport solution: e_512/e_1024 in [1.8, 2.2] where e_1024 >=
@@ -26,26 +26,26 @@ msrnoise.feedback:
 * CAL-1 reactivity_coefficients: |alpha_FV/alpha - 1| <= 1e-6;
 * B-1  componentwise backward error of every route-A solve of PK-1 (1e-12)
        and FX-1 (1e-10) against the augmented block;
-* FL-1 thermal_above_omega_res equals D7; the noise_sim flags pass through;
+* FL-1 thermal_above_omega_res equals the thermal flag; the noise_sim flags pass through;
 * R-1  refusals.
 
 C = 10, eps = 2^-52, kappa_1 = ||A||_1 ||A^-1||_1 of the matrix the route
-factors from its dense double-precision inverse (card Constraints).
+factors from its dense double-precision inverse (specified constraints).
 
-Additions of the test author (each named in its docstring): Z-2's thermal
+Additions of the test (each named in its docstring): Z-2's thermal
 pass-through and a zero-coefficient PK-1 row (the short-circuit's
-temperatures against D11), T-1 on a graded refinement pair and on the inlet
+temperatures against the point-kinetics reference), T-1 on a graded refinement pair and on the inlet
 input, CAL-1 on the 16-cell RT-1 fixtures (where |k0 - 1| is large enough
 to tell rho = 1 - k0/k from 1 - 1/k) and the stagnant analytic path, FL-1 on
-a graded critical system, the record's keys. Findings loop r1
-(REV-fea7d53-01, REV-fea7d53-02, REV-e71c9c7-01): PK-1's rule on the full
+a graded critical system, the record's keys. Later additions:
+PK-1's rule on the full
 derivative form (sigma_a and nu_sigma_f terms), a fission-only derivative
 channel, the density constructor and an absolute fission mode, with
-explicit multi-cell node edges; the density constructor's D4 arrays and
-its uniform-temperature reactivity; the is_zero rule per coefficient; D7
+explicit multi-cell node edges; the density constructor's the channel arrays and
+its uniform-temperature reactivity; the is_zero rule per coefficient; the thermal flag
 on explicit multi-cell nodes; the reported backward errors against the
 exact Oettli-Prager measure; the inlet input on the graded T-1 pair; K and
-K_open as separate arrays in Z-1. Findings loop r2 (REV-f216327-01): the
+K_open as separate arrays in Z-1. Further additions: the
 density constructor's share refusals, and the zero short-circuit's thermal
 backward error against the measure of its thermal solve in Z-1.
 
@@ -76,7 +76,7 @@ C = fx.C_KAPPA
 
 
 def make_feedback(system, channel, r_T=0.0, nodes=1):
-    """A FeedbackModel with the D10 thermal values of the system."""
+    """A FeedbackModel with the AP-toy thermal values of the system."""
     th = fx.thermal_params(system, r_T)
     tm = fb.ThermalModel(power_W=th['P0'], salt_heat_capacity_J_per_K=th['Mf'],
                          graphite_heat_capacity_J_per_K=th['Mg'],
@@ -165,7 +165,7 @@ def test_z1_zero_limit_is_noise_sim_bitwise(name, zero, nodes):
         assert k_in.dtype == complex and np.all(k_in == 0)
         assert np.all(np.isfinite(got['dT_salt'][:, 1])) and np.any(got['dT_salt'][:, 1] != 0)
     assert got['record']['zero_short_circuit'] is True
-    # REV-e71c9c7-01: K and K_open are separate arrays (with and without an
+    # K and K_open are separate arrays (with and without an
     # inlet mode), so an in-place edit of K leaves K_open noise_sim's K
     assert got['K'] is not got['K_open']
     assert not np.shares_memory(got['K'], got['K_open'])
@@ -179,8 +179,8 @@ Z1_BE_CASES = (('C2', ZERO_PROD, 'cells', 0.5, (0.1, 10.0)),
 
 @pytest.mark.parametrize('cid,zero,nodes,r_T,omega', Z1_BE_CASES, ids=('C2', 'C1'))
 def test_z1_short_circuit_thermal_backward_error(cid, zero, nodes, r_T, omega, record_property):
-    """Addition (REV-f216327-01): in the zero short-circuit the
-    temperatures solve T(omega) theta = b_T,m + P X_m alone (D6), so
+    """Addition: in the zero short-circuit the
+    temperatures solve T(omega) theta = b_T,m + P X_m alone (closed loop), so
     thermal_backward_error is the componentwise (Oettli-Prager) backward
     error of the returned theta for that system: q_i = |T theta - r|_i /
     (|T||theta| + |r|)_i, r = b_T,m - coupling X_m, X_m the returned
@@ -282,7 +282,7 @@ def test_z2_forced_augmented_route_at_zero(cid, record_property):
 
 PK_MESHES = (16, 64, 'graded32')
 PK_OMEGA = (1e-5, 1e-4, 1e-3, 1e-2, 0.1, 1.0, 10.0, 1e2, 1e3)
-PK_CHANNELS = {'prod_D10': fx.PROD_D10, 'prod_salt': fx.PROD_SALT,
+PK_CHANNELS = {'prod_D10': fx.PROD_APTOY, 'prod_salt': fx.PROD_SALT,
                'prod_graphite': fx.PROD_GRAPHITE, 'deriv_abs': fx.DERIV_ABS,
                'zero': ZERO_PROD}
 
@@ -297,7 +297,7 @@ def pk_detectors():
 
 
 def pk_mode_inputs(system):
-    """D11's normalized mode terms of the uniform modes: relative absorption
+    """The reference's normalized mode terms of the uniform modes: relative absorption
     a = sigma_a/nu_sigma_f, relative fission f = 1, source q = 1/(nu_sigma_f
     phi0)."""
     nu = float(system.medium['nu_sigma_f'])
@@ -333,8 +333,8 @@ def pk_run(mesh_key, nodes, ckey):
     return kr, np.array(kap), np.array(be)
 
 
-def test_pk_fixture_is_the_d11_system():
-    """D11's preconditions on tS: uniform 1-G stagnant, sigma_a ==
+def test_pk_fixture_is_the_point_kinetics_system():
+    """The reference's preconditions on tS: uniform 1-G stagnant, sigma_a ==
     nu_sigma_f exactly, flat phi0 (unit production), one precursor family."""
     for key in PK_MESHES:
         s = fx.tS(key)
@@ -350,13 +350,13 @@ def test_pk_fixture_is_the_d11_system():
 @pytest.mark.parametrize('nodes', (1, 'cells'))
 @pytest.mark.parametrize('mesh_key', PK_MESHES)
 def test_pk1_point_kinetics_with_lumped_feedback(mesh_key, nodes, ckey, record_property):
-    """PK-1: route A on tS against D11 (mpmath, 50 digits) at the nine
+    """PK-1: route A on tS against the point-kinetics reference (mpmath, 50 digits) at the nine
     frequencies, uniform modes (relative absorption, relative fission,
     source) and uniform detectors (absolute, own): |K - K_PK| <= 10
     kappa_1(A_aug) eps |w|^T |dx_PK|; max_j |dT_j - dT_PK| <= 10 kappa_1
     eps max|dT_PK| for the salt and graphite temperatures of every node, and
     the same for the power dP/P0. The 'zero' channel row is an addition: the
-    zero short-circuit's temperatures and power against D11 with Q = 0."""
+    zero short-circuit's temperatures and power against the point-kinetics reference with Q = 0."""
     s = fx.tS(mesh_key)
     kr, kap, _ = pk_run(mesh_key, nodes, ckey)
     dets = pk_detectors()
@@ -402,9 +402,9 @@ def test_b1_backward_error_stagnant(mesh_key, nodes, ckey, record_property):
 
 @pytest.mark.parametrize('omega', PK_OMEGA)
 def test_pk2_reference_sanity(omega):
-    """PK-2: D11 with Q = 0 (no coefficient) against analytical.g_uniform_1g
+    """PK-2: the point-kinetics reference with Q = 0 (no coefficient) against analytical.g_uniform_1g
     (an absolute absorption of 1/cm; the relative mode is sigma_a times it)
-    <= 1e-13 relative; the production-form closed forms of D11 against the
+    <= 1e-13 relative; the production-form closed forms of the point-kinetics reference against the
     mpmath solve <= 1e-13 for the three production settings."""
     s = fx.tS(16)
     med, th = s.medium, fx.thermal_params(s)
@@ -414,7 +414,7 @@ def test_pk2_reference_sanity(omega):
     g = complex(analytical.g_uniform_1g(np.array([omega]), phi0, med['v'], med['nu_sigma_f'],
                                         s.precursors)[0])*med['sigma_a']
     assert abs(phi0*fx.to_complex(ref['p'])-g) <= 1e-13*abs(g)
-    for ch in (fx.PROD_D10, fx.PROD_SALT, fx.PROD_GRAPHITE):
+    for ch in (fx.PROD_APTOY, fx.PROD_SALT, fx.PROD_GRAPHITE):
         pa, pf = fx.pk_closed_forms(omega, v=med['v'], nu_sigma_f=med['nu_sigma_f'],
                                     precursors=s.precursors, th=th, alpha_s=ch[1], alpha_g=ch[2])
         ra = fx.pk_lumped(omega, v=med['v'], nu_sigma_f=med['nu_sigma_f'],
@@ -514,11 +514,11 @@ def test_t1_uniform_order_and_accuracy(record_property):
 
 
 def test_t1_graded_refinement_order(record_property):
-    """T-1 graded mesh (ratio 1.01, 512 cells). The card gives the graded
-    mesh no tolerance of its own; the test author applies the card's order
+    """T-1 graded mesh (ratio 1.01, 512 cells). The specification gives the graded
+    mesh no tolerance of its own; the test applies the specified order
     rule to its refinement (every cell halved): e_g512/e_g1024 in [1.8,
     2.2] wherever e_g1024 >= 1e-9 (fixed before any graded value was
-    seen). Kills a node weight read from the cell count (MF11)."""
+    seen). Catches this error: a node weight read from the cell count."""
     e5, _ = t1_errors('g512')
     e10, _ = t1_errors('g1024')
     judged, worst, ratios = _order_check(e5, e10, 'graded')
@@ -527,11 +527,12 @@ def test_t1_graded_refinement_order(record_property):
 
 
 def test_t1_inlet_input_transport(record_property):
-    """Addition to T-1 (the card's T-1 drives the power input): the inlet
+    """Addition to T-1 (the specified T-1 drives the power input): the inlet
     input of thermal_block, zero power, against the exact T(x) = T(0)
     e^{-a x}, T(0) = dT_in/(1 - H e^{-a L}), under T-1's two rules
     (e_512/e_1024 in [1.8, 2.2] where e_1024 >= 1e-9; e_1024 <= 3e-2).
-    Kills an inlet entering the last node or without the node weight."""
+    Catches this error: an inlet entering the last node or without the node
+    weight."""
     _, i512 = t1_errors('u512')
     _, i1024 = t1_errors('u1024')
     worst, ratios = 0.0, []
@@ -547,7 +548,7 @@ def test_t1_inlet_input_transport(record_property):
 @full_only
 def test_t1_coarse_meshes_reported(record_property):
     """FULL: the 128- and 256-cell meshes of T-1's ladder, reported (the
-    card judges e_512/e_1024 only)."""
+    specification judges e_512/e_1024 only)."""
     e128, _ = t1_errors('u128')
     e256, _ = t1_errors('u256')
     e512, _ = t1_errors('u512')
@@ -563,7 +564,7 @@ def test_t1_one_node_closed_form(sys_key, ckey):
     """T-1 nodes=1: the module's thermal block (solved here) against the
     closed-form 2 x 2 transfer, <= 1e-12 relative, for a unit node power
     fraction and (flowing) a unit inlet temperature; r_T in {0, 0.5, 1};
-    with the D10 production channels the block carries the direct feedback
+    with the AP-toy production channels the block carries the direct feedback
     power e_c = alpha_c (one node, unit production)."""
     s = fx.system_by_key(sys_key)
     ch = PK_CHANNELS[ckey]
@@ -593,7 +594,7 @@ def test_t1_one_node_closed_form(sys_key, ckey):
 
 FX_SYSTEMS = ('C2', 'C3', 'C4', ('tZ', 512))
 FX_OMEGA = (1e-4, 1e-3, 1e-2, 0.1, 0.5, 1.0, 10.0, 100.0, 1000.0)
-FX_CHANNELS = (fx.PROD_D10, fx.DERIV_ABS)
+FX_CHANNELS = (fx.PROD_APTOY, fx.DERIV_ABS)
 FX_MODES = ('abs', 'fis', 'inlet')
 
 
@@ -617,13 +618,13 @@ def _key_id(k):
 
 @pytest.mark.parametrize('sys_key', FX_SYSTEMS, ids=_key_id)
 def test_fx1_flowing_closed_loop_against_exact_loop_algebra(sys_key, record_property):
-    """FX-1 (nodes=1): the FV closed loop against the exact kernel (D6
+    """FX-1 (nodes=1): the FV closed loop against the exact kernel (the closed-loop system
     route B on F6 columns, the exact power functional, the closed-form
-    one-node transfer), D10 with r_T in {0, 1}, production and
+    one-node transfer), the AP-toy values with r_T in {0, 1}, production and
     absorption-only derivative channels, modes absorption (1/cm, group 0),
     relative fission (all groups) and inlet temperature, uniform absolute
     detectors per group: |K_FV,g - K_ex,g|/|K_ex,g| <= 2e-2 for every group
-    whose R_c est <= 2e-3 (the card's max over groups, judged group by
+    whose R_c est <= 2e-3 (the specified max over groups, judged group by
     group); other groups are reported as reference not resolved. The
     open-loop FV error of the same pair is recorded."""
     worst, judged, unresolved, rows = 0.0, 0, [], []
@@ -679,14 +680,14 @@ def test_b1_backward_error_flowing(sys_key, record_property):
 @pytest.mark.parametrize('sys_key', ('C2', 'C3', ('tZ', 512), ('tZ', 16), ('tN1', 16)),
                          ids=_key_id)
 def test_cal1_reactivity_coefficients(sys_key, record_property):
-    """CAL-1: reactivity_coefficients with the D10 production channels
+    """CAL-1: reactivity_coefficients with the AP-toy production channels
     returns |alpha_FV/alpha - 1| <= 1e-6 per channel (C2, C3, tZ at 512
     cells). Addition: the 16-cell tZ and tN1 of RT-1, whose FV k0 lies
-    2.8e-5 to 4.6e-5 from 1, so the reading rho(dT) = 1 - k(0)/k(dT) (the
-    orchestrator's ruling) is told from 1 - 1/k, whose central difference is
+    2.8e-5 to 4.6e-5 from 1, so the reading rho(dT) = 1 - k(0)/k(dT) (the one
+    used) is told from 1 - 1/k, whose central difference is
     alpha/k0. A channel of zero coefficient gives alpha exactly 0."""
     s = fx.system_by_key(sys_key)
-    r = fb.reactivity_coefficients(s, make_feedback(s, fx.PROD_D10))
+    r = fb.reactivity_coefficients(s, make_feedback(s, fx.PROD_APTOY))
     es = r['alpha_salt_per_K']/fx.ALPHA_S-1
     eg = r['alpha_graphite_per_K']/fx.ALPHA_G-1
     record_property('cal1', dict(salt=es, graphite=eg, k0_minus_1=r['k0']-1))
@@ -701,7 +702,7 @@ def test_cal1_tells_the_relative_reading_apart():
     |k0 - 1| > 1e-5 (so 1 - 1/k would miss alpha by more than 1e-6)."""
     for key in (('tZ', 16), ('tN1', 16)):
         s = fx.system_by_key(key)
-        r = fb.reactivity_coefficients(s, make_feedback(s, fx.PROD_D10))
+        r = fb.reactivity_coefficients(s, make_feedback(s, fx.PROD_APTOY))
         assert abs(r['k0']-1) > 1e-5
 
 
@@ -711,7 +712,7 @@ def test_cal1_stagnant_is_analytic():
     absorption-only derivative form -a_c/sigma_a."""
     s = fx.tS(16)
     sa = float(s.medium['sigma_a'])
-    r = fb.reactivity_coefficients(s, make_feedback(s, fx.PROD_D10))
+    r = fb.reactivity_coefficients(s, make_feedback(s, fx.PROD_APTOY))
     assert abs(r['alpha_salt_per_K']/fx.ALPHA_S-1) <= 1e-14
     assert abs(r['alpha_graphite_per_K']/fx.ALPHA_G-1) <= 1e-14
     r = fb.reactivity_coefficients(s, make_feedback(s, fx.DERIV_ABS))
@@ -730,17 +731,17 @@ def d7(u, dx_max, L, eps=2e-2):
 @pytest.mark.parametrize('sys_key', FX_SYSTEMS, ids=_key_id)
 def test_fl1_flags_on_fx1_systems(sys_key):
     """FL-1 on the FX-1 systems: nodes=1 gives thermal_above_omega_res None;
-    nodes='cells' gives omega > omega_T of D7 (dx_max = L/512); the band and
+    nodes='cells' gives omega > omega_T of the thermal flag (dx_max = L/512); the band and
     advected flags of noise_sim pass through bitwise with nonzero
     coefficients (an advected mode included), and so does K_open."""
     s = fx.system_by_key(sys_key)
-    kr, _ = fx_run(sys_key, fx.PROD_D10, 1.0)
+    kr, _ = fx_run(sys_key, fx.PROD_APTOY, 1.0)
     assert kr['thermal_above_omega_res'] is None and kr['thermal_omega_res'] is None
     modes = (ns.absorption_mode('abs'), ns.absorption_mode('adv', ns.advected()))
     dets = [ns.Detector('d', groups=0)]
     ref = ns.kernel(s, modes, dets, FX_OMEGA)
     for nodes in (1, 'cells'):
-        got = fb.kernel(s, make_feedback(s, fx.PROD_D10, 1.0, nodes), modes, dets, FX_OMEGA)
+        got = fb.kernel(s, make_feedback(s, fx.PROD_APTOY, 1.0, nodes), modes, dets, FX_OMEGA)
         for key in ('below_verified_band', 'above_verified_band', 'advected_above_omega_res',
                     'y0'):
             assert same_bits(got[key], ref[key]), key
@@ -755,8 +756,8 @@ def test_fl1_flags_on_fx1_systems(sys_key):
 
 
 @pytest.mark.parametrize('key', T1_MESHES)
-def test_fl1_d7_on_t1_systems(key):
-    """FL-1 on the T-1 systems: thermal_omega_res = D7 with dx_max the
+def test_fl1_flag_on_t1_systems(key):
+    """FL-1 on the T-1 systems: thermal_omega_res = the thermal flag with dx_max the
     largest node (cell) length; the flags at the T-1 frequencies; None for
     nodes=1."""
     mesh = t1_mesh(key)
@@ -780,7 +781,7 @@ def test_fl1_d7_on_t1_systems(key):
 def test_fl1_kernel_flags_on_critical_cells_systems():
     """FL-1 through kernel on critical 'cells' systems: tN1 (16 cells) and a
     graded 32-cell 1-G flowing slab (widths proportional to 1.05^i), where
-    dx_max differs from dx_min and the frequencies straddle D7's omega_T;
+    dx_max differs from dx_min and the frequencies straddle the thermal flag's omega_T;
     a stagnant system gives None."""
     med, pre = fx.material('msr_1g_flowing')
     graded = ns.flowing_system(fx.graded_mesh(32, 1.05), med, pre, 8.0, 1.0,
@@ -789,12 +790,12 @@ def test_fl1_kernel_flags_on_critical_cells_systems():
     modes = (ns.absorption_mode('abs'),)
     for s in (fx.flowing_fixture('tN1', 16), graded):
         dets = [ns.Detector('d', groups=0)]
-        got = fb.kernel(s, make_feedback(s, fx.PROD_D10, 0.5, 'cells'), modes, dets, om)
+        got = fb.kernel(s, make_feedback(s, fx.PROD_APTOY, 0.5, 'cells'), modes, dets, om)
         wT = d7(s.u, float(s.mesh.cell_widths.max()), float(s.mesh.length))
         assert np.array_equal(got['thermal_above_omega_res'], om > wT)
         assert np.min(np.abs(om/wT-1)) > 0.05
     s = fx.tS(16)
-    got = fb.kernel(s, make_feedback(s, fx.PROD_D10, 0.0, 'cells'), modes,
+    got = fb.kernel(s, make_feedback(s, fx.PROD_APTOY, 0.0, 'cells'), modes,
                     [ns.Detector('d', groups=0)], om)
     assert got['thermal_above_omega_res'] is None
 
@@ -887,16 +888,16 @@ def test_r1_system_refusals():
         fm = fb.FeedbackModel(_tm(sink_conductance_W_per_K=ks), fb.ProductionChannels(-1e-5, 0.0))
         with pytest.raises(ValueError, match='sink_conductance'):
             fb.kernel(st, fm, modes, dets, [1.0])
-    fm_st = make_feedback(st, fx.PROD_D10)
+    fm_st = make_feedback(st, fx.PROD_APTOY)
     with pytest.raises(ValueError, match='inlet'):
         fb.kernel(st, fm_st, [fb.inlet_temperature_mode('Tin')], dets, [1.0])
     s = fx.flowing_fixture('tN1', 16)     # dx = 6.25 cm
     for edges, cause in (([0.0, 50.1, 100.0], 'cell face'), ([0.0, 50.0], 'end at L'),
                          ([6.25, 50.0, 100.0], 'start at 0')):
-        fm = make_feedback(s, fx.PROD_D10, 0.0, edges)
+        fm = make_feedback(s, fx.PROD_APTOY, 0.0, edges)
         with pytest.raises(ValueError, match=cause):
             fb.kernel(s, fm, modes, dets, [1.0])
-    fm = make_feedback(s, fx.PROD_D10)
+    fm = make_feedback(s, fx.PROD_APTOY)
     with pytest.raises(ValueError, match='route'):
         fb.kernel(s, fm, modes, dets, [1.0], route='direct')
     for bad in ([0.0], [-1.0], [1.0, -2.0], [float('nan')], [float('inf')]):
@@ -916,28 +917,28 @@ def test_r1_system_refusals():
 
 
 def test_explicit_node_edges_equal_the_named_partitions():
-    """D1: explicit edges [0, L] are the lumped node and the cell faces are
+    """The node rule: explicit edges [0, L] are the lumped node and the cell faces are
     'cells' (bitwise kernels and temperatures)."""
     s = fx.flowing_fixture('tN1', 16)
     modes = (ns.absorption_mode('a'), fb.inlet_temperature_mode('Tin'))
     dets = [ns.Detector('d', groups=0)]
     faces = np.concatenate([[0.0], np.cumsum(s.mesh.cell_widths)])
     for named, edges in ((1, [0.0, 100.0]), ('cells', faces.tolist())):
-        a = fb.kernel(s, make_feedback(s, fx.PROD_D10, 0.5, named), modes, dets, [0.1, 1.0])
-        b = fb.kernel(s, make_feedback(s, fx.PROD_D10, 0.5, edges), modes, dets, [0.1, 1.0])
+        a = fb.kernel(s, make_feedback(s, fx.PROD_APTOY, 0.5, named), modes, dets, [0.1, 1.0])
+        b = fb.kernel(s, make_feedback(s, fx.PROD_APTOY, 0.5, edges), modes, dets, [0.1, 1.0])
         for key in ('K', 'dT_salt', 'dT_graphite', 'power'):
             assert same_bits(a[key], b[key]), (named, key)
 
 
 def test_kernel_record_and_outputs():
-    """The result's record carries inputs, the D3 scaling, the route, the
+    """The result's record carries inputs, the thermal rows scaling, the route, the
     flags and the environment; dT_outlet is the last node's salt
-    temperature; shapes per the card's D6."""
+    temperature; shapes per the specified closed-loop system."""
     s = fx.flowing_fixture('tN2', 16)
     modes = fx.fixture_modes(s)+[fb.inlet_temperature_mode('Tin')]
     dets = fx.fixture_detectors(s)
     om = [0.01, 1.0]
-    kr = fb.kernel(s, make_feedback(s, fx.PROD_D10, 0.5, 'cells'), modes, dets, om)
+    kr = fb.kernel(s, make_feedback(s, fx.PROD_APTOY, 0.5, 'cells'), modes, dets, om)
     F, D, M, nT = len(om), len(dets), len(modes), s.n
     assert kr['K'].shape == (F, D, M) and kr['K_open'].shape == (F, D, M)
     assert kr['dT_salt'].shape == (F, M, nT) and kr['dT_graphite'].shape == (F, M, nT)
@@ -965,7 +966,7 @@ def test_steady_flux_scaling_invariance():
              fb.inlet_temperature_mode('Tin'))
     dets = fx.fixture_detectors(s)
     om = [0.01, 1.0]
-    fm = make_feedback(s, fx.PROD_D10, 0.5, 'cells')
+    fm = make_feedback(s, fx.PROD_APTOY, 0.5, 'cells')
     a = fb.kernel(s, fm, modes, dets, om)
     b = fb.kernel(s2, fm, modes, dets, om)
 
@@ -979,7 +980,7 @@ def test_steady_flux_scaling_invariance():
 
 
 # ===========================================================================
-# Findings loop r1 (REV-fea7d53-01, REV-fea7d53-02): derivative channels
+# Added later: derivative channels
 # with fission terms, the density constructor, an absolute fission mode,
 # explicit multi-cell nodes, the is_zero rule, the reported backward error
 # and the graded inlet input
@@ -991,7 +992,7 @@ SHARE_SA = 0.5                   # salt share of sigma_a; nu_sigma_f share defau
 # nonzero and the salt and graphite fission terms distinct
 DERIV4_FULL = ('derivative4', 4.0e-7, 2.0e-7, -5.0e-7, -3.0e-7)
 # fission-only derivative channel: f_c = alpha_c nu_sigma_f of tS (0.01/cm),
-# the D10 production channels written in the derivative form
+# the AP-toy production channels written in the derivative form
 DERIV4_FIS = ('derivative4', 0.0, 0.0, -8.712e-7, -6.66e-7)
 PKX_CHANNELS = ('deriv_full', 'deriv_fis', 'density')
 # (mesh, nodes): explicit edges on cell faces, several cells per node
@@ -1001,8 +1002,8 @@ PKX_PARTITIONS = {'16-1': (16, 1), '16-cells': (16, 'cells'),
 
 
 def pkx_channel(system, ckey):
-    """(FeedbackModel channels, the D11 reference channel) of an addition:
-    density_channels(beta_V, {'sigma_a': 0.5}) is, by D4, the derivative
+    """(FeedbackModel channels, the point-kinetics channel) of an addition:
+    density_channels(beta_V, {'sigma_a': 0.5}) is, by the channel forms, the derivative
     form a_s = -beta_V s_sa sigma_a, f_s = -beta_V nu_sigma_f (share 1), no
     graphite terms."""
     if ckey == 'density':
@@ -1019,7 +1020,7 @@ def pkx_channel(system, ckey):
 
 def pkx_modes():
     """PK-1's uniform modes plus an absolute fission mode (0.5 /cm in
-    nu_sigma_f: f_mode = 0.5/nu_sigma_f in D11)."""
+    nu_sigma_f: f_mode = 0.5/nu_sigma_f in the point-kinetics reference)."""
     return pk_modes()+(ns.fission_mode('fis_abs', groups=(1.0,), unit='1/cm',
                                        coefficient=0.5),)
 
@@ -1039,7 +1040,7 @@ def _edges_cm(mesh, nodes):
 
 
 def pk_judge(s, kr, kap, refs, dets, label):
-    """PK-1's rule (route A against D11): |K - K_PK| <= 10 kappa_1 eps
+    """PK-1's rule (route A against the point-kinetics reference): |K - K_PK| <= 10 kappa_1 eps
     |w|^T |dx_PK| per detector and mode, max_j |dT_j - dT_PK| <= 10 kappa_1
     eps |dT_PK| for both temperatures, the same for the power. Returns the
     worst error over its bound."""
@@ -1067,15 +1068,15 @@ def pk_judge(s, kr, kap, refs, dets, label):
 @pytest.mark.parametrize('ckey', PKX_CHANNELS)
 @pytest.mark.parametrize('pkey', tuple(PKX_PARTITIONS))
 def test_pk1_derivative_fission_density_and_absolute_fission(pkey, ckey, record_property):
-    """Addition (REV-fea7d53-01) under PK-1's rule: route A on tS against D11
-    (mpmath, 50 digits) with derivative-form channels the card's fixtures do
+    """Addition under PK-1's rule: route A on tS against the point-kinetics reference
+    (mpmath, 50 digits) with derivative-form channels the specified fixtures do
     not carry: the full derivative form (sigma_a and nu_sigma_f terms, salt
     and graphite fission terms distinct), a fission-only derivative channel
     (not a zero feedback: no short-circuit) and the density constructor
-    (D4: dX = -beta_V s_X X dT_s, beta_V = 2e-4/K, s_sa = 0.5, s_nu default
+    (channel forms: dX = -beta_V s_X X dT_s, beta_V = 2e-4/K, s_sa = 0.5, s_nu default
     1); modes PK-1's three plus absolute fission 0.5 /cm (its direct power
-    0.5 phi0 per cm, D2); nodes 1, 'cells' and explicit edges of several
-    cells (D11 holds on any partition of the uniform medium), graded 32
+    0.5 phi0 per cm, the power rule); nodes 1, 'cells' and explicit edges of several
+    cells (the point-kinetics reference holds on any partition of the uniform medium), graded 32
     cells with explicit edges. Also B-1's stagnant bound on these solves."""
     mesh_key, nodes = PKX_PARTITIONS[pkey]
     s = fx.tS(mesh_key)
@@ -1099,8 +1100,8 @@ def test_pk1_derivative_fission_density_and_absolute_fission(pkey, ckey, record_
     assert kr['backward_error'].max() <= 1e-12
 
 
-def test_density_channels_are_the_d4_expansion():
-    """D4's density constructor on tN2 (2-G, sigma_a != nu_sigma_f in each
+def test_density_channels_are_the_expansion_form():
+    """The channel forms's density constructor on tN2 (2-G, sigma_a != nu_sigma_f in each
     group): dX_g = -beta_V s_X,g X_g per kelvin of salt, X_g the system's
     critical values, the nu_sigma_f share 1 by default, per-group shares
     accepted, no graphite terms; and DerivativeChannels.derivatives(system)
@@ -1154,7 +1155,7 @@ def test_density_channels_uniform_temperature_reactivity():
 
 
 def test_density_channels_share_refusals():
-    """Addition (REV-f216327-01): D4's density constructor requires the
+    """Addition: the density constructor requires the
     sigma_a share (no default) and takes shares in [0, 1] only, scalar or
     per group, for sigma_a and nu_sigma_f alike: a missing sigma_a share
     (an empty mapping, or nu_sigma_f alone) and a share outside [0, 1]
@@ -1182,7 +1183,7 @@ def test_density_channels_share_refusals():
 
 
 def test_is_zero_rule_per_coefficient():
-    """D6's zero short-circuit only when every reactivity coefficient is
+    """The closed-loop system's zero short-circuit only when every reactivity coefficient is
     exactly 0.0 (-0.0 included): one nonzero coefficient of either form, a
     scalar or one nonzero group entry of a per-group array (any of the four
     derivative-form terms, fission terms included), is not zero, and
@@ -1220,15 +1221,15 @@ def graded_flowing():
                              verified_band_rad_s=(0.1, 1e3), name='graded32')
 
 
-def test_fl1_d7_on_explicit_multi_cell_nodes():
-    """FL-1 on explicit node edges of several cells each (REV-fea7d53-02):
-    D7's dx_max is the largest NODE length (D1, l_j the sum of its cell
+def test_fl1_flag_on_explicit_multi_cell_nodes():
+    """FL-1 on explicit node edges of several cells each:
+    the thermal flag's dx_max is the largest NODE length (l_j the sum of its cell
     widths), so on tN1 (16 cells of 6.25 cm, edges [0, 25, 50, 62.5, 100] cm:
     nodes of 25, 25, 12.5 and 37.5 cm) and on the graded 32-cell slab (edges
     on faces 0, 9, 21, 26, 32) omega_T and the kernel's flags follow the node
     lengths; the frequencies are far from omega_T (> 5 %) and the flags
     differ from those of the largest cell width (the test is not vacuous).
-    The record's node lengths and weights w_j = l_j/L (D1) agree."""
+    The record's node lengths and weights w_j = l_j/L agree."""
     om = np.array([0.01, 0.1, 1.0])
     for s, edges in ((fx.flowing_fixture('tN1', 16), [0.0, 25.0, 50.0, 62.5, 100.0]),
                      (graded_flowing(), _edges_cm(graded_flowing().mesh, (0, 9, 21, 26, 32)))):
@@ -1241,7 +1242,7 @@ def test_fl1_d7_on_explicit_multi_cell_nodes():
         w_cell = d7(s.u, float(s.mesh.cell_widths.max()), L)
         assert not np.array_equal(om > wT, om > w_cell)
         assert np.min(np.abs(om/wT-1)) > 0.05
-        fm = make_feedback(s, fx.PROD_D10, 0.5, edges)
+        fm = make_feedback(s, fx.PROD_APTOY, 0.5, edges)
         res = fb.thermal_omega_res(s, fm)
         assert res['omega_T_rad_s'] == pytest.approx(wT, rel=1e-14)
         assert res['dx_max_cm'] == pytest.approx(float(lengths.max()), rel=1e-14)
@@ -1258,14 +1259,14 @@ BE_OMEGA = (1e-4, 1e-3)
 
 @pytest.mark.parametrize('sys_key', BE_SYSTEMS, ids=_key_id)
 def test_reported_backward_error_is_the_exact_measure(sys_key, record_property):
-    """Addition (REV-fea7d53-02): kernel's backward_error and
+    """Addition: kernel's backward_error and
     thermal_backward_error are the componentwise (Oettli-Prager) backward
     error of the returned state against the augmented block, over all rows
     and over the thermal rows. Reference: the same measure of the same
     double-precision state, matrix and right side evaluated exactly
     (feedback_exact.backward_error_exact, 50 digits); rule |reported - exact|
     <= the rounding bound of evaluating the measure in double (4
-    gamma_{k+3} (1 + q) for a row of k entries). nodes=1, D10 production
+    gamma_{k+3} (1 + q) for a row of k entries). nodes=1, the AP-toy production
     channels, r_T = 1, modes absorption 1/cm, relative fission and inlet, at
     1e-4 and 1e-3 rad/s, both routes. The 'loop' route's states carry
     backward errors far above that bound (the cancellation in dx = X_m -
@@ -1273,7 +1274,7 @@ def test_reported_backward_error_is_the_exact_measure(sys_key, record_property):
     10x its bound over all rows, and over the thermal rows on C4 (a
     reported 0 fails there)."""
     s = fx.system_by_key(sys_key)
-    fm = make_feedback(s, fx.PROD_D10, 1.0, 1)
+    fm = make_feedback(s, fx.PROD_APTOY, 1.0, 1)
     modes = fx_modes(s)
     dets = [ns.Detector('d', groups=0)]
     N = s.n*(s.G+s.C)
@@ -1303,13 +1304,13 @@ def test_reported_backward_error_is_the_exact_measure(sys_key, record_property):
 
 
 def test_t1_inlet_input_graded(record_property):
-    """Addition (REV-fea7d53-02) to T-1's inlet input: on the graded pair
+    """Addition to T-1's inlet input: on the graded pair
     (512 cells, ratio 1.01, and every cell halved), where the first and last
     cell rates u/dx differ by 1.01^511, the inlet input against the exact T(x)
     = T(0) e^{-a x} under T-1's order rule (e_g512/e_g1024 in [1.8, 2.2] where
     e_g1024 >= 1e-9, at least 30 judged); and thermal_block's inlet_input is
-    Wc/(w_0 M_f) = u/dx_0 on the first salt row and zero elsewhere (D3,
-    'cells'). The card gives the graded mesh no accuracy bound of its own
+    Wc/(w_0 M_f) = u/dx_0 on the first salt row and zero elsewhere (thermal rows,
+    'cells'). The specification gives the graded mesh no accuracy bound of its own
     (as in test_t1_graded_refinement_order). This test first also applied
     T-1's uniform-mesh bound e_1024 <= 3e-2 to the graded pair; it failed
     there at 6.66e-2 (1 rad/s, tau_L = 8 s, r_T = 1; the graded 1024-cell

@@ -1,7 +1,6 @@
-"""P2 (B148) of card TASK-20261024-04: the magnitude bound of the spectral
-checks.
+"""The magnitude bound of the spectral checks.
 
-Rule R2, as the card states it: ``spectra.check_csd`` and the input check of
+Rule R2, as specified: ``spectra.check_csd`` and the input check of
 ``spectra.propagate_csd`` refuse a finite ``(F, m, m)`` stack that holds an
 entry whose modulus exceeds ``b_m = DBL_MAX/(4m)``, m the stack's own matrix
 size, decided in scaled real arithmetic (``x = Re s 2^-1021``,
@@ -14,9 +13,9 @@ in ``propagate_csd``'s inner ``check`` after the shape/finite test and before
 refusal names the smallest over-bound frequency index, the bound and m; an
 entry exactly ``b_m`` on an axis (``r = beta``) is accepted.
 
-Rows (the card's preregistered table, base decisions as stated there):
+Rows ("base" is the code without the bound):
 
-* B1a-B1g: the review's matrix ``1.5e308 [[1+1j, 0.5], [0.5, 1-1j]]`` (each
+* B1a-B1g: the matrix ``1.5e308 [[1+1j, 0.5], [0.5, 1-1j]]`` (each
   part finite, modulus 2.1e308) through ``check_csd`` (name ``CSD``),
   ``propagate_csd`` as S_q and as S_e, ``detector_spectra`` (whose base
   refusal is the Hermitian one, because the base's ``abs`` overflows and its
@@ -38,11 +37,10 @@ Rows (the card's preregistered table, base decisions as stated there):
   part below ``b_2``, modulus 1.13 ``b_2``, not PSD): the base says positive
   semidefinite, the tip says bounded.
 * B12: a ``tmp_path`` copy of the tracked ``configs/noise/
-  flowing_slab_2g_groups.yaml`` (``base_case`` absolute, the card's level
+  flowing_slab_2g_groups.yaml`` (``base_case`` absolute, the specified level
   matrix and ``level_imag``): ``config.load_noise_sim`` raises ``ConfigError``
   naming the bound, and ``run_noise`` on that YAML exits 2 with the message on
-  stderr. The base loader accepts it (asserted by patching the base function
-  in for the duration of one call).
+  stderr.
 * X1 (this module's own row): a three-mode S_q seen by two detectors, so the
   message must carry ``m = 3``, the stack's own size, not the detectors' 2.
 * X2 and X3 (this module's own rows): propagate_csd's S_e stack is judged with
@@ -50,7 +48,7 @@ Rows (the card's preregistered table, base decisions as stated there):
   ``propagate_csd`` is checked by ``check_csd`` under the name
   ``detector CSD S_y`` and gains the bound there (K S_q K^H over the bound with
   both inputs inside it).
-* X4 (this module's own row, from the review's REV-013b1db-02): a kernel
+* X4 (this module's own row): a kernel
   entry of 1e308 (above ``b_2``) with an S_q far inside the bound, so the
   product ``K S_q K^H`` is 1e306 I2 — finite and inside ``b_2``. Rule R2
   bounds the CSD stacks, not the kernel, so base and tip accept alike; a
@@ -58,63 +56,49 @@ Rows (the card's preregistered table, base decisions as stated there):
   in the module does.
 
 G2.1 also compares the tip's check with ``synthesis._over_bound``, the rule of
-record for the same bound since ``dc95be7``: the two must decide every entry
-alike for the same m, on the rows, on the edge set and on the random stacks.
+record for the same bound: the two must decide every entry
+alike for the same m, on the rows and on the edge set.
 The edge set is ``tests/test_synthesis.py::_edge_entries`` with
 ``_edge_stack`` (imported read-only, that module is not edited): m = 1, 2, 3,
 each entry at frequency index 5 of a 16-bin stack, decided as the
 transcription here and, outside the two-ulp band ``b_m (1 -+ 2^-51)``, as
 exact rational arithmetic.
 
-G2.2 (no side effect): every accepted row and 100 stacks from
-``numpy.random.default_rng(20261025)`` (F 1 to 64, m 1 to 8, per bin
-``S = c A A^H`` with A complex normal and c so that ``max|S| = 0.5 b_m``)
-are returned by ``check_csd`` as the caller's own complex128 object in C and
-in Fortran order, the input's bytes are unchanged, and ``propagate_csd``
-returns the base function's result byte for byte on the same stacks (as S_q,
-with one complex K per stack from the same generator; base and tip in the same
-process, so the same BLAS kernel).
+G2.2 (no side effect): the accepted rows B4 and B9 are returned by
+``check_csd`` as the caller's own complex128 object, in C and in Fortran
+order, and the input's bytes are unchanged.
 
-Two rows are the argument for the two mutants the card expects to survive the
-preregistered rows. Both are legitimate Hermitian bins whose off-diagonal
-entry lies within a few ulps of ``b_m``, inside the stated band where the
-transcription is the reference:
+Two sets of rows show that two near forms of the rule are not the rule. Both
+hold legitimate Hermitian bins whose off-diagonal entry lies within a few ulps
+of ``b_m``, inside the stated band where the transcription is the reference:
 
 * the entries of ``_SQUARED_ROWS`` are accepted by the rule while the
   squared comparison ``x*x + y*y > beta*beta`` refuses them, so a check
-  written that way is not the rule's decision (this refutes the equivalence
-  argued in the implementer's mutant list, which reported 0 mismatches in
-  8000 samples);
+  written that way is not the rule's decision;
 * the entries of ``_ABS_ROWS`` are strictly below ``b_m`` in exact arithmetic
   (accepting is the exact answer) while numpy's ``abs``, on this host, rounds
   them up across ``b_m``. That last fact is host dependent and is therefore
-  NOT asserted here (the layout probe lives in the test author's scratch
+  NOT asserted here (the layout probe lives in a scratch
   record); what is asserted is the rule's decision, which is host
   independent.
 
 References derived here, not read from the implementation or from the
-planner's or implementer's probes:
+other probes:
 
 * ``b_m`` from exact rational arithmetic (``Fraction`` to float, the double
   nearest ``DBL_MAX/(4m)``), the decision in Python floats with ``math.sqrt``
   (``own_over_float``), exact arithmetic with the stated band
   (``own_over_exact``), and the message text built from this module's own
   ``b_m`` (``own_message``);
-* the base module is ``git show <BASE>:src/msrnoise/spectra.py`` written into
-  ``tmp_path`` and exec'd as a module (never imported from the tree).
+The base columns of the rows, the base loader of B12, the random stacks, and the
+byte-for-byte comparisons with the base module are not part of this release.
 
-Every row is decided in two halves, so a shallow checkout (no base commit in
-the history, as in CI) keeps the tip decisions: the tip half (this module's
-transcription and the tip's decision and message) runs without the base
-fixture; the base half needs it and skips alone (the same holds for the B12
-loader pair and the X4 byte-equality test).
-
-Opt-in: ``MSRNOISE_GUARDS2_FULL=1`` raises the random-stack count from 100 to
-1000 and the single-entry agreement sweep from 300 to 5000 entries. Every
-gate has its default subset; nothing else changes.
+Opt-in: ``MSRNOISE_GUARDS2_FULL=1`` raises the single-entry agreement sweep
+from 300 to 5000 entries. Every check has its default subset; nothing else
+changes.
 
 Not asserted here: the Hermitian tolerance's own last bits (out of scope in
-the card), any bit across two different BLAS kernels, and the internal
+the specification), any bit across two different BLAS kernels, and the internal
 arithmetic of the helper beyond its decisions and messages.
 """
 from __future__ import annotations
@@ -124,8 +108,6 @@ import os
 import random
 import subprocess
 import sys
-import types
-import warnings
 from fractions import Fraction
 from pathlib import Path
 
@@ -136,13 +118,11 @@ from msrnoise import config
 from msrnoise import spectra as sp
 from msrnoise import synthesis as sy
 
-BASE = '4786be588f922abd90b0d7b87e5cc55a07d8ea84'   # base of 0965dcb (P2)
 ROOT = Path(__file__).resolve().parents[1]
 FULL = os.environ.get('MSRNOISE_GUARDS2_FULL') == '1'
 DBL_MAX = float(np.finfo(float).max)
 SCALE = 2.0**-1021                     # the rule's exact scale
 ROUND_BAND = Fraction(1, 2**51)        # the stated two-ulp band of b_m
-N_STACKS = 1000 if FULL else 100       # G2.2 random stacks
 N_ENTRIES = 5000 if FULL else 300      # G2.1 single-entry agreement sweep
 
 
@@ -204,7 +184,7 @@ def own_message(name: str, k: int, m: int) -> str:
 
 def _squared_over(z: complex, m: int) -> bool:
     """The comparison without the square root, x*x + y*y > beta*beta, i.e.
-    the form one of the card's mutants takes: NOT the rule's decision."""
+    a near form of the rule: NOT the rule's decision."""
     beta = own_bound(m)*SCALE
     x = float(z.real)*SCALE
     y = float(z.imag)*SCALE
@@ -212,35 +192,12 @@ def _squared_over(z: complex, m: int) -> bool:
 
 
 # --------------------------------------------------------------------------
-# the base module: git show into tmp_path, exec'd (never imported from a tree)
+# environment of child processes
 # --------------------------------------------------------------------------
 
 def _clean_env():
-    """os.environ without any GIT_* key (TASK-20261007-03)."""
+    """os.environ without any GIT_* key."""
     return {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
-
-
-@pytest.fixture(scope='module')
-def base_spectra(tmp_path_factory):
-    """``src/msrnoise/spectra.py`` of the base commit, written into
-    ``tmp_path`` and exec'd as a module (skipped without git history, as the
-    other base-copy fixtures of the suite)."""
-    try:
-        p = subprocess.run(['git', '-C', str(ROOT), 'show',
-                            f'{BASE}:src/msrnoise/spectra.py'],
-                           capture_output=True, text=True, timeout=120,
-                           env=_clean_env())
-    except (OSError, subprocess.SubprocessError):
-        pytest.skip('git unavailable')
-    if p.returncode != 0:
-        pytest.skip(f'base commit {BASE} not in this history: {p.stderr.strip()[:200]}')
-    path = tmp_path_factory.mktemp('p2_base')/'spectra_base.py'
-    path.write_text(p.stdout, encoding='utf-8')
-    src = path.read_text(encoding='utf-8')
-    assert '_check_bounded' not in src, 'the base file must not hold the bound'
-    mod = types.ModuleType('spectra_base_p2')
-    exec(compile(src, '<base spectra.py>', 'exec'), mod.__dict__)
-    return mod
 
 
 # --------------------------------------------------------------------------
@@ -288,12 +245,12 @@ def _assert_outcome(got, spec, what):
 
 
 # --------------------------------------------------------------------------
-# the card's rows (B1a-B12) and this module's own rows X1-X4
+# the specified rows (B1a-B12) and this module's own rows X1-X4
 # --------------------------------------------------------------------------
 
 def _b1m():
     """1.5e308 [[1+1j, 0.5], [0.5, 1-1j]] as one frequency; a fresh array, so
-    a mutant that writes into its input cannot poison a later row."""
+    code that writes into its input cannot change a later row."""
     return (1.5e308*np.array([[1+1j, 0.5], [0.5, 1-1j]]))[None]
 
 
@@ -466,7 +423,7 @@ ROWS = {
     # it is claimed here (its decision is over b_2 by 1.8x either way)
     'X3': dict(call=_x3_call, stack=lambda: None, own=None, base=('accepted',),
                tip=('bounded', 'detector CSD S_y', 0, 2)),
-    # X4 (REV-013b1db-02): the kernel holds an entry over b_2 while S_q is
+    # X4: the kernel holds an entry over b_2 while S_q is
     # far inside the bound; the rule bounds the three CSD stacks, not the
     # kernel, so both ends accept (the stack below is the S_q; the product
     # 1e306 I2 is inside b_2 either way). A variant that bounds the kernel
@@ -481,7 +438,7 @@ ROW_IDS = list(ROWS)
 def test_row_tip_decision_and_message(row_id):
     """G2.1, the tip half (needs no base fixture, so a shallow checkout
     keeps every tip decision): the row decided and messaged at the tip
-    exactly as the card states it, with the bound's text built here from
+    exactly as specified, with the bound's text built here from
     this module's own b_m, and the tip's decision equal to this module's
     transcription of the stack that reaches the bound check (X3's stack is
     the implementation's own product, so only its decision and its name are
@@ -498,22 +455,8 @@ def test_row_tip_decision_and_message(row_id):
     _assert_outcome(row['call'](sp), row['tip'], f'{row_id} tip')
 
 
-@pytest.mark.parametrize('row_id', ROW_IDS)
-def test_row_base_decision_and_message(row_id, base_spectra):
-    """G2.1, the base half: the row decided at the base commit exactly as
-    the card states it (this half alone skips without the base commit in
-    the git history)."""
-    row = ROWS[row_id]
-    with warnings.catch_warnings():
-        # the base's vacuous acceptance: abs overflows, the tolerance is
-        # infinite, and numpy says so in allclose and in the eigvalsh solve
-        warnings.simplefilter('ignore')
-        got_base = row['call'](base_spectra)
-    _assert_outcome(got_base, row['base'], f'{row_id} base')
-
-
-def test_row_message_texts_are_the_cards():
-    """G2.1, word for word: the two texts the card prints (B1a at m = 2 and
+def test_row_message_texts_are_the_specified_ones():
+    """G2.1, word for word: the two specified texts (B1a at m = 2 and
     B3 at m = 1), as literals, so a wrong repr, a missing unit or a changed
     arithmetic description is caught even if the helper above were wrong."""
     assert own_message('CSD', 0, 2) == (
@@ -545,16 +488,16 @@ def test_accepted_rows_are_returned_unwritten(row_id, make):
 
 
 # --------------------------------------------------------------------------
-# X4: the kernel is not bounded (REV-013b1db-02)
+# X4: the kernel is not bounded
 # --------------------------------------------------------------------------
 
 def test_x4_the_kernel_is_not_bounded():
     """X4, tip half: the kernel entry (1e308) lies above b_2 and far above
     b_3, yet the call is accepted — rule R2 bounds the S_q, the product and
     the S_e stacks, not the kernel — and the product K S_q K^H = 1e306 I2
-    is finite, inside b_2, and itself passes check_csd. The verifier's
-    mutant O1 (a bound on the kernel) refuses this call; nothing else in
-    this module gives it a kernel over its own bound."""
+    is finite, inside b_2, and itself passes check_csd. A bound on the kernel
+    would refuse this call; no other test of this module has a kernel over its
+    own bound."""
     k, q = _x4_kernel(), _x4_sq()
     assert abs(complex(k[0, 0, 0])) > own_bound(2)
     assert own_first_bad(q) is None
@@ -567,19 +510,6 @@ def test_x4_the_kernel_is_not_bounded():
         assert abs(res[0, i, i]) < own_bound(2)
     assert res[0, 0, 1] == 0.0 and res[0, 1, 0] == 0.0
     assert sp.check_csd(res) is res
-
-
-def test_x4_base_accepts_and_equals_the_tip(base_spectra):
-    """X4, base half: the base's unguarded arithmetic accepts the same call
-    and returns the tip's result byte for byte (one kernel and one S_q per
-    call, base and tip in the same process, so the same BLAS kernel)."""
-    k, q = _x4_kernel(), _x4_sq()
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
-        base_res = base_spectra.propagate_csd(k, q)
-    tip_res = sp.propagate_csd(k, q)
-    assert np.all(np.isfinite(base_res))
-    assert base_res.tobytes() == tip_res.tobytes()
 
 
 # --------------------------------------------------------------------------
@@ -637,7 +567,7 @@ def test_g21_edge_set(m, edge_helpers):
 def test_g21_the_new_check_and_synthesis_over_bound_agree_on_the_edge_set(
         edge_helpers):
     """G2.1: with the same m the new check and ``synthesis._over_bound`` (the
-    bound of record since ``dc95be7``) decide every entry alike, here on the
+    bound in the library) decide every entry alike, here on the
     whole edge set of m = 1, 2 and 3: the first index the new check refuses
     at is the first bin ``_over_bound`` marks."""
     edge_entries, edge_stack = edge_helpers
@@ -754,74 +684,16 @@ def test_g21_in_band_entries_are_accepted(re_h, im_h, strictly_below):
 
 
 def test_g21_the_squared_comparison_is_not_the_rule():
-    """The argument for the mutant that drops the square root: on the
-    _SQUARED_ROWS entries the rule accepts while ``x*x + y*y > beta*beta``
-    refuses, so the two forms are not equivalent (the implementer's mutant
-    list argued they were, on 8000 samples with 0 mismatches; this is a pure
-    arithmetic statement, the same on every host). The entries sit inside the
-    rule's stated band, where the card makes the transcription the
-    reference."""
+    """The square root matters: on the _SQUARED_ROWS entries the rule accepts
+    while ``x*x + y*y > beta*beta`` refuses, so the two forms are not
+    equivalent (a pure arithmetic statement, the same on every host). The
+    entries sit inside the rule's stated band, where the specification makes
+    the transcription the reference."""
     for re_h, im_h in _SQUARED_ROWS:
         _, z = _in_band_stack(re_h, im_h)
         assert own_over_exact(z, 2) is None, (re_h, im_h)
         assert own_over_float(z, 2) is False, (re_h, im_h)
         assert _squared_over(z, 2) is True, (re_h, im_h)
-
-
-# --------------------------------------------------------------------------
-# G2.2: the random stacks
-# --------------------------------------------------------------------------
-
-def _random_stacks(n):
-    """n accepted stacks from numpy.random.default_rng(20261025): F 1 to 64,
-    m 1 to 8, per bin S = c A A^H with A complex normal and c so that
-    max|S| = 0.5 b_m, and one complex normal kernel K per stack (scaled by
-    the exact 2^-10, so the product stays finite and the byte comparison
-    stays meaningful)."""
-    rng = np.random.default_rng(20261025)
-    out = []
-    for _ in range(n):
-        F = int(rng.integers(1, 65))
-        m = int(rng.integers(1, 9))
-        a = rng.standard_normal((F, m, m))+1j*rng.standard_normal((F, m, m))
-        s0 = a@a.conj().transpose(0, 2, 1)
-        c = 0.5*own_bound(m)/np.abs(s0).max()
-        s = c*s0
-        d = int(rng.integers(1, 5))
-        k = (rng.standard_normal((F, d, m))+1j*rng.standard_normal((F, d, m)))*2.0**-10
-        out.append((F, m, d, s, k))
-    return out
-
-
-def test_g22_random_stacks(base_spectra):
-    """G2.2: on N_STACKS accepted stacks (the card's law; 100 by default,
-    1000 with MSRNOISE_GUARDS2_FULL=1) every entry is within the bound by
-    this module's transcription, check_csd accepts and returns the caller's
-    own complex128 object in C and in Fortran order without writing into it,
-    the base function accepts them too, and propagate_csd returns the base
-    function's result byte for byte on the same S_q and K."""
-    stacks = _random_stacks(N_STACKS)
-    assert max(np.abs(s).max()/own_bound(m) for _, m, _, s, _ in stacks) <= 1.0
-    assert len({F for F, _, _, _, _ in stacks}) > 20
-    assert {m for _, m, _, _, _ in stacks} >= {1, 8}
-    for i, (F, m, d, s, k) in enumerate(stacks):
-        assert own_first_bad(s) is None, (i, F, m)
-        for order in ('C', 'F'):
-            a = np.ascontiguousarray(s) if order == 'C' else np.asfortranarray(s)
-            assert a.dtype == np.complex128
-            before = a.tobytes()
-            out = sp.check_csd(a)
-            assert out is a, (i, F, m, order)
-            assert a.tobytes() == before, (i, F, m, order)
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore')
-            base_result = base_spectra.propagate_csd(k, s)
-        q_before = s.tobytes()
-        tip_result = sp.propagate_csd(k, s)
-        assert s.tobytes() == q_before, (i, F, m)
-        assert tip_result.shape == base_result.shape, (i, F, m)
-        assert tip_result.tobytes() == base_result.tobytes(), (i, F, m, d)
-        assert np.all(np.isfinite(tip_result)), (i, F, m, d)
 
 
 # --------------------------------------------------------------------------
@@ -842,8 +714,8 @@ _B12_LEVEL_NEW = (
 
 
 def _b12_yaml(tmp_path):
-    """The card's row B12: the tracked noise case copied into tmp_path, its
-    ``base_case`` made absolute and its level matrix replaced by the card's
+    """The specified row B12: the tracked noise case copied into tmp_path, its
+    ``base_case`` made absolute and its level matrix replaced by the specified one
     (every entry of modulus 1.84e308, not PSD)."""
     text = (ROOT/'configs/noise/flowing_slab_2g_groups.yaml').read_text(encoding='utf-8')
     assert text.count('base_case: ../cases/t1_flowing_slab_2g.yaml') == 1
@@ -859,30 +731,15 @@ def _b12_yaml(tmp_path):
 
 def test_b12_the_loader_names_the_bound(tmp_path):
     """B12, tip half (a loader row, not a workflow change): load_noise_sim
-    refuses the card's level matrix with a ConfigError naming the bound, the
+    refuses the specified level matrix with a ConfigError naming the bound, the
     index, b_m and m. Needs no base fixture, so a shallow checkout keeps the
-    refusal; the companion test below shows the base loader accepts the same
-    file."""
+    refusal. The check that the loader before the bound accepted the same file
+    is not part of this release."""
     path = _b12_yaml(tmp_path)
     want = 'source_csd: '+own_message('source_csd level matrix', 0, 2)
     with pytest.raises(config.ConfigError) as excinfo:
         config.load_noise_sim(str(path))
     assert str(excinfo.value) == want
-
-
-def test_b12_the_base_loader_accepts_the_same_file(tmp_path, base_spectra,
-                                                   monkeypatch):
-    """B12, base half: with the base's check_csd patched in for the
-    duration, the loader accepts the same file — the refusal above is the
-    new bound's, not the loader's (this half alone skips without the base
-    commit in the history)."""
-    path = _b12_yaml(tmp_path)
-    monkeypatch.setattr(sp, 'check_csd', base_spectra.check_csd)
-    with warnings.catch_warnings():
-        # the base's vacuous acceptance: abs overflows, the tolerance is inf
-        warnings.simplefilter('ignore')
-        cfg = config.load_noise_sim(str(path))
-    assert isinstance(cfg, dict)
 
 
 def test_b12_run_noise_exits_2(tmp_path):

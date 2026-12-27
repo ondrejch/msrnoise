@@ -1,25 +1,25 @@
-"""run_noise with a ``feedback:`` block (card TASK-20261027-03 P2).
+"""run_noise with a ``feedback:`` block.
 
-Written from the card (W-1, Z-3, R-3; design D1-D7 and the D10 values) and
+Written from the specification (W-1, Z-3, R-3; the design and the AP-toy values) and
 the committed workflow, loader and schema; the references are built here.
 Checked:
 
 * W-1: ``configs/noise/flowing_slab_1g_feedback.yaml`` exits 0 with every
   gate passing (finite, Hermitian PSD, coherence, backward error, the last
   with the thermal rows); its K and every added array (K_open, dT_salt,
-  dT_graphite, dT_outlet, power, thermal_backward_error, the D7 flag) equal
+  dT_graphite, dT_outlet, power, thermal_backward_error, the thermal flag) equal
   ``feedback.kernel`` called here directly, bit for bit, with a
-  FeedbackModel built here from the D10 numbers and the modes and detectors
+  FeedbackModel built here from the AP-toy numbers and the modes and detectors
   written here from the YAML's meaning; S_y, APSD, coherence and phase
-  follow the closed-loop K; the D7 flag, omega_T and the node edges against
-  D7 and the mesh computed here; the config is the CI windows case plus the
-  D10 block at ``nodes: cells``.
+  follow the closed-loop K; the thermal flag, omega_T and the node edges against
+  the thermal flag and the mesh computed here; the config is the CI windows case plus the
+  AP-toy values block at ``nodes: cells``.
 * The same direct-call identity for the other block forms on small grids:
   node edges with a temperature return fraction 0.5, the per-group
   derivative form (2-G), the density form (2-G per-group shares; 1-G with
   the default nu_sigma_f share), and the stagnant base with a sink (cells
   and node edges).
-* D3 summed over the nodes (written here): s M_f sum_j w_j T_j + s M_g
+* the thermal rows summed over the nodes (written here): s M_f sum_j w_j T_j + s M_g
   sum_j w_j Gamma_j + Wc (T_out - r_T exp(-s tau_L) T_out) = P0 dP/P0 on a
   flowing base (Wc = M_f u/L), with K_s sum_j w_j T_j in place of the Wc
   term on a stagnant one, w_j = l_j/L; judged on the stored arrays
@@ -30,21 +30,21 @@ Checked:
   the block apart from the added keys and the two identity hashes
   (case_sha256, physics_sha256); K_open equals K. The added keys are the
   feedback ones, and on a flowing base case also S_T_outlet and S_T_inlet
-  (card P2b, IS-D5; retargeted from P2's set), never on the stagnant
+  (the inlet-source placement rule), never on the stagnant
   seed. Without the block the outputs carry no feedback key, the
   applicability text is the open-loop one and the loader adds nothing to
-  the resolved config; and (git
-  archive of the base 064ef4c, skipped without git or the commit) the
+  the resolved config. The
   three configs through the CLI give npz members bitwise equal to the base
   tree's apart from source_sha256, the same resolved_config.json bytes
   and the same manifest apart from source_sha256, timestamps, wall time,
   host, threads, the base case's absolute path and the npz hash; the
-  feedback example against f64435c adds exactly S_T_outlet and S_T_inlet
+  feedback example against the first feedback tree adds exactly S_T_outlet and S_T_inlet
   and their manifest entries (arrays, axes, finite gate, feedback output
-  texts; P2b IS-1, retargeted), nothing else. Without
-  git (so also in CI): both hashes of the three configs pinned at 064ef4c's
-  values and the feedback example's at f64435c's (loader, npz and
-  manifest), and the example's unit texts of the added arrays as f64435c
+  texts; IS-1 of the temperature spectra), nothing else: that comparison is not
+  part of this release. Without
+  git (so also in CI): both hashes of the three configs pinned at the earlier tree's
+  values and the feedback example's at the first feedback tree's (loader, npz and
+  manifest), and the example's unit texts of the added arrays as that tree
   writes them.
 * R-3: every library refusal of R-1 that the YAML can express, an unknown
   key, a stagnant base without a sink (and a flowing base with one), node
@@ -58,64 +58,58 @@ Checked:
   fails); exit 1 through the CLI with the outputs written.
 * The omega-by-omega fallback with a block: a failing omega leaves NaN rows
   of K and every added array, the other rows bitwise those of the clean
-  run, and the D7 flag of every row from the grid; with the route absent,
+  run, and the thermal flag of every row from the grid; with the route absent,
   with ``route: loop`` and with ``route: loop`` and the inlet mode (the
   per-omega solves take the route: rows bitwise the clean loop run's, the
   route recorded).
 * Every ``configs/noise/`` case runs (exit 0).
-* ``feedback.route`` (35dbc00): absent, the resolved block and both
-  hashes are f64435c's (git archive of f64435c: the feedback example's
-  outputs bitwise apart from source_sha256); given, it is hashed; route
+* ``feedback.route``: absent, the resolved block and both
+  hashes are the first feedback tree's (the comparison of the feedback example's
+  outputs with that tree is not part of this release); given, it is hashed; route
   loop equals feedback.kernel's route 'loop' bit for bit and the
   augmented kernel within 1e-8; unknown values refused.
 * The inlet-temperature mode (``kind: inlet_temperature``, no terms): its
   K column, temperatures, power and backward errors equal feedback.kernel
-  with the same route and mode order bit for bit (D10 on cells, both
+  with the same route and mode order bit for bit (the AP-toy values on cells, both
   routes; node edges with r_T = 0.5); K_open's column is 0; the summed heat
   balance with dT_in = 1 K; its zero source row and column leave S_y and
   the other columns as without it (1e-13); the forcing record's
   thermal_inlet is u/l_0; one unit text, 'K (inlet salt temperature
-  deviation dT_in)' (37f5985), exactly, in the inlet entries of K, K_open,
+  deviation dT_in)', exactly, in the inlet entries of K, K_open,
   S_q, the temperatures, the power and its mode record, the relative
   entries unchanged (both routes and the zero short-circuit); on one node with zero coefficients the other columns are the CI
-  case's K bit for bit, and on cells it exits 1 (owner rule, pinned far
+  case's K bit for bit, and on cells it exits 1 (a rule, pinned far
   from the bound only); refusals: a stagnant base, no feedback block,
   terms, an unknown kind; zero levels load in every form; its name and
-  description are not physics. P2's level-0 rule (any nonzero level on
-  the inlet's row or column refused) is lifted by P2b (card IS-6): the
+  description are not physics. The earlier level-0 rule (any nonzero level on
+  the inlet's row or column refused) is lifted (IS-6): the
   same eleven forms (scalar, list, low-pass, matrix diagonal,
   off-diagonal, row, column, level_imag, explicit values and values_imag,
   explicit one mode) now load where the rules of every mode allow them,
   and are otherwise refused by those rules only (Hermitian, positive
-  semidefinite), never by a level-0 text (retargeted from the P2
-  refusals; tests/test_noise_inlet_source.py holds P2b's own tests).
+  semidefinite), never by a level-0 text
+  (tests/test_noise_inlet_source.py holds the inlet source's own tests).
 
-Fast (about 1 s per run, about 30 s for the module on a quiet owl); no
-opt-in leg. The two git-backed tests skip without git or the commit (CI's
-shallow checkout); the git-less pins above cover their hash and unit-text
-clauses there.
+Fast (about 1 s per run, about 30 s for the module on a quiet reference machine); no
+opt-in leg. No test here needs git; the pins above cover the hash and
+unit-text clauses of the comparisons with the earlier trees.
 """
 from __future__ import annotations
 
 import copy
 import hashlib
 import json
-import os
 import re
-import shutil
-import subprocess
-import sys
-import tarfile
 from pathlib import Path
 
 import numpy as np
 import pytest
 import yaml
 
-import msrnoise
 from msrnoise import config, noise_sim as ns, spectra
 from msrnoise import feedback as fb
 from msrnoise.workflows import run_noise
+
 
 ROOT = Path(__file__).resolve().parents[1]
 CASE_DIR = ROOT/'configs'/'cases'
@@ -126,8 +120,6 @@ FLOW_2G = CASE_DIR/'t1_flowing_slab_2g.yaml'
 EX1, EX2, EX3 = 'n1_stagnant_seed_1g', 'flowing_slab_1g_windows', 'flowing_slab_2g_groups'
 SHIPPED_NOISE = (EX1, EX2, EX3)
 FBCASE = 'flowing_slab_1g_feedback'
-BASE_COMMIT = '064ef4cbddb6c5eaebb4f6c843c28b6fa9b0fa61'   # master at the P2 dispatch
-P2_FIRST = 'f64435c0b6f19115a62482a6740ecaa78e556208'      # P2 before the route and inlet mode
 OUTPUTS = {'spectra.npz', 'resolved_config.json', 'manifest.json'}
 GATES = ('finite', 'hermitian_psd', 'coherence', 'backward_error')
 ADDED = ('K_open', 'dT_salt', 'dT_graphite', 'dT_outlet', 'power', 'thermal_backward_error',
@@ -136,20 +128,17 @@ ADDED = ('K_open', 'dT_salt', 'dT_graphite', 'dT_outlet', 'power', 'thermal_back
 NUMERIC_ADDED = ('K_open', 'dT_salt', 'dT_graphite', 'dT_outlet', 'power',
                  'thermal_backward_error')
 IDENTITY = ('case_sha256', 'physics_sha256')
-T_SPECTRA = ('S_T_outlet', 'S_T_inlet')     # P2b (IS-D5): flowing base cases with a block
+T_SPECTRA = ('S_T_outlet', 'S_T_inlet')     # the inlet-source placement rule: flowing base cases with a block
 
-# card D10 (AP-toy, Kerlin-Ball-Steffy 1971 Table I, 235U, SI)
+# The AP-toy values (Kerlin-Ball-Steffy 1971 Table I, 235U, SI)
 P0, MF, MG, HA, GAMMA = 8.0e+6, 1.8e+6, 6.444e+6, 3.6e+4, 0.934
 ALPHA_S, ALPHA_G = -8.712e-5, -6.66e-5
-KS = 3.6e+5                    # stagnant sink (D10)
-D7_EPS = 2e-2                  # D7
-BALANCE_RTOL = 1e-11           # summed D3 rows over the term scale (about 1e-14 seen)
+KS = 3.6e+5                    # stagnant sink
+FLAG_EPS = 2e-2                  # the thermal flag
+BALANCE_RTOL = 1e-11           # summed thermal rows over the term scale (about 1e-14 seen)
 
 
 # ------------------------------------------------------------- helpers
-
-def _clean_env() -> dict:
-    return {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
 
 
 def _yaml(path: Path) -> dict:
@@ -248,11 +237,11 @@ def _lib_modes(base: Path):
     return modes, dets
 
 
-def _d7(base: Path, dx_max: float):
-    """omega_T = sqrt(2 eps u^2/(dx_max L)) (D7) from the base YAML."""
+def _flag_omega(base: Path, dx_max: float):
+    """omega_T = sqrt(2 eps u^2/(dx_max L)) from the base YAML."""
     b = _base_parts(base)
     u = b['material']['medium']['u']
-    return float(np.sqrt(2*D7_EPS*u**2/(dx_max*b['geometry']['length_cm'])))
+    return float(np.sqrt(2*FLAG_EPS*u**2/(dx_max*b['geometry']['length_cm'])))
 
 
 def _faces(base: Path) -> np.ndarray:
@@ -261,7 +250,7 @@ def _faces(base: Path) -> np.ndarray:
 
 
 def _balance(z: dict, base: Path, edges, r_T: float, sink=None, inlet=()) -> float:
-    """Largest |sum of the D3 rows over the nodes| over the term scale;
+    """Largest |sum of the thermal rows over the nodes| over the term scale;
     inlet: the indices of inlet-temperature modes (dT_in = 1 K enters
     through Wc T_{-1})."""
     b = _base_parts(base)
@@ -305,7 +294,7 @@ def systems():
 
 @pytest.fixture(scope='module')
 def w1_direct(systems):
-    """feedback.kernel called directly on the feedback example: the D10
+    """feedback.kernel called directly on the feedback example: the AP-toy values
     model, the windows case's modes and detectors and grid, written here."""
     model = fb.FeedbackModel(
         fb.ThermalModel(P0, MF, MG, HA, GAMMA, loop_return_fraction_T=0.0, nodes='cells'),
@@ -376,13 +365,13 @@ def test_w1_spectra_follow_the_closed_loop_kernel(noise_runs, w1_direct):
 
 
 def test_w1_thermal_flag_omega_t_and_node_edges(noise_runs):
-    """D7 on the example (nodes cells, 512 cells of 100/512 cm, u = 20
+    """The thermal flag on the example (nodes cells, 512 cells of 100/512 cm, u = 20
     cm/s): omega_T = sqrt(2 eps u^2/(dx L)) = 0.905 rad/s; the stored flag
     is omega > omega_T at every grid point, omega_T and its JSON record are
     stored, and the node edges are the 513 cell faces."""
     r = noise_runs[FBCASE]
     z = r['z']
-    om_t = _d7(FLOW_1G, 100.0/512)
+    om_t = _flag_omega(FLOW_1G, 100.0/512)
     assert om_t == pytest.approx(0.905, abs=5e-4)
     want = z['omega_rad_s'] > om_t
     assert want.any() and (~want).any()
@@ -399,7 +388,7 @@ def test_w1_thermal_flag_omega_t_and_node_edges(noise_runs):
 
 
 def test_w1_energy_balance_of_the_stored_outputs(noise_runs):
-    """D3 summed over the 512 nodes, r_T = 0: the stored temperatures,
+    """The thermal rows summed over the 512 nodes, r_T = 0: the stored temperatures,
     outlet and power satisfy the whole-core heat balance (1e-11)."""
     z = noise_runs[FBCASE]['z']
     assert _balance(z, FLOW_1G, _faces(FLOW_1G), 0.0) <= BALANCE_RTOL
@@ -460,8 +449,8 @@ def test_w1_manifest_feedback_record_axes_units_and_applicability(noise_runs, w1
     assert 'feedback_limits' in app
 
 
-def test_w1_config_is_the_windows_case_plus_the_d10_block():
-    """The new config is the CI windows case with the card D10 block at
+def test_w1_config_is_the_windows_case_plus_the_aptoy_block():
+    """The new config is the CI windows case with the AP-toy block at
     nodes: cells (M_f = Wc L/u with Wc = 3.6e+5 W/K on the 100 cm, 20 cm/s
     slab); exponents signed."""
     new, ci = _yaml(NOISE_DIR/f'{FBCASE}.yaml'), _yaml(NOISE_DIR/f'{EX2}.yaml')
@@ -569,7 +558,7 @@ def test_block_forms_equal_a_direct_feedback_kernel_call(variant_runs, vid):
 
 @pytest.mark.parametrize('vid', list(VARIANTS))
 def test_block_forms_satisfy_the_summed_heat_balance(variant_runs, vid):
-    """D3 summed over the nodes with the block's own M_f, M_g, P0, r_T,
+    """The thermal rows summed over the nodes with the block's own M_f, M_g, P0, r_T,
     loop time and (stagnant) sink, node weights l_j/L (1e-11)."""
     r, v = variant_runs[vid], VARIANTS[vid]
     edges = _faces(v['base']) if v['edges'] == 'cells' else v['edges']
@@ -578,7 +567,7 @@ def test_block_forms_satisfy_the_summed_heat_balance(variant_runs, vid):
 
 @pytest.mark.parametrize('vid', list(VARIANTS))
 def test_block_forms_thermal_flag(variant_runs, vid):
-    """D7 applies to a flowing base with two or more nodes (dx_max the
+    """The thermal flag applies to a flowing base with two or more nodes (dx_max the
     largest node); a lumped node or a stagnant base stores all False, a
     NaN omega_T, a null JSON record, and the manifest says not applicable."""
     r, v = variant_runs[vid], VARIANTS[vid]
@@ -587,7 +576,7 @@ def test_block_forms_thermal_flag(variant_runs, vid):
     applies = v['base'] != SEED and edges.size > 2
     fl = r['man']['flags']['thermal_above_omega_res']
     if applies:
-        om_t = _d7(v['base'], float(np.diff(edges).max()))
+        om_t = _flag_omega(v['base'], float(np.diff(edges).max()))
         assert _same(z['thermal_above_omega_res'], z['omega_rad_s'] > om_t)
         assert float(z['thermal_omega_res_rad_s']) == pytest.approx(om_t, rel=1e-13)
         assert fl['applicable'] is True
@@ -605,7 +594,7 @@ def test_edges_variant_flag_is_mixed_on_a_wider_grid(tmp_path, systems):
     out = tmp_path/'out'
     assert _main(_write(tmp_path, _doc(FLOW_1G, v['block'], fmin=1.0e-2, fmax=1.0e+0)), out) == 0
     z = _read(out)['z']
-    om_t = _d7(FLOW_1G, 50.0)
+    om_t = _flag_omega(FLOW_1G, 50.0)
     want = z['omega_rad_s'] > om_t
     assert want.any() and (~want).any()
     assert _same(z['thermal_above_omega_res'], want)
@@ -640,7 +629,7 @@ def test_z3_zero_block_outputs_are_bitwise_those_without_the_block(tmp_path, noi
     """Z-3: with a zero-coefficient block every npz member of the config
     without the block is bitwise equal, apart from the two identity hashes
     (which change); the added members are exactly the feedback ones, plus
-    S_T_outlet and S_T_inlet on a flowing base case (P2b, IS-D5; never on
+    S_T_outlet and S_T_inlet on a flowing base case (the inlet-source placement rule; never on
     the stagnant seed); K_open is K; the zero short-circuit ran; exit 0
     both ways."""
     ref = noise_runs[name]
@@ -670,7 +659,7 @@ def test_no_block_outputs_carry_no_feedback_entry(noise_runs, name):
     """Without the block: no added npz member, no manifest feedback entry
     or thermal flag, the open-loop applicability text, and the loader's
     resolved config and physics have no feedback key (the hashes are the
-    pre-P2 ones)."""
+    earlier ones)."""
     r = noise_runs[name]
     assert r['rc'] == 0
     assert not set(r['z']) & set(ADDED)
@@ -688,12 +677,13 @@ def test_no_block_outputs_carry_no_feedback_entry(noise_runs, name):
 
 
 # (physics_sha256, case_sha256) of the shipped noise configs, computed by
-# config.load_noise_sim on git archive exports of the named commits (the same
-# values in the worktree and in exports at three other paths, so independent
-# of the checkout's location): the three configs without a block at the base
-# 064ef4c (equal at f64435c and 3dadd5f), the feedback example (no route) at
-# f64435c (equal at 3dadd5f). A deliberate change to a shipped config or to
-# what the loader hashes retargets these pins.
+# config.load_noise_sim on exports of earlier versions of the code (the same
+# values from copies at four paths, so they do not depend on the location of the
+# checkout): the three configs without a feedback block from the code before
+# temperature feedback (equal in two later versions), the feedback example (no
+# route) from the first version with feedback (equal in a later one). A
+# deliberate change to a shipped config or to what the loader hashes needs new
+# pins.
 PINNED_HASHES = {
     EX1: ('0083b9611ce632e8fe69f9437853faec207d722b714dac081aad02c0c6bd0953',
           'e258a5f5862e120561a261710e2d6ab335c6f5f8bfbbe3407b77cbcf4ce1a8bf'),
@@ -709,9 +699,9 @@ PINNED_HASHES = {
 @pytest.mark.parametrize('name', list(PINNED_HASHES))
 def test_shipped_config_hashes_are_the_earlier_trees(noise_runs, name):
     """Z-3's "both hashes unchanged without the block", without git (CI's
-    shallow checkout skips the git-backed test below): the three shipped
-    configs' physics_sha256 and case_sha256 are the base 064ef4c's, and the
-    feedback example's (no route given) f64435c's, through the loader, the
+    shallow checkout has no earlier tree to compare with): the three shipped
+    configs' physics_sha256 and case_sha256 are the earlier tree's, and the
+    feedback example's (no route given) the first feedback tree's, through the loader, the
     npz and the manifest."""
     phys, case_sha = PINNED_HASHES[name]
     case = config.load_noise_sim(NOISE_DIR/f'{name}.yaml')
@@ -723,7 +713,7 @@ def test_shipped_config_hashes_are_the_earlier_trees(noise_runs, name):
 
 
 def test_feedback_example_unit_texts(noise_runs):
-    """The feedback example's unit texts of the added arrays, as f64435c
+    """The feedback example's unit texts of the added arrays, as the first feedback tree
     writes them (without git): dT_outlet is the last node, the outlet;
     every mode is relative (delta X/X); K_open's units are K's."""
     per = ' per unit mode amplitude (delta X/X (dimensionless))'
@@ -736,141 +726,6 @@ def test_feedback_example_unit_texts(noise_runs):
         assert units[key]['unit'] == [text + per]*2, key
     assert units['K_open']['unit'] == units['K']['unit']
     assert units['dT_outlet']['axes'] == ['f', 'mode']
-
-
-# ------------------------------------------------- Z-3 against the base tree
-
-def _base_tree(dest: Path, commit: str):
-    """The commit's src/ and configs/ exported into dest, or None when git
-    or the commit is unavailable (CI's shallow checkout)."""
-    if shutil.which('git') is None:
-        return None
-    try:
-        p = subprocess.run(['git', '-C', str(ROOT), 'cat-file', '-e', f'{commit}^{{commit}}'],
-                           capture_output=True, timeout=60, env=_clean_env())
-        if p.returncode != 0:
-            return None
-        top = subprocess.run(['git', '-C', str(ROOT), 'rev-parse', '--show-toplevel'],
-                             capture_output=True, text=True, timeout=60, env=_clean_env())
-        if top.returncode != 0:
-            return None
-        tar = dest/'base.tar'
-        with open(tar, 'wb') as fh:       # pathspecs are relative to -C: the top level
-            p = subprocess.run(['git', '-C', top.stdout.strip(), 'archive', commit, 'src',
-                                'configs'], stdout=fh, timeout=120, env=_clean_env())
-        if p.returncode != 0:
-            return None
-    except (OSError, subprocess.SubprocessError):
-        return None
-    with tarfile.open(tar) as tf:
-        tf.extractall(dest/'base', filter='data')
-    return dest/'base'
-
-
-_CLI = ('import sys, msrnoise\n'
-        'from pathlib import Path\n'
-        'assert Path(msrnoise.__file__).resolve().is_relative_to(Path(sys.argv[1]).resolve()), '
-        'msrnoise.__file__\n'
-        'from msrnoise.workflows import run_noise\n'
-        'sys.exit(run_noise.main(sys.argv[2:]))\n')
-
-
-def _cli_run(tree: Path, src: Path, name: str, out: Path) -> int:
-    env = dict(_clean_env(), PYTHONPATH=str(src))
-    p = subprocess.run([sys.executable, '-c', _CLI, str(src),
-                        f'configs/noise/{name}.yaml', '--output-dir', str(out)],
-                       cwd=tree, env=env, capture_output=True, text=True, timeout=600)
-    assert p.returncode in (0, 1), p.stderr[-3000:]
-    return p.returncode
-
-
-def _manifest_core(man: dict) -> dict:
-    m = copy.deepcopy(man)
-    for key in ('source_sha256', 'timestamp_utc', 'wall_time_s', 'platform', 'threads'):
-        m.pop(key)
-    m['base_case'].pop('path')
-    m['artifacts_sha256'].pop('spectra.npz')        # holds source_sha256
-    _mask_version(m)
-    return m
-
-
-VERSION_MASK = '<msrnoise version masked>'
-
-
-def _mask_version(m: dict) -> None:
-    """Mask the package version, and only it (owner 2026-12-04, "Mask
-    msrnoise_version"): the manifest's msrnoise_version and, under a
-    feedback block, the kernel record environment's msrnoise (the same
-    version, feedback._environment). The keys stay; every other byte is
-    compared."""
-    if 'msrnoise_version' in m:
-        m['msrnoise_version'] = VERSION_MASK
-    env = (m.get('feedback') or {}).get('kernel_record', {}).get('environment')
-    if isinstance(env, dict) and 'msrnoise' in env:
-        env['msrnoise'] = VERSION_MASK
-
-
-def _strip_t_spectra(man: dict) -> tuple[dict, dict]:
-    """The manifest without P2b's S_T_outlet and S_T_inlet entries (arrays,
-    orientation axes, the finite gate's arrays, the feedback output texts),
-    and the removed entries keyed by (place, name)."""
-    m = copy.deepcopy(man)
-    places = [('arrays',), ('orientation', 'axes'), ('verification', 'gates', 'finite', 'arrays')]
-    if 'feedback' in m:
-        places.append(('feedback', 'outputs'))
-    removed = {}
-    for path in places:
-        node = m
-        for k in path:
-            node = node[k]
-        for key in T_SPECTRA:
-            if key in node:
-                removed[('.'.join(path), key)] = node.pop(key)
-    return m, removed
-
-
-@pytest.mark.parametrize('commit,names', [(BASE_COMMIT, SHIPPED_NOISE), (P2_FIRST, (FBCASE,))],
-                         ids=['base_064ef4c_without_block', 'f64435c_feedback_example'])
-def test_z3_outputs_equal_the_earlier_tree(tmp_path, commit, names):
-    """Z-3, second clause, CI-shaped (each config through the CLI in its
-    own interpreter, the earlier tree's src and configs from git archive,
-    the same environment): the three shipped configs against the base
-    064ef4c, and the feedback example (no route given) against f64435c,
-    the P2 commit before the route key and the inlet mode: every npz
-    member bitwise apart from source_sha256 (so case_sha256 and
-    physics_sha256 too), resolved_config.json byte for byte, the manifest
-    apart from source_sha256, timestamps, wall time, host, threads, the
-    base case's absolute path, the npz hash and the package version
-    (masked, _mask_version); exit codes equal. P2b
-    (IS-1, retargeted): the feedback example adds exactly S_T_outlet and
-    S_T_inlet to the npz and their entries to the manifest (arrays,
-    orientation axes, the finite gate's arrays, the feedback output
-    texts); the configs without a block add nothing."""
-    base = _base_tree(tmp_path, commit)
-    if base is None:
-        pytest.skip(f'{commit[:7]} unavailable (git missing or a shallow checkout)')
-    tip_src = Path(msrnoise.__file__).resolve().parents[1]
-    for name in names:
-        y = _yaml(NOISE_DIR/f'{name}.yaml')
-        for rel in (f'noise/{name}.yaml', f'cases/{Path(y["base_case"]).name}'):
-            assert (base/'configs'/rel).read_bytes() == (ROOT/'configs'/rel).read_bytes(), rel
-        bc = _yaml(NOISE_DIR/y['base_case'])
-        for key in ('material', 'geometry', 'detector'):
-            rel = (CASE_DIR/bc[key]).resolve().relative_to((ROOT/'configs').resolve())
-            assert (base/'configs'/rel).read_bytes() == (ROOT/'configs'/rel).read_bytes(), rel
-        rc_b = _cli_run(base, base/'src', name, tmp_path/f'{name}-base')
-        rc_t = _cli_run(ROOT, tip_src, name, tmp_path/f'{name}-tip')
-        assert rc_b == rc_t == 0
-        b, t = _read(tmp_path/f'{name}-base'), _read(tmp_path/f'{name}-tip')
-        added = set(T_SPECTRA) if name == FBCASE else set()
-        assert set(t['z']) == set(b['z']) | added and not set(b['z']) & added, name
-        for key in b['z']:
-            if key != 'source_sha256':
-                assert _same(t['z'][key], b['z'][key]), (name, key)
-        assert t['cfg_bytes'] == b['cfg_bytes'], name
-        core, removed = _strip_t_spectra(_manifest_core(t['man']))
-        assert core == _manifest_core(b['man']), name
-        assert len(removed) == (8 if name == FBCASE else 0), (name, sorted(removed))
 
 
 # ================================================================== R-3
@@ -900,7 +755,7 @@ SCHEMA = 'noise_sim validation failed'
 DERIV = dict(form='derivative', sigma_a_salt_per_cm_K=8.712e-7)
 DENS = dict(form='density', beta_V_per_K=2.0e-4, salt_share_sigma_a=0.5)
 
-# (id, base, block, edit, match): block None is the flowing D10 block
+# (id, base, block, edit, match): block None is the flowing AP-toy block
 REFUSALS = [
     # the block's shape and unknown keys (schema)
     ('no_thermal', FLOW_1G, None, _drop(['feedback', 'thermal']), SCHEMA),
@@ -1224,7 +1079,7 @@ FALLBACK_FORMS = [('route_absent', None, False), ('route_loop', 'loop', False),
 
 
 def test_a_singular_dense_solve_of_route_loop_is_a_nan_row(tmp_path, monkeypatch):
-    """REV-f64435c0-304: route 'loop' solves small dense systems with numpy.linalg.solve, whose
+    """Route 'loop' solves small dense systems with numpy.linalg.solve, whose
     LinAlgError is a ValueError. One singular system at one omega: exit 1, the three files, a
     NaN row there with 'LinAlgError: Singular matrix' in the manifest, and every other row that
     of the clean run bit for bit."""
@@ -1259,7 +1114,7 @@ def test_fallback_omega_by_omega_with_a_feedback_block(tmp_path, monkeypatch, fi
     omega_T): the whole-grid call fails, the grid is solved omega by omega
     with feedback.kernel, the failing rows are NaN in K and every added
     numeric array, every other row is bitwise that of the clean run, the
-    D7 flag of every row (the failing ones included) is the grid's, the
+    thermal flag of every row (the failing ones included) is the grid's, the
     manifest names the solve, and the run exits 1. With ``route: loop``
     (also with the inlet mode as mode 1 of [A, T_in, F]) the per-omega
     solves take that route: the solved rows are the clean loop run's bit
@@ -1284,7 +1139,7 @@ def test_fallback_omega_by_omega_with_a_feedback_block(tmp_path, monkeypatch, fi
         assert _main(_write(tmp_path, d_aug, 'aug.yaml'), tmp_path/'aug') == 0
         k_aug = _read(tmp_path/'aug')['z']['K']
         assert not np.array_equal(z0['K'][[0, 2, 4, 5]], k_aug[[0, 2, 4, 5]])
-    om_t = _d7(FLOW_1G, 100.0/512)
+    om_t = _flag_omega(FLOW_1G, 100.0/512)
     flags = z0['omega_rad_s'] > om_t
     assert list(flags) == [False, False, True, True, True, True]
     bad = {float(z0['omega_rad_s'][1]), float(z0['omega_rad_s'][3])}
@@ -1366,7 +1221,7 @@ def _inlet_small(base=FLOW_1G, **over) -> dict:
 
 @pytest.fixture(scope='module')
 def inlet_runs(tmp_path_factory, systems, w1_direct):
-    """The inlet example (D10, cells) run with the route absent and with
+    """The inlet example (the AP-toy values, cells) run with the route absent and with
     route loop, each beside feedback.kernel called directly with the modes
     [A_uniform, inlet_temperature_mode('T_in'), A_advected] and that route;
     and the zero-coefficient inlet examples on cells and on one node."""
@@ -1421,7 +1276,7 @@ def test_route_loop_solves_the_same_closed_loop(inlet_runs):
 
 @pytest.mark.parametrize('route', ['augmented', 'loop'])
 def test_inlet_mode_heat_balance(inlet_runs, route):
-    """D3 summed over the nodes with dT_in = 1 K entering the first salt
+    """The thermal rows summed over the nodes with dT_in = 1 K entering the first salt
     node through Wc T_{-1} (the inlet column) and r_T = 0 (1e-11)."""
     z = inlet_runs[route]['z']
     assert _balance(z, FLOW_1G, _faces(FLOW_1G), 0.0, inlet=(1,)) <= BALANCE_RTOL
@@ -1460,7 +1315,7 @@ def test_inlet_forcing_record(noise_runs, inlet_runs):
     assert 'thermal_inlet' not in noise_runs[FBCASE]['man']['forcing_max_abs']['definition']
 
 
-INLET_TEXT = 'K (inlet salt temperature deviation dT_in)'      # REV-35dbc00-01: one text
+INLET_TEXT = 'K (inlet salt temperature deviation dT_in)'      # one text
 REL_TEXT = 'delta X/X (dimensionless)'
 OWN_TEXT = 'delta y / y0 (dimensionless; y0 the same functional of phi0)'
 
@@ -1468,7 +1323,7 @@ OWN_TEXT = 'delta y / y0 (dimensionless; y0 the same functional of phi0)'
 @pytest.mark.parametrize('key', ['augmented', 'loop', 'zero_lumped'])
 def test_inlet_units_and_records(inlet_runs, key):
     """The inlet mode's amplitude unit has one text, 'K (inlet salt
-    temperature deviation dT_in)' (REV-35dbc00-01, 37f5985), exactly, in
+    temperature deviation dT_in)', exactly, in
     K and K_open (its column only; the relative columns keep 'delta X/X
     (dimensionless)'), S_q, the temperature, outlet and power arrays and its
     manifest mode record's amplitude_unit_text; on both routes and in the
@@ -1508,7 +1363,7 @@ def test_zero_block_with_inlet_on_one_node_matches_the_open_loop(noise_runs, inl
 
 
 def test_zero_block_with_inlet_on_cells_exits_1(inlet_runs):
-    """Owner rule (2026-10-29, "Keep the gate, exit 1"): a zero-coefficient
+    """Rule: a zero-coefficient
     block with the inlet mode on cells fails the backward-error gate on the
     inlet column's thermal rows (the zero short-circuit's thermal solve,
     whose downstream salt temperature decays below the representable range
@@ -1538,7 +1393,7 @@ def test_zero_block_with_inlet_on_cells_exits_1(inlet_runs):
 # ------------------------------------------------------------ route hashes
 
 def test_route_is_hashed_only_when_given(tmp_path):
-    """No route: the resolved block has no route key (the f64435c hashes);
+    """No route: the resolved block has no route key (the first feedback tree's hashes);
     route augmented given: hashed (both hashes change) and the outputs are
     those of the absent route bit for bit; route loop: a third physics
     hash."""
@@ -1608,8 +1463,7 @@ INLET_REFUSALS = [
 def test_inlet_and_route_refusals_are_config_errors_and_exit_2(tmp_path, rid, base, edit, match):
     """The inlet mode on a stagnant base, without a feedback block, with
     terms; an unknown mode kind or route: ConfigError at load, exit 2 with
-    nothing written. (P2's level-0 refusals are retargeted below: P2b
-    lifts that rule.)"""
+    nothing written. (The inlet source lifts the earlier level-0 refusals: see below.)"""
     d = _inlet_small(base)
     p = _write(tmp_path, edit(d) if edit is not None else d)
     with pytest.raises(config.ConfigError, match=match):
@@ -1619,8 +1473,8 @@ def test_inlet_and_route_refusals_are_config_errors_and_exit_2(tmp_path, rid, ba
     assert not out.exists()
 
 
-# P2's level-0 refusals (each a nonzero entry, 1e-9, on the inlet's row or
-# column) retargeted to P2b (card IS-6, P2's rule lifted): a form that the
+# The earlier level-0 refusals (each a nonzero entry, 1e-9, on the inlet's row or
+# column) applied to the inlet source (IS-6, the rule lifted): a form that the
 # rules of every mode allow loads with its value kept; a matrix that is not
 # Hermitian or not PSD (the zero inlet diagonal beside a nonzero cross
 # entry: smallest eigenvalue about -1e-12 against the tolerance 1e-18) is
@@ -1656,7 +1510,7 @@ INLET_LEVEL_FORMS = [
 
 @pytest.mark.parametrize('fid,edit,match', INLET_LEVEL_FORMS, ids=[f[0] for f in INLET_LEVEL_FORMS])
 def test_inlet_nonzero_levels_follow_the_rules_of_every_mode(tmp_path, fid, edit, match):
-    """Retargeted from P2's level-0 refusals (P2b, card IS-6): the eleven
+    """In place of the earlier level-0 refusals (IS-6): the eleven
     forms with a nonzero (1e-9) entry on the inlet's row or column either
     load, the resolved source keeping the declared values (scalar, list,
     low-pass, matrix diagonal, explicit matrices, explicit one mode), or

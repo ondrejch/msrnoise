@@ -1,11 +1,8 @@
-"""Regression tests for TASK-20261002-01 P2: the 1-group criticality scan
-selects the positive fundamental (REV-d8e23da-02, REV-b96676b-01), one
-neutron-source layout rule for every solver (REV-d8e23da-03,
-REV-05b9d3d-03), an exact det zero on a multi-group grid point is a root
-(REV-05b9d3d-04), the refusal messages, and the scan's 10 cm probe stage
-(REV-0be25a1-01).
+"""The 1-group criticality scan selects the positive fundamental, one neutron-source layout rule
+holds for every solver, an exact det zero on a multi-group grid point is a root, the refusal
+messages, and the scan's 10 cm probe stage.
 
-Each test pins behavior derived from the card and the physics, against
+Each test pins behavior derived from the specification and the physics, against
 references written here without msrnoise numerics:
 
 * The fundamental of a 1-group slab is the LARGEST critical sigma_a and the
@@ -25,15 +22,14 @@ references written here without msrnoise numerics:
     cos(B2 (L - x)) (cosh for B^2 < 0), continuity of phi and D phi' at the
     interface, B_r^2 = (nu_sigma_f,r - sigma_a)/D. The fundamental has
     B*len < pi/2 in the more reactive region.
-  The scan used to return a higher mode when a 0.3 % grid cell held the
-  fundamental and mode 1 (D = 0.3 cm, L = 500 cm, shipped beta, open inlet:
-  -6.8e-3; beta = 4e-5 at L = 600/1000 cm: -1.1e-2/-4.0e-3) and when a
-  region more reactive than the root medium put the fundamental above the
-  root's nu_sigma_f (factor 1.0001: +5.03e-5, returned -6.12e-3; factor
-  1.2: +0.195, returned -3.9e-3, 17 % below the fundamental). A
-  non-fissile root medium has the fuel-as-root scale (it used to raise).
-  A root whose null state is numerically undetermined is refused, as in
-  the multi-group scan.
+  A scan by sign changes alone returns a higher mode when a 0.3 % grid cell
+  holds the fundamental and mode 1 (D = 0.3 cm, L = 500 cm, shipped beta, open
+  inlet: -6.8e-3; beta = 4e-5 at L = 600/1000 cm: -1.1e-2/-4.0e-3) and when a
+  region more reactive than the root medium puts the fundamental above the
+  root's nu_sigma_f (factor 1.0001: +5.03e-5, returned -6.12e-3; factor 1.2:
+  +0.195, returned -3.9e-3, 17 % below the fundamental). A non-fissile root
+  medium has the fuel-as-root scale. A root whose null state is numerically
+  undetermined is refused, as in the multi-group scan.
 * A flux tail far below the maximum (a weakly fissile half 500 cm long)
   is computed to the state's absolute accuracy only: the scan returns the
   fundamental (closed form), and the references refuse it as not positive
@@ -44,25 +40,21 @@ references written here without msrnoise numerics:
   a scalar or one-element array; one value per group (1-D, length
   G != n); one per cell (1-D, length n, 1 group only); a (G, n) array.
   Each equals its explicit (G, n) form. Everything else raises ValueError
-  naming the fix (pass (G, n)): G == n ambiguous, a 1-D length-n source
-  with G >= 2 (expm and shooting used to apply it to every group), a
-  transposed (n, G) array named as transposed (with G >= 2 the FV solve
-  used to read it by size, as (G, n): a large flux error), a 1-group
-  (n, 1) column included (one rule for every solver: at 445a54c the FV
-  solves gave it the (1, n) result bit for bit, and expm and shooting
-  raised), a flat length n*G array (FV used to read it as (G, n)), 3-D, a
-  (G, 1) column and wrong lengths.
+  naming the fix (pass (G, n)): G == n ambiguous, a 1-D length-n source with G
+  >= 2, a transposed (n, G) array named as transposed, a 1-group (n, 1) column
+  included (one rule for every solver), a flat length n*G array, 3-D, a (G, 1)
+  column and wrong lengths.
 * A flat 2-G fundamental without precursors whose scale is a grid point
   of the multi-group scan has det exactly 0 there (the fast row is exactly
   singular: sigma_a*f + out-scatter - nu_sigma_f = 0 in floating point and
-  nothing feeds the fast group); the scan used to miss it.
+  nothing feeds the fast group); the scan must not miss it.
 * The scan (1-group and multi-group) checks a root's probe states against
   the multiple-shooting solve at x = 0, L/4, L/2, 3L/4, L, then at points
   at most 10 cm apart: a state wrong only between the five points is
   refused.
 * Roots do not depend on the OpenBLAS thread count (1 vs 8, subprocesses).
 
-Comparison metrics use np.abs(ref).max() denominators (AGENTS.md).
+Comparison metrics use np.abs(ref).max() denominators.
 """
 from __future__ import annotations
 
@@ -196,13 +188,13 @@ def _first_order_loss(beta: float, lam: float, length: float) -> float:
 
 
 # ==========================================================================
-# REV-d8e23da-02: the 1-G scan finds the fundamental sharing a grid cell
+# the 1-G scan finds the fundamental sharing a grid cell
 # with mode 1
 # ==========================================================================
 
-# (D, L, precursors, loop_time_s, return_fraction, 445a54c root - FV
-# fundamental, relative). The first four were higher modes before; the last
-# two are controls (grid roots, unchanged).
+# (D, L, precursors, loop_time_s, return_fraction, root of a scan by sign
+# changes alone - FV fundamental, relative). The first four are higher modes;
+# the last two are controls (grid roots).
 UNIFORM = [
     (.3, 500., PRE1, None, 1., -6.8e-3),
     (.3, 1000., SIX, None, 1., -2.1e-3),
@@ -239,8 +231,8 @@ def test_small_delayed_loss_fundamental_matches_first_order(length):
     # window and in the top 0.3 % grid cell with mode 1 (2.7e-3 and 9.9e-4
     # below nu_sigma_f); the
     # flat-flux first-order offset anchors it (second-order term
-    # ~offset/gap, measured 2.1e-3 and 7.7e-3 relative). 445a54c returned
-    # mode 1 or higher (-1.1e-2, -4.0e-3).
+    # ~offset/gap, measured 2.1e-3 and 7.7e-3 relative). A scan by sign changes
+    # alone returns mode 1 or higher (-1.1e-2, -4.0e-3).
     root = flowing.critical_sigma_a(_med(), TINY, length, None, 1.)
     rel = (root-NU)/NU
     want = _first_order_loss(4e-5, .0784, length)
@@ -251,10 +243,10 @@ def test_small_delayed_loss_fundamental_matches_first_order(length):
 def test_undetermined_1g_root_refused(length, tau):
     # Shipped beta returned to the inlet undecayed (tau = 0, r = 1): no
     # delayed loss, the fundamental is flat at nu_sigma_f, but beyond
-    # 30-50 m the computed null states are undetermined. 445a54c returned a
-    # root anyway (+3.7e-14 at 9900 cm, a -4.3e-2 higher mode at 7000 cm);
-    # the scan now refuses, as the multi-group scan does, and names the
-    # length. The references refuse such a state too (estimate >= 1.1).
+    # 30-50 m the computed null states are undetermined (a returned root would be
+    # +3.7e-14 off at 9900 cm and a -4.3e-2 higher mode at 7000 cm). The scan
+    # refuses, as the multi-group scan does, and names the length. The references
+    # refuse such a state too (estimate >= 1.1).
     with pytest.raises(ValueError, match='undetermined') as ei:
         flowing.critical_sigma_a(_med(), PRE1, length, tau, 1.)
     msg = str(ei.value)
@@ -266,7 +258,7 @@ def test_undetermined_1g_root_refused(length, tau):
 
 
 # ==========================================================================
-# REV-b96676b-01: region sets more reactive than the root medium; a
+# region sets more reactive than the root medium; a
 # non-fissile root medium
 # ==========================================================================
 
@@ -276,8 +268,8 @@ def _halves(length: float, fac: float, D: float = 1., sa: float = .0084) -> list
 
 
 # (L, factor of the second half's nu_sigma_f, loop_time_s, fundamental
-# relative to nu_sigma_f, 445a54c root relative to nu_sigma_f: higher
-# modes, 0.6 % to 17 % below the fundamental)
+# relative to nu_sigma_f, root of a scan by sign changes alone relative to
+# nu_sigma_f: higher modes, 0.6 % to 17 % below the fundamental)
 REGIONS = [
     (400., 1.0001, None, 5.0333e-5, -6.12e-3),
     (1000., 1.0001, 8., 5.2079e-5, -9.39e-4),
@@ -306,7 +298,6 @@ def test_regions_fundamental_above_root_nu_sigma_f(length, fac, tau, want, old):
 def test_regions_fundamental_with_precursors_matches_fv():
     # L = 400 cm, second half nu_sigma_f x 1.2, shipped family, 8 s loop
     # r = 0.9: no closed form; the FV fundamental (measured 2.6e-9 off).
-    # 445a54c returned -0.17 below it.
     length, fac = 400., 1.2
     reg = _halves(length, fac)
     root = flowing.critical_sigma_a(reg[0]['medium'], PRE1, length, 8., .9, regions=reg)
@@ -334,7 +325,7 @@ def test_non_fissile_root_medium_scale_equals_fuel_root(order, tau):
         reg = [dict(x0=0., x1=length-xr, medium=_FUEL1),
                dict(x0=length-xr, x1=length, medium=_REFL1)]
     f_fuel = flowing.critical_sigma_a(_FUEL1, PRE1, length, tau, 1., regions=reg)/.01
-    # 445a54c: "the root medium must be fissile".
+    # the root medium need not be fissile
     f_refl = flowing.critical_sigma_a(_REFL1, PRE1, length, tau, 1., regions=reg)/.004
     assert abs(f_refl-f_fuel) <= 1e-12*f_fuel           # measured <= 2.8e-14
 
@@ -356,9 +347,9 @@ def test_non_fissile_root_medium_scale_equals_fuel_root(order, tau):
 def test_fissile_region_without_absorption():
     # A fissile region with sigma_a = 0 leaves the common scale unbounded
     # (f*0 = 0): when the grid over the root medium gives no positive
-    # fundamental, the scan raises naming the region and the reason
-    # (445a54c returned sigma_a = 0.00895, a higher mode). A weak one whose
-    # grid root is positive is still returned.
+    # fundamental, the scan raises naming the region and the reason (sigma_a =
+    # 0.00895 is a higher mode). A weak one whose grid root is positive is still
+    # returned.
     fuel = _med()
     reg = [dict(x0=0., x1=90., medium=fuel),
            dict(x0=90., x1=100., medium=_med(1., 0., .001))]
@@ -405,9 +396,9 @@ def test_unresolved_tail_root_is_the_fundamental_and_refused_with_scan_message()
     # Shipped medium on [0, 500] cm, nu_sigma_f x 0.8 on [500, 1000] cm, no
     # precursors, open inlet. The flux in the second half falls like
     # exp(-22) of its maximum, below the state's accuracy, so its sign is
-    # roundoff. The root is the 445a54c grid root (bit for bit
-    # 0.009990957870475686 on the reference platform; the tolerance leaves
-    # platform roundoff) and the closed-form fundamental.
+    # roundoff. The root is the grid root (0.009990957870475686 on the
+    # reference platform; the tolerance leaves platform roundoff) and the
+    # closed-form fundamental.
     reg = _tail_regions()
     root = flowing.critical_sigma_a(SHIP, [], 1000., None, 1., regions=reg)
     assert abs(root-0.009990957870475686) <= 1e-12*root
@@ -479,7 +470,7 @@ def test_default_path_messages(monkeypatch):
 
 
 # ==========================================================================
-# REV-05b9d3d-04: an exact det zero on a multi-group grid point is a root
+# an exact det zero on a multi-group grid point is a root
 # ==========================================================================
 
 _GRID = np.linspace(.25, 4., 1501)      # the multi-group scan grid (documented)
@@ -505,7 +496,7 @@ def test_exact_zero_det_on_grid_point_is_a_root(i, sa1, s21):
     b, c = flowing._precursor_arrays([], 2)
     m, _ = flowing._steady_system(reg, [], b, c, 2, None, 1., fg)
     assert float(np.linalg.det(m).real) == 0.
-    f, sa = flowing.critical_sigma_a(med, [], 20., None, 1.)   # 445a54c raised
+    f, sa = flowing.critical_sigma_a(med, [], 20., None, 1.)
     assert abs(f-fg) <= 1e-13                  # the bisection width (absolute)
     np.testing.assert_allclose(sa, np.array([sa1, .02])*f, rtol=1e-15)
     # The flat closed form: phi_th/phi_fast = s21/(f*sigma_a,th).
@@ -518,7 +509,7 @@ def test_exact_zero_det_on_grid_point_is_a_root(i, sa1, s21):
 
 
 # ==========================================================================
-# REV-d8e23da-03, REV-05b9d3d-03: one source layout rule for every solver
+# one source layout rule for every solver
 # ==========================================================================
 
 _PRE_G = {1: PRE1, 2: [{'beta': [.0064, .0064], 'chi': [.4, .6], 'lambda': .0784}]}
@@ -637,10 +628,10 @@ def test_transposed_source_was_a_large_error():
 
 
 @pytest.mark.parametrize('solver', ['steady_source', 'shooting'])
-def test_per_cell_source_with_two_groups_no_longer_applied_to_every_group(solver):
-    # expm and shooting used to apply a 1-D length-n source with G = 2 to
-    # every group; the FV solve raised. All raise now; the per-cell source
-    # for every group is the explicit (G, n) array.
+def test_per_cell_source_with_two_groups_is_refused_by_every_solver(solver):
+    # A 1-D length-n source with G = 2 must not be applied to every group:
+    # every solver raises. The per-cell source for every group is the explicit
+    # (G, n) array.
     q = np.linspace(.5, 1.5, 5)
     with pytest.raises(ValueError, match='1 group only'):
         _solve(solver, 2, 5, q)
@@ -651,7 +642,7 @@ def test_per_cell_source_with_two_groups_no_longer_applied_to_every_group(solver
 
 
 # ==========================================================================
-# REV-0be25a1-01: the scan's second probe stage (points <= 10 cm apart)
+# the scan's second probe stage (points <= 10 cm apart)
 # ==========================================================================
 
 _FUEL2 = dict(D=[1., 4.], v=[2.2e5, 1.1e4], sigma_a=[5e-3, 1.9e-2],

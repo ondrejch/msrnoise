@@ -1,11 +1,8 @@
-"""Regression tests for TASK-20261002-01 P2 r2 (REV-fb456c8-01): the rules by
-which the 1-group criticality scan selects, or refuses, a root
-(REV-df52d9d-01, REV-df52d9d-02), and the det sign helpers
-(REV-df52d9d-03). P2 r3 (REV-f3da321-01) adds the margin's size (k = 1.5)
-and the 401-point determinacy check of sign_class. The pair cases of
-REV-d0f0f8e-01 are in test_scan_pairs.py.
+"""Tests of the rules by which the 1-group criticality scan selects, or refuses, a root, the det
+sign helpers, the margin's size (k = 1.5), and the 401-point determinacy check of sign_class.
+Pairs of top roots closer than the scan's final cell are in test_scan_pairs.py.
 
-Each test pins a rule derived from the review and the physics:
+Each test pins a rule derived from the specification and the physics:
 
 * A root whose state is unresolved (its smallest flux lies within the
   state's estimated error of zero) is returned only when it is the largest
@@ -21,20 +18,17 @@ Each test pins a rule derived from the review and the physics:
   form gives the flux minimum, min/max = cos(B a)/cosh(kappa d).
 * The class of a state does not depend on the arbitrary sign of the SVD
   null vector: it is oriented by its largest |flux|.
-* fuel | thick absorber | fuel slabs (the r1 verifier's reproducers,
-  round parameters, and decoupled row 99 with the right or the left fuel as
-  root medium) have their fundamental in the more reactive fuel, with an
-  undetermined computed state, and the local fundamental of the less
-  reactive fuel below it. At 0346f83 the scan returned a lower root: mode
-  3 of row 0 and mode 1 of row 99 (root medium A) as unresolved roots
-  below undetermined ones, and, with root medium B, the B-localized mode 1
-  grid root certified positive although its flux minimum, about 4.6e-13 of
-  the maximum, lies below the state's error of about 6.6e-12. The default
-  static and harmonic references accepted the last (row 99, root B) and
-  refused the others as "not positive", calling them the largest root
-  found. Now the scan raises "the largest roots found are not resolved",
-  and so do both references. Every root the scan judged is checked
-  against an independent reference written here (_vc_roots below).
+* fuel | thick absorber | fuel slabs (_DECOUPLED: row0 with round parameters,
+  and row99, a sampled slab, with the right or the left fuel as root medium)
+  have their fundamental in the more reactive fuel, with an undetermined
+  computed state, and the local fundamental of the less reactive fuel below it.
+  Without these rules a scan returns a lower root: mode 3 of row0 and mode 1 of
+  row99 (root medium A) as unresolved roots below undetermined ones, and, with
+  root medium B, the B-localized mode 1 grid root as certified positive
+  although its flux minimum, about 4.6e-13 of the maximum, lies below the
+  state's error of about 6.6e-12. The scan raises "the largest roots found are
+  not resolved", and so do both references. Every root the scan judged is
+  checked against an independent reference written here (_vc_roots below).
 * The det sign tests compare signs instead of forming products. Products
   of dets underflow to +-0 (hiding a sign change), overflow with a
   RuntimeWarning, and 0*inf is NaN.
@@ -61,7 +55,7 @@ the closed form of a fuel | absorber slab without precursors, and the flat
 root nu_sigma_f/sigma_a of a uniform slab whose precursors all return
 undecayed (tau = 0, r = 1).
 
-Comparison metrics use np.abs(ref).max() denominators (AGENTS.md).
+Comparison metrics use np.abs(ref).max() denominators.
 """
 from __future__ import annotations
 
@@ -226,7 +220,7 @@ def test_reference_matches_closed_forms():
 
 
 # ==========================================================================
-# REV-df52d9d-01: an unresolved root is returned only as the largest root
+# an unresolved root is returned only as the largest root
 # found (synthetic det through _scan_1g)
 # ==========================================================================
 
@@ -259,9 +253,9 @@ def _syn_scan(classes: dict, refused=(), det=_syn_det, calls=None) -> float:
 # expected walk classifications)
 _RULES = [
     # The walk meets an undetermined root (it can be the fundamental) and
-    # then the unresolved one: refused. 0346f83 returned 0.95 (REV-df52d9d-01:
-    # fuel | absorber | fuel, the fundamental and modes 1 and 2 undetermined,
-    # mode 3 returned).
+    # then the unresolved one: refused, not 0.95 (as on fuel | absorber | fuel,
+    # where the fundamental and modes 1 and 2 are undetermined and 0.95 stands
+    # for mode 3).
     ('undetermined-above-unresolved', {.99: 'undetermined', .95: 'unresolved'}, [],
      (_NOT_RESOLVED, '1 root(s) up to sigma_a = 0.95, below the largest root found'),
      [.99, .95]),
@@ -306,7 +300,7 @@ def test_unresolved_root_only_as_the_largest_root_found(classes, refused, want, 
 
 
 # ==========================================================================
-# REV-df52d9d-02: certified positive needs the flux above err*max|phi|
+# certified positive needs the flux above err*max|phi|
 # ==========================================================================
 
 def _spy_scan(monkeypatch) -> dict:
@@ -339,9 +333,9 @@ def test_positive_needs_flux_above_its_error(monkeypatch, k, cls):
     # certified for k = 0.5. For k = 1.5 and 2 the flux minimum, above
     # zero, lies within the error: the root is unresolved, not certified,
     # and handed to the walk, which returns it as the largest root found
-    # (bit for bit the same root). k = 1.5 pins the margin's size: a margin
-    # of c*err with c < 2/3 would certify it (REV-f3da321-01, mutant n07:
-    # c = 1/2; k = 2 sits exactly at that mutant's boundary).
+    # (bit for bit the same root). k = 1.5 pins the margin's size: a margin of
+    # c*err with c < 2/3 would certify it (k = 2 sits exactly at the boundary
+    # for c = 1/2).
     f_exact, ratio = _fa_closed_form()
     assert 1e-7 < ratio < 1e-6 and 2.*ratio <= flowing._NULL_TOL
     reg = _fa_regions()
@@ -373,7 +367,7 @@ def test_positive_needs_flux_above_its_error(monkeypatch, k, cls):
 
 
 def test_state_judged_only_when_its_401_point_estimate_is_determined(monkeypatch):
-    # REV-f3da321-01 (mutant n10). sign_class judges a state's sign only
+    # sign_class judges a state's sign only
     # when the estimated error at all 401 probe points is <= _NULL_TOL,
     # after the staged checks (x = 0, L/4, L/2, 3L/4, L, then probe points
     # at most _MS_SEG apart) passed. Here the staged estimates keep their
@@ -386,19 +380,18 @@ def test_state_judged_only_when_its_401_point_estimate_is_determined(monkeypatch
     # margin, so the root would be unresolved and returned as the largest
     # root found.
     #
-    # The estimate is set here because natural cases are fragile. Natural
-    # cases exist: on the r3 implementer's harsh, decoupled, tail and tail2
-    # sets (2434 judged roots), 3 states pass the staged checks but fail the
-    # 401-point estimate.
-    # - Harsh row 80: two roots of a 1500 cm slab with 45 undetermined
+    # The estimate is set here because natural cases are fragile. Natural cases
+    # exist: of 2434 judged roots of sampled slabs, 3 states pass the staged
+    # checks but fail the 401-point estimate. Two of them:
+    # - Two roots of a 1500 cm slab with 45 undetermined
     #   roots.
-    # - tail2 row 62: mode 1 (exact reference: one node) of a fuel |
+    # - Mode 1 (exact reference: one node) of a fuel |
     #   absorber | reflector slab. Its staged estimate is 7.6e-5 = 1.25 *
     #   2^-14 and its 401-point estimate 1.22e-3 = 1.25 * 2^-10.
-    # Mutant n10 changes only their class (tail2 row 62: 'negative', its
-    # true class) and the refusal message, not the decision. Both estimates
-    # are quanta of the single-shooting cancellation, so another BLAS kernel
-    # or CPU can halve them. A natural pin would test roundoff.
+    # Without the 401-point estimate only their class (the second: 'negative',
+    # its true class) and the refusal message change, not the decision. Both
+    # estimates are quanta of the single-shooting cancellation, so another BLAS
+    # kernel or CPU can halve them. A natural pin would test roundoff.
     reg = _fa_regions()
     args = (reg[0]['medium'], [], _FA['a']+_FA['d'], None, 1.)
     f_exact, ratio = _fa_closed_form()
@@ -452,7 +445,7 @@ def test_root_independent_of_null_vector_sign(monkeypatch, case):
     else:
         reg = _TAIL
         args = (_SHIP, [], 1000., None, 1.)
-        exact = 0.009990957870475686       # 445a54c grid root; closed form to 3e-14
+        exact = 0.009990957870475686       # the grid root; closed form to 3e-14
     want = flowing.critical_sigma_a(*args, regions=reg)
     assert abs(want-exact) <= 1e-12*exact
     orig = flowing._steady_null_coefficients
@@ -461,12 +454,11 @@ def test_root_independent_of_null_vector_sign(monkeypatch, case):
 
 
 # ==========================================================================
-# REV-df52d9d-01/-02: fuel | thick absorber | fuel slabs
+# fuel | thick absorber | fuel slabs
 # ==========================================================================
 
-# (x0, x1, D, sigma_a, nu_sigma_f) per region; the r1 verifier's
-# repro_cfg.json rows. Row 0: round parameters (the r1 F1 reproducer).
-# Row 1: decoupled row 99 at six significant digits.
+# (x0, x1, D, sigma_a, nu_sigma_f) per region.
+# row0: round parameters. row99: a sampled slab at six significant digits.
 _DECOUPLED = {
     'row0': dict(regs=[(0., 120., .6, .0156, .0157), (120., 400., 1.2, .056, 0.),
                        (400., 435., .9, .0032, .0038)],
@@ -486,19 +478,16 @@ def _aligned_mesh(regs, per_region: int = 8) -> mesh.Mesh1D:
     return mesh.Mesh1D(edges[:-1]+w/2, w, float(edges[-1]))
 
 
-# (row, root medium index, reference mode index of the unresolved root,
-# what 0346f83 did)
+# (row, root medium index, reference mode index of the unresolved root)
 _DEC_CASES = [
-    # 0346f83 classed the fundamental (grid root) and modes 1 and 2 as
-    # undetermined and returned mode 3 (0.72473 vs 0.99388) as unresolved;
-    # both default references refused it as "not positive", calling it the
-    # largest root found.
+    # The fundamental (grid root) and modes 1 and 2 are undetermined, and mode
+    # 3 (0.72473 vs 0.99388) is unresolved.
     ('row0', 2, 3),
-    # 0346f83 certified the B-localized mode 1 (grid root, 1.14049 vs
-    # 1.19370) positive; both default references accepted it.
+    # The B-localized mode 1 (grid root, 1.14049 vs 1.19370) is unresolved;
+    # without the margin it is certified positive.
     ('row99', 2, 1),
-    # The fundamental is the (undetermined) grid root; 0346f83's walk
-    # returned mode 1 below it as unresolved (references as for row 0).
+    # The fundamental is the (undetermined) grid root, and mode 1 below it is
+    # unresolved.
     ('row99', 0, 1),
 ]
 
@@ -545,8 +534,8 @@ def test_decoupled_slab_scan_refuses_and_judged_roots_are_reference_modes(
     assert _UNRESOLVED_PART in msg
     if (row, root) == ('row99', 2):
         # The B-localized mode 1 is the grid root. Its computed flux is
-        # positive on the probe grid (the 0346f83 certificate) but its
-        # minimum lies within the state's error, so it is unresolved.
+        # positive on the probe grid but its minimum lies within the state's
+        # error, so it is unresolved.
         f1 = log['refused'][0][0]
         assert log['refused'] == [(f1, 'unresolved')] and abs(f1-ref[1]) <= 1e-6*ref[0]
         reg = flowing._region_tables(regions, length, 1, rm)
@@ -556,8 +545,7 @@ def test_decoupled_slab_scan_refuses_and_judged_roots_are_reference_modes(
         assert flowing._fundamental_sign(reg, coef, pre, betas, chis, length, 1,
                                          scale=f1)[1]
     # The default static and harmonic references refuse with the scan's
-    # error (region-aligned mesh: with it, 0346f83's references accepted
-    # row 99 with root B).
+    # error (region-aligned mesh, which the references require).
     mm = _aligned_mesh(regs)
     with pytest.raises(ValueError, match=_NOT_RESOLVED):
         flowing.static_reference_cell_averages(rm, pre, length, None, 1., mm,
@@ -568,7 +556,7 @@ def test_decoupled_slab_scan_refuses_and_judged_roots_are_reference_modes(
 
 
 # ==========================================================================
-# REV-df52d9d-03: det sign tests compare signs
+# det sign tests compare signs
 # ==========================================================================
 
 def test_det_sign_helpers():
@@ -620,9 +608,8 @@ def test_bisection_keeps_exact_zero_against_inf():
 
 def test_no_overflow_warning_on_stiff_slab():
     # Fuel [0, 100] cm and a 600 cm absorber (sigma_a = 0.3 /cm, kappa*d ~
-    # 330): the grid dets reach ~1e155, so their products overflow. 0346f83
-    # warned "overflow encountered in scalar multiply" six times. The scan
-    # still refuses (the absorber's states are undetermined), now silently.
+    # 330): the grid dets reach ~1e155, so their products overflow. The scan refuses
+    # (the absorber's states are undetermined) without a warning.
     fuel, absorber = _med(1., .01, .012), _med(1., .3, 0.)
     regions = [dict(x0=0., x1=100., medium=fuel), dict(x0=100., x1=700., medium=absorber)]
     reg = flowing._region_tables(regions, 700., 1, fuel)

@@ -1,4 +1,4 @@
-"""State-space realization of the TFM response (TFM-C P2b).
+"""State-space realization of the TFM response.
 
 Exponential and balanced-means H2 kernels are phase-type: a kernel
 ``F(s) = sum_j p_j/(1 + s T_j)`` is the output of first-order flight states
@@ -250,7 +250,7 @@ def realize(op, modes=None, detectors=None) -> Realization:
         raise TFMDataError('realize is not defined on a flowing operator: the state-space '
                            'realization carries one precursor state per family and receiving '
                            'state with the stagnant H_f(s), not the emission operator E_f(s) '
-                           '(TFM_NORMALIZATION_ORIENTATION 13.7); build the operator with '
+                           '(docs/METHODS.md, "Transient fission matrix"); build the operator with '
                            'flow=None, or use tfm.solve')
     from scipy import sparse
     modes = list(modes) if modes is not None else [SourceMode()]

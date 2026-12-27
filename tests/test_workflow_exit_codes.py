@@ -1,19 +1,15 @@
-"""run_case and run_tfm exit 2, never 1, on any unexpected exception
-(TASK-20261007-03 item 2), as run_noise and run_benchmark do.
+"""run_case and run_tfm exit 2, never 1, on any unexpected exception,
+as run_noise and run_benchmark do.
 
 Exit 1 is the gate-failure code (outputs written, ``verification_passed:
-false``). Until this card an exception outside the caught tuples
-propagated out of ``main()``: the interpreter printed a traceback and the
-process exited 1, so a crash read as a failed gate. Now every
-``Exception`` gives exit 2 with ``case failed: <Type>: <message>`` (run_case)
-or ``tfm case failed: <Type>: <message>`` (run_tfm) on stderr and no
-manifest; the known classes keep their message without the type name; a
-``BaseException`` that is not an ``Exception`` (KeyboardInterrupt,
+false``), so an unexpected exception must not give it: a crash would read as a
+failed gate. Every ``Exception`` gives exit 2 with ``case failed: <Type>:
+<message>`` (run_case) or ``tfm case failed: <Type>: <message>`` (run_tfm) on
+stderr and no manifest; the known classes keep their message without the type
+name; a ``BaseException`` that is not an ``Exception`` (KeyboardInterrupt,
 SystemExit) still propagates.
 
-E1-E8 of the card; E7's existing gate-failure tests stay unchanged
-(tests/test_review_workflow.py, tests/test_tfm_c_p3.py, tests/test_tfm_c_p5.py);
-the stub-result tests below add a fast exit-0/exit-1 check of main's last
+The stub-result tests below add a fast exit-0/exit-1 check of main's last
 line.
 """
 from __future__ import annotations

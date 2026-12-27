@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<materials>
+  <cross_sections>mgxs.h5</cross_sections>
+  <material id="1" name="msr_1g_baseline">
+    <density value="1.0" units="macro" />
+    <macroscopic name="msr_1g_baseline" />
+  </material>
+</materials>

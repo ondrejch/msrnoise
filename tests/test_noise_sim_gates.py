@@ -1,5 +1,4 @@
-"""Preregistered gates N1-N9 of the noise-output front end, P1 (card
-TASK-20261003-02; N7 and N8 as decided by the owner on 2026-10-05).
+"""Checks N1-N9 of the noise-output front end.
 
 The references are derived here, independently of :mod:`msrnoise.noise_sim`
 and the spectral layer of :mod:`msrnoise.spectra`:
@@ -29,10 +28,9 @@ and the spectral layer of :mod:`msrnoise.spectra`:
 * N5: flowing.steady_source_cell_averages (the matrix-exponential per-cell
   source path) driven by the advected source built here,
   -sigma_a exp(-i omega x_c/u) phi0, x_c the cell centers.
-* N6 (owner decisions 2026-10-06 and 2026-10-25, card TASK-20261025-01
-  P1): phi0 -> c phi0 leaves 'own' kernels of absorption and fission modes
+* N6 (the front end): phi0 -> c phi0 leaves 'own' kernels of absorption and fission modes
   unchanged and scales 'absolute' ones by c (source modes: 1/c and 1).
-  Gate (i), the plain per-frequency relative change, on its 2026-10-06
+  Gate (i), the plain per-frequency relative change, on its original
   scope; gate (ii), the change over the componentwise scale
   T = |E| nu |y|^T (|A| |x| + |b|), everywhere. y = A^{-T} r is the
   detector's importance, by a transposed solve of the full block built
@@ -54,8 +52,8 @@ and the spectral layer of :mod:`msrnoise.spectra`:
   per-cell arrays, so the derivative uses the solver operator's own
   dependence on nu_sigma_f (chi_prompt, prompt fraction 1 - beta, precursor
   birth beta) and not perturbations.fission_forcing. A 4-point (4th-order)
-  central stencil with one fixed step h = 2e-5 (owner decision 2026-10-05;
-  the 1-G extension its own fixed step 2e-6, see the test).
+  central stencil with one fixed step h = 2e-5 (the
+  1-G extension its own fixed step 2e-6, see the test).
 """
 from __future__ import annotations
 
@@ -472,7 +470,7 @@ OMEGA_RES_SHIPPED = 0.5666801567021735   # sqrt(2 x 0.0784 x 20 x 2e-2/(100/512)
 
 
 def test_n5_advected_flag_bound_of_the_shipped_slabs(systems):
-    """REV-a7f570d-02: omega_res = sqrt(2 lambda u eps/dx) (eps = 2e-2,
+    """omega_res = sqrt(2 lambda u eps/dx) (eps = 2e-2,
     lambda the smallest decay constant, dx the largest cell), computed here
     for the shipped flowing slabs (lambda = 0.0784 /s, u = 20 cm/s,
     dx = 100/512 cm): 0.5666801567021735 rad/s; the stagnant seed has no
@@ -581,7 +579,7 @@ def test_n5_advected_bound_inputs_smallest_lambda_largest_cell_and_eps(systems):
 # ---------------------------------------------------------------- N6
 
 N6_SCALES = (3.7, 0.37, 7.1)
-N6_TOL = 2e-13      # owner decision 2026-10-06: per frequency, 2e-13
+N6_TOL = 2e-13      # per frequency, 2e-13
 
 
 def _n6_per_frequency(base, scaled, c, n_own):
@@ -620,15 +618,13 @@ def _n6_setup(system):
 
 @pytest.mark.parametrize('case', CASES)
 def test_n6_own_spectra_are_invariant_absolute_scale_by_c2(systems, case):
-    """N6 gate (i) on configuration A-i (owner, 2026-10-25, card
-    TASK-20261025-01 P1, "Both": this committed test, its grids, scales,
-    metric and assertions unchanged, is the plain per-frequency gate on its
-    2026-10-06 scope; the componentwise gate (ii) of the same decision runs
+    """N6 gate (i) on configuration A-i (this test is the plain per-frequency gate on its
+    original scope; the componentwise gate (ii) runs
     on the same configuration in test_n6_componentwise_gate_a, which also
     takes the advected modes over the whole band).
 
-    N6 (owner decision 2026-10-06: judged PER FREQUENCY, tolerance
-    2e-13; the preregistered 1e-14 had no stated metric): phi0 -> c phi0
+    N6 (judged PER FREQUENCY, tolerance
+    2e-13; the first 1e-14 had no stated metric): phi0 -> c phi0
     (c = 3.7, 0.37, 7.1) leaves the 'own' spectra of absorption and fission
     modes unchanged and scales the 'absolute' spectra by c^2 (own x
     absolute by c), per frequency (block abs-max at each omega; APSD
@@ -652,13 +648,12 @@ def test_n6_own_spectra_are_invariant_absolute_scale_by_c2(systems, case):
         loop, c = 3.7, at the own point detector at 30.1 cm, 2.51 rad/s.
     The 21-point grid contains 2.51 rad/s, where k L = 4 pi and the uniform
     detector's response to exp(-i k x) nearly cancels. These frequencies
-    lie above omega_res (flagged), and the owner accepted this scope
-    (2026-10-06). The plain relative error has no bound as a response
+    lie above omega_res (flagged). The plain relative error has no bound as a response
     cancels, so other grids or detectors can give larger values. Since
-    2026-10-25 these runs are judged by gate (ii)
+    these runs are judged by gate (ii)
     (test_n6_componentwise_gate_a, test_n6_wider_probe_grid), not here.
 
-    Scope (REV-fc59e6f-01): N6 at 2e-13 holds for responses that do not
+    Scope: N6 at 2e-13 holds for responses that do not
     cancel, on the tested configurations above. The advected excess is a
     CANCELLATION effect, not the upwind precursor limit that omega_res
     encodes: a relative error measures roundoff of the response's terms
@@ -668,13 +663,12 @@ def test_n6_own_spectra_are_invariant_absolute_scale_by_c2(systems, case):
     cancelling shape does the same inside the band, without any flag: an
     explicit cos(4 pi x/L) absorption mode with an 'own' uniform detector
     exceeds 2e-13, for example 1.1e-11 1-G, 1.0e-12 loop, 2.6e-12 2-G (the
-    verifier's configuration) and 3.7e-10 1-G, 2.1e-10 loop, 1.1e-9 2-G,
+    second configuration) and 3.7e-10 1-G, 2.1e-10 loop, 1.1e-9 2-G,
     O(1) on the uniform stagnant seed, where the response cancels to
     roundoff (the configuration of
-    test_n6_cancelling_response_is_recorded_not_gated, now
     test_n6_cancelling_response_is_gated_scale_aware: 11 log points over
     the band, c = 3.7, 0.37, 7.1), while its error relative to the response
-    to |shape| stays at roundoff (<= 6.7e-16). Since 2026-10-25 that
+    to |shape| stays at roundoff (<= 6.7e-16). Now that
     configuration is judged by gate (ii)."""
     system = systems[case]
     lo, hi = system.verified_band_rad_s
@@ -696,28 +690,26 @@ def test_n6_own_spectra_are_invariant_absolute_scale_by_c2(systems, case):
 
 @pytest.mark.parametrize('case', CASES)
 def test_n6_cancelling_response_is_gated_scale_aware(systems, case, record_property):
-    """N6, configuration B (owner, 2026-10-25, card TASK-20261025-01 P1,
-    B72 item 3; until then test_n6_cancelling_response_is_recorded_not_gated,
-    REV-fc59e6f-01, 0a766d9): an explicit cos(4 pi x/L) absorption mode
+    """N6, configuration B: an explicit cos(4 pi x/L) absorption mode
     (last group, relative) seen by an 'own' uniform detector cancels inside
     the verified band (|K| below 1e-4 of the response to |cos(4 pi x/L)|) and
-    carries no flag. It is now JUDGED by gate (ii) alone, the componentwise
+    carries no flag. It is judged by gate (ii) alone, the componentwise
     value e_K = |K(c phi0) - s_d K|/(s_d T) <= 2e-13 for every (detector,
     mode) entry of the kernel (modes cos and abscos; detectors own_u, abs_u
     and the node points own_node, abs_node at 12.5 cm, a node of the shape),
     over 11 log points of the band, c = 3.7, 0.37, 7.1. Spectra are not
     judged here (one S_q over both modes would hide the cancellation behind
-    abscos). Recorded, not judged: the plain per-frequency value of the
-    2026-10-06 metric (one detector, so pointwise; the examples of record
+    abscos). Recorded, not judged: the plain per-frequency relative
+    change of the APSD (one detector, so pointwise; on the shipped examples
     3.7e-10 1-G, 1.1e-9 2-G, 2.1e-10 loop, O(1) on the seed); the pointwise
-    kernel value; the forward-term value of B72 item 1 (superseded by
-    OQ-1 (c)); the tightness min T/|K|. Kept as asserted: the cancellation
-    precondition, the flags, finiteness, the scaling acting (REV-cf736c5-01:
-    the 'absolute' uniform detector's K of the |shape| mode becomes c K,
+    kernel value; the value over the forward terms F, a scale that is not
+    used for judging; the tightness min T/|K|. Kept as asserted: the cancellation
+    precondition, the flags, finiteness, the scaling acting (the
+    'absolute' uniform detector's K of the |shape| mode becomes c K,
     pointwise 1e-13, so a scaled() that left phi0 unchanged fails here), and
     the mechanism, the change relative to the response to |shape|, <= 1e-14
     for the uniform detectors (recorded as n6_B_shape_relative; measured
-    <= 6.7e-16 at 0a766d9). The structural checks S0-S5 of the scale hold
+    <= 6.7e-16 when written). The structural checks S0-S5 of the scale hold
     on every entry."""
     system = systems[case]
     lo, hi = system.verified_band_rad_s
@@ -762,8 +754,7 @@ def test_n6_source_mode_scaling(systems, case):
     with phi0, so under phi0 -> c phi0 its 'absolute' spectra are unchanged
     and its 'own' spectra (delta y / y0, y0 -> c y0) scale by 1/c^2; per
     frequency (APSD pointwise) within 2e-13 (measured <= 8.0e-16). Gate (i)
-    on configuration C-i (owner, 2026-10-25, card TASK-20261025-01 P1,
-    "Both"; unchanged); gate (ii) on the same configuration is
+    on configuration C-i; gate (ii) on the same configuration is
     test_n6_componentwise_source_modes."""
     system = systems[case]
     lo, hi = system.verified_band_rad_s
@@ -781,11 +772,10 @@ def test_n6_source_mode_scaling(systems, case):
 
 # ------------------------------------------ N6 gate (ii): the componentwise scale
 #
-# Owner, 2026-10-25 (card TASK-20261025-01 P1; backlog B72, REV-fc59e6f-01;
-# OQ-1 (c) and "Both"), before any result: N6 is judged by two gates, each at
-# N6_TOL = 2e-13. Gate (i) is the 2026-10-06 plain per-frequency metric on its
-# decided scope (non-advected modes over the whole band, advected modes on
-# [0.1, omega_res], source modes): the two committed tests above, unchanged.
+# Judged as follows, fixed before any result: N6 is judged by two gates, each at
+# N6_TOL = 2e-13. Gate (i) is the plain per-frequency metric on its
+# stated scope (non-advected modes over the whole band, advected modes on
+# [0.1, omega_res], source modes): the two tests above.
 # Gate (ii), below, everywhere: the change of each kernel entry under
 # phi0 -> c phi0 over the componentwise scale of the solve that produced it,
 #
@@ -925,7 +915,7 @@ def _n6_reference(dets, c, source):
 def _n6_terms(system, modes, dets, omega, imps):
     """On each omega_k with its (A_k, Y_k), from the system's own state,
     forcing and nu: T (F, D, M), the second route E nu y^T b (S1), the
-    forward terms F = |E| nu sum_i |r_i| |x_i| (S3, B72 item 1's scale) and
+    forward terms F = |E| nu sum_i |r_i| |x_i| (S3: T is at least F; recorded only) and
     the adjoint terms G_adj = |E| nu sum_j |y_j| |b_j| (S4); and the route's
     recorded backward error (F, M)."""
     nu = _n6_nu(system, dets)
@@ -1142,15 +1132,15 @@ def _n6_source_setup(system):
 
 @pytest.mark.parametrize('case', CASES)
 def test_n6_componentwise_gate_a(systems, case, record_property):
-    """N6 gate (ii), configuration A-ii (owner, 2026-10-25, card
-    TASK-20261025-01 P1): the modes, detectors and scales of
+    """N6 gate (ii), configuration A-ii:
+    the modes, detectors and scales of
     test_n6_own_spectra_are_invariant_absolute_scale_by_c2 (_n6_setup;
     c = 3.7, 0.37, 7.1), judged by the componentwise value e_K <= 2e-13 on
     every kernel entry and e_S <= 2e-13 on every entry of S_y (APSD and
     cross spectra), in three runs: the non-advected modes on 11 log points
     of the band; the advected modes on [lo, omega_res] (5 log points), as
     gate (i); and the advected modes over the whole band (11 log points,
-    B72 item 4: N6 tests invariance, not accuracy). Kept: the advected flag
+    decided: N6 tests invariance, not accuracy). Kept: the advected flag
     is all False on the first two runs and equals omega > omega_res on both
     advected modes of the third. Recorded, not judged: gate (i)'s metric on
     the same runs (on gate (i)'s scope a cross-check of the committed test;
@@ -1221,8 +1211,8 @@ def test_n6_componentwise_gate_a(systems, case, record_property):
 
 @pytest.mark.parametrize('case', N6_SOURCE_CASES)
 def test_n6_componentwise_source_modes(systems, case, record_property):
-    """N6 gate (ii), configuration C-ii (owner, 2026-10-25, card
-    TASK-20261025-01 P1): the source mode of test_n6_source_mode_scaling
+    """N6 gate (ii), configuration C-ii:
+    the source mode of test_n6_source_mode_scaling
     (window [10, 30] cm, 7 log points of the band, c = 3.7, 0.37, 7.1, white
     S_q), whose 'own' kernel scales by 1/c and 'absolute' kernel not at all:
     e_K <= 2e-13 and e_S <= 2e-13 on every entry. Recorded, not judged:
@@ -1250,8 +1240,8 @@ def test_n6_componentwise_source_modes(systems, case, record_property):
 
 @pytest.mark.parametrize('case', CASES)
 def test_n6_wider_probe_grid(systems, case, record_property):
-    """N6 gate (ii), configuration D (owner, 2026-10-25, card
-    TASK-20261025-01 P1): the A, B and C configurations (C on its three
+    """N6 gate (ii), configuration D:
+    the A, B and C configurations (C on its three
     cases) on probe grids, c = 3.7, 0.37, 7.1, 1.0000001 and 1024.0. Flowing
     cases: the sorted union of 21 log points on [0.1, 1e3] rad/s and
     2 pi j u/L, j = 1, 2, 4 (k L = 2 pi, 4 pi, 8 pi; 24 points); the seed:
@@ -1361,7 +1351,7 @@ def _n7_identity():
 
 
 def test_n7_band_variance_ln_f_trapezoid_and_one_sided_storage():
-    """N7 (owner decision 2026-10-05): one-sided band variance of a white
+    """N7: one-sided band variance of a white
     source S0 (per Hz) through E(f) = g/(1 + i 2 pi f tau) alone (identity
     kernel), 4001 log-spaced points on [1e-4, 1e4]/(2 pi tau), trapezoid in
     ln f of f S(f), vs S0 g^2 [arctan(2 pi f tau)]/(2 pi tau) within 1e-6;
@@ -1399,10 +1389,10 @@ def test_n7_band_variance_ln_f_trapezoid_and_one_sided_storage():
 
 
 def test_n7_f_trapezoid_option_own_error():
-    """N7: the f-trapezoid option (the preregistered rule) on the same grid
+    """N7: the f-trapezoid option (the first rule) on the same grid
     errs by (d^2/12) integral f^2 S'' df = (d^2/6) x variance to leading
     order (within 1 %), which is above the 1e-6 gate (3.5e-6): the reason
-    for the owner's ln f decision."""
+    for the ln f grid."""
     g, tau, s0, f, out, exact = _n7_identity()
     bv = spectra.band_variance(f, out['apsd'][:, 0], rule='trapezoid_f')
     assert bv['rule'] == 'trapezoid_f'
@@ -1653,7 +1643,7 @@ def test_n9_band_variance_below_band_refused_or_flagged(systems):
     flagged = spectra.band_variance(f, p, verified_min_hz=fmin, below_band='flag')
     assert flagged['below_verified_band'] is True
     assert flagged['verified_band_checked'] is True and flagged['verified_min_hz'] == fmin
-    # REV-a7f570d-01: without verified_min_hz nothing is checked, and it says so
+    # Without verified_min_hz nothing is checked, and it says so
     plain = spectra.band_variance(f, p)
     assert np.array_equal(flagged['variance'], plain['variance'])
     assert plain['below_verified_band'] is None
@@ -1664,7 +1654,7 @@ def test_n9_band_variance_below_band_refused_or_flagged(systems):
     assert inside['variance'][0] < plain['variance'][0]
     edge = spectra.band_variance(f[f >= fmin], p[f >= fmin], verified_min_hz=fmin)
     assert edge['below_verified_band'] is False
-    # REV-fc59e6f-02: a band whose first point IS the verified edge (a grid
+    # A band whose first point IS the verified edge (a grid
     # point passed as verified_min_hz) is inside: accepted, not flagged;
     # one ulp above that point as the edge is below it: refused or flagged
     k0 = 20

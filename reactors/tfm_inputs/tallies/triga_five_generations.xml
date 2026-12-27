@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<tallies>
+  <tally id="6" name="ifp">
+    <scores>ifp-time-numerator ifp-beta-numerator ifp-denominator</scores>
+  </tally>
+</tallies>

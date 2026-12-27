@@ -1,16 +1,15 @@
 """Independent extended-precision truths for the two-group molten-salt slab
 of Jonsson & Pazsit, ANE 38:1238-1251 (2011) ("S021"), for the
-TASK-20261003-01 P4b tests (the multiple-shooting steady path). Test helper,
-not a test module; written by the P4b test author from the card, the paper
+Tests of the multiple-shooting steady path. Test helper,
+not a test module; written from the specification, the paper
 and the documented msrnoise equations. No msrnoise or numpy code is
 imported or reproduced.
 
 The truths need mpmath. The default suite does not compute them: it reads
 the values computed here from tests/fixtures/ms_2g_references.json, written by
 tests/fixtures/make_ms_2g_references.py (run it with any python that has
-mpmath, e.g. the test environment, which has it since mpmath joined the
-``test`` extra on 2026-10-31; the P1 precedent). The S021 table and the
-medium builders at the top import without mpmath.
+mpmath, e.g. the test environment, which has it through the ``test`` extra).
+The S021 table and the medium builders at the top import without mpmath.
 
 Model (S021 Eq. (1), p. 1239, restated in msrnoise notation; x in [0, H],
 the paper's x + a; exp(+i omega t), s = i omega; J = +D phi'; state
@@ -67,7 +66,7 @@ from __future__ import annotations
 
 # ---------------------------------------------------------------------------
 # S021 Table 1, p. 1240 (thorium-fuelled MSR at 550 C, a BWR at BOC, a high
-# conversion U-loaded fast core), transcribed by the P4b test author from
+# conversion U-loaded fast core), transcribed for these tests from
 # the paper; Sigma_1 = Sigma_a1 + Sigma_R (p. 1239), Sigma_2 = Sigma_a2
 # (Table 2, p. 1241: Sigma_R/Sigma_a2 = 1.14, 0.25, 0.030). No nu_sigma_f:
 # criticality fixes it (p. 1242).
@@ -97,7 +96,7 @@ def doubles(name: str) -> dict:
 
 
 def s021_medium(name: str, u: float, nsf: float, f: float = 1.0) -> dict:
-    """msrnoise medium dict of system `name` (mapping S21-map of the card):
+    """msrnoise medium dict of system `name` (mapping S21-map of the specification):
     D, v per group, sigma_a = f (Sigma_1 - Sigma_R, Sigma_2), nu_sigma_f
     = (0, nsf), scatter[1][0] = Sigma_R (fast to thermal), chi_prompt (1, 0)."""
     t = doubles(name)
@@ -547,8 +546,8 @@ def uinf_critical_F(p: dict, n_grid: int = 60) -> object:
 
 
 def eq19_derived(p: dict, F):
-    """The card's (planner's) derived form of S021 Eq. (19), P4.0 (a
-    cross-check of uinf_det, written from the card's text): cos(mu a)
+    """The specified (design) derived form of S021 Eq. (19), (a
+    cross-check of uinf_det, written from the specification's text): cos(mu a)
     [-F (1 - beta) c_mu (1 + mu^2/nu^2) + Sigma_1 (1 + mu^2 c_mu/(nu^2 c_nu))]
     + (beta F/T) c_mu [(2/mu) sin(mu a) - 2a cos(mu a) + ((2/nu) sinh(nu a)
     - 2a cosh(nu a)) (mu^2/nu^2) cos(mu a)/cosh(nu a)]."""

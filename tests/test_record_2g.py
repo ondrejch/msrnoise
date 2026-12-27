@@ -1,19 +1,17 @@
-"""TASK-20261004-01 P2: decisions of the redone 2-G verification record.
+"""Decisions of the 2-G verification record.
 
-The record (scripts/measure_2g_record.py; the record of record is
-00runs/record_2g/v2/, its f2bdca6 runs re-made by the driver committed in
-8aa7dd6 with self-contained truths and equal to the first record's
-00runs/record_2g/f2bdca6/, run at 3eef212) documents the determinacy
+The record (made by a driver with self-contained truths; neither the driver
+nor its output is part of this release) documents the determinacy
 decisions of the shipped 0.3.0 2-G medium
 (configs/materials/msr_2g_flowing.yaml) state by state. Only decisions
 that are robust are pinned here: each at least 3x from the tolerance
 _NULL_TOL = 1e-3 (an accepted estimate <= 3.3e-4, a refused one >= 3e-3;
-card TASK-20261004-01, P1 test migration and P2; the 190 cm refusal has
+the 190 cm refusal has
 the least headroom, 8 %: its smallest deciding estimate is 3.252e-3), and
 each the same at the shipped doubles and with D or sigma_a moved by -3..3
 exact ulps (nextafter, every group; -6..6 for the refusal), on the
 SkylakeX, Haswell and SandyBridge OpenBLAS kernels (measured 2026-10-05, 1
-thread; 52 samples per configuration and mesh; the test-author's sweep,
+thread; 52 samples per configuration and mesh; the test's sweep,
 not the record driver). These are three distinct kernels: in this OpenBLAS
 build OPENBLAS_CORETYPE=Zen selects the Haswell kernel (corename Haswell;
 bitwise the Haswell results on all 806 Zen samples of the sweep), so the
@@ -34,14 +32,13 @@ Measured (default path, 40 / 120 / 400 cells, worst sample):
   judged root near the fundamental has a probe estimate >= 3.252e-3 over
   D, sigma_a -6..6 ulps, 75 samples per inlet; the smallest, 3.2517e-3, is
   the open inlet with D +6 ulps on SkylakeX and Haswell, SandyBridge's
-  3.764e-3; re-measured 2026-10-12, 1 thread, TASK-20261011-01 H3 B70);
+  3.764e-3; re-measured 2026-10-12, 1 thread);
 * refused in every sample but not 3x (not pinned as decisions): 177 cm
   (one ulp of sigma_a lets the scan return a root that only the 1e-5
   criticality check refuses, and the default path accepts at D +4 / +5
-  ulps on SandyBridge, P2 r1 review REV-a4e83e3-01), 180 cm, and 185 cm
-  (the scan refuses to -6..6 ulps on every kernel and inlet, but its
-  deciding probe estimates go down to 1.1e-3; 2.98e-3 at the doubles, 8 s
-  loop, r = 0.9, SkylakeX and Haswell);
+  ulps on SandyBridge), 180 cm, and 185 cm (the scan refuses to -6..6 ulps on
+  every kernel and inlet, but its deciding probe estimates go down to 1.1e-3;
+  2.98e-3 at the doubles, 8 s loop, r = 0.9, SkylakeX and Haswell);
 * supplied offsets from the scan root (100 and 144 cm, 40 cells): +-1e-4
   not critical (10x the 1e-5 criticality window), +-1e-6 accepted 3x from
   the tolerance, in every sample;
@@ -64,10 +61,10 @@ import pytest
 
 from msrnoise import config, flowing, mesh
 
-# TASK-20261013-01 P7.3/F10: reviewed kernel-aware member (kernel/targeted tiers).
+# Run on two BLAS kernels (kernel_sensitive).
 pytestmark = pytest.mark.kernel_sensitive
 
-# P3a.2 margin record (TASK-20261024-02 P3a; additive only): at every
+# Margin record: at every
 # assertion comparing a computed float with a tolerance, threshold or pinned
 # value, the test records record_property('margin:<test>:<k>', value) and
 # record_property('limit:<test>:<k>', limit). k numbers the in-scope
@@ -75,8 +72,7 @@ pytestmark = pytest.mark.kernel_sensitive
 # compared quantity as a Python float (worst over the test's own loop);
 # limit is the constant compared with (a literal, module constant or pinned
 # table entry); where the assertion compares against a computed bound
-# err <= tol*scale, value = err/scale and limit = tol. No assertion,
-# constant, parametrize, skip/skipif or fixture-scope line changes.
+# err <= tol*scale, value = err/scale and limit = tol.
 
 REPO_ROOT = Path(__file__).parents[1]
 _SHIPPED = config.load_yaml(REPO_ROOT/'configs'/'materials'/'msr_2g_flowing.yaml')
@@ -143,14 +139,14 @@ def test_default_path_accepts_inside_the_reach(monkeypatch, length, meshes, tau,
             FUEL, PRE, length, tau, r, mesh.slab_1d(length, n), sigma_a=sa,
             root_bracket=rb))
     assert len(est) == len(meshes)                  # one check per mesh
-    _p3a_worst_3 = 0.0
+    _worst_3 = 0.0
     for n, s, e in zip(meshes, states, est):
         phi = np.asarray(s['phi0'])
         assert phi.shape == (2, n) and np.all(phi > 0)
         assert e <= TOL/3., (n, e)                  # 3x from the tolerance
-        _p3a_worst_3 = max(_p3a_worst_3, float(3.0*e))
+        _worst_3 = max(_worst_3, float(3.0*e))
     record_property('margin:test_default_path_accepts_inside_the_reach:3',
-                    float(_p3a_worst_3))
+                    float(_worst_3))
     record_property('limit:test_default_path_accepts_inside_the_reach:3',
                     float(TOL))
 
@@ -218,7 +214,7 @@ def test_harmonic_accepted_inside_the_reach_at_every_case_frequency(monkeypatch,
         return e
     monkeypatch.setattr(flowing, '_harmonic_error', spy)
     steady = _spy_estimates(monkeypatch)
-    _p3a_worst_1, _p3a_worst_2 = 0.0, 0.0
+    _worst_1, _worst_2 = 0.0, 0.0
     for n in (40, 400):
         m = mesh.slab_1d(length, n)
         for omega in (.1, 1., 10., 100., 1e3):
@@ -229,14 +225,14 @@ def test_harmonic_accepted_inside_the_reach_at_every_case_frequency(monkeypatch,
             assert h.shape == (2, n) and np.all(np.isfinite(h))
             assert len(dyn) == 1 and dyn[0] <= TOL/3., (n, omega, dyn)
             assert len(steady) == 1 and steady[0] <= TOL/3., (n, omega, steady)
-            _p3a_worst_1 = max(_p3a_worst_1, float(3.0*dyn[0]))
-            _p3a_worst_2 = max(_p3a_worst_2, float(3.0*steady[0]))
+            _worst_1 = max(_worst_1, float(3.0*dyn[0]))
+            _worst_2 = max(_worst_2, float(3.0*steady[0]))
     record_property('margin:test_harmonic_accepted_inside_the_reach_at_every_case_frequency:1',
-                    float(_p3a_worst_1))
+                    float(_worst_1))
     record_property('limit:test_harmonic_accepted_inside_the_reach_at_every_case_frequency:1',
                     float(TOL))
     record_property('margin:test_harmonic_accepted_inside_the_reach_at_every_case_frequency:2',
-                    float(_p3a_worst_2))
+                    float(_worst_2))
     record_property('limit:test_harmonic_accepted_inside_the_reach_at_every_case_frequency:2',
                     float(TOL))
 
@@ -261,16 +257,16 @@ def test_supplied_offset_envelope(monkeypatch, length, tau, r,
         with pytest.raises(ValueError, match='sigma_a is not critical'):
             flowing.static_reference_cell_averages(FUEL, PRE, length, tau, r, m,
                                                    sigma_a=sa*(1.+rel))
-    _p3a_worst_1 = 0.0
+    _worst_1 = 0.0
     for rel in (-1e-6, 1e-6):
         est.clear()
         st = flowing.static_reference_cell_averages(FUEL, PRE, length, tau, r, m,
                                                     sigma_a=sa*(1.+rel))
         assert np.all(np.asarray(st['phi0']) > 0)
         assert len(est) == 1 and est[0] <= TOL/3., (rel, est)
-        _p3a_worst_1 = max(_p3a_worst_1, float(3.0*est[0]))
+        _worst_1 = max(_worst_1, float(3.0*est[0]))
     record_property('margin:test_supplied_offset_envelope:1',
-                    float(_p3a_worst_1))
+                    float(_worst_1))
     record_property('limit:test_supplied_offset_envelope:1',
                     float(TOL))
 
@@ -278,7 +274,7 @@ def test_supplied_offset_envelope(monkeypatch, length, tau, r,
 # --------------------------------------------------------------------------
 # The record's one-ulp example (ulp section): shipped, 169 cm, open inlet,
 # 40 cells, sigma_a supplied near the scan root f = 1.030015781484217 (its
-# double at 3eef212, SkylakeX). (sa0*f)*(1 - 1e-6) and sa0*(f*(1 - 1e-6))
+# double on SkylakeX). (sa0*f)*(1 - 1e-6) and sa0*(f*(1 - 1e-6))
 # are one ulp apart in the thermal group; on SkylakeX and Haswell (= Zen;
 # 1 and 4 threads) the first is refused (estimate 1.616e-3) and the second
 # accepted (2.340e-4). On SandyBridge both are accepted (4.20e-4, 4.04e-4):
@@ -327,7 +323,7 @@ def test_one_ulp_example_169cm_open_decision_follows_the_last_bits(monkeypatch,
     est = _spy_estimates(monkeypatch)
     m = mesh.slab_1d(169., 40)
     decisions, estimates = [], []
-    _p3a_worst_1 = 0.0
+    _worst_1 = 0.0
     for lab in ('root', 'sa0*(f*(1-1e-6))', 'sa0*(f*(1+1e-6))'):
         base = np.array([float(x) for x in _SA169[lab]])
         for k in range(-3, 4):
@@ -343,11 +339,11 @@ def test_one_ulp_example_169cm_open_decision_follows_the_last_bits(monkeypatch,
                 accepted = False
             assert len(est) == 1 and np.isfinite(est[0])
             assert accepted == (est[0] <= TOL), (lab, k, est[0])
-            _p3a_worst_1 = max(_p3a_worst_1, float(est[0]))
+            _worst_1 = max(_worst_1, float(est[0]))
             decisions.append(accepted)
             estimates.append(est[0])
     record_property('margin:test_one_ulp_example_169cm_open_decision_follows_the_last_bits:1',
-                    float(_p3a_worst_1))
+                    float(_worst_1))
     record_property('limit:test_one_ulp_example_169cm_open_decision_follows_the_last_bits:1',
                     float(TOL))
     assert any(decisions) and not all(decisions)

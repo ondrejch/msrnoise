@@ -1,0 +1,149 @@
+# Template of tools/tfm_rerun.py: kernels K(omega) of the MSRE with static fuel on mesh C1.
+#
+# This file is not a complete case. The step `evaluate` of that program adds the exports of your own runs with their
+# sha256 (`source.replicas`)
+# and runs msrnoise.workflows.run_tfm. Bins count from 0, r fastest, then z.
+#
+# The settings are those of the paper on transient fission matrices.
+name: rerun_msre_C1
+description: >-
+  MSRE K(omega) with static fuel on the cylindrical mesh C1 (7 x 14 bins in r and z). Kernels by birth type with the
+  time dependence from the moments. Variants show the effect of the kernel form, of the shapes, of the grouping, and
+  of kernels that do not depend on the birth type.
+source:
+  kind: exports
+  mesh: C1
+frequency:
+  unit: rad/s
+  min: 1.0e-2
+  max: 1.0e+4
+  n_points: 61
+  spacing: log
+threads: 12
+operator:
+  born_kernels: resolved
+  grouping: pooled
+  normalization: critical
+  kernel_policy: two_moment
+  delayed_kernel: element
+  shape_source: pooled
+variants:
+  - id: exponential
+    kernel_policy: exponential
+    shape_source: own
+  - id: gamma
+    kernel_policy: gamma
+    shape_source: own
+  - id: two_moment_own
+    kernel_policy: two_moment
+    shape_source: own
+  - id: family
+    grouping: family
+  - id: blind
+    grouping: blind
+  - id: born_independent
+    born_kernels: independent
+regions:                         # 7 bins in r, 14 in z
+  - id: core                     # rings 0 to 4 and the can around the core, layers 2 to 11
+    bins: [14, 15, 16, 17, 18, 19,
+           21, 22, 23, 24, 25, 26,
+           28, 29, 30, 31, 32, 33,
+           35, 36, 37, 38, 39, 40,
+           42, 43, 44, 45, 46, 47,
+           49, 50, 51, 52, 53, 54,
+           56, 57, 58, 59, 60, 61,
+           63, 64, 65, 66, 67, 68,
+           70, 71, 72, 73, 74, 75,
+           77, 78, 79, 80, 81, 82]
+  - id: downcomer
+    bins: [20, 27, 34, 41, 48, 55, 62, 69, 76, 83]
+  - id: lower_head
+    bin_range: [0, 14]
+  - id: upper_head
+    bin_range: [84, 98]
+  - id: core_lower
+    bins: [14, 15, 16, 17, 18, 19,
+           21, 22, 23, 24, 25, 26,
+           28, 29, 30, 31, 32, 33,
+           35, 36, 37, 38, 39, 40,
+           42, 43, 44, 45, 46, 47]
+  - id: core_upper
+    bins: [49, 50, 51, 52, 53, 54,
+           56, 57, 58, 59, 60, 61,
+           63, 64, 65, 66, 67, 68,
+           70, 71, 72, 73, 74, 75,
+           77, 78, 79, 80, 81, 82]
+modes:
+  - id: nu
+    kind: production_scaling
+  - id: nu_core
+    kind: production_scaling
+    region: core
+  - id: nu_downcomer
+    kind: production_scaling
+    region: downcomer
+  - id: nu_lower_head
+    kind: production_scaling
+    region: lower_head
+  - id: nu_upper_head
+    kind: production_scaling
+    region: upper_head
+  - id: nu_core_lower
+    kind: production_scaling
+    region: core_lower
+  - id: nu_core_upper
+    kind: production_scaling
+    region: core_upper
+  - id: src
+    kind: source
+detectors:
+  - id: births
+    kind: births
+  - id: production
+    kind: production
+  - id: production_core
+    kind: production
+    region: core
+  - id: production_downcomer
+    kind: production
+    region: downcomer
+  - id: production_lower_head
+    kind: production
+    region: lower_head
+  - id: production_upper_head
+    kind: production
+    region: upper_head
+  - id: production_core_lower
+    kind: production
+    region: core_lower
+  - id: production_core_upper
+    kind: production
+    region: core_upper
+verification:
+  max_backward_error: 1.0e-12
+reporting:
+  statistics:
+    pooled_estimate: true
+    loo: true
+    band: {k_stat: 2.0, pooled_bias_above_rad_s: 1.0e+2}
+  pk:
+    modes: [nu, src]
+    detectors: [births, production]
+    ifp: true
+    floor: {eps_rel: 2.0e-3}
+  systematics:
+    - id: kernel_form
+      variants: [exponential, gamma]
+    - id: shape_source
+      variants: [two_moment_own]
+    - id: grouping
+      variants: [family, blind]
+  spatial:
+    modes: [nu, src]
+  static_products: true
+  wp5:
+    modes: [nu, src]
+    detectors: [births, production]
+    informative_rule: {gain_max: 2.0e-2, phase_max_rad: 2.0e-2}
+outputs:
+  format: npz

@@ -1,13 +1,13 @@
-"""Independent references for msrnoise.feedback (card TASK-20261027-03 P1).
+"""Independent references for msrnoise.feedback.
 
-Written from the card (D1-D7, D10, D11 and the P1 criteria), not from
+Written from the specification (the model definitions and the first-kernel criteria), not from
 msrnoise.feedback, which this module never imports. It holds:
 
-* the fixtures of the card (tS, tN1, tN2, tZ, tO, the shipped C1-C4, the D10
+* the fixtures of the specification (tS, tN1, tN2, tZ, tO, the shipped C1-C4, the AP-toy values
   thermal values, the channel settings, the fixture modes and detectors);
-* D11, point kinetics with lumped feedback, solved in mpmath at 50 digits,
+* the point-kinetics reference, point kinetics with lumped feedback, solved in mpmath at 50 digits,
   and its production-form closed forms (PK-1, PK-2);
-* the exact salt-temperature transport of D3's continuum (graphite
+* the exact salt-temperature transport of the thermal rows' continuum (graphite
   eliminated, T' = -a(omega) T + beta(omega) pi(x)), as exact cell averages
   in mpmath (T-1), and the closed-form 2 x 2 transfer of one node (T-1,
   FX-1);
@@ -15,7 +15,7 @@ msrnoise.feedback, which this module never imports. It holds:
   flowing.propagating_reference_cell_averages, the exact power functional,
   the one-node thermal transfer);
 * route B of RT-1, assembled from noise_sim.mode_responses (one
-  explicit-shape column per cell) and a thermal matrix written here from D3;
+  explicit-shape column per cell) and a thermal matrix written here from the thermal rows;
 * route C of RT-1, the double-precision augmented system solved in 50-digit
   arithmetic (mpmath residuals, corrections from a LAPACK LU, iterated until
   the correction is below 1e-45 of the solution; certified by the 50-digit
@@ -26,7 +26,7 @@ msrnoise.feedback, which this module never imports. It holds:
 Conventions: exp(+i omega t), s = i omega. A cross-section change dX
 forces the noise_sim state through b = -(dA) x0, so the open-loop response
 to the per-kelvin cross-section change of a channel is R_c = A^-1 b_c =
--X_T,c (D6's X_T = A^-1 B_T, B_T theta = (dA/dtheta) x0 theta); hence
+-X_T,c (the closed-loop system's X_T = A^-1 B_T, B_T theta = (dA/dtheta) x0 theta); hence
 dx = X_m + sum_c R_c theta_c.
 """
 from __future__ import annotations
@@ -50,12 +50,12 @@ MATERIALS = ROOT/'configs'/'materials'
 CASES = ROOT/'configs'/'cases'
 NOISE_CONFIGS = ROOT/'configs'/'noise'
 
-EPS = 2.0**-52            # card: eps = 2^-52
-C_KAPPA = 10.0            # card: C = 10 in every C kappa_1 eps rule
-DPS = 50                  # card: 50-digit solves
+EPS = 2.0**-52            # specified: eps = 2^-52
+C_KAPPA = 10.0            # specified: C = 10 in every C kappa_1 eps rule
+DPS = 50                  # specified: 50-digit solves
 L_CM = 100.0
 
-# D10 (AP-toy, E1 Table I in SI)
+# The AP-toy values (E1 Table I in SI)
 P0 = 8.0e+6               # W
 WC = 3.6e+5               # W/K (dT_core = 22.222 K)
 MG = 6.444e+6             # J/K
@@ -75,11 +75,11 @@ NOISE_CONFIG_NAMES = ('n1_stagnant_seed_1g', 'flowing_slab_1g_windows',
                       'flowing_slab_2g_groups')
 
 # channel settings of the fixtures: (form, salt, graphite)
-PROD_D10 = ('production', ALPHA_S, ALPHA_G)
+PROD_APTOY = ('production', ALPHA_S, ALPHA_G)
 PROD_SALT = ('production', ALPHA_S, 0.0)
 PROD_GRAPHITE = ('production', 0.0, ALPHA_G)
 DERIV_ABS = ('derivative', A_S, A_G)
-CHANNEL_SETTINGS = (PROD_D10, PROD_SALT, PROD_GRAPHITE, DERIV_ABS)
+CHANNEL_SETTINGS = (PROD_APTOY, PROD_SALT, PROD_GRAPHITE, DERIV_ABS)
 
 
 # ===========================================================================
@@ -146,7 +146,7 @@ def system_by_key(key):
 
 
 def thermal_params(system, r_T: float = 0.0) -> dict:
-    """D10 totals for a system (M_f = Wc L/u on a flowing system)."""
+    """The AP-toy totals for a system (M_f = Wc L/u on a flowing system)."""
     if system.kind == 'stagnant':
         return dict(P0=P0, Mf=MF_STAGNANT, Mg=MG, hA=HA, gamma=GAMMA, r_T=r_T,
                     Ks=KS_STAGNANT, Wc=0.0)
@@ -156,7 +156,7 @@ def thermal_params(system, r_T: float = 0.0) -> dict:
 
 def channel_derivatives(system, channel) -> tuple[np.ndarray, np.ndarray]:
     """(dsigma_a, dnu_sigma_f) per kelvin, arrays (2, G): row 0 salt, row 1
-    graphite (D4)."""
+    graphite."""
     form, cs, cg = channel
     G = system.G
     nu = np.asarray(system.group_values('nu_sigma_f'), dtype=float)
@@ -170,7 +170,7 @@ def all_groups(G: int):
 
 
 def fixture_modes(system) -> list:
-    """The card's noise_sim fixture modes (the inlet-temperature mode is
+    """The specified noise_sim fixture modes (the inlet-temperature mode is
     added by the tests): uniform relative absorption (group 0), uniform
     relative fission (all groups), window [40, 60] cm absolute absorption,
     advected relative absorption (flowing only), uniform source (group 0)."""
@@ -333,7 +333,7 @@ def mp_solve(a, rhs, *, dps: int = DPS, target: float = 1e-45, max_iter: int = 6
 
 
 # ===========================================================================
-# detector rows (written here: the functionals of the card's detectors)
+# detector rows (written here: the functionals of the specified detectors)
 # ===========================================================================
 
 def detector_row(system, det) -> np.ndarray:
@@ -369,7 +369,7 @@ def detector_row(system, det) -> np.ndarray:
 
 
 # ===========================================================================
-# D11: point kinetics with lumped feedback (mpmath, 50 digits)
+# Point kinetics with lumped feedback (mpmath, 50 digits)
 # ===========================================================================
 
 def _mp(x):
@@ -377,12 +377,12 @@ def _mp(x):
 
 
 def pk_lumped(omega, *, v, nu_sigma_f, precursors, th: dict, channel, mode: dict):
-    """D11 for the stagnant uniform 1-G system at s = i omega, mpmath at 50
-    digits. channel: (form, salt, graphite) (D4: 'production' alphas in 1/K,
+    """The point-kinetics reference for the stagnant uniform 1-G system at s = i omega, mpmath at 50
+    digits. channel: (form, salt, graphite) (the channel forms: 'production' alphas in 1/K,
     'derivative' the absorption-only a_s, a_g in 1/(cm K)), or
     ('derivative4', a_s, a_g, f_s, f_g), the full derivative form in 1/(cm
     K): f = f_mode + (f_s T + f_g Gamma)/nu_sigma_f, a = a_mode + (a_s T +
-    a_g Gamma)/nu_sigma_f (D11's derivative-form terms); mode: dict(a=a_mode,
+    a_g Gamma)/nu_sigma_f (the point-kinetics derivative-form terms); mode: dict(a=a_mode,
     f=f_mode, q=q_src/(nu_sigma_f phi0)). Returns p, c (list), T, Gamma and
     the power fraction dP/P0 = p + f (mpmath numbers)."""
     with mpmath.workdps(DPS):
@@ -441,7 +441,7 @@ def pk_lumped(omega, *, v, nu_sigma_f, precursors, th: dict, channel, mode: dict
 
 
 def pk_closed_forms(omega, *, v, nu_sigma_f, precursors, th: dict, alpha_s, alpha_g):
-    """D11's production-form closed forms: (p/a_mode, p/f_mode) =
+    """The point-kinetics production-form closed forms: (p/a_mode, p/f_mode) =
     (-(1 - Q)/((1 - Q) D - N Q), N/((1 - Q) D - N Q))."""
     with mpmath.workdps(DPS):
         s = mpmath.mpc(0, _mp(omega))
@@ -464,7 +464,7 @@ def to_complex(x) -> complex:
 
 
 # ===========================================================================
-# node partitions (D1, written here)
+# node partitions (written here)
 # ===========================================================================
 
 def partition(mesh, nodes) -> dict:
@@ -533,7 +533,7 @@ def _int_x_exp(mu, xa, xb):
 
 def thermal_exact(edges, omega, th: dict, shape: str):
     """Exact cell averages of the salt temperature T(x) on the cells given
-    by edges, for the continuum of D3 (per length m_f = M_f/L, m_g =
+    by edges, for the continuum of the thermal rows (per length m_f = M_f/L, m_g =
     M_g/L, h = hA/L, flow Wc), driven by q(x) = P0 pi(x):
 
         m_f s T = gamma q - Wc T' - h (T - Gamma),   m_g s Gamma = (1 - gamma) q + h (T - Gamma)
@@ -662,9 +662,9 @@ def fx1_exact(key, omega: float, channel, r_T: float, mode: str, H=None, *,
     uniform absolute detectors of every group, with the open-loop K_m (G,),
     the channel terms K_T,j theta_j (2, G), theta, est and the cancellation
     ratio R_c (G,). mode: 'abs' (absorption 1/cm group 0), 'fis' (relative
-    fission all groups), 'inlet'. H (card P6b, PL-4): the loop return in place
+    fission all groups), 'inlet'. H (plant return, PL-4): the loop return in place
     of r_T exp(-i omega tau_L) (the plant's H_T(omega)); None keeps FX-1's.
-    power_factor (card TASK-20261111-01 P4, DH-1): the deposited share of the
+    power_factor (decay heat, DH-1): the deposited share of the
     node power, a(s) = 1 - f s/(lambda + s) for one fixed decay-heat family
     (complex); it multiplies every power term of the thermal rows (the
     feedback's own and the mode's), never the inlet term; None: FX-1's."""
@@ -700,7 +700,7 @@ def fx1_exact(key, omega: float, channel, r_T: float, mode: str, H=None, *,
         pr = [mpmath.mpc(power(R_c[0])), mpmath.mpc(power(R_c[1]))]
         es, eg = _mp(e_s), _mp(e_g)
         Hm = mpmath.mpc(complex(H))
-        if power_factor is not None:            # P4 DH-1: deposited share of the power
+        if power_factor is not None:            # DH-1: deposited share of the power
             P0_ = P0_*mpmath.mpc(complex(power_factor))
         a11 = Mf*s+Wc*(1-Hm)+hA-gam*P0_*(pr[0]+es)
         a12 = -hA-gam*P0_*(pr[1]+eg)
@@ -722,16 +722,16 @@ def fx1_exact(key, omega: float, channel, r_T: float, mode: str, H=None, *,
 
 
 # ===========================================================================
-# RT-1 route B (assembled here) and the thermal matrix of D3
+# Route B (assembled here) and the thermal matrix of the thermal rows
 # ===========================================================================
 
 def thermal_matrix_rate(system, th: dict, part: dict, omega: float, H=None):
-    """D3's rows in rate form (each salt row divided by w_j M_f, each
+    """The thermal rows' rows in rate form (each salt row divided by w_j M_f, each
     graphite row by w_j M_g), unknowns (T_0..T_{n_T-1}, Gamma_0..): returns
     (T0 (2 n_T, 2 n_T) without the power terms, Gpow (2 n_T, n_T) the rate
     per unit node power fraction, inlet (2 n_T,) the rate per kelvin of
-    inlet temperature). H (card P6b, PL-5): the loop return in place of
-    r_T exp(-i omega tau_L); None keeps D3's."""
+    inlet temperature). H (plant return, PL-5): the loop return in place of
+    r_T exp(-i omega tau_L); None keeps the thermal rows'."""
     nT, w = part['n_nodes'], part['weights']
     s = 1j*omega
     Mf, Mg, hA, gam, p0 = th['Mf'], th['Mg'], th['hA'], th['gamma'], th['P0']
@@ -825,19 +825,19 @@ def per_cell_columns(system, omega: float, kind: str) -> np.ndarray:
 
 def route_b(system, th: dict, channel, nodes, modes, omega: float, H=None, *,
             power_factor=None) -> dict:
-    """D6 route B assembled here: X_m from noise_sim.mode_responses (zero
+    """Route B assembled here: X_m from noise_sim.mode_responses (zero
     for the inlet mode, given as the string 'inlet'), the channel columns
     R_c (N, n_T) from one explicit-shape column per cell, the rate-form
     thermal matrix written here, S = T0 - Gpow E - Gpow P R (dense, the
     direct feedback power E included), theta = S^-1 (Gpow (P X_m + dm) +
     inlet), dx = X_m + R theta. Returns dx (M, N), theta (M, 2 n_T), X_m,
     the absolute channel term |R||theta| (M, N), S. H: the loop return
-    passed to thermal_matrix_rate (card P6b; None: r_T exp(-i omega tau_L)).
-    power_factor (card TASK-20261111-01 P4, DH-1): the node power input Gpow
+    passed to thermal_matrix_rate (plant return; None: r_T exp(-i omega tau_L)).
+    power_factor (decay heat, DH-1): the node power input Gpow
     multiplied by it (one fixed decay-heat family: 1 - f s/(lambda + s));
     a pair (salt, graphite) multiplies the salt rows and the graphite rows
     separately (a family whose salt share differs from gamma:
-    heat_fixed_split); None leaves Gpow as D3 writes it."""
+    heat_fixed_split); None leaves Gpow as the thermal rows writes it."""
     part = partition(system.mesh, nodes)
     nT = part['n_nodes']
     G, n, C = system.G, system.n, system.C
@@ -856,11 +856,11 @@ def route_b(system, th: dict, channel, nodes, modes, omega: float, H=None, *,
             E[j, j] = cs*share[j]
             E[j, nT+j] = cg*share[j]
     T0, Gp, inlet = thermal_matrix_rate(system, th, part, omega, H)
-    if isinstance(power_factor, tuple):          # P4: salt and graphite rows apart
+    if isinstance(power_factor, tuple):          # decay heat: salt and graphite rows apart
         Gp = Gp.astype(complex)
         Gp[:nT] *= complex(power_factor[0])
         Gp[nT:] *= complex(power_factor[1])
-    elif power_factor is not None:               # P4 DH-1: deposited share of the power
+    elif power_factor is not None:               # DH-1: deposited share of the power
         Gp = Gp*complex(power_factor)
     S = T0-Gp@E-Gp@(P@R)
     noise_modes = [m for m in modes if isinstance(m, ns.Mode)]
@@ -885,14 +885,14 @@ def route_b(system, th: dict, channel, nodes, modes, omega: float, H=None, *,
 
 
 # ===========================================================================
-# P6b (D12): the plant return H_T(omega), written from the card
+# The plant return H_T(omega), written from the specification
 # ===========================================================================
 #
 # Unknowns (core-outlet deviation 1, s = i omega): primary lumps F1, F2, tube
 # Th, secondary lumps S1, S2, radiator coolant lumps R1, R2, radiator metal
-# ThR. Each fluid row below is the card's rate-form row multiplied by the
+# ThR. Each fluid row below is the specified rate-form row multiplied by the
 # lump's residence (tank form: residence times the rate form), the metal
-# rows are the card's, unchanged:
+# rows are the specified, unchanged:
 #
 #   (1 + s t11 + hA11/Wc) F1 - (hA11/Wc) Th = exp(-s d1)/(1 + s tau_m)
 #   (1 + s t12) F2 - (1 - hA12/Wc) F1 - (hA12/Wc) Th = 0
@@ -906,7 +906,7 @@ def route_b(system, th: dict, channel, nodes, modes, omega: float, H=None, *,
 #   H_T = exp(-s d2) F2
 
 PLANT_UNKNOWNS = ('F1', 'F2', 'Th', 'S1', 'S2', 'R1', 'R2', 'ThR')
-#: the field names of the card's D12 list (feedback.PlantReturn's keywords)
+#: the field names of the specified plant-return list (feedback.PlantReturn's keywords)
 PLANT_FIELDS = ('mixing_s', 'hot_leg_delay_s', 'cold_leg_delay_s', 'hx_primary_residence_s',
                 'hx_primary_hA_W_per_K', 'hx_metal_capacity_J_per_K',
                 'hx_secondary_hA_W_per_K', 'hx_secondary_residence_s',
@@ -918,7 +918,7 @@ TP_H0 = (121, 133)
 
 
 def plant_tP(tau_L: float, Wc: float = WC) -> dict:
-    """The card's toy plant tP (set by hand, not MSRE data) for a loop time
+    """The specified toy plant tP (set by hand, not MSRE data) for a loop time
     tau_L (s) and a core heat-capacity rate Wc (W/K), as PlantReturn
     keywords. Its primary transit tau_m + d1 + t11 + t12 + d2 is
     (0.12 + 0.225 + 0.07 + 0.07 + 0.515) tau_L = tau_L."""
@@ -973,7 +973,7 @@ def _plant_rows(p: dict, s, Wc, mp: bool):
 
 def plant_reference(p: dict, omega: float, Wc: float, keep=PLANT_UNKNOWNS,
                     *, dps: int = DPS) -> dict:
-    """50-digit solve of D12 (tank form) at omega for the PlantReturn
+    """50-digit solve of the plant return (tank form) at omega for the PlantReturn
     keywords p and Wc: every lump (complex) and H_T = exp(-i omega d2) F2.
     keep: the unknowns solved (default all eight). A smaller set must be
     closed (no kept row has a nonzero coefficient on a dropped unknown;
@@ -1017,7 +1017,7 @@ def plant_closed_form(p: dict, omega: float, *, dps: int = DPS) -> complex:
 
 
 def plant_dc_exact(p_ratio: dict):
-    """The DC rows of D12 in exact rational arithmetic (fractions.Fraction),
+    """The DC rows of the plant return in exact rational arithmetic (fractions.Fraction),
     every conductance and capacity rate given in units of Wc (residences and
     delays drop out at s = 0): returns {lump: Fraction} with H_T(0) = F2."""
     from fractions import Fraction as Fr
@@ -1052,7 +1052,7 @@ def plant_dc_exact(p_ratio: dict):
 
 
 # ===========================================================================
-# card TASK-20261111-01 P4 (D5): decay-heat families, written from the card
+# Decay-heat families, written from the specification
 # ===========================================================================
 #
 # Family k with decay constant lambda and power fraction f; h the stored heat
@@ -1077,8 +1077,8 @@ def heat_fixed_factor(f: float, lam: float, omega: float) -> complex:
 
 
 def heat_fixed_split(fams, gamma: float, omega: float) -> tuple:
-    """(salt, graphite) factors of the D3 node power input with fixed
-    families (f, lambda, gamma_k) (gamma_k None: gamma), relative to D3's
+    """(salt, graphite) factors of the thermal rows node power input with fixed
+    families (f, lambda, gamma_k) (gamma_k None: gamma), relative to the thermal rows'
     gamma and 1 - gamma: salt [gamma (1 - f_d) + sum gamma_k f lambda/(lambda
     + s)]/gamma, graphite [(1 - gamma)(1 - f_d) + sum (1 - gamma_k) f
     lambda/(lambda + s)]/(1 - gamma)."""

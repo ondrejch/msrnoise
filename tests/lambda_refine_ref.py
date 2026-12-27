@@ -1,11 +1,11 @@
-"""Independent references for card TASK-20261201-01 R4a0 (test helper, not
+"""Independent references of the lambda-mode refinement (test helper, not
 a test module): the steady (omega = 0) pencil A(f) = A0 + f B of the
-per-cell FV lambda-mode (card TASK-20261015-01 D8) with a loop, assembled
+per-cell FV lambda-mode with a loop, assembled
 here as sparse triplets from the documented equations (no msrnoise
 assembly: neither ``flowing.coupled_block_arrays`` nor
 ``surrogate._fission_block``); an extended-precision bordered iteration on
 it; a 30-digit mpmath check of that iteration; and the two criticality
-measures of ``noise_sim.cell_system`` written from the card (R4a0 design
+measures of ``noise_sim.cell_system`` written from the specification (lambda-mode refinement design
 item 3 and 4).
 
 The equations (state order phi_0..phi_G-1, C_0..C_C-1, each n cells;
@@ -22,11 +22,11 @@ S[h, g, i]; beta_h = sum_k beta_kh; chi_p[g, i] per cell; f = 1/k):
 
 Lk: interior face (i, i+1) conductance 2 D_i D_i+1/(D_i + D_i+1) over the
 centre distance, or, where both the widths and D differ (exact float !=;
-card TASK-20261201-01 R4b2-1), 2 D_i D_i+1/(dx_i D_i+1 + dx_i+1 D_i),
+the series face rule), 2 D_i D_i+1/(dx_i D_i+1 + dx_i+1 D_i),
 divided by the cell width; a zero_flux face 2 D_b/dx_b
 over dx_b; a reflecting face none.
 
-The reference eigenpair (CR0-2): a power iteration on -A0^-1 B for a start,
+The reference eigenpair: a power iteration on -A0^-1 B for a start,
 then ``ITERS`` bordered Newton steps on (x, f) with the production row c
 (ns dx on the flux rows, 0 on the precursor rows) fixed, x and f carried in
 ``np.longdouble``, the residual A0 x + f B x summed in ``np.longdouble``
@@ -106,7 +106,7 @@ def pencil(widths, D, sigma_a, nu_sigma_f, chi_p, scatter, precursors, *, u: flo
         o = g*n
         Dg = D[g]
         cond = 2.0*Dg[:-1]*Dg[1:]/(Dg[:-1]+Dg[1:])/np.diff(x)
-        # card TASK-20261201-01 R4b2-1: where both the widths and D differ
+        # series face rule: where both the widths and D differ
         # (exact float !=) the two half-cell resistances in series
         fire = (w[:-1] != w[1:]) & (Dg[:-1] != Dg[1:])
         cond[fire] = (2.0*Dg[:-1]*Dg[1:]/(w[:-1]*Dg[1:]+w[1:]*Dg[:-1]))[fire]
@@ -209,7 +209,7 @@ def reference_eigenpair(A0, B, c: np.ndarray, nG: int, *, iters: int = ITERS) ->
 
 def block_errors(x, x_ref, n: int, G: int, C: int) -> dict:
     """max |x - x_ref| over the block's max |x_ref|, per flux group and per
-    precursor family (NRH 3)."""
+    precursor family."""
     x = np.asarray(x, dtype=float).reshape(G+C, n)
     xr = np.asarray(x_ref, dtype=float).reshape(G+C, n)
     out = {}
@@ -219,7 +219,7 @@ def block_errors(x, x_ref, n: int, G: int, C: int) -> dict:
     return out
 
 
-# ----------------------------------------------------- mpmath (CR0-2 check)
+# ----------------------------------------------------- mpmath (check of the reference)
 def mp_eigenpair(A0, B, c, k0: float, x0, *, dps: int = 30, steps: int = 3) -> dict:
     """Dense bordered (simplified) Newton at dps digits from (x0, 1/k0): the
     bordered matrix is factored once at the start (mpmath caches the LU of
@@ -265,7 +265,7 @@ def mp_eigenpair(A0, B, c, k0: float, x0, *, dps: int = 30, steps: int = 3) -> d
 
 # ------------------------------------------------ the criticality measures
 def measures(A_crit, B, k: float, x0) -> tuple[float, float]:
-    """(ratio, cw) by the formula of noise_sim.cell_system (card R4a0 design
+    """(ratio, cw) by the formula of noise_sim.cell_system (lambda-mode refinement design
     items 3, 4): ratio = ||A_crit x0|| / ||-B x0/k|| (max norms);
     cw = max_i |A_crit x0|_i / (|A_crit| |x0|)_i, 0/0 as 0, x/0 as inf.
     Plain numpy in the order of that formula (so a bitwise comparison is
@@ -303,8 +303,8 @@ def cw_exact(A_rows, x) -> Fraction | float:
 
 
 # ------------------------------------------------------- synthetic fixtures
-# TS-1-F (docs/DIFFUSION_SURROGATE.md 13.3) and its variants TS-1-Fc and
-# TS-1-Fb (tests/test_noise_sim_cells.py, R4a1): reflector 0-20 | core 20-60
+# TS-1-F (a flowing test state) and its variants TS-1-Fc and
+# TS-1-Fb (tests/test_noise_sim_cells.py, per-cell systems): reflector 0-20 | core 20-60
 # | reflector 60-80 cm, u = 170.027/9.4 cm/s, loop 10 s.
 CORE = dict(D=[1.4, 0.4], v=[1.8e7, 3.0e5], sigma_a=[2.0e-3, 6.0e-2],
             nu_sigma_f=[3.0e-3, 9.0e-2], scatter=[[0.0, 0.0], [2.0e-2, 0.0]],
@@ -313,8 +313,8 @@ CORE_B = dict(CORE, chi_prompt=[0.96, 0.04])
 REFL = dict(D=[1.3, 0.16], v=[1.8e7, 3.0e5], sigma_a=[5.0e-4, 2.0e-2],
             nu_sigma_f=[0.0, 0.0], scatter=[[0.0, 1.0e-4], [3.2e-2, 0.0]],
             chi_prompt=[1.0, 0.0])
-P1F = (dict(beta=[6.5e-3, 6.5e-3], chi=[0.9, 0.1], **{'lambda': 0.08}),)
-P3F = (dict(beta=[2.5e-4, 2.5e-4], chi=[1.0, 0.0], **{'lambda': 0.0124}),
+ONE_FAMILY = (dict(beta=[6.5e-3, 6.5e-3], chi=[0.9, 0.1], **{'lambda': 0.08}),)
+MSRE_FAMILIES = (dict(beta=[2.5e-4, 2.5e-4], chi=[1.0, 0.0], **{'lambda': 0.0124}),
        dict(beta=[2.0e-3, 2.0e-3], chi=[1.0, 0.0], **{'lambda': 0.3}),
        dict(beta=[3.0e-3, 3.0e-3], chi=[1.0, 0.0], **{'lambda': 3.0}))
 PBF = (dict(beta=[2.5e-4, 3.5e-4], chi=[1.0, 0.0], **{'lambda': 0.0124}),
@@ -324,10 +324,10 @@ U_TS = 170.027/9.4
 TAU_TS = 10.0
 L_TS = 80.0
 TS = {
-    'TS-1-F': (((0.0, 20.0, REFL), (20.0, 60.0, CORE), (60.0, 80.0, REFL)), P3F, 1.0,
+    'TS-1-F': (((0.0, 20.0, REFL), (20.0, 60.0, CORE), (60.0, 80.0, REFL)), MSRE_FAMILIES, 1.0,
                ('zero_flux', 'zero_flux')),
     'TS-1-Fc': (((0.0, 20.0, REFL), (20.0, 40.0, CORE), (40.0, 60.0, CORE_B),
-                 (60.0, 80.0, REFL)), P1F, 0.5, ('zero_flux', 'reflecting')),
+                 (60.0, 80.0, REFL)), ONE_FAMILY, 0.5, ('zero_flux', 'reflecting')),
     'TS-1-Fb': (((0.0, 20.0, REFL), (20.0, 40.0, CORE_B), (40.0, 60.0, CORE),
                  (60.0, 80.0, REFL)), PBF, 1.0, ('zero_flux', 'zero_flux')),
 }
@@ -380,7 +380,7 @@ def uniform_case(G: int, left: str, right: str, loop: bool, n: int = 40) -> dict
 
 
 def fixture_cases() -> dict:
-    """The synthetic states of CR0-0 (name -> lambda_mode inputs)."""
+    """The synthetic states of the fixtures (name -> lambda_mode inputs)."""
     cases = {'TS-1-F-n40': ts_case('TS-1-F', 40), 'TS-1-Fc-n40': ts_case('TS-1-Fc', 40)}
     for G in (1, 2):
         for faces in (('reflecting', 'reflecting'), ('zero_flux', 'zero_flux'),

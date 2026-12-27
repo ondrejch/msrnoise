@@ -1,9 +1,9 @@
-"""Independent exact references for the TASK-20261003-01 P3 tests (test
-helper, not a test module; written by the test author from the card, the
+"""Independent exact references for the propagating-forcing tests (test
+helper, not a test module; written independently from the
 documented equations and ANE 90; no msrnoise code is imported or
 reproduced).
 
-Equations (msrnoise conventions, AGENTS.md / tests/exact_flowing.py:
+Equations (msrnoise conventions, the numerics rules / tests/exact_flowing.py:
 exp(+i omega t), s = i omega, J = +D phi', state (phi_g, J_g, C_i)):
 
     phi_g' = J_g/D_g
@@ -15,7 +15,7 @@ exp(+i omega t), s = i omega, J = +D phi', state (phi_g, J_g, C_i)):
 q_g the neutron volume source (the source_n of the FV solves), S_C,i the
 conservative precursor-row source (their source_c, not divided by u).
 The system matrix is tests/exact_flowing.system_matrix (the documented
-matrix, written by the TASK-20261004-01 test author). Faces: zero_flux
+matrix). Faces: zero_flux
 (phi_g = 0) or reflecting (J_g = 0); inlet C_i(0) = r exp(-(lambda_i + s)
 tau) C_i(L) (open inlet tau = None: C_i(0) = 0).
 
@@ -80,8 +80,8 @@ def _loop_quadrature(dC_L: complex, C0_L: complex, du: float, u: float,
                      omega: float, lam: float, tau: float, k: float,
                      L: float, velocity_form: str) -> complex:
     """Lambda_i = dC_loop(ell) - exp(-s tau) dC_loop(0), the modulated-loop
-    inlet addition of D5, obtained by integrating the loop ODE itself
-    (REV-87fffdd-08 nit 2): u0 dC_loop/dt + s C_loop = S_loop(t) on
+    inlet addition of the conservative form, obtained by integrating the loop ODE itself:
+    u0 dC_loop/dt + s C_loop = S_loop(t) on
     t in [0, ell] with the loop-feed source
 
         S_loop(t) = du exp(-i k (L + t)) (lam/u + i k_P) C0_L exp(-lam t/u),
@@ -122,7 +122,7 @@ def _loop_quadrature(dC_L: complex, C0_L: complex, du: float, u: float,
 
 def loop_inlet_quadrature(slab: Slab, dC_at_L: np.ndarray, omega: float, k: float,
                           du: float, velocity_form: str) -> np.ndarray:
-    """q_in for a modulated loop transit (D5) by direct quadrature of the loop
+    """q_in for a modulated loop transit by direct quadrature of the loop
     ODE, using the core outlet response dC_at_L (C,) and the steady outlet
     C0(L). Returns (C,) complex."""
     if slab.tau is None:
@@ -194,7 +194,7 @@ def loop_response(slab: Slab, dC_at_L: np.ndarray, omega: float, k: float,
         du_ell = 0. if loop_transit == 'unmodulated' else \
             du*np.exp(-1j*k*(slab.L+ell))
         C0_ell = C0_L[i]*np.exp(-lam*slab.tau)
-        # D9: dF_i(ell) = u0 dC_loop(ell) for (A); includes du C0 for (P).
+        # dF_i(ell) = u0 dC_loop(ell) for (A); includes du C0 for (P).
         if velocity_form == 'advective':
             dF_ell = slab.u*dC_ell
         else:
@@ -289,7 +289,7 @@ class Slab:
 
     def _inlet_addition(self, omega: float, k: float, du: float,
                         velocity_form: str, loop_transit: str) -> np.ndarray:
-        """q_in per family for the four combinations (D4, D5)."""
+        """q_in per family for the four combinations (inlet and loop terms)."""
         C = self.C
         q = np.zeros(C, dtype=complex)
         if du == 0.:
@@ -308,7 +308,7 @@ class Slab:
         u = self.u
         if velocity_form == 'conservative' and loop_transit == 'unmodulated':
             # Use C0(0) = H(0) C0(L) to avoid subtracting two independently
-            # computed face values; this is the same D4 formula.
+            # computed face values; this is the same inlet formula.
             h0 = self.r*np.exp(-self.lam*self.tau) if self.tau is not None else 0.
             h = self.h(omega)
             q = (du/u)*C0_L*(h*np.exp(-1j*k*self.L) - h0)
@@ -368,7 +368,7 @@ class Slab:
                       k: float = 0.) -> np.ndarray:
         """f_j (n, n_modes): the derivative-row forcing amplitude of each
         steady mode (without the exp(-i k ref_j) factor). velocity_form
-        and k (rad/cm) implement the conservative interior term of D1."""
+        and k (rad/cm) implement the conservative interior forcing term."""
         st = self.steady()
         G, C, n = self.G, self.C, self.n
         dsa, dnsf = _vec(dsa, G), _vec(dnsf, G)
@@ -386,7 +386,7 @@ class Slab:
                 dC0 = mu[j]*C0ij                              # mode derivative of C0_i
                 S = np.sum(self.beta[i]*dnsf*phi)-du*dC0      # conservative-row source
                 if cons:
-                    S += 1j*k*du*C0ij                         # D1: S_C^P = S_C^A + i k du C0
+                    S += 1j*k*du*C0ij                         # S_C^P = S_C^A + i k du C0
                 F[2*G+i, j] = S/self.u
         return F
 
@@ -396,8 +396,8 @@ class Slab:
         """Exact response to dX exp(-i k x) (k default omega/u): returns a dict
         with callables at(x) -> (n, nx) state, cells(edges) -> (n, ncell)
         cell averages, source_cells(edges) -> (q (G, ncell), S_C (C, ncell)).
-        velocity_form and loop_transit implement the four combinations of
-        TASK-20261025-06 P1 (D1, D4, D5)."""
+        velocity_form and loop_transit implement the four combinations of the
+        velocity forcing options."""
         st = self.steady()
         k = omega/self.u if k is None else float(k)
         G, C, n = self.G, self.C, self.n
@@ -424,7 +424,7 @@ class Slab:
         M = self._bc_rows(W*np.exp(kap*(0.-refw))[None, :],
                           W*np.exp(kap*(self.L-refw))[None, :], omega)
         rhs = -self._bc_rows(part(0.)[:, 0], part(self.L)[:, 0], omega)
-        # Inlet addition q_in of D4 (conservative face terms) and D5 (modulated
+        # Inlet addition q_in of the conservative face terms and the modulation (modulated
         # loop transit), from the steady state at the faces.
         q_in = self._inlet_addition(omega, k, du, velocity_form, loop_transit)
         for i in range(C):
@@ -563,7 +563,7 @@ def wrap(phase: float) -> float:
 
 
 # ---------------------------------------------------------------- piecewise-uniform slabs
-# (TASK-20261003-01 P3 repair, REV-906751b-01: the regions= path)
+# the regions= path
 #
 # The same eigen-mode method, region by region: in region r = [a_r, b_r]
 # (its own medium; one salt speed u) the steady state is z_s = sum_j c_rj
@@ -607,7 +607,7 @@ class Regions:
 
     def _inlet_addition(self, omega: float, k: float, du: float,
                         velocity_form: str, loop_transit: str) -> np.ndarray:
-        """q_in per family for the whole piecewise slab (D4, D5)."""
+        """q_in per family for the whole piecewise slab (inlet and loop terms)."""
         C = self.C
         q = np.zeros(C, dtype=complex)
         if du == 0.:
@@ -623,9 +623,9 @@ class Regions:
         last = np.exp(-1j*k*self.L)*C0_L
         u = self.u
         if velocity_form == 'conservative' and loop_transit == 'unmodulated':
-            p0 = self.parts[0]
-            h0 = self.r*np.exp(-p0.lam*self.tau) if self.tau is not None else 0.
-            h = p0.h(omega)
+            part0 = self.parts[0]
+            h0 = self.r*np.exp(-part0.lam*self.tau) if self.tau is not None else 0.
+            h = part0.h(omega)
             q = (du/u)*C0_L*(h*np.exp(-1j*k*self.L) - h0)
             return q
         ell = u*self.tau
@@ -647,7 +647,7 @@ class Regions:
         """Rows: G faces at 0, G faces at L, C inlet rows, n continuity rows
         per interface; basis(r, x) (n, n) maps region r's coefficients to the
         state at x, part(r, x) (n,) a known particular state, q_in (C,) the
-        D4/D5 inlet addition on the inlet rows. Returns the (n R) coefficients
+        the inlet and loop addition on the inlet rows. Returns the (n R) coefficients
         (the null vector when part is None)."""
         G, C, n, R = self.G, self.C, self.n, self.R
         p0 = self.parts[0]
@@ -867,7 +867,7 @@ def det_roots(det, lo: float, hi: float, n: int = 2000) -> list[float]:
     return sorted(roots, reverse=True)
 
 
-# ---------------------------------------------------------------- S021 media (TASK-20261003-01 P4b)
+# ---------------------------------------------------------------- S021 media
 #
 # The two-group media of Jonsson & Pazsit, ANE 38:1238 (2011) (S021: thorium,
 # BWR, fast; Table 1 and the msrnoise mapping in tests/exact_ms_2g.py, whose

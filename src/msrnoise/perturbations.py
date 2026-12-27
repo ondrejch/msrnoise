@@ -1,4 +1,4 @@
-"""T3: parameterized noise-source (forcing) generators.
+"""Parameterized noise-source (forcing) generators.
 
 Each generator assembles the first-order forcing of the linearized noise
 equations for a prescribed cross-section perturbation, the parameter
@@ -33,7 +33,7 @@ delta_D*phi0'', which requires a second derivative of the basis state; no
 diffusion generator is provided (use absorption or fission modes, whose
 sources are exact for cell-average phi0).
 
-Perturbation modes (proposal T3): temperature->density maps to an absorption
+Perturbation modes: temperature->density maps to an absorption
 scaling (delta_sigma_a = -kappa_T*delta_T), void/bubble to a localized
 absorption increase with a traveling profile, and coherent flow anomalies to
 an advected pattern carried by the salt. A pattern frozen in the salt,
@@ -52,14 +52,17 @@ Scope: fission_forcing and velocity_forcing have a precursor part. Their
 b_C is the source on the conservative FV precursor row (T C = beta*nu_sf*phi
 + source_c), passed as flowing.solve_coupled(source_c=b_C); the ODE form C'
 of the expm state carries b_C/u. flowing.steady_source_cell_averages takes
-it in the same conservative convention (source_c, divided by u internally;
-TASK-20261003-01 P3); shooting.harmonic_source_cell_averages takes a neutron
+it in the same conservative convention (source_c, divided by u internally);
+shooting.harmonic_source_cell_averages takes a neutron
 source only. A perturbation carried by the fuel (dX exp(-i k x), k =
 omega/u) has an exact reference that builds the continuous source itself:
 flowing.propagating_reference_cell_averages (absorption, fission and
 velocity amplitudes on the neutron and precursor rows; it also returns the
 exact cell averages of that source for the FV solve). The return-boundary
-forcing b_boundary is not assembled here.
+forcing is the third value of velocity_forcing_fv, source_inlet (one term
+per family, passed on as solve_coupled(source_inlet=...)): exactly 0 on the
+default path, assembled for the opt-in velocity_form='conservative' and
+loop_transit='modulated'. velocity_forcing returns the interior source only.
 
     velocity     delta_u:        b_C,i = -delta_u * shape * dC0_i/dx
                                  (velocity_forcing; ANE 90 Eqs. (21), (57))
@@ -73,11 +76,11 @@ linearization d(u C)/dx is absent, as in the paper; the loop transit time
 is not modulated (the inlet condition C(0) = H(omega) C(L) is unchanged),
 also as in the paper (ANE 90, Eqs. (17), (55)-(59)).
 
-velocity_forcing_fv (TASK-20261025-06 P1) provides the opt-in variants of
+velocity_forcing_fv provides the opt-in variants of
 both choices (velocity_form='conservative': the face fluxes
 -d(delta_u C0)/dx require an inlet term q_in; loop_transit='modulated':
-the D5 loop term, plus the inlet jump for the conservative form only) and
-returns (b_n, b_C, source_inlet), all four combinations, with this
+a loop term for the carried speed change, plus the inlet jump for the
+conservative form only) and returns (b_n, b_C, source_inlet), all four combinations, with this
 function reproduced bit for bit on its (advective, unmodulated) interior
 source.
 """
@@ -258,7 +261,7 @@ def velocity_forcing(phi0: np.ndarray, C0, shape: np.ndarray, delta_u: float,
                      precursors: list[dict], u: float,
                      nu_sigma_f) -> tuple[np.ndarray, np.ndarray]:
     """Forcing (b_n, b_C) of the fuel-velocity perturbation u -> u +
-    delta_u*shape (ANE 90 Eqs. (21), (57); TASK-20261003-01 P3):
+    delta_u*shape (ANE 90 Eqs. (21), (57)):
 
         b_n,g = 0,
         b_C,i = -delta_u * shape * dC0_i/dx,
@@ -280,7 +283,7 @@ def velocity_forcing(phi0: np.ndarray, C0, shape: np.ndarray, delta_u: float,
     source_c=b_C) or steady_source_cell_averages(source_c=b_C), not divided
     by u (the expm state equation carries b_C/u). The opt-in conservative
     form and a modulated loop transit time (and the matching inlet term
-    q_in) are velocity_forcing_fv's (TASK-20261025-06 P1)."""
+    q_in) are velocity_forcing_fv's."""
     phi = np.asarray(phi0, dtype=complex)
     if phi.ndim == 1:
         phi = phi[None, :]
@@ -319,7 +322,7 @@ def velocity_forcing_fv(mesh: Mesh1D, phi0: np.ndarray, C0, delta_u: float,
                         loop_transit: str = 'unmodulated') -> tuple:
     """Finite-volume forcing (b_n, b_C, source_inlet) of the fuel-velocity
     perturbation u -> u + delta_u exp(-i k x) exp(+i omega t) about the
-    per-cell steady state (phi0, C0) (TASK-20261025-06 P1, D7). The FV
+    per-cell steady state (phi0, C0). The FV
     block is unchanged: every option is a source, the interior cell sources
     b_C (solve_coupled's source_c) plus one inlet term q_in per family,
     entering the solve as flowing.solve_coupled(source_n=b_n, source_c=b_C,
@@ -330,9 +333,9 @@ def velocity_forcing_fv(mesh: Mesh1D, phi0: np.ndarray, C0, delta_u: float,
     velocity_forcing with the shape exp(-i k x_c) of the cell centres,
     bit for bit) or 'conservative' (-d(delta_u C0)/dx, the face fluxes
     G_f = du_f C0_(f-1) upwind, G_0 = du_0 C0_in, C0_in = H_i(0) C0_(n-1)).
-    loop_transit: 'unmodulated' (default; q_in = 0 advective, the D4 inlet
-    term conservative) or 'modulated' (du carried through the loop, du
-    exp(-i k (L+t)): the D5 loop term Lambda_i, plus the inlet jump for
+    loop_transit: 'unmodulated' (default; q_in = 0 advective, the inlet jump
+    conservative) or 'modulated' (du carried through the loop, du
+    exp(-i k (L+t)): the loop term Lambda_i, plus the inlet jump for
     the conservative form only, again as q_in; requires loop_time_s not
     None). Refusals (ValueError): unknown option values, 'modulated'
     without a loop, a non-default option with delta_u = 0, a non-finite k
@@ -347,7 +350,7 @@ def velocity_forcing_fv(mesh: Mesh1D, phi0: np.ndarray, C0, delta_u: float,
     neutron row), b_C ((C, n), complex, conservative row) and source_inlet
     ((C,) complex, exactly zero on the default path).
 
-    q_in (the exact reference's source_inlet convention, D4/D5 with
+    q_in (the exact reference's source_inlet convention, with
     C0_i(L) := C0_i,(n-1) and C0_i(0) := C0_in):
         (advective, unmodulated): 0;
         (conservative, unmodulated):
@@ -389,7 +392,7 @@ def velocity_forcing_fv(mesh: Mesh1D, phi0: np.ndarray, C0, delta_u: float,
     q_in = np.zeros(len(precursors), dtype=complex)
     if not (cons or mod):
         return b_n, b_C, q_in
-    # The fluxes and the inlet terms (D4, D5, D7). Faces f = 0..n at x_f
+    # The fluxes and the inlet terms. Faces f = 0..n at x_f
     # (left edges, then the outlet face); du_f = delta_u exp(-i k x_f).
     xfaces = np.concatenate([mesh.cell_centers-mesh.cell_widths/2,
                              [mesh.length]])

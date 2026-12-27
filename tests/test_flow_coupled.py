@@ -13,7 +13,7 @@ SIX = [dict(beta=b, **{'lambda': l}) for b, l in zip(
     [.0124, .0305, .111, .301, 1.14, 3.01])]
 
 # Multi-group test media. chi_prompt is the prompt fission spectrum
-# (required for G >= 2, TASK-20261004-01): every prompt fission neutron is
+# (required for G >= 2): every prompt fission neutron is
 # born fast, the standard two-group spectrum.
 # MG_SCAT is subcritical (its critical sigma_a scale is 0.926 with this
 # spectrum; sigma_a = 1.6 x MG_CRIT's, whose critical scale is 1.48: the old
@@ -217,7 +217,7 @@ class FlowMultiGroupTests(unittest.TestCase):
         # (chi_prompt = [1, 0]) and group 1 non-fissile: no neutron moves
         # between the groups, so the 2-G problem splits into two independent
         # 1-G problems. (With the standard prompt fission spectrum, required
-        # since TASK-20261004-01, two fissile groups always couple: the
+        # now that it exists, two fissile groups always couple: the
         # fission of either group is born with the one spectrum. The old
         # in-group fixture had nu_sigma_f = .015 in group 1.)
         g1 = dict(D=1., v=2.2e5, sigma_a=.01, nu_sigma_f=.01, u=20.)
@@ -384,9 +384,9 @@ class FlowLoopLimitTests(unittest.TestCase):
 
     def test_zero_loop_time(self):
         m = mesh.slab_1d(L, 40)
-        p0, _ = flowing.solve_coupled(m, self.MED, PRE, 0., 0., 1., source_n=1.)
-        p9, _ = flowing.solve_coupled(m, self.MED, PRE, 0., 1e-9, 1., source_n=1.)
-        self.assertLess(np.abs(p0-p9).max()/np.abs(p0).max(), 1e-6)
+        p_zero, _ = flowing.solve_coupled(m, self.MED, PRE, 0., 0., 1., source_n=1.)
+        p_tiny, _ = flowing.solve_coupled(m, self.MED, PRE, 0., 1e-9, 1., source_n=1.)
+        self.assertLess(np.abs(p_zero-p_tiny).max()/np.abs(p_zero).max(), 1e-6)
 
     def test_long_loop_time(self):
         m = mesh.slab_1d(L, 40)

@@ -1,4 +1,4 @@
-"""T1 ladder rung 4: recirculation loop delay-line verification.
+"""Recirculation loop delay-line verification.
 
 The loop gain h = r*exp(-(lambda+i*omega)*tau) enters the coupled block as a
 rank-1 boundary update, so for one precursor family the response G(h) is
@@ -72,11 +72,11 @@ class DelaySignatureTests(unittest.TestCase):
         # expm side of test_zero_loop_time: tau=0 recirculation is continuous
         # in the loop time on the reference side too.
         m = mesh_mod.slab_1d(L, 40)
-        p0, _ = flowing.steady_source_cell_averages(MED, PRE, L, 0., 1., m,
+        at_zero, _ = flowing.steady_source_cell_averages(MED, PRE, L, 0., 1., m,
                                                     source_n=1.)
-        p9, _ = flowing.steady_source_cell_averages(MED, PRE, L, 1e-9, 1., m,
+        near_zero, _ = flowing.steady_source_cell_averages(MED, PRE, L, 1e-9, 1., m,
                                                     source_n=1.)
-        self.assertLess(np.abs(p0-p9).max()/np.abs(p0).max(), 1e-8)
+        self.assertLess(np.abs(at_zero-near_zero).max()/np.abs(at_zero).max(), 1e-8)
 
 
 @unittest.skipUnless(AVAILABLE, 'jsonschema/referencing unavailable; install declared dependencies')

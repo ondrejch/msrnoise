@@ -1,4 +1,4 @@
-# Noise-output example 2 (card TASK-20261003-02 P2): the shipped 1-G flowing
+# Noise-output example 2: the shipped 1-G flowing
 # slab (base case t1_flowing_slab_1g: msr_1g_flowing, u = 20 cm/s, 100 cm,
 # 512 cells, 8 s loop) seen by two window detectors, upstream [0, 25] cm and
 # downstream [75, 100] cm ('own': delta y / y0), driven by two independent
@@ -8,7 +8,7 @@
 #
 # Flags: the grid starts a decade below the base case's verified band
 # [0.1, 1e3] rad/s, so its first ten points carry below_verified_band; the
-# advected mode is verified (card N5) only up to omega_res =
+# advected mode is verified only up to omega_res =
 # sqrt(2 lambda u eps/dx) = 0.567 rad/s (eps = 2e-2, lambda = 0.0784 /s,
 # dx = 100/512 cm), and every omega above it carries
 # advected_above_omega_res for that mode. Band variances: one below

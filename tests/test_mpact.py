@@ -1,9 +1,9 @@
-"""T2 (msrnoise side): BasisState serialization and noise kernels from a
-synthetic multigroup basis (the MPACT driver is external; msrnoise provides
-the frequency response). The kernel orientation K[omega, j, r] (source cell
-j, response cell r) is pinned exactly against direct FV solves with the
-same unit source; kernel columns are cross-checked against the
-independent shooting reference with the identical per-cell source."""
+"""BasisState serialization and the noise kernels computed from a synthetic
+multigroup basis (the MPACT driver is external; msrnoise provides the frequency
+response). The kernel orientation K[omega, j, r] (source cell j, response cell
+r) is pinned exactly against direct FV solves with the same unit source; kernel
+columns are cross-checked against the independent shooting reference with the
+identical per-cell source."""
 import tempfile
 import unittest
 import numpy as np
@@ -17,8 +17,8 @@ except ImportError:
     HAVE_H5PY = False
 
 L, TAU = 100., 8.
-# chi_prompt: the prompt fission spectrum (required for G >= 2,
-# TASK-20261004-01), every prompt fission neutron born fast.
+# chi_prompt: the prompt fission spectrum (required for G >= 2),
+# every prompt fission neutron born fast.
 MGC = dict(D=[1., 4.], v=[2.2e5, 1.1e4], sigma_a=[.005, .019],
            nu_sigma_f=[.01, .01], u=20., scatter=[[0., .0005], [.004, 0.]],
            chi_prompt=[1., 0.])

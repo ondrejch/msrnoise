@@ -1,4 +1,4 @@
-"""Frequency-domain noise simulation, P1 library (card TASK-20261003-02):
+"""Frequency-domain noise simulation:
 noise-source modes, ideal in-core detectors and the kernel
 K[omega, detector, mode] of the 1-group stagnant and the 1-/2-group flowing
 solvers. Spectra (S_y = K S_q K^H + S_e, APSD, coherence, phase, band
@@ -8,7 +8,7 @@ Conventions (shared with :mod:`msrnoise.tfm` and :mod:`msrnoise.spectra`):
 
 * harmonic exp(+i omega t); kernels are evaluated at omega = 2 pi f > 0
   rad/s (omega <= 0 is rejected) and oriented ``K[omega, detector, mode]``
-  (the ``spectra.propagate_csd`` layout, as TFM-C);
+  (the ``spectra.propagate_csd`` layout, as :mod:`msrnoise.tfm`);
 * first-order linear response about the critical steady state, no
   feedback: for mode m, the FV system A(omega) x = b_m(omega) with the
   forcing b_m = -(dA/dp_m) x0 per unit mode amplitude p_m;
@@ -34,7 +34,7 @@ System (the state about which the response is linearized):
   factors ``flowing.coupled_block`` once (``splu``, bit for bit
   ``flowing.solve_coupled``'s ``spsolve``) and solves every mode.
 
-Faces (``NoiseSystem.faces``, (left, right); card TASK-20261012-03 P1):
+Faces (``NoiseSystem.faces``, (left, right)):
 reflecting by default (both faces; the shipped cases and run_noise). A
 flowing system may set ``zero_flux`` on either face (phi_g = 0 on the face,
 the FV half-cell current J = 2 D_b phi_b/dx_b), passed to the static
@@ -64,7 +64,7 @@ combined forcing. Term kinds (the forcing generators of
   chi_prompt);
 * ``source`` an external neutron source delta S_g = shape (n/(cm^3 s)).
 
-Amplitude units (owner decision OD-3): ``relative`` (delta X / X,
+Amplitude units: ``relative`` (delta X / X,
 dimensionless; the primary convention: delta sigma_a,g = sigma_a,g shape q,
 with the critical sigma_a of a flowing system) or absolute ``1/cm``
 (delta X = shape q) for cross sections; an external source is absolute
@@ -75,7 +75,7 @@ complex amplitude exp(-i omega x/u) at cell centers of a pattern carried by
 the salt from the inlet x = 0, ``perturbations.advected_wave_shape``;
 flowing systems only) and ``explicit`` (one real or complex value per cell).
 
-Detectors (owner decision OD-5: ideal in-core detectors only, no transport
+Detectors (ideal in-core detectors only, no transport
 to an ex-core location, no counting statistics): ``uniform`` (the volume
 average of ``detector.project``, called as such), ``window`` [x_lo, x_hi]
 (the volume average over the window, sum_i phi_i overlap_i / sum_i
@@ -86,14 +86,14 @@ cell); group weights w_g; normalization ``absolute`` (per unit
 production normalization, not watts) or ``own`` (delta y / y0, y0 the
 detector's steady value without electronics); electronics
 (``detector.electronics_response``: gain, time_constant_s, delay_s) only
-when given, a factor E(omega) on the normalized response (as TFM-C),
+when given, a factor E(omega) on the normalized response (as :mod:`msrnoise.tfm`),
 recorded in the display name (``+electronics``), unit and description.
 
 Validity: the kernel carries per-omega flags ``below_verified_band`` /
 ``above_verified_band`` against the system's verified band (the base case's
-gated frequency grid: flowing cases [0.1, 1e3] rad/s, where FV vs the
-matrix-exponential reference is gated; the stagnant seed [1e-4, 1e3]).
-Inside that band an advected mode is verified (card N5) only up to
+frequency grid: flowing cases [0.1, 1e3] rad/s, where FV is checked against the
+matrix-exponential reference; the stagnant seed [1e-4, 1e3]).
+Inside that band an advected mode is verified only up to
 omega_res = sqrt(2 lambda u eps/dx), eps = 2e-2 (the shipped flowing
 rtol), lambda the smallest precursor decay constant, dx the largest cell
 width: for a co-moving source the first-order upwind precursor error is
@@ -103,7 +103,7 @@ the bound and its inputs in ``advected_omega_res``); with no precursor
 family the bound is undefined and every omega of such a mode is flagged.
 Values outside the verified range are flagged, not removed.
 
-Per-cell systems (card TASK-20261201-01 R4a1, D1): ``CellSystem`` is a
+Per-cell systems: ``CellSystem`` is a
 flowing critical state of a per-cell system (``flowing.coupled_block_arrays``:
 per-cell D, v, sigma_a, nu_sigma_f, chi_prompt and scatter, one salt speed,
 a loop or an open inlet), built from a ``surrogate.StaticState`` by
@@ -357,7 +357,7 @@ def flowing_system(mesh: Mesh1D, medium: dict, precursors: list[dict],
 def system_from_case(case: dict) -> NoiseSystem:
     """The system of a loaded run_case case (config.load_case): its
     material, geometry and flowing section; the verified band is the case's
-    gated frequency grid [min, max] (rad/s). The detector and perturbation
+    frequency grid [min, max] (rad/s). The detector and perturbation
     sections of the case are not used (modes and detectors are given to
     kernel())."""
     from .noise import frequency_grid
@@ -379,30 +379,30 @@ def system_from_case(case: dict) -> NoiseSystem:
 
 
 # ---------------------------------------------------------------------------
-# per-cell flowing systems (card TASK-20261201-01 R4a1, D1)
+# per-cell flowing systems
 # ---------------------------------------------------------------------------
 
-CELL_SYSTEM_CARD = 'card TASK-20261201-01 R4a1, D1'
+CELL_SYSTEM_DOC = 'docs/METHODS.md, "Critical state"'
 CELL_KEYS = ('D', 'v', 'sigma_a', 'nu_sigma_f', 'chi_prompt')
 CELL_CRIT_RTOL = 1e-9        # ||A(0) x0|| / ||F x0|| (surrogate._KERNEL_CRIT_RTOL)
-# the second criticality arm (card TASK-20261201-01 R4a0, owner ruling OQ-12 (b)): the
+# the second criticality test: the
 # componentwise backward error max_i |A(0) x0|_i / (|A(0)| |x0|)_i, 0/0 as 0
 CELL_BACKWARD_RTOL = 2e-15
 
 
 def _no_medium(what: str) -> ValueError:
     return ValueError(f'{what}: a per-cell system has no uniform medium (noise_sim.CellSystem; '
-                      f'{CELL_SYSTEM_CARD}); read its per-cell arrays with cell_values(key)')
+                      f'{CELL_SYSTEM_DOC}); read its per-cell arrays with cell_values(key)')
 
 
 def refuse_cell_system(system, what: str) -> None:
-    """ValueError naming CELL_SYSTEM_CARD when ``system`` is a CellSystem:
+    """ValueError naming CELL_SYSTEM_DOC when ``system`` is a CellSystem:
     the consumers that read a uniform medium (time_domain, at_power,
-    decay_heat, gamma_noise, void_noise, noise_field, inverse.*,
-    run_noise) refuse a per-cell system. No effect on any other object."""
+    decay_heat, emitter_transport, void_noise, noise_field, run_noise
+    and others) refuse a per-cell system. No effect on any other object."""
     if isinstance(system, CellSystem):
         raise ValueError(f'{what} does not support a per-cell system (noise_sim.CellSystem; '
-                         f'{CELL_SYSTEM_CARD}): only noise_sim.kernel, mode_responses, '
+                         f'{CELL_SYSTEM_DOC}): only noise_sim.kernel, mode_responses, '
                          'Term.forcing, advected_omega_res and feedback.kernel, thermal_block, '
                          'augmented_block, thermal_omega_res and reactivity_coefficients '
                          '(production channels, no decay heat) take one')
@@ -461,8 +461,8 @@ def _sha256_array(a) -> str:
 
 @dataclass(frozen=True, eq=False)
 class CellSystem:
-    """A flowing critical state of a per-cell system (card TASK-20261201-01
-    R4a1, D1): the per-cell finite-volume block of
+    """A flowing critical state of a per-cell system:
+    the per-cell finite-volume block of
     flowing.coupled_block_arrays (first-order upwind precursors at one salt
     speed u > 0, an external loop of delay loop_time_s returning
     return_fraction, or an open inlet with loop_time_s None), about which
@@ -652,7 +652,7 @@ class CellSystem:
                     'precursors), one splu per omega; backward error against the same '
                     'block'),
             response='first-order linear response; no feedback',
-            card=CELL_SYSTEM_CARD)
+            card=CELL_SYSTEM_DOC)
 
 
 def cell_system(state, *, verified_band_rad_s, name: str | None = None) -> CellSystem:
@@ -661,7 +661,7 @@ def cell_system(state, *, verified_band_rad_s, name: str | None = None) -> CellS
     chi_prompt, u, precursors, faces and loop, the critical nu_sigma_f =
     state.nu_sigma_f_critical() (the unscaled one / k_FV) and phi0 =
     state.phi0 (unit production of the critical system, as
-    PHI0_NORMALIZATION). ValueError (naming CELL_SYSTEM_CARD) unless phi0 >
+    PHI0_NORMALIZATION). ValueError (naming CELL_SYSTEM_DOC) unless phi0 >
     0 in every group and cell and the state is critical for that block by
     either of two measures (surrogate._critical_measures): the ratio
     ||A(0) x0|| / ||F x0|| <= CELL_CRIT_RTOL (1e-9; max norms; A(0) the
@@ -669,9 +669,9 @@ def cell_system(state, *, verified_band_rad_s, name: str | None = None) -> CellS
     -B x0 / k with B the part linear in the unscaled nu_sigma_f, as
     surrogate.noise_kernel's check), or the componentwise backward error
     max_i |A(0) x0|_i / (|A(0)| |x0|)_i <= CELL_BACKWARD_RTOL (2e-15; 0/0
-    as 0, x/0 as inf; card TASK-20261201-01 R4a0, OQ-12 (b)). The ratio's
+    as 0, x/0 as inf). The ratio's
     roundoff floor grows as the diffusion terms D/dx^2 (about 1e-9 at 64
-    cells per slice of the P6d MSRE set, even for an exact eigenpair
+    cells per slice of an MSRE set, even for an exact eigenpair
     rounded to double); the backward-error arm accepts such a state once
     refined (surrogate.lambda_mode(refine=1)). Both values and the arm
     that passed ('ratio', 'backward_error', 'both') are stored on the
@@ -691,7 +691,7 @@ def cell_system(state, *, verified_band_rad_s, name: str | None = None) -> CellS
     if not np.all(phi0 > 0):
         bad = np.argwhere(~(phi0 > 0))[0]
         raise ValueError(f'cell_system: phi0[{bad[0]}, {bad[1]}] = {phi0[bad[0], bad[1]]!r} is '
-                         f'not positive: not the fundamental mode ({CELL_SYSTEM_CARD})')
+                         f'not positive: not the fundamental mode ({CELL_SYSTEM_DOC})')
     prec = [{key: (np.array(v) if np.ndim(v) else v) for key, v in p.items()}
             for p in prob['precursors']]
     system = CellSystem(state.mesh, prob['D'], prob['v'], prob['sigma_a'],
@@ -713,7 +713,7 @@ def cell_system(state, *, verified_band_rad_s, name: str | None = None) -> CellS
         raise ValueError(f'cell_system: the state is not critical for its per-cell block: '
                          f'||A(0) x0|| / ||F x0|| = {res:.3e} > {CELL_CRIT_RTOL:g} and the '
                          f'componentwise backward error {cw:.3e} > {CELL_BACKWARD_RTOL:g} '
-                         f'({CELL_SYSTEM_CARD}; R4a0)')
+                         f'({CELL_SYSTEM_DOC})')
     arm = 'both' if (by_ratio and by_cw) else ('ratio' if by_ratio else 'backward_error')
     return replace(system, critical_residual=res, critical_backward_error=cw, critical_arm=arm)
 
@@ -777,7 +777,7 @@ class Shape:
             v = np.array(v, dtype=complex if np.iscomplexobj(v) else float)
             if v.ndim != 1 or not v.size or not np.all(np.isfinite(v)):
                 raise ValueError('explicit shape: one finite value per cell')
-            if not np.any(v):      # +0.0, -0.0 and 0j are zero (TASK-20261025-01 B77)
+            if not np.any(v):      # +0.0, -0.0 and 0j are zero
                 raise ValueError('explicit shape: every value is zero (a zero-forcing '
                                  'shape)')
             v.setflags(write=False)
@@ -943,7 +943,7 @@ class Term:
         return b_n, (b_c if system.C else None)
 
     def _forcing_cells(self, system: 'CellSystem', omega: float):
-        """Term.forcing on a per-cell system (card TASK-20261201-01 R4a1): a
+        """Term.forcing on a per-cell system: a
         relative amplitude scales each cell by its own critical sigma_a or
         nu_sigma_f (delta X_g,i = coefficient w_g X_g,i shape_i); the
         fission forcing is perturbations.fission_forcing's with a per-cell
@@ -1265,7 +1265,7 @@ def _solve_stagnant(system: NoiseSystem, forcings, w: float):
 
 def _solve_flowing(system: NoiseSystem, forcings, w: float):
     m, G, n, C = system.mesh, system.G, system.n, system.C
-    if isinstance(system, CellSystem):     # card TASK-20261201-01 R4a1: the per-cell block
+    if isinstance(system, CellSystem):     # the per-cell block
         a = system.block(w)
     else:
         a = flowing.coupled_block(m, system.medium, system.precursors, w,
@@ -1311,11 +1311,11 @@ def mode_responses(system: NoiseSystem, modes, omega: float) -> dict:
                 forcing_n=np.array([f[0] for f in forcings]))
 
 
-ADVECTED_EPS = 2e-2      # the shipped flowing rtol (card N5)
+ADVECTED_EPS = 2e-2      # the shipped flowing rtol
 
 
 def advected_omega_res(system: NoiseSystem, eps: float = ADVECTED_EPS) -> dict | None:
-    """The upper end of an advected mode's verified range (card N5):
+    """The upper end of an advected mode's verified range:
     omega_res = sqrt(2 lambda u eps/dx), where the first-order upwind
     precursor error of a co-moving source, omega^2 dx/(2 lambda u), reaches
     eps; lambda the smallest precursor decay constant, u the salt speed, dx
@@ -1334,10 +1334,10 @@ def advected_omega_res(system: NoiseSystem, eps: float = ADVECTED_EPS) -> dict |
                 u_cm_s=float(system.u), dx_cm=dx,
                 formula='omega_res = sqrt(2 lambda u eps/dx)',
                 basis=('first-order upwind precursor error omega^2 dx/(2 lambda u) '
-                       'of a co-moving source reaches eps (card N5); lambda the '
+                       'of a co-moving source reaches eps; lambda the '
                        'smallest decay constant, dx the largest cell width'
                        if lam is not None else
-                       'no precursor family: the N5 bound is undefined and '
+                       'no precursor family: the bound is undefined and '
                        'every omega of an advected mode is unverified'))
 
 

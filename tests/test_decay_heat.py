@@ -1,7 +1,7 @@
-"""Decay heat in msrnoise.feedback and in the at-power state (card
-TASK-20261111-01 P4, D5; DH-0..DH-7 but DH-2(b)).
+"""Decay heat in msrnoise.feedback and in the at-power state
+(DH-0..DH-7 but DH-2(b)).
 
-References are the test's own, written from the card (D3, D5, the P4
+References are the test's own, written from the specification (the thermal model, the decay-heat
 criteria), never from msrnoise.decay_heat:
 
 * tests/feedback_exact.py: the exact salt-carried field of a linear
@@ -9,42 +9,40 @@ criteria), never from msrnoise.decay_heat:
   production (heat_steady_uniform), the fixed family's deposited share
   1 - f s/(lambda + s) (heat_fixed_factor), and route B and FX-1's loop
   algebra with that share on the node power input (power_factor=);
-* the thermal energy balance of D3 summed over the nodes,
+* the thermal energy balance of the thermal rows summed over the nodes,
   s sum_j w_j (M_f T_j + M_g Gamma_j) + Wc (T_out - T_in) = P0 dP_dep/P0
   (the graphite exchange cancels), which ties deposited_power to the
   temperatures the closed loop returns;
 * 50-digit solves of the module's own matrices (feedback_exact.mp_solve),
-  judged by 10 kappa_1 eps (RT-1, AK-5; NRH 41);
+  judged by 10 kappa_1 eps (as in tests/test_feedback_routes.py, AK-5; the near-critical roundoff rule);
 * central differences of the nonlinear steady solve (AK-3a).
 
-Toy families of the card: tF one fixed family (0.066, 0.0053 /s); tS3 salt
+Toy families of the specification: tF one fixed family (0.066, 0.0053 /s); tS3 salt
 (0.03, 1 /s), (0.02, 0.1 /s), (0.015, 0.01 /s), the system's return
 fraction. Fixture AP-M from tests/at_power_exact.py.
 
-Additions of the test author (each named in its docstring): the linear-
+Additions of the test (each named in its docstring): the linear-
 production and open-inlet closed forms (DH-2a); the steady fractions of a
 uniform production against their closed form and the open-inlet balance
 (DH-3); the fixed-only identity deposited = a(s) power; the node split
-with a fixed family's salt fraction gamma_k != gamma; the D3 thermal field of the state rebuilt from its deposition; the DC deposited
+with a fixed family's salt fraction gamma_k != gamma; the thermal rows thermal field of the state rebuilt from its deposition; the DC deposited
 power against central differences; the committed family files; the
-time_domain refusal at call time; record-binding re-judgments of the P4
-records under 00runs/ (skipped when absent).
+time_domain refusal at call time.
 
 Default leg: everything. MSRNOISE_DH_FULL=1 adds FX-1 with the factor on
 r_T = 1 as well, the routes on r_T = 0 for feedback.kernel, and DH-4 at
 lambda = 1e5 beside 1e4 (reported).
 
-DH-2(b) and the family-row checks live in tests/test_decay_heat_private.py, which is not released.
+DH-2(b), the family-row checks, and the re-judgments of the decay-heat records
+are not part of this release.
 """
 from __future__ import annotations
 
 import dataclasses
 import functools
 import hashlib
-import json
 import math
 import os
-import subprocess
 from pathlib import Path
 
 import mpmath
@@ -56,17 +54,15 @@ from scipy.sparse.linalg import splu
 
 import at_power_exact as ex
 import feedback_exact as fx
-from path_probe import readable_dir, readable_file
 from msrnoise import (at_power, decay_heat as dh, feedback as fb, noise_sim as ns,
                       time_domain as td)
 
 FULL = os.environ.get('MSRNOISE_DH_FULL') == '1'
 EPS = fx.EPS
 C = fx.C_KAPPA
-RT_OMEGA = (1e-4, 1e-2, 1.0, 1e2)          # tests/test_feedback_routes.py:57
-BE_MAX = 1e-10                             # AK-5, tests/test_feedback.py:670
+RT_OMEGA = (1e-4, 1e-2, 1.0, 1e2)          # RT_OMEGA of tests/test_feedback_routes.py
+BE_MAX = 1e-10                             # AK-5, test_b1_backward_error_flowing of tests/test_feedback.py
 ROOT = Path(__file__).resolve().parents[1]
-RUNS = ROOT/'00runs'
 
 
 # --- families ----------------------------------------------------------------------
@@ -144,8 +140,8 @@ def model(system, chan='M', decay=None, **th):
     return fb.FeedbackModel(thermal(system, **th), channels(system, chan), decay_heat=decay)
 
 
-def rt_thermal(system, r_T, nodes, decay=None, chan=fx.PROD_D10):
-    """RT-1's thermal values (feedback_exact.thermal_params: P0 8 MW, Wc 3.6e5)."""
+def rt_thermal(system, r_T, nodes, decay=None, chan=fx.PROD_APTOY):
+    """The thermal values of tests/test_feedback_routes.py (feedback_exact.thermal_params: P0 8 MW, Wc 3.6e5)."""
     th = fx.thermal_params(system, r_T)
     tm = fb.ThermalModel(power_W=th['P0'], salt_heat_capacity_J_per_K=th['Mf'],
                          graphite_heat_capacity_J_per_K=th['Mg'], conductance_W_per_K=th['hA'],
@@ -466,7 +462,7 @@ def test_dh3_node_split_with_family_salt_fraction():
 
 DH1_CONFIGS = [(name, nodes, ck) for name in ('tN1', 'tZ') for nodes in (1, 'cells')
                for ck in ('prod_D10', 'deriv_abs')]
-DH1_CH = {'prod_D10': fx.PROD_D10, 'deriv_abs': fx.DERIV_ABS}
+DH1_CH = {'prod_D10': fx.PROD_APTOY, 'deriv_abs': fx.DERIV_ABS}
 
 
 def rt_modes(system):
@@ -512,14 +508,13 @@ def _route_b_bound(p, m):
 
 @pytest.mark.parametrize('name, nodes, ck', DH1_CONFIGS)
 def test_dh1_fixed_family_routes(name, nodes, ck, record_property):
-    """DH-1 (RT-1 part): feedback.kernel with tF on tN1 and tZ (16 cells,
-    r_T = 0.5, both node choices, both RT-1 channel forms) at RT_OMEGA.
-    Route C is the 50-digit solve of the module's block (no emitter
-    unknowns for a fixed family). Route A within 10 kappa_1(Z) eps (state
-    and kernel forms, RT-1's first bound); route B assembled here with the
-    node power input times 1 - f s/(lambda + s) within RT-1's route-B
-    bound (the second); the module's route 'loop' under the same bound;
-    backward error <= 1e-10."""
+    """DH-1, agreement of the routes: feedback.kernel with the fixed family tF on
+    tN1 and tZ (16 cells, r_T = 0.5, both node choices, both channel forms) at
+    RT_OMEGA. Route C is the 50-digit solve of the module's block (no emitter
+    unknowns for a fixed family). Route A within 10 kappa_1(Z) eps (state and kernel
+    forms); route B, assembled here with the node power input times 1 - f s/(lambda
+    + s), within the bound of _route_b_bound; the module's route 'loop' under the
+    same bound; backward error <= 1e-10."""
     c = dh1_case(name, nodes, ck)
     N = c['N']
     worst = dict(a=0.0, b=0.0, loop=0.0)
@@ -549,13 +544,13 @@ SPLIT_FAMS = ((0.04, 0.0053, 0.3), (0.02, 0.5, None))     # (f, lambda, gamma_k)
 @pytest.mark.parametrize('name', ['tN1', 'tZ'])
 @pytest.mark.parametrize('nodes', [1, 'cells'])
 def test_fixed_family_salt_graphite_split_route_b(name, nodes, record_property):
-    """REV-61bf4be-01: two fixed families, one with salt_power_fraction 0.3
+    """Two fixed families, one with salt_power_fraction 0.3
     (the thermal model's gamma = 0.934), the other with gamma; feedback.kernel
-    (16 cells, r_T = 0.5, D10 production channels) against route B assembled
+    (16 cells, r_T = 0.5, the AP-toy production channels) against route B assembled
     here with the salt rows' power input times [gamma (1 - f_d) + sum gamma_k
     f lambda/(lambda + s)]/gamma and the graphite rows' times [(1 - gamma)(1 -
     f_d) + sum (1 - gamma_k) f lambda/(lambda + s)]/(1 - gamma)
-    (feedback_exact.heat_fixed_split), within RT-1's route-B bound of the
+    (feedback_exact.heat_fixed_split), within the route-B bound (tests/test_feedback_routes.py) of the
     50-digit solve; route A within 10 kappa_1(Z) eps of it."""
     s = fx.system_by_key((name, 16))
     decay = DH(*[fam(f'f{i}', lam, f, 'fixed', salt_power_fraction=gk)
@@ -568,7 +563,7 @@ def test_fixed_family_salt_graphite_split_route_b(name, nodes, record_property):
     for k, w in enumerate(RT_OMEGA):
         ab = fb.augmented_block(s, fm, w, modes)
         zC, _, _ = fx.mp_solve(ab['matrix'], ab['rhs'])
-        rb = fx.route_b(s, th, fx.PROD_D10, nodes, modes, w,
+        rb = fx.route_b(s, th, fx.PROD_APTOY, nodes, modes, w,
                         power_factor=fx.heat_fixed_split(SPLIT_FAMS, th['gamma'], w))
         p = dict(rb=rb, kap_A=fx.kappa_1(fx.open_matrix(s, w)), kap_S=fx.kappa_1_dense(rb['S']))
         bound = C*fx.kappa_1(ab['matrix'])*EPS
@@ -598,7 +593,7 @@ def dh1_fx_run(channel, r_T):
 @pytest.mark.parametrize('r_T', [0.0, pytest.param(1.0, marks=pytest.mark.skipif(
     not FULL, reason='opt-in: MSRNOISE_DH_FULL=1'))])
 def test_dh1_fx1_loop_algebra_with_factor(r_T, record_property):
-    """DH-1 (FX-1 part): C2 (512 cells), nodes 1, tF, D10 production and
+    """DH-1 (FX-1 part): C2 (512 cells), nodes 1, tF, the AP-toy production and
     absorption-only derivative channels, modes absorption, relative fission
     and inlet temperature, the nine FX-1 frequencies: |K_FV - K_ex|/|K_ex|
     <= 2e-2 for every group whose R_c est <= 2e-3, K_ex FX-1's exact loop
@@ -607,7 +602,7 @@ def test_dh1_fx1_loop_algebra_with_factor(r_T, record_property):
     worst, judged = 0.0, 0
     s = fx.system_by_key('C2')
     assert s.n == 512
-    for ch in (fx.PROD_D10, fx.DERIV_ABS):
+    for ch in (fx.PROD_APTOY, fx.DERIV_ABS):
         kr, _ = dh1_fx_run(ch, r_T)
         for k, w in enumerate(FX_OMEGA):
             for m, mode in enumerate(('abs', 'fis', 'inlet')):
@@ -649,7 +644,7 @@ def _thermal_balance(k, s, tm, part, omega, modes):
 
 
 def _cell_power(s, nu, phi0, Pi0, d_nf, node, z, mode, w, dm_nu=None):
-    """dp_i (n,) written from D2: sum_g [nu_g,i dphi_g,i + dnu_g,i(theta)
+    """dp_i (n,) written from the power rule: sum_g [nu_g,i dphi_g,i + dnu_g,i(theta)
     phi0_g,i] dx_i/Pi0 + the mode's direct term; nu (G, n); d_nf (2, G, n)
     per kelvin (salt, graphite) as the state's rows use it."""
     G, n = s.G, s.n
@@ -755,7 +750,7 @@ def test_dh5_salt_carries_out_the_deposited_power(set_name, nodes, r_T, record_p
     relative, c the core-deposited fraction; c + l + d = 1 within 1e-12.
     Additions: the state's deposition equals decay_heat.steady of the
     state's own fission-power distribution (nu_crit phi0, normalized) within
-    1e-13; the D3 field rebuilt from it (T_j = T_{j-1} + P0 q_j/Wc, T_in =
+    1e-13; the thermal rows field rebuilt from it (T_j = T_{j-1} + P0 q_j/Wc, T_in =
     r_T T_out, Gamma_j = T_j + P0 q^g_j/(w_j hA)) within 1e-12 of the
     largest temperature; the record's watts."""
     st = state(('AP-M', 64), 'M', set_name, nodes, r_T)
@@ -904,7 +899,7 @@ def test_dh6_at_power_routes(chan, nodes, r_T, record_property):
     """DH-6 (at_power, AK-5 with tS3 + tF): AP-M 16 cells, both channel
     sets, node choices and r_T in {0, 0.5}, RT_OMEGA: route A's dx, theta
     and emitter unknowns each within 10 kappa_1(Z) eps of their largest
-    50-digit entry, K in the kernel form; route 'loop' under RT-1's route-B
+    50-digit entry, K in the kernel form; route 'loop' under the route-B
     bound with kappa_1 of the Schur complement on theta; backward errors
     (all rows and thermal-plus-family rows) <= 1e-10."""
     st = state(('AP-M', 16), chan, 'tS3+tF', nodes, r_T)
@@ -931,7 +926,7 @@ DH6_FB = [(name, nodes, r) for name in ('tN1', 'tZ') for nodes in (1, 'cells')
 @pytest.mark.parametrize('name, nodes, r_T', DH6_FB)
 def test_dh6_feedback_routes(name, nodes, r_T, record_property):
     """DH-6 (feedback.kernel, the same rules): tN1 and tZ at 16 cells with
-    tS3 + tF, both node choices, r_T = 0.5 (0 opt-in), the D10 production
+    tS3 + tF, both node choices, r_T = 0.5 (0 opt-in), the AP-toy production
     channels."""
     s = fx.system_by_key((name, 16))
     fm, _ = rt_thermal(s, r_T, nodes, SETS['tS3+tF']())
@@ -1031,7 +1026,7 @@ def test_dh7_feedback_model_type():
 def test_dh7_at_power_hA_zero_with_graphite_share():
     """at_power with hA = 0 and gamma = 1 refuses a family that deposits
     in the graphite (salt_power_fraction < 1) and accepts one with
-    gamma_k = 1 (J6 of the implementer; the card's D3 rule for the prompt
+    gamma_k = 1 (the specified thermal-row rule for the prompt
     part applied to each family)."""
     s = system_of(('AP-M', 16))
     bad = model(s, 'M', DH(fam('g', 0.1, 0.05, 'fixed', salt_power_fraction=0.5)),
@@ -1106,159 +1101,3 @@ def test_describe_and_records():
     assert r['n_emitter_unknowns'] == 3*s.n
     assert [f['name'] for f in r['families']] == ['s1', 's2', 's3', 'tF']
 
-
-# =====================================================================================
-# records of the phase (00runs/, gitignored): re-judged, skipped when absent
-# =====================================================================================
-
-P4_COMMIT = '81a7d545c01af334e8dfd805ca4fafbbb3f6f49b'
-GATE_DIRS = ('p4-gates-native', 'p4-gates-owl-haswell')
-RUNS_ENV = 'MSRNOISE_P4_RUNS'          # a 00runs root holding the P4 records
-
-
-def _clean_env() -> dict:
-    return {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
-
-
-@functools.lru_cache(maxsize=None)
-def _runs_roots() -> tuple:
-    """Candidate 00runs roots: $MSRNOISE_P4_RUNS, this tree's, the main
-    checkout's (a linked worktree's records live there)."""
-    cands = []
-    if os.environ.get(RUNS_ENV):
-        cands.append(Path(os.environ[RUNS_ENV]))
-    cands.append(RUNS)
-    try:
-        out = subprocess.run(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'],
-                             cwd=ROOT, env=_clean_env(), capture_output=True, text=True,
-                             timeout=30)
-        if out.returncode == 0 and out.stdout.strip():
-            cands.append(Path(out.stdout.strip()).parent/'00runs')
-    except (OSError, subprocess.SubprocessError):
-        pass
-    return tuple(cands)
-
-
-def _need(rel_path: str) -> Path:
-    """The first readable record path under a candidate 00runs root, else skip."""
-    for root in _runs_roots():
-        p = root/rel_path
-        if readable_dir(p) or readable_file(p):
-            return p
-    pytest.skip(f'record not present: {rel_path} under {list(_runs_roots())}')
-
-
-AP_RECORDS = 'at_power/2026-11-17'
-
-
-def _sha(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-@pytest.mark.parametrize('gdir', GATE_DIRS)
-def test_record_p4_gates_rejudged(gdir, record_property):
-    """Record binding: every gate file's sha256 matches its manifest, the
-    manifest names commit 81a7d54 on a clean tree, and each stored value is
-    re-judged against the card's bound here (DH-1 RT rows <= 1, FX worst
-    <= 2e-2 with >= 100 judged groups; DH-2 7.2e-14-level worst <= 1e-12
-    and <= 1e-13; DH-3 balance <= 1e-12, d = 0 exactly at r = 1, slow
-    share within 1e-6 of 8.46/25.19 (recomputed); DH-4 <= 2e-3; DH-5
-    <= 1e-12 and AK-3a <= 1e-6, Im <= 1e-3; DH-6 rows <= 1 and backward
-    error <= 1e-10; DH-7 every case refused). The margins are recorded."""
-    d = _need(f'{AP_RECORDS}/{gdir}')
-    man = json.loads((d/'manifest.json').read_text())
-    assert man['commit'] == P4_COMMIT and man['tree_dirty'] is False
-    for name, h in man['files'].items():
-        assert _sha(d/name) == h, name
-    J = {p.stem: json.loads(p.read_text()) for p in d.glob('dh*.json')}
-    margins = {}
-    rt = J['dh1rt']
-    for row in rt['rows']:
-        for k in ('route_a_over_bound', 'route_b_over_bound', 'module_loop_over_route_b_bound'):
-            assert row[k] <= 1.0
-        assert row['backward_error_max'] <= BE_MAX
-    margins['dh1rt'] = 1.0/max(rt['worst_route_a'], rt['worst_route_b'])
-    assert J['dh1fx']['worst'] <= 2e-2 and J['dh1fx']['judged'] >= 100
-    margins['dh1fx'] = 2e-2/J['dh1fx']['worst']
-    assert J['dh2']['worst_a'] <= 1e-12 and J['dh2']['worst_b'] <= 1e-13
-    margins['dh2a'] = 1e-12/J['dh2']['worst_a']
-    d3 = J['dh3']
-    assert d3['worst_balance'] <= 1e-12
-    assert d3['slow_target'] == pytest.approx(8.46/25.19, rel=1e-15)
-    assert abs(d3['slow_core_share']-8.46/25.19) <= 1e-6
-    for row in d3['rows']:
-        assert abs(row['core']+row['loop']+row['discharged']-1.0) <= 1e-12
-        if row['return_fraction'] == 1.0:
-            assert row['discharged'] == 0.0
-    margins['dh3'] = 1e-12/max(d3['worst_balance'], 1e-300)
-    for row in J['dh4']['rows']:
-        assert max(row['K'], row['power'], row['dT_outlet']) <= 2e-3
-    margins['dh4'] = 2e-3/J['dh4']['worst']
-    d5 = J['dh5']
-    assert d5['worst_balance'] <= 1e-12
-    a = d5['ak3a']
-    assert a['rel_power'] <= 1e-6 and a['rel_T'] <= 1e-6
-    assert a['im_power'] <= 1e-3 and a['im_T'] <= 1e-3
-    assert abs(a['power']-a['fd_power'])/abs(a['fd_power']) == pytest.approx(a['rel_power'],
-                                                                              rel=1e-9)
-    margins['dh5_ak3a'] = 1e-6/max(a['rel_power'], a['rel_T'])
-    for key in ('dh6', 'dh6fb'):
-        for row in J[key]['rows']:
-            assert row['route_a_over_bound'] <= 1.0 and row['route_loop_over_bound'] <= 1.0
-            assert row['backward_error_max'] <= BE_MAX
-    assert all(row['refused'] for row in J['dh7']['rows'])
-    record_property('margins', margins)
-    roundoff = ('dh1rt', 'dh2a', 'dh3')         # roundoff-level gates: factor 10 (card)
-    assert all(margins[k] >= 10.0 for k in roundoff), margins
-    assert all(v > 1.0 for v in margins.values()), margins
-
-
-def test_record_p4_gates_kernels_agree():
-    """Record binding: the forced-Haswell owl leg against the native one,
-    stored worst values within a factor of 10 of each other (both far
-    from their bounds)."""
-    n = _need(f'{AP_RECORDS}/{GATE_DIRS[0]}')
-    h = _need(f'{AP_RECORDS}/{GATE_DIRS[1]}')
-    jn = {p.stem: json.loads(p.read_text()) for p in n.glob('dh*.json')}
-    jh = {p.stem: json.loads(p.read_text()) for p in h.glob('dh*.json')}
-    pairs = [('dh1fx', 'worst'), ('dh2', 'worst_a'), ('dh4', 'worst'), ('dh6', 'worst_route_a'),
-             ('dh6', 'worst_route_loop'), ('dh6fb', 'worst_route_a')]
-    for f, k in pairs:
-        a, b = jn[f][k], jh[f][k]
-        assert b <= 10*a and a <= 10*b, (f, k, a, b)
-
-
-def _npz_arrays(path: Path) -> dict:
-    with np.load(path, allow_pickle=False) as z:
-        return {k: z[k] for k in z.files}
-
-
-def test_record_dh0a_byte_equal():
-    """Record binding (DH-0 a): the three array files (base 58ee721,
-    81a7d54 without decay heat, 81a7d54 with the all-zero set) have the
-    manifest's sha256 and the same arrays bit for bit (296 of them)."""
-    d = _need(f'{AP_RECORDS}/p4-dh0a')
-    man = json.loads((d/'manifest.json').read_text())
-    assert man['p4_commit'] == P4_COMMIT and man['base_commit'].startswith('58ee721')
-    for name, hh in man['files'].items():
-        assert _sha(d/name) == hh, name
-    base = _npz_arrays(d/'base_58ee721.npz')
-    assert len(base) == 296
-    for other in ('p4_81a7d54_none.npz', 'p4_81a7d54_zero.npz'):
-        o = _npz_arrays(d/other)
-        assert set(o) == set(base)
-        for k in base:
-            assert same_bits(o[k], base[k]), (other, k)
-
-
-def test_record_dh0b_p5c_unit_bitwise():
-    """Record binding (DH-0 b): the P5c unit m1__235U__P8__rT0p5__N1024
-    rerun at 81a7d54 equals the P5c record of 2026-11-09 array for array,
-    bit for bit (17 arrays)."""
-    unit = 'm1__235U__P8__rT0p5__N1024'
-    a = _need(f'feedback/2026-11-17/atpower-dh0/{unit}/result.npz')
-    b = _need(f'feedback/2026-11-09/p5c-run-M1024/{unit}/result.npz')
-    A, B = _npz_arrays(a), _npz_arrays(b)
-    assert set(A) == set(B) and len(A) == 17
-    for k in B:
-        assert same_bits(A[k], B[k]), k

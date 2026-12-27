@@ -1,25 +1,23 @@
-"""TASK-20261023-01 P1: the precursor reach guard on the multiple-shooting
-flowing references (B112).
+"""the precursor reach guard on the multiple-shooting
+flowing references.
 
-Rule (card, P1): Q_C = q T/(beta_T L), q = flowing._ms_reach_bound (every
+Rule: Q_C = q T/(beta_T L), q = flowing._ms_reach_bound (every
 family), T = u loop_time_s + L, beta_T the smallest total delayed fraction
 B_h = sum_i beta_ih of a fissile group h (nu_sigma_f,h > 0 in some region)
 with B_h > 0; Q_C = 0 for an open inlet, return_fraction 0, no family or
-no such group; refused (ValueError, the card's message) when Q_C > 1e-5,
+no such group; refused (ValueError, the specification's message) when Q_C > 1e-5,
 immediately after the reach guard, before any det, LU or solve, in
 static_reference_cell_averages and propagating_reference_cell_averages
 under steady='multiple_shooting' only.
 
-Truths (tests/fixtures/ms_precursor_reach_references.json, written by
-tests/fixtures/make_ms_precursor_reach_references.py with mpmath; this
-module imports none): the one-family rows' exact roots and states from
+Truths (tests/fixtures/ms_precursor_reach_references.json, written with
+mpmath by a generator outside this release; this module imports none): the one-family rows' exact roots and states from
 tests/exact_ms_2g.py. The tests/exact_flowing.py truths (stdlib decimal)
-are recomputed here: the Keepin rows' truth and the card's cross-check of
+are recomputed here: the Keepin rows' truth and the specification's cross-check of
 the two truths on the thorium one-family rows.
 
-Repair round 1 (REV-71e859c-02, -03, -04; owner decision 2026-10-25 on
-G1.3 row OI, "Gate root and fluxes; report C"): the open-inlet row's
-precursor truth is the exact one (round 0 stored zeros and checked an
+G1.3 row OI (the open inlet): the row's
+precursor truth is the exact one (not zeros with an
 absolute 1e-12), its root and fluxes are gated and its precursor error is
 reported (junit property), not judged; every row's precursor density is
 compared like with like (cell averages with exact cell averages, the 31
@@ -55,7 +53,7 @@ REACH_QC = 1e-5
 K_C = 100.
 NULL_TOL = 1e-3
 FLUX_TOL = 1e-6
-ROOT_TOL = 1e-6      # the test's bound on the root (the card's flux bound)
+ROOT_TOL = 1e-6      # the test's bound on the root (the specification's flux bound)
 N_CELLS = 60
 STATIC = 'static_reference_cell_averages'
 PROPAGATING = 'propagating_reference_cell_averages'
@@ -75,12 +73,11 @@ def _one(beta, lam: float = 0.0649) -> list[dict]:
     return [{'beta': [float(b[0]), float(b[1])], 'chi': [1., 0.], 'lambda': lam}]
 
 
-# The card's preregistered set: system, loop (cm; None = open inlet),
-# u (cm/s), families, decision.
-CARD_ROWS = {
+# The rows: system, loop (cm; None = open inlet), u (cm/s), families, decision.
+SPEC_ROWS = {
     'CX': ('thorium', 40000., 1e10, lambda: _one(3e-5), 'refused'),
-    'P7': ('thorium', 40000., 1e10, lambda: ms2g.s021_precursors('thorium'), 'refused'),
-    'P8': ('thorium', 400., 2e8, lambda: _one(3e-5), 'refused'),
+    'LONG-s021': ('thorium', 40000., 1e10, lambda: ms2g.s021_precursors('thorium'), 'refused'),
+    'SHORT-one': ('thorium', 400., 2e8, lambda: _one(3e-5), 'refused'),
     'K400': ('thorium', 400., 3.4986664e7, _keepin, 'accepted'),
     'K4000': ('thorium', 4000., 2.1011544e8, _keepin, 'accepted'),
     'G3': ('thorium', 4000., 1e9, lambda: ms2g.s021_precursors('thorium'), 'accepted'),
@@ -92,18 +89,18 @@ CARD_ROWS = {
     'FM': ('thorium', 4000., 1e9, lambda: _one((1e-5, 3e-3)), 'accepted'),
     'OI': ('thorium', None, 1e10, lambda: ms2g.s021_precursors('thorium'), 'accepted'),
 }
-REFUSED = sorted(k for k, v in CARD_ROWS.items() if v[4] == 'refused')
-ACCEPTED = sorted(k for k, v in CARD_ROWS.items() if v[4] == 'accepted')
+REFUSED = sorted(k for k, v in SPEC_ROWS.items() if v[4] == 'refused')
+ACCEPTED = sorted(k for k, v in SPEC_ROWS.items() if v[4] == 'accepted')
 KEEPIN = ['K400', 'K4000']
-# the thorium one-family rows (the card's cross-check of the two truths)
+# the thorium one-family rows (the specification's cross-check of the two truths)
 CROSS = ['CX', 'E-below', 'FM', 'G3', 'OI', 'UM-th']
 
 NSF_TH = FIXTURE['rows']['G3']['nsf']     # a thorium nu_sigma_f (refused rows only)
 
 
 def _row(rid: str) -> dict:
-    """The card row's inputs (nu_sigma_f from the fixture, checked)."""
-    system, loop, u, fams, decision = CARD_ROWS[rid]
+    """The specification row's inputs (nu_sigma_f from the fixture, checked)."""
+    system, loop, u, fams, decision = SPEC_ROWS[rid]
     rec = FIXTURE['rows'][rid]
     pre = fams()
     assert rec['precursors'] == pre and rec['u'] == u and rec['loop'] == loop, rid
@@ -115,8 +112,8 @@ def _row(rid: str) -> dict:
                 system=system)
 
 
-# White-box rows (REV-71e859c-04), each refused by the rule and accepted by
-# the named mutant:
+# White-box rows, each refused by the rule and accepted by a rule with the
+# error named here:
 # * RM11: two families; the smallest beta (1e-4) is the fastest family
 #   (lambda 3.01), the smallest loss the slowest (0.0124). q from the
 #   smallest-beta family is 243 times smaller: Q_C 3.1e-5 -> 1.3e-7.
@@ -168,7 +165,7 @@ def _inputs(rid: str) -> dict:
 # ---------------------------------------------------------------------------
 
 def _beta_T(a: dict) -> float | None:
-    """Card rule 3: min over fissile groups h (nu_sigma_f,h > 0 in some
+    """Specification rule 3: min over fissile groups h (nu_sigma_f,h > 0 in some
     region; the root medium without regions) with B_h > 0 of B_h."""
     meds = [a['medium']] if a['regions'] is None else [r['medium'] for r in a['regions']]
     G = len(a['medium']['D'])
@@ -197,7 +194,7 @@ def _qc_exact(a: dict) -> Decimal:
 
 
 def _qc_float(a: dict) -> tuple[float, float, float, float | None]:
-    """(Q_C, q, T, beta_T) in float64 in the card's order: q (the module
+    """(Q_C, q, T, beta_T) in float64 in the specification's order: q (the module
     attribute _ms_reach_bound, every family), then q*T, then /(beta_T*L)."""
     bt = _beta_T(a)
     u, L, tau = float(a['medium']['u']), float(a['length']), a['loop_time_s']
@@ -210,7 +207,7 @@ def _qc_float(a: dict) -> tuple[float, float, float, float | None]:
 
 
 def _message(name: str, a: dict) -> str:
-    """The card's message (rule 5) with the row's numbers."""
+    """the specification's message (rule 5) with the row's numbers."""
     qc, q, T, bt = _qc_float(a)
     L = float(a['length'])
     return (f"{name} (steady='multiple_shooting'): the precursor density is beyond the "
@@ -251,10 +248,10 @@ def _propagating(a: dict, **kw):
 # G1.1: the rule
 # ==========================================================================
 
-@pytest.mark.parametrize('rid', list(CARD_ROWS)+WHITE)
+@pytest.mark.parametrize('rid', list(SPEC_ROWS)+WHITE)
 def test_g11_qc_exact_and_decision(rid: str):
-    """The module bound equals the card's float64 order bitwise and the
-    50-digit transcription within 1e-14 (card rows: also the fixture's
+    """The module bound equals the specification's float64 order bitwise and the
+    50-digit transcription within 1e-14 (specification rows: also the fixture's
     80-digit mpmath value); the guard decides as predicted."""
     a = _inputs(rid)
     qc, q, T, bt = _qc_float(a)
@@ -267,7 +264,7 @@ def test_g11_qc_exact_and_decision(rid: str):
         assert got == 0., rid
     else:
         assert abs(Decimal(got)/ex-1) <= Decimal('1e-14'), (rid, got, ex)
-    if rid in CARD_ROWS:
+    if rid in SPEC_ROWS:
         mp80 = FIXTURE['rows'][rid]['qc']
         assert (mp80 == 0. and got == 0.) or abs(got/mp80-1.) <= 1e-14, (rid, got, mp80)
         assert FIXTURE['rows'][rid]['beta_T'] == bt
@@ -281,16 +278,15 @@ def test_g11_qc_exact_and_decision(rid: str):
         assert _guard(a) is None
 
 
-def test_g11_card_predictions():
-    """The card's predicted Q_C digits (P1 table) and its K4000 / RM2
-    argument: with the smallest family beta instead of beta_T, K4000
-    (accepted) would be refused."""
-    pred = {'CX': '3.8015e-3', 'P7': '3.7564e-5', 'P8': '7.6030e-5', 'K400': '3.2128e-7',
+def test_g11_predicted_q_c_digits():
+    """The predicted Q_C digits, and why beta_T is the total fraction: with the smallest family
+    beta instead of beta_T, K4000 (accepted) would be refused."""
+    pred = {'CX': '3.8015e-3', 'LONG-s021': '3.7564e-5', 'SHORT-one': '7.6030e-5', 'K400': '3.2128e-7',
             'K4000': '1.9295e-6', 'G3': '3.7564e-6', 'UM-th': '7.66e-7',
             'UM-bwr': '3.62e-7', 'UM-fast': '5.81e-7', 'E-below': '9.0000e-6',
             'E-above': '1.1000e-5', 'FM': '3.8015e-6'}
     for rid, s in pred.items():
-        # within one unit of the last printed digit (the card rounds or
+        # within one unit of the last printed digit (the specification rounds or
         # truncates: UM-bwr 3.6253e-7 is printed 3.62e-7)
         digits = len(s.split('e')[0].replace('.', ''))-1
         unit = 10.**(math.floor(math.log10(float(s)))-digits)
@@ -332,7 +328,7 @@ def _call(a: dict, call: str):
 @pytest.mark.parametrize('call', CALLS)
 def test_g11_refusal_before_any_det_lu_or_solve(rid, call, monkeypatch):
     """Both references refuse every refused row (a supplied sigma_a with
-    and without root_bracket too) with the card's message, named after the
+    and without root_bracket too) with the specification's message, named after the
     reference, before _ms_det_sign, _ms_steady_nodes or splu run."""
     a = _inputs(rid)
     _spies(monkeypatch)
@@ -396,7 +392,7 @@ def _assert_result_bitwise(got, expected: dict, what: str) -> None:
 @pytest.mark.parametrize('rid', REFUSED)
 def test_g12_critical_functions_still_accept_refused_rows(rid: str):
     """critical_sigma_a and critical_nu_sigma_f under the keyword accept the
-    rows the references refuse and return bitwise what f8169b5 returns (the
+    rows the references refuse and return bitwise what the base commit returns (the
     fixture's base runs, equal on the native and Haswell kernels)."""
     a = _row(rid)
     args = (a['medium'], a['precursors'], a['length'], a['loop_time_s'],
@@ -515,8 +511,8 @@ def test_g13_accepted_rows_within_truth(rid: str, request):
     precursor density, each family relative to its own truth maximum
     (cells against exact cells, points against exact points), within 1e-3
     with k = error/Q_C <= 100 on every row but OI, whose precursor error is
-    reported (owner 2026-10-25: the open inlet's small precursor density is
-    out of the guard's scope, OQ-P4b-G3)."""
+    reported (the open inlet's small precursor density is
+    out of the guard's scope)."""
     a = _row(rid)
     out = _static(a, x=ms2g.points(a['system']))
     f_mod = float(np.asarray(out['sigma_a'])[1]/a['medium']['sigma_a'][1])
@@ -544,7 +540,7 @@ def test_g13_accepted_rows_within_truth(rid: str, request):
 
 
 def test_g13_oi_truth_is_the_exact_small_density():
-    """REV-71e859c-02: the open-inlet truth is not zero. C(0) = 0 (open
+    """the open-inlet truth is not zero. C(0) = 0 (open
     inlet), C nondecreasing along the core, and at the outlet
     C(H) = (beta/u) int_0^H F phi_2 exp(-lambda (H - x)/u) dx, which at
     unit fission production lies in [beta/u exp(-lambda H/u), beta/u]
@@ -563,7 +559,7 @@ def test_g13_oi_truth_is_the_exact_small_density():
 
 @pytest.mark.parametrize('rid', CROSS)
 def test_g13_two_truths_agree(rid: str):
-    """The card's cross-check on the thorium one-family rows: the fixture's
+    """the specification's cross-check on the thorium one-family rows: the fixture's
     exact_ms_2g truth and the exact_flowing truth computed here agree
     within 1e-9 relative on C at x = 0 (rows with a loop; the open inlet's
     C(0) is 0 in both), and on the root, every component at the 31 points
@@ -603,10 +599,10 @@ def test_g13_keepin_truth_matches_record(rid: str):
 
 @pytest.mark.parametrize('leg', ['native', 'haswell'])
 def test_g14_cx_wrong_at_base(leg: str):
-    """At f8169b5 (the fixture's base runs on both kernels) CX is accepted
+    """At the base commit (the fixture's base runs on both kernels) CX is accepted
     with a precursor density off by more than 1e-3 against both truths
     (cells and points; 1.7386e-2 when generated, on both kernels, with the
-    fixture's nu_sigma_f; the card's and the round-1 review's 1.02e-2 is
+    fixture's nu_sigma_f; the 1.02e-2 quoted elsewhere is
     the same call at the double one ulp away, the bare start evaluated in
     float)."""
     rec = FIXTURE['base_cx'][leg]
@@ -622,7 +618,7 @@ def test_g14_cx_wrong_at_base(leg: str):
 
 def test_g14_cx_refused_and_wrong_without_the_guard(monkeypatch):
     """At the tip CX is refused; with the precursor guard switched off the
-    same call (f8169b5's path) returns root and fluxes within 1e-6 but a
+    same call (the base commit's path) returns root and fluxes within 1e-6 but a
     precursor density off by more than 1e-3 on this kernel."""
     a = _row('CX')
     with pytest.raises(ValueError) as ei:
@@ -640,7 +636,7 @@ def test_g14_cx_refused_and_wrong_without_the_guard(monkeypatch):
 # ==========================================================================
 
 @pytest.mark.skipif(not FULL, reason='opt-in: MSRNOISE_GUARDS_FULL=1')
-@pytest.mark.parametrize('rid', ['P7', 'P8', 'E-above'])
+@pytest.mark.parametrize('rid', ['LONG-s021', 'SHORT-one', 'E-above'])
 def test_full_refused_rows_without_the_guard(rid: str, monkeypatch):
     """The other refused rows with the guard off: root and fluxes within
     1e-6 of the exact_flowing truth; the precursor error reported."""

@@ -1,11 +1,11 @@
 """``python -m msrnoise.workflows.run_noise <case.yaml> --output-dir <fresh>``: a
-frequency-domain noise simulation (card TASK-20261003-02, P2).
+frequency-domain noise simulation.
 
 The case (``schemas/noise_sim.schema.json``, :func:`msrnoise.config.load_noise_sim`)
 names a run_case base case, a frequency grid, noise-source modes, ideal in-core
 detectors, a source cross-spectral density and optional white detector noise.
-The run computes, with the P1 library (:mod:`msrnoise.noise_sim`,
-:mod:`msrnoise.spectra`):
+The run computes, with :mod:`msrnoise.noise_sim` and
+:mod:`msrnoise.spectra`:
 
 * the critical system of the base case (``noise_sim.system_from_case``: as
   run_case, the flowing medium scaled to criticality by the reference's
@@ -19,14 +19,14 @@ The run computes, with the P1 library (:mod:`msrnoise.noise_sim`,
 * optional band variances of every detector's APSD
   (``spectra.band_variance``, always checked against the verified band's
   lower edge);
-* with an optional ``feedback`` block (card TASK-20261027-03 P2), temperature
+* with an optional ``feedback`` block, temperature
   reactivity feedback through :mod:`msrnoise.feedback`: K is the closed-loop
-  kernel (``feedback.kernel``, route 'augmented' of record; with every
+  kernel (``feedback.kernel``, route 'augmented' by default; with every
   reactivity coefficient exactly 0.0 it is ``noise_sim.kernel``'s bit for
   bit), and the spectra.npz adds K_open (the open-loop kernel), dT_salt and
   dT_graphite [f, mode, node] (K), dT_outlet [f, mode] (K), power [f, mode]
   (dP/P0), thermal_backward_error [f, mode], thermal_above_omega_res [f]
-  (feedback D7; all False where it does not apply, then
+  (the limit omega_T of the upwind salt rows; all False where it does not apply, then
   thermal_omega_res_rad_s is NaN), thermal_omega_res_rad_s,
   thermal_omega_res_json and node_edges_cm, all per unit mode amplitude;
   the manifest records the resolved block and the kernel record. Without
@@ -36,7 +36,7 @@ The run computes, with the P1 library (:mod:`msrnoise.noise_sim`,
   feedback block only) is feedback's inlet-temperature mode, 1 K of inlet
   salt temperature per unit amplitude: it gives its kernel column,
   temperatures and power;
-* the inlet-temperature noise source (card TASK-20261027-03 P2b): such a
+* the inlet-temperature noise source: such a
   mode's source_csd entries are the density of dT_in, a zero-mean
   stationary inlet salt temperature deviation added at the core inlet
   after the loop return (T_in = r_T T_out(t - tau_L) + dT_in), in K^2 per
@@ -50,7 +50,7 @@ The run computes, with the P1 library (:mod:`msrnoise.noise_sim`,
   + [m an inlet-temperature mode], H_T = r_T exp(-i omega tau_L) on a
   loop and 0 on an open inlet (S_T_outlet, S_T_inlet; they join the
   finiteness gate);
-* density and void feedback (card TASK-20261211-02 DV5; opt-in): channel
+* density and void feedback (opt-in): channel
   forms expansion (density_void.SaltExpansion: salt thermal expansion with
   leakage and removal), void (density_void.VoidChannels, the temperature
   part of ``feedback.void_law``, the ideal-gas law) and set
@@ -61,7 +61,7 @@ The run computes, with the P1 library (:mod:`msrnoise.noise_sim`,
   exit 2); with any of these objects the manifest's kernel record holds
   ``accounting`` (each effect once with its role) and the applicability
   is APPLICABILITY_DENSITY_VOID, its summary naming only the salt
-  expansion and void that the feedback channels carry (PL2-D6). Without
+  expansion and void that the feedback channels carry. Without
   them every output is as before.
 
 Stored conventions: every density one-sided per Hz (variance = integral_0^inf
@@ -75,7 +75,7 @@ finiteness of every stored array (coherence NaN only where S_ii <= 0 or
 S_jj <= 0);
 S_y Hermitian and positive semidefinite at every frequency
 (``spectra.check_csd``: rtol 1e-12, atol 1e-12 max|S_y(f)|); coherence <=
-1 + 1e-12 (card N3); every per-omega, per-mode componentwise backward error
+1 + 1e-12; every per-omega, per-mode componentwise backward error
 <= ``max_backward_error`` (default the base case's). A solve that fails at
 one omega leaves a NaN row (``solve_failed``) and fails the finiteness gate.
 With a feedback block the finiteness gate also covers its numeric arrays,
@@ -90,9 +90,9 @@ lock, an existing output is refused, ``resolved_config.json`` and
 Exit codes: 0 pass; 1 a gate failed (all three outputs written,
 ``verification_passed: false``); 2 invalid input (ConfigError, an all-zero
 explicit shape included) or any other error, an unexpected exception
-included (REV-79c4898-02), and a zero-forcing mode (a mode whose assembled
+included, and a zero-forcing mode (a mode whose assembled
 forcing, neutron and precursor parts, is exactly zero at some omega; refused
-before the solve, naming the mode and omega; TASK-20261025-01 B77): the run
+before the solve, naming the mode and omega): the run
 writes no manifest (the completion marker), so exit 1 always means a gate
 failure with outputs written. A failure while printing the summary after
 the outputs are written is reported on stderr (``noise case summary failed:
@@ -123,7 +123,7 @@ from .run_case import _source_hash
 ARTIFACT = 'spectra.npz'
 OUTPUT_NAMES = (ARTIFACT, 'resolved_config.json', 'manifest.json')
 ARTIFACT_SCHEMA_VERSION = 1
-COHERENCE_ATOL = 1e-12          # card N3: 0 <= gamma^2 <= 1 + 1e-12
+COHERENCE_ATOL = 1e-12          # 0 <= gamma^2 <= 1 + 1e-12
 THREAD_VARS = ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS',
                'OPENBLAS_CORETYPE')
 SPECTRAL_DENSITY_CONVENTION = ('one-sided power spectral density per Hz; '
@@ -141,12 +141,12 @@ APPLICABILITY = dict(
                'optional white additive detector noise only'),
     normalization=('absolute detector outputs are per unit production normalization ('
                    + ns.PHI0_NORMALIZATION + '); own outputs are delta y / y0'),
-    time_domain='no time-domain synthesis (owner decision OD-4)')
+    time_domain='no time-domain synthesis')
 APPLICABILITY_FEEDBACK = dict(
     APPLICABILITY,
     summary='temperature reactivity feedback (closed loop); ideal in-core detectors; not watts',
     response=('first-order linear response about the critical steady state with temperature '
-              'reactivity feedback (msrnoise.feedback, closed loop, card TASK-20261027-03 D6): '
+              'reactivity feedback (msrnoise.feedback, closed loop): '
               'salt and graphite node temperatures, instantaneous fission power proportional '
               'to production, the medium of the base case taken as the at-power medium; with '
               'every reactivity coefficient exactly 0.0 the kernel is the open-loop one bit '
@@ -155,8 +155,8 @@ APPLICABILITY_FEEDBACK = dict(
                      '(the loop is a pure delay with a temperature return fraction), a '
                      'self-consistent at-power steady state, a leakage channel, void, pressure '
                      'and flow-rate feedback; the upwind salt temperature rows are verified '
-                     'only up to thermal_omega_res (feedback D7, a single-pass estimate)'))
-# card TASK-20261211-02 DV5: a model with density and void objects (density_void.needs_record)
+                     'only up to thermal_omega_res (a single-pass estimate)'))
+# a model with density and void objects (density_void.needs_record)
 APPLICABILITY_DENSITY_VOID = dict(
     APPLICABILITY_FEEDBACK,
     summary=('temperature reactivity feedback with salt expansion and void (closed loop); ideal '
@@ -168,14 +168,14 @@ APPLICABILITY_DENSITY_VOID = dict(
                      'graphite expansion, pressure as a state (a pressure mode is a prescribed '
                      'driver, uniform in the core and quasi-static) and flow-rate feedback; the '
                      'upwind salt temperature rows are verified only up to thermal_omega_res '
-                     '(feedback D7, a single-pass estimate)'),
-    accounting=('one accounting of each effect (density_void.accounting, card '
-                'TASK-20261211-02 D6): the kernel record\'s accounting lists each effect once '
+                     '(a single-pass estimate)'),
+    accounting=('one accounting of each effect (density_void.accounting): '
+                'the kernel record\'s accounting lists each effect once '
                 'with its role; a mode attributed to an effect that a channel or a driver '
                 'already carries is refused at load'))
 FEEDBACK_ROUTE = 'augmented'    # feedback.kernel's route of record (the default)
 INLET_UNIT_TEXT = 'K (inlet salt temperature deviation dT_in)'
-# card TASK-20261027-03 P2b (IS-D5): temperature APSDs, flowing base cases with a feedback block
+# temperature APSDs, flowing base cases with a feedback block
 TEMPERATURE_SPECTRA = ('S_T_outlet', 'S_T_inlet')
 TEMPERATURE_SPECTRA_AXES = dict(S_T_outlet=['f'], S_T_inlet=['f'])
 TEMPERATURE_SPECTRA_UNIT = '(K) squared per Hz (one-sided)'
@@ -195,8 +195,8 @@ TEMPERATURE_SPECTRA_OUTPUTS = dict(
 INLET_SOURCE = dict(
     definition=('the density of dT_in(t), a zero-mean stationary inlet salt temperature '
                 'deviation (K) added at the core inlet after the loop return: T_in(t) = r_T '
-                'T_out(t - tau_L) + dT_in(t) on a loop, T_in = dT_in on an open inlet (card '
-                'TASK-20261027-03 P2b, IS-D1); its one-sided per-Hz density (K^2/Hz) is the '
+                'T_out(t - tau_L) + dT_in(t) on a loop, T_in = dT_in on an open '
+                'inlet; its one-sided per-Hz density (K^2/Hz) is the '
                 'inlet-temperature mode\'s diagonal entry of S_q, S_q[in, j] = E[dT_in '
                 'conj(Q_j)] (K x the unit of mode j, per Hz) off it; with r_T = 0 or an open '
                 'inlet it is the APSD of the inlet temperature, with r_T > 0 that APSD is '
@@ -221,7 +221,7 @@ FEEDBACK_AXES = dict(K_open=list(K_AXES), dT_salt=['f', 'mode', 'node'],
 AMPLITUDE_UNIT_CONVENTION = ('relative (delta X/X, dimensionless) is the primary '
                              'convention and the default; absolute (1/cm for cross '
                              'sections, n/(cm^3 s) for an external source) only with an '
-                             'explicit unit (owner decision OD-3)')
+                             'explicit unit')
 BAND_VARIANCE_SEMANTICS = (
     'spectra.band_variance on the APSD of every detector over the grid points with '
     'band_hz[0] <= f <= band_hz[1] (one-sided per Hz; variance = integral S(f) df over '
@@ -265,7 +265,7 @@ def build_modes(case: dict) -> list:
     inlet_temperature is feedback.inlet_temperature_mode (1 K of inlet
     salt temperature per unit amplitude); a mode of kind pressure is
     density_void.PressureMode (dP/P0 per unit amplitude, the case's void law
-    and the mode's shares; card TASK-20261211-02 DV5); a mode with an
+    and the mode's shares); a mode with an
     effect is density_void.attributed(mode, effect)."""
     law = config.noise_void_law(case.get('feedback'))
     out = []
@@ -294,7 +294,7 @@ def build_feedback(case: dict, system):
     """feedback.FeedbackModel of the resolved ``feedback`` block, or None
     without it. A density form (or part) is built on the critical system
     (feedback.density_channels: the system's sigma_a and nu_sigma_f); the
-    forms expansion, void and set (card TASK-20261211-02 DV5) are
+    forms expansion, void and set are
     density_void.SaltExpansion, VoidChannels (the case's void law) and
     ChannelSet of the parts in order (config.noise_channels)."""
     ns.refuse_cell_system(system, 'workflows.run_noise.build_feedback')
@@ -345,7 +345,7 @@ def detector_noise(case: dict, f_hz: np.ndarray):
 
 def mode_forcing_record(system, modes, omega, feedback=None) -> dict:
     """The forcing record of the manifest (``forcing_max_abs``) and the
-    zero-forcing refusal (TASK-20261025-01 P2, B77, owner 2026-10-25).
+    zero-forcing refusal.
 
     For omega in grid order and modes in case order, ``(b_n, b_C) =
     mode.forcing(system, omega)``; the first pair whose neutron part has no
@@ -423,8 +423,8 @@ def compute_kernel(system, modes, detectors, omega, feedback=None,
     solve_failed True, its band flags (spectra.band_flags) and
     advected_above_omega_res True for every advected mode (unverified);
     with feedback also NaN rows of K_open, the temperatures, the power and
-    thermal_backward_error, and its thermal_above_omega_res (feedback D7,
-    from the grid alone). Every solved row equals the whole-grid call's bit
+    thermal_backward_error, and its thermal_above_omega_res
+    (from the grid alone). Every solved row equals the whole-grid call's bit
     for bit (each omega is an independent solve)."""
     ns.refuse_cell_system(system, 'workflows.run_noise.compute_kernel')
     F = omega.size
@@ -511,7 +511,7 @@ def loop_return(system, feedback, omega) -> np.ndarray:
     """H_T(omega) (F,) complex: the fraction of the outlet salt temperature
     deviation that reaches the core inlet, r_T exp(-i omega tau_L) on a loop
     (feedback's own loop entry, r_T = loop_return_fraction_T, tau_L the
-    system's loop time) and 0 on an open inlet (card TASK-20261027-03 IS-D5)."""
+    system's loop time) and 0 on an open inlet."""
     ns.refuse_cell_system(system, 'workflows.run_noise.loop_return')
     if feedback.thermal.plant is not None:
         raise ValueError('run_noise has no plant return: feedback.thermal.plant is set, and '
@@ -520,7 +520,7 @@ def loop_return(system, feedback, omega) -> np.ndarray:
     if feedback.thermal.separate_heat_transport:
         raise ValueError('run_noise has no separate heat transport: feedback.thermal sets '
                          'heat_speed_cm_s and heat_loop_time_s, and H_T(omega) here takes the '
-                         "system's loop time (card TASK-20261027-03 P7, D13, OQ-58)")
+                         "system's loop time")
     omega = np.asarray(omega, dtype=float)
     if system.loop_time_s is None:
         return np.zeros(omega.size, dtype=complex)
@@ -528,8 +528,8 @@ def loop_return(system, feedback, omega) -> np.ndarray:
 
 
 def temperature_spectra(system, feedback, modes, kr, S_q) -> dict:
-    """S_T_outlet and S_T_inlet (F,), one-sided per Hz in K^2/Hz (card
-    TASK-20261027-03 P2b, IS-D5): S_T_x[f] = Re(t_x[f] S_q[f] t_x[f]^H)
+    """S_T_outlet and S_T_inlet (F,), one-sided per Hz in K^2/Hz:
+    S_T_x[f] = Re(t_x[f] S_q[f] t_x[f]^H)
     with t_out[f, m] = dT_outlet[f, m] and t_in[f, m] = H_T(omega_f)
     dT_outlet[f, m] + [m an inlet-temperature mode] (loop_return), each
     through :func:`propagate` as a one-row kernel (the orientation of S_y;
@@ -557,11 +557,11 @@ def evaluate_gates(arrays: dict, max_backward_error: float) -> dict:
       band_variance finite; coherence finite where S_ii > 0 and S_jj > 0
       and NaN exactly where S_ii <= 0 or S_jj <= 0 (undefined; each APSD
       tested on its own, so a product S_ii S_jj that underflows to 0 or
-      overflows does not decide it, TASK-20261020-01, REV-2ee6378-03);
+      overflows does not decide it);
     * hermitian_psd: S_y at every frequency passes spectra.check_csd
       (Hermitian with rtol 1e-12, atol 1e-12 max|S_y(f)|; smallest eigenvalue
       >= -1e-12 max|S_y(f)|), the propagate_csd rule;
-    * coherence: every defined gamma^2 <= 1 + COHERENCE_ATOL (card N3);
+    * coherence: every defined gamma^2 <= 1 + COHERENCE_ATOL;
     * backward_error: every per-omega, per-mode componentwise backward error
       finite and <= max_backward_error.
 
@@ -569,7 +569,7 @@ def evaluate_gates(arrays: dict, max_backward_error: float) -> dict:
     backward_error, band_variance; with a feedback block (thermal_backward_error
     present) also K_open, dT_salt, dT_graphite, dT_outlet, power and
     thermal_backward_error, and on a flowing base case S_T_outlet and
-    S_T_inlet (card TASK-20261027-03 P2b): they join the finite gate, and
+    S_T_inlet: they join the finite gate, and
     the backward_error gate judges thermal_backward_error too (same
     threshold)."""
     omega = np.asarray(arrays['omega_rad_s'])
@@ -626,7 +626,7 @@ def evaluate_gates(arrays: dict, max_backward_error: float) -> dict:
         'pass': bool(coh_defined_finite and (cmax is None or cmax <= 1.0+COHERENCE_ATOL)),
         'max': cmax, 'threshold': 1.0+COHERENCE_ATOL, 'n_defined': int(defined.sum()),
         'failing_omega_rad_s': _flagged(omega, row_max > 1.0+COHERENCE_ATOL),
-        'rule': 'every defined gamma^2 = |S_ij|^2/(S_ii S_jj) <= 1 + 1e-12 (card N3)'}
+        'rule': 'every defined gamma^2 = |S_ij|^2/(S_ii S_jj) <= 1 + 1e-12'}
 
     def judged(a):
         return np.all(np.isfinite(a), axis=1) & np.all(
@@ -666,13 +666,13 @@ def _band_variances(case, out, verified_band_hz) -> tuple:
     """(band_variance (B, D), records) on the APSD of every detector.
 
     The grid-based fields of every band are recorded whether or not its
-    variance is computed (REV-79c4898-01): the edges and the point count
+    variance is computed: the edges and the point count
     are spectra.band_variance's own, from a call on a zero density of the
     grid (they depend on the grid alone); below_verified_band is True when
     spectra's rule (its lower edge in Hz below the verified band's, the rule
     that also refuses under below_band refuse) or the per-frequency flag
     (omega < lo, rad/s) of any of the band's grid points says so, so the
-    band and its points agree within an ulp of the edge (REV-79c4898-04(b));
+    band and its points agree within an ulp of the edge;
     above_verified_band and advected_above_omega_res are the per-frequency
     flags of the band's grid points. The variance comes from a second call
     on the APSD, only when the APSD is finite (computed True); after a
@@ -696,7 +696,7 @@ def _band_variances(case, out, verified_band_hz) -> tuple:
                    above_verified_band=bool(out['above_verified_band'][sel].any()),
                    advected_above_omega_res=bool(out['advected_above_omega_res'][sel].any()),
                    convention=g['convention'], semantics=BAND_VARIANCE_SEMANTICS)
-        if 'thermal_above_omega_res' in out:          # a feedback block (feedback D7)
+        if 'thermal_above_omega_res' in out:          # a feedback block
             rec['thermal_above_omega_res'] = bool(out['thermal_above_omega_res'][sel].any())
         if finite:
             r = spectra.band_variance(f_hz, apsd, **args)
@@ -714,7 +714,7 @@ def feedback_arrays(kr: dict) -> dict:
     """The per-frequency feedback outputs of a feedback.kernel result, as
     stored: K_open, dT_salt, dT_graphite, dT_outlet, power,
     thermal_backward_error, and thermal_above_omega_res as a boolean (F,)
-    array (all False when feedback D7 does not apply: a lumped node or a
+    array (all False when the limit omega_T does not apply: a lumped node or a
     stagnant system)."""
     F = kr['K'].shape[0]
     t_above = kr['thermal_above_omega_res']
@@ -840,7 +840,7 @@ def _units(result) -> dict:
                    for p in per_mode],
         power=[f'dP/P0 (dimensionless, whole core) {p}' for p in per_mode],
         thermal_backward_error='dimensionless', thermal_above_omega_res='boolean flag',
-        thermal_omega_res_rad_s=('rad/s (NaN: feedback D7 does not apply, a lumped node or a '
+        thermal_omega_res_rad_s=('rad/s (NaN: the limit omega_T does not apply, a lumped node or a '
                                  'stagnant system; see thermal_omega_res_json)'),
         node_edges_cm='cm')
     out.update({k: TEMPERATURE_SPECTRA_UNIT for k in TEMPERATURE_SPECTRA})   # flowing feedback
@@ -850,7 +850,7 @@ def _units(result) -> dict:
 def _mode_records(kr, case=None) -> list:
     """The kernel's mode records for the manifest; an inlet mode's
     amplitude_unit_text is INLET_UNIT_TEXT, the text of its array units; a
-    mode with an effect (card TASK-20261211-02 DV5) adds effect and role
+    mode with an effect adds effect and role
     'prescribed' (no key otherwise)."""
     effects = ({} if case is None else
                {m['name']: m['effect'] for m in case['modes'] if 'effect' in m})
@@ -888,11 +888,11 @@ NPZ_CORE = ('f_hz', 'omega_rad_s', 'K', 'S_q', 'S_e', 'S_y', 'apsd', 'coherence'
 def _applicability(result) -> dict:
     """The manifest's applicability: APPLICABILITY without a feedback
     block, APPLICABILITY_FEEDBACK with one, and APPLICABILITY_DENSITY_VOID
-    when the model or the modes carry the density and void objects of card
-    TASK-20261211-02 (the kernel record holds accounting exactly then,
+    when the model or the modes carry density and void objects
+    (the kernel record holds accounting exactly then,
     density_void.needs_record: a ChannelSet, SaltExpansion or VoidChannels,
     an attributed mode or a pressure mode). Its summary names only what the
-    feedback channels hold (PL2-D6, REV-70f9a37-53): _density_void_summary."""
+    feedback channels hold: _density_void_summary."""
     if result.get('feedback') is None:
         return APPLICABILITY
     record = result['kernel']['record']
@@ -929,7 +929,7 @@ def _flag_summary(result) -> dict:
             omega_T_rad_s=None if tres is None else tres['omega_T_rad_s'],
             count=int(a['thermal_above_omega_res'].sum()),
             omega_rad_s=_flagged(omega, a['thermal_above_omega_res']),
-            definition=('feedback D7: omega > omega_T = sqrt(2 eps u^2/(dx_max L)), eps = '
+            definition=('omega > omega_T = sqrt(2 eps u^2/(dx_max L)), eps = '
                         '2e-2, dx_max the largest thermal node length, on a flowing base case '
                         'with two or more nodes (the single-pass upwind damping of the salt '
                         'temperature reaching eps); not applicable (all False) for one node '
@@ -950,7 +950,7 @@ def _flag_summary(result) -> dict:
                                omega_rad_s=_flagged(omega, adv[:, j]))
                       for j, (nm, m) in enumerate(zip(names, kr['modes']))},
             definition=('per (omega, mode): True for a mode with an advected term at '
-                        'omega > omega_res = sqrt(2 lambda u eps/dx) (card N5; every omega '
+                        'omega > omega_res = sqrt(2 lambda u eps/dx) (every omega '
                         'when the bound is undefined); always False for other modes'),
             note=('the verified-band flags do not cover the advected limit: inside the '
                   'verified band an advected mode is verified only up to omega_res; values '
@@ -968,19 +968,19 @@ FEEDBACK_OUTPUTS = dict(
     dT_salt='salt temperature deviation of each thermal node (K), [f, mode, node]',
     dT_graphite='graphite temperature deviation of each thermal node (K), [f, mode, node]',
     dT_outlet='salt temperature deviation of the last node, the outlet (K), [f, mode]',
-    power='dP/P0 of the whole core (feedback D2), [f, mode]',
+    power='dP/P0 of the whole core, [f, mode]',
     thermal_backward_error=('componentwise backward error of the thermal rows (the closed-loop '
                             'solve; in the zero short-circuit the thermal solve), [f, mode]'),
-    thermal_above_omega_res='feedback D7 flag, [f] (all False where it does not apply)',
-    thermal_omega_res_rad_s='omega_T of feedback D7 (NaN where it does not apply)',
-    thermal_omega_res_json='the D7 record (JSON; null where it does not apply)',
+    thermal_above_omega_res='flag of omega > omega_T, [f] (all False where it does not apply)',
+    thermal_omega_res_rad_s=('omega_T, the limit of the upwind salt rows (NaN where it does '
+                             'not apply)'),
+    thermal_omega_res_json='the record of omega_T (JSON; null where it does not apply)',
     node_edges_cm='thermal node edges (cm), n_T + 1 values',
     per_unit='every response per unit mode amplitude')
 
 
 def _inlet_source_record(case: dict) -> dict:
-    """The manifest's source_csd ``inlet_temperature`` entry (card
-    TASK-20261027-03 P2b, IS-D1 to IS-D3), only when the case has an
+    """The manifest's source_csd ``inlet_temperature`` entry, only when the case has an
     inlet-temperature mode: the mode names, the amplitude unit of their S_q
     entries and the definitions; empty otherwise (the manifest unchanged)."""
     names = [m['name'] for m in case['modes'] if m.get('kind') == config.NOISE_INLET_KIND]
@@ -993,7 +993,7 @@ def _inlet_source_record(case: dict) -> dict:
 def feedback_record(result: dict) -> dict:
     """The manifest's ``feedback`` entry (only with a feedback block): the
     resolved block, the model as built (feedback.FeedbackModel.describe),
-    the route, the kernel record (inputs, D3 scaling, derived rates, flags,
+    the route, the kernel record (inputs, scaling, derived rates, flags,
     environment) and the meaning of the added arrays."""
     kr = result['kernel']
     rec = kr['record']
@@ -1070,7 +1070,7 @@ def write_outputs(result: dict, output_dir=None) -> Path:
                        thermal_omega_res_json=np.array(json.dumps(_json(tres), sort_keys=True)),
                        node_edges_cm=np.array(kr['record']['derived']['node_edges_cm'],
                                               dtype=float))
-        with_t = [k for k in TEMPERATURE_SPECTRA if k in a]       # flowing feedback runs (P2b)
+        with_t = [k for k in TEMPERATURE_SPECTRA if k in a]       # flowing feedback runs
         npz.update({k: a[k] for k in with_t})
         axes_map = dict(AXES, **FEEDBACK_AXES) if with_feedback else AXES
         if with_t:

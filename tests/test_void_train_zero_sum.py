@@ -1,6 +1,6 @@
-"""P1 (B150) of card TASK-20261024-04: the zero sum of the Poisson void train.
+"""The zero sum of the Poisson void train.
 
-Rule R1, as the card states it: in ``synthesis.poisson_void_train``, right
+Rule R1, as the specification states it: in ``synthesis.poisson_void_train``, right
 after ``Xb = fs*H*A[:, None]`` and inside the same ``np.errstate`` block, one
 statement sets ``+0+0j`` in every entry ``Xb[j, d]`` whose amplitude sum
 ``A[j] = sum_n a_n exp(-i omega_j t_n)`` is exactly zero and whose product is
@@ -9,17 +9,15 @@ infinite). The product line, the draws, ``A``'s accumulation, ``_records``,
 ``_campbell_factor``, the expected CSD, the final check, the returned keys and
 every other bit stay the same.
 
-Rows (the card's preregistered table), called as
-``poisson_void_train(H_band, rate, amplitudes, fs, N, band_hz, seed)`` with
-``f = numpy.fft.rfftfreq(N, d=1/fs)``, ``band_hz = (f[1], f[N//2 - 1])`` and
-``H_band = numpy.tile(numpy.asarray(h, dtype=complex), (|B|, 1))``:
+Rows, called as ``poisson_void_train(H_band, rate, amplitudes, fs, N, band_hz,
+seed)`` with ``f = numpy.fft.rfftfreq(N, d=1/fs)``, ``band_hz = (f[1], f[N//2 -
+1])`` and ``H_band = numpy.tile(numpy.asarray(h, dtype=complex), (|B|, 1))``:
 
 * V1-V4, V7: refused at the base (fields ``x, X``) and accepted by R1; the band
-  values are the exact ``+0`` (MV9's mutant writes ``-0``) and, in V1, X and x
-  are byte-equal to ``numpy.zeros`` while ``expected_csd[:, 0, 0]`` is
-  ``2 rate m2 h^2`` of the input doubles within 1e-15 relative (exact rational
-  arithmetic here; the value is 2e300, formed in the scaled arithmetic of
-  ``_campbell_factor``).
+  values are the exact ``+0`` (not ``-0``) and, in V1, X and x are byte-equal
+  to ``numpy.zeros`` while ``expected_csd[:, 0, 0]`` is ``2 rate m2 h^2`` of
+  the input doubles within 1e-15 relative (exact rational arithmetic here; the
+  value is 2e300, formed in the scaled arithmetic of ``_campbell_factor``).
 * V2 and V3: count 641 with zero amplitudes, so ``A`` is exactly zero without
   a count test; V3's law is ``('uniform', 0.0, 0.0)``.
 * V4: two channels, so the rule can be seen entry by entry: the infinite
@@ -27,40 +25,29 @@ Rows (the card's preregistered table), called as
   imaginary part ``+0``, the bits of ``(fs*h)*(0+0j)``).
 * V5: an accepted count-0 train; nothing may change, signed zeros included.
 * V6: count 4 with ``fs |H|`` above the largest double; the sum is not zero
-  there, so R1 cannot restore it (OQ-2 keeps this a documented limit) and the
+  there, so R1 cannot restore it (a documented limit) and the
   refusal, fields and message are the base's.
 * V8: the band sum is zero (restored) but the expected CSD overflows; the tip
   refuses naming ``expected_csd`` alone.
-* T: the three refusals of ``tests/test_synthesis.py::
-  test_final_check_poisson_void_train`` (not edited here), same messages.
-* Z1 (this module's own row, added in review of ``7418f4c``): one arrival of
+* Z1 (this module's own row, added later): one arrival of
   subnormal amplitude 5e-324 whose single band sum has exactly one zero part
   (``A.real == 0`` yet ``A != 0``). The rule keys on complex equality, so
   nothing is restored and the row stays refused with the base's fields — the
   input that separates the rule's key from a key on ``A.real == 0``.
 
-Each preregistered row is tested twice: the tip half (the card's tip column,
-this module's transcription, and the tip's returned draws) needs nothing but
+Each row fixed in advance is tested against the specified tip column, this
+module's transcription, and the tip's returned draws; this needs nothing but
 the working tree and therefore runs in every checkout, including a shallow CI
-clone; the base half (the card's base column, and the base/tip message
-equality on the ``tip='same'`` rows) reads the base file through git and skips
-when ``4786be5`` is not in the history, as do the two genuine base
-comparisons (the V5 bitwise row and grid G1).
+clone. The comparisons with the function before rule R1, and the three
+refusals it left unchanged, are not part of this release.
 
-Grid G1: 200 trains from ``numpy.random.default_rng(20261024)`` with the card's
+Grid G1: 200 trains from ``numpy.random.default_rng(20261024)`` with the specified
 fs/D/N/band/H/rate/amplitude/seed laws (the first 20 by default,
-``MSRNOISE_GUARDS2_FULL=1`` for all 200); every returned array, ``count`` and
-``m2`` are byte-equal between the base function and the tip, per OpenBLAS
-kernel (records reproduce bitwise only on the same kernel, AGENTS.md
-"Synthesis scaling").
+``MSRNOISE_GUARDS2_FULL=1`` for all 200), on which the rule is checked entry
+by entry.
 
-References derived here, not read from the implementation or from the
-planner's or implementer's probes:
+References derived here, not read from the implementation:
 
-* the base function is the one function of ``git show
-  <BASE>:src/msrnoise/synthesis.py``, extracted with ``ast.get_source_segment``
-  from that source text written into ``tmp_path`` and exec'd in the tip
-  module's globals (the base file itself is never imported from the tree);
 * the draws (count, then times, then amplitudes) from the seed record's own
   ``SeedSequence`` -> ``PCG64``; the sum ``A`` summed void by void from its
   definition; the band product as ``(fs*H)*A`` in the stated order; ``X`` zero
@@ -71,69 +58,27 @@ planner's or implementer's probes:
   and not the order of the implementation's multiplications (which overflow in
   ``H H^H`` where ``_campbell_factor``'s scaled form does not);
 * the non-finite field order ``x, X, H, expected_csd`` is parsed out of the
-  refusal message itself and compared with the card's column, so the order
+  refusal message itself and compared with the specified column, so the order
   asserted is the implementation's.
 
 Not asserted here: the count >= 1 overflow itself (V6 stays refused by
-default, OQ-2), and any bit across two different BLAS kernels.
+default), and any bit across two different BLAS kernels.
 """
 from __future__ import annotations
 
-import ast
 import math
 import os
-import subprocess
 from fractions import Fraction
-from pathlib import Path
 
 import numpy as np
 import pytest
 
 from msrnoise import synthesis as sy
 
-BASE = '4786be588f922abd90b0d7b87e5cc55a07d8ea84'   # base of d197ff3 (P1)
-ROOT = Path(__file__).resolve().parents[1]
 FULL = os.environ.get('MSRNOISE_GUARDS2_FULL') == '1'
 N_TRAINS = 200
 DEFAULT_TRAINS = 20
 DBL_MAX = float(np.finfo(float).max)
-
-
-# --------------------------------------------------------------------------
-# the base function (git show into tmp_path, one function exec'd)
-# --------------------------------------------------------------------------
-
-def _clean_env():
-    """os.environ without any GIT_* key (TASK-20261007-03)."""
-    return {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
-
-
-@pytest.fixture(scope='module')
-def base_train(tmp_path_factory):
-    """``poisson_void_train`` of the base commit, from ``git show`` written
-    into ``tmp_path`` and exec'd (skipped without git history, as the other
-    base-copy fixtures of the suite)."""
-    try:
-        p = subprocess.run(['git', '-C', str(ROOT), 'show',
-                            f'{BASE}:src/msrnoise/synthesis.py'],
-                           capture_output=True, text=True, timeout=120,
-                           env=_clean_env())
-    except (OSError, subprocess.SubprocessError):
-        pytest.skip('git unavailable')
-    if p.returncode != 0:
-        pytest.skip(f'base commit {BASE} not in this history: {p.stderr.strip()[:200]}')
-    path = tmp_path_factory.mktemp('p1_base') / 'synthesis_base.py'
-    path.write_text(p.stdout, encoding='utf-8')
-    src = path.read_text(encoding='utf-8')
-    fn = [n for n in ast.parse(src).body
-          if isinstance(n, ast.FunctionDef) and n.name == 'poisson_void_train']
-    assert len(fn) == 1, 'the base file must hold exactly one poisson_void_train'
-    ns = dict(vars(sy))
-    exec(compile(ast.get_source_segment(src, fn[0]), '<base poisson_void_train>',
-                 'exec'), ns)
-    assert 'Xb[' not in ast.get_source_segment(src, fn[0]), \
-        'the base function must not hold the R1 statement'
-    return ns['poisson_void_train']
 
 
 # --------------------------------------------------------------------------
@@ -145,7 +90,7 @@ def _grid(fs, N):
 
 
 def _band(fs, N):
-    """The card's band: (f[1], f[N//2 - 1]), every bin 1..N/2 - 1."""
+    """The specified band: (f[1], f[N//2 - 1]), every bin 1..N/2 - 1."""
     f = _grid(fs, N)
     return (float(f[1]), float(f[N // 2 - 1]))
 
@@ -268,7 +213,7 @@ def _fields_of(message):
 
 
 # --------------------------------------------------------------------------
-# the card's rows (V1-V8)
+# the specified rows (V1-V8)
 # --------------------------------------------------------------------------
 
 _ROWS = {
@@ -293,7 +238,7 @@ _ROWS = {
                seed=1, count=0, base=['x', 'X'], tip=[]),
     'V8': dict(N=64, fs=1e10, h=[1e300], rate=1e-200, amplitudes=1.0, seed=1,
                count=0, base=['x', 'X', 'expected_csd'], tip=['expected_csd']),
-    # Z1, this module's own row (REV-7418f4c-02): N = 4 makes the card's band
+    # Z1, this module's own row: N = 4 makes the specified band
     # the single bin f[1]; one arrival (seed 10) of amplitude 5e-324 gives the
     # sum A = +0+5e-324j — exactly one zero part — with fs*H = 1e310 infinite.
     # The rule (complex equality) restores nothing, so base and tip refuse
@@ -305,7 +250,7 @@ ROW_IDS = list(_ROWS)
 
 
 def _row(row_id):
-    """The row's call arguments and the H_band the card's grid defines."""
+    """The row's call arguments and the H_band the specified grid defines."""
     r = _ROWS[row_id]
     N, fs = r['N'], r['fs']
     band = _band(fs, N)
@@ -323,8 +268,8 @@ def _expected_tip(row):
 @pytest.mark.parametrize('row_id', ROW_IDS)
 def test_row_tip_decision_and_field_list(row_id):
     """G2.1, the tip half (runs without the base commit): the decision and the
-    non-finite field list (in the order the message names them) of the card's
-    row at the tip, against the card's tip column and against this module's
+    non-finite field list (in the order the message names them) of the specified
+    row at the tip, against the specified tip column and against this module's
     own transcription (whose count, draws and base-column field prediction
     are checked too); the tip's returned draws are the ones derived here."""
     row = _row(row_id)
@@ -343,27 +288,6 @@ def test_row_tip_decision_and_field_list(row_id):
         assert np.array_equal(out_t['amplitudes'], a)
     else:
         assert _fields_of(out_t) == want, (row_id, out_t)
-
-
-@pytest.mark.parametrize('row_id', ROW_IDS)
-def test_row_base_decision_and_field_list(row_id, base_train):
-    """G2.1, the base half (skipped without the base commit in the history):
-    the base's decision and non-finite field list as the card states them; on
-    the ``tip='same'`` rows (V6, Z1) the tip's refusal is word for word the
-    base's."""
-    row = _row(row_id)
-    kind_b, out_b = _call(base_train, row)
-    assert kind_b == ('accepted' if not row['base'] else 'refused'), (row_id, kind_b)
-    if kind_b == 'refused':
-        assert _fields_of(out_b) == row['base'], (row_id, out_b)
-        assert out_b.startswith('poisson_void_train: the returned '), out_b
-        assert 'must be finite' in out_b
-
-    if row['tip'] == 'same':
-        kind_t, out_t = _call(sy.poisson_void_train, row)
-        assert kind_t == 'refused', (row_id, out_t)
-        assert _fields_of(out_t) == row['base'], (row_id, out_t)
-        assert out_t == out_b, (row_id, out_b, out_t)
 
 
 def test_v1_a_zero_sum_bin_returns_the_exact_zero():
@@ -424,25 +348,6 @@ def test_v4_the_infinite_channel_only_is_restored():
     assert np.all(res['X'][:, off] == 0)
 
 
-def test_v5_an_accepted_count_zero_train_is_bitwise_the_base(base_train):
-    """V5: count 0 at fs = 100 Hz, four channels whose products are finite and
-    carry signed zeros (channel 1 real part -0, channel 2 imaginary part -0 at
-    every band bin); every returned array and the record's count and m2 are
-    byte-equal to the base function's: R1 replaces only non-finite entries."""
-    row = _row('V5')
-    a = base_train(*row['args'])
-    b = sy.poisson_void_train(*row['args'])
-    for key in ('x', 'X', 'H', 'expected_csd', 'times_s', 'amplitudes'):
-        assert _bits(a[key]) == _bits(b[key]), key
-    assert a['count'] == b['count'] == 0 and a['m2'] == b['m2'] == 1.0
-    bins = row['bins']
-    assert np.all(np.signbit(b['X'][1][bins].real)) and \
-        np.all(b['X'][1][bins].real == 0.0)
-    assert np.all(np.signbit(b['X'][2][bins].imag)) and \
-        np.all(b['X'][2][bins].imag == 0.0)
-    assert _bits(a) == _bits(b)
-
-
 def test_v7_the_largest_scale_at_a_subnormal_rate():
     """V7: fs = 2 Hz and h = 0.75 DBL_MAX, so fs*h overflows; rate 5e-324 (the
     smallest subnormal) gives count 0 and A = 0, and R1 restores X and x to
@@ -456,39 +361,12 @@ def test_v7_the_largest_scale_at_a_subnormal_rate():
     assert np.all(np.isfinite(res['expected_csd']))
 
 
-def test_t_the_three_existing_refusals_are_unchanged(base_train):
-    """T: the three refusals of tests/test_synthesis.py::
-    test_final_check_poisson_void_train keep their fields and their messages
-    word for word (the tip's message equals the base's): expected_csd alone at
-    fs = 1 kHz and H = 1e160; x alone at fs = 1e303; x, X and expected_csd at
-    fs = 1e306."""
-    cases = (
-        (1000.0, 1000, (10.0, 25.0), 1e160, 5.0, ['expected_csd']),
-        (1e303, 1000, (1e300, 4.98e302), 1e3, 3e300, ['x']),
-        (1e306, 1000, (1e303, 4.98e305), 1e3, 3e303, ['x', 'X', 'expected_csd']),
-    )
-    for fs, N, band, Hv, rate, fields in cases:
-        bins = _band_bins(fs, N, band)
-        H = np.full((bins.size, 1), Hv + 0j)
-        row = dict(id='T', N=N, fs=fs, h=[Hv], rate=rate, amplitudes=1.0,
-                   seed=1, H=H, band=band, bins=bins,
-                   args=(H, rate, 1.0, fs, N, band, 1))
-        own, count, _, _, _ = _own_fields(row, H, bins)
-        assert count >= 1
-        assert own == fields, (fs, own, fields)
-        kind_b, msg_b = _call(base_train, row)
-        kind_t, msg_t = _call(sy.poisson_void_train, row)
-        assert kind_b == kind_t == 'refused', (fs, kind_b, kind_t)
-        assert msg_t == msg_b, (fs, msg_b, msg_t)
-        assert _fields_of(msg_t) == fields, (fs, msg_t)
-
-
 # --------------------------------------------------------------------------
 # bitwise grid G1
 # --------------------------------------------------------------------------
 
 def _train(i, rng):
-    """Train i of grid G1, drawn in the card's order: the fs form, D, the H
+    """Train i of grid G1, drawn in the specified order: the fs form, D, the H
     normal sample and its one magnitude factor, and the rate class."""
     form = int(rng.integers(0, 6))
     if form == 0:
@@ -523,46 +401,6 @@ def _train(i, rng):
 def grid_trains():
     rng = np.random.default_rng(20261024)
     return [_train(i, rng) for i in range(N_TRAINS)]
-
-
-@pytest.mark.parametrize('i', range(DEFAULT_TRAINS if not FULL else N_TRAINS))
-def test_grid_g1_is_bitwise_the_base(i, grid_trains, base_train):
-    """G1.2: on grid G1 every returned array (x, X, H, expected_csd, times_s,
-    amplitudes), count, m2 and the whole record are byte-equal between the
-    base function and the tip, on this OpenBLAS kernel. The card's grid is 200
-    trains; the default runs the first 20 (MSRNOISE_GUARDS2_FULL=1 for all)."""
-    row = grid_trains[i]
-    a = base_train(*row['args'])
-    b = sy.poisson_void_train(*row['args'])
-    assert a['count'] == b['count']
-    assert _bits(a['m2']) == _bits(b['m2'])
-    for key in ('x', 'X', 'H', 'expected_csd', 'times_s', 'amplitudes',
-                'f_hz', 'omega_rad_s', 'bins', 'flags'):
-        assert _bits(a[key]) == _bits(b[key]), (i, key)
-    assert _bits(a) == _bits(b), i
-    assert np.all(np.isfinite(b['X']))
-    assert np.all(_expected_csd_finite(row['rate'], row['amplitudes'], row['H']))
-
-
-def test_grid_g1_holds_zero_sum_and_nonzero_sum_trains(grid_trains, base_train):
-    """The grid is not vacuous on either side of the rule: some of the trains
-    run have count 0 (every band sum exactly zero and every product finite, so
-    R1 replaces nothing and the base's signed zeros survive), and some have a
-    nonzero sum with signed zeros of their own; both are bitwise the base."""
-    run = grid_trains[:DEFAULT_TRAINS if not FULL else N_TRAINS]
-    zeros = [r for r in run
-             if _draws(r['seed'], r['rate'], r['fs'], r['N'], r['amplitudes'])[0] == 0]
-    nz = [r for r in run
-          if _draws(r['seed'], r['rate'], r['fs'], r['N'], r['amplitudes'])[0] > 0]
-    assert zeros and nz
-    sign_seen = False
-    for row in zeros[:3]:
-        a, b = base_train(*row['args']), sy.poisson_void_train(*row['args'])
-        assert a['count'] == 0
-        assert _bits(a['X']) == _bits(b['X'])
-        sign_seen = sign_seen or bool(np.any(np.signbit(a['X'].real)
-                                             | np.signbit(a['X'].imag)))
-    assert sign_seen, 'a finite signed zero must survive the rule unchanged'
 
 
 # --------------------------------------------------------------------------
@@ -639,7 +477,7 @@ def test_replacement_happens_only_at_non_finite_zero_sum_entries(grid_trains):
 
 
 def test_z1_a_zero_real_part_is_not_a_zero_sum():
-    """Z1 (REV-7418f4c-02): one arrival of amplitude 5e-324 at the single bin
+    """Z1: one arrival of amplitude 5e-324 at the single bin
     f[1] of an N = 4 grid gives the implementation's sum A = +0+5e-324j — the
     real part underflows to exactly zero, the sum is not zero. With
     fs*H = 1e310 the product is NaN+infj and R1, keyed on complex equality,

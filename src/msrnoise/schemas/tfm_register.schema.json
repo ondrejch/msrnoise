@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "tfm_register.schema.json",
-  "title": "TFM-C discrepancy register (msrnoise.tfm.compare.load_register)",
-  "description": "Registered discrepancy candidates of TFM-C comparisons (WP5 acceptance): every entry carries a cause hypothesis, an owner and the next discriminating experiment. A candidate (comparison, observable 'detector/mode', band) is registered when every pattern of an entry's match block matches it (fnmatch, case-sensitive; a missing key matches everything). Entry status: 'open' (the default) and 'explained' entries register the candidates they match; a 'resolved' entry registers none, and a candidate it matches is reported as a recurrence (unregistered unless a live entry matches it; msrnoise.tfm.compare.reconcile). Entry ids are unique (msrnoise.tfm.compare.register_from_dict).",
+  "title": "TFM discrepancy register (msrnoise.tfm.compare.load_register)",
+  "description": "Registered discrepancy candidates of TFM comparisons: every entry carries a cause hypothesis, the person responsible, and the next discriminating experiment. A candidate (comparison, observable 'detector/mode', band) is registered when every pattern of an entry's match block matches it (fnmatch, case-sensitive; a missing key matches everything). Entry status: 'open' (the default) and 'explained' entries register the candidates they match; a 'resolved' entry registers none, and a candidate it matches is reported as a recurrence (unregistered unless a live entry matches it; msrnoise.tfm.compare.reconcile). Entry ids are unique (msrnoise.tfm.compare.register_from_dict).",
   "type": "object",
   "required": ["name", "entries"],
   "additionalProperties": false,

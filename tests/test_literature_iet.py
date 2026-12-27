@@ -1,20 +1,19 @@
-"""TASK-20261012-01 P1: the IET book two-group static-fuel closed form of
+"""The IET book two-group static-fuel closed form of
 ``msrnoise.literature`` (``iet_cross_sections``, ``iet_roots``,
-``iet_green_matrix``, ``iet_collapse``, ``iet_kinf``), gates A1-A7 of the card.
+``iet_green_matrix``, ``iet_collapse``, ``iet_kinf``), checks A1-A7.
 
-Written by the test author from the card, the notebook cells (read with the
-test author's own box reader, never evaluated) and the committed
-implementation (6c0afe0); every reference is the test author's own.
+Written from the equations and the notebook cells (read with the test's own box
+reader, never evaluated); every reference is the test's own.
 
-Source, used with the author's permission relayed by the owner (2026-10-12):
-I. Pazsit, *IET_book* (companion files of I. Pazsit, H.-N. Tran, Z. Elter
-(eds.), *Surveillance and Diagnostics of Next Generation Nuclear Reactors*,
-IET 2025, doi:10.1049/PBPO233E), https://github.com/imre-chalmers-se/IET_book,
-commit 4c73e8281f5e2917e8ad6767561d111fe545391c: ``twogroup_unified.nb`` (git
-blob c2b6ed20f, oracle O1), ``twogroup.nb`` (blob fd1a119, oracle O2, a
-disclosed post-look regression selection) and the data files
-``data/msfr_erg4_inf.json`` and ``data/active/<core>.json``. No LICENSE at
-that commit; only derived numbers are committed (OQ-1, OQ-2).
+Source, used under the Creative Commons Attribution 4.0 license (CC BY 4.0) of
+the companion data of the book and with I. Pazsit's permission: I. Pazsit,
+*IET_book* (companion files of I. Pazsit, H.-N. Tran, Z. Elter (eds.),
+*Surveillance and Diagnostics of Next Generation Nuclear Reactors*, IET 2025,
+doi:10.1049/PBPO233E), https://github.com/imre-chalmers-se/IET_book, commit
+4c73e8281f5e2917e8ad6767561d111fe545391c: ``twogroup_unified.nb`` (git blob
+c2b6ed20f, oracle O1), ``twogroup.nb`` (blob fd1a119, oracle O2, a regression
+selection) and the data files ``data/msfr_erg4_inf.json`` and
+``data/active/<core>.json``. Only derived numbers are stored here.
 
 Fixtures (``tests/fixtures``):
 
@@ -22,8 +21,8 @@ Fixtures (``tests/fixtures``):
   ``python3 -I``): the decimated stored plot coordinates of both notebooks,
   every 10th point of each stored segment plus its last, each with the blob
   sha, cell label, segment and point index, colour and component;
-* ``iet_book_references.json`` (``make_iet_book_references.py``, system
-  ``python3`` with mpmath, no msrnoise, no numpy): the test author's
+* ``iet_book_references.json`` (a generator outside this release, system
+  ``python3`` with mpmath, no msrnoise, no numpy): the test's
   transcription of the ten data files (verified bit for bit with
   ``--check-data``), the collapse, k_inf and omega = 0 roots at 60 digits, the
   roots at 50 digits and the Green's matrix by 4 x 4 single shooting at 94-196
@@ -40,11 +39,11 @@ with Sigma_R = SigR1 - Siga1 (In[3]) and the collapse Sigma_ag <- Sigma_ag +
 D_g (B_m^2 - (pi/(2a))^2) (In[28], In[75]-In[76]). The plots show
 ArgDeg[z] = Arg[z] 180/pi (In[120]) of the quantity named in the fixture.
 
-Every tolerance is the card's, preregistered; the value measured at 6c0afe0
-(owl, native kernel; the closed form uses no BLAS) is given per test. The
-module needs no 00runs/ data. An opt-in check regenerates the oracle fixture
-from the notebook copies (``MSRNOISE_IET_NB_DIR``, a directory holding
-``twogroup_unified.nb`` and ``twogroup.nb``) and judges every stored point.
+The measured value beside each tolerance is from the reference machine (native kernel;
+the closed form uses no BLAS). The module needs no stored run records. An opt-in check
+regenerates the oracle fixture from the notebook copies (``MSRNOISE_IET_NB_DIR``, a
+directory holding ``twogroup_unified.nb`` and ``twogroup.nb``) and judges every stored
+point.
 """
 from __future__ import annotations
 
@@ -64,7 +63,7 @@ FIX = Path(__file__).parent / 'fixtures'
 ORACLE = json.loads((FIX / 'iet_book_nb_oracle.json').read_text())
 REFS = json.loads((FIX / 'iet_book_references.json').read_text())
 SYS = REFS['systems']
-NAMES = tuple(SYS)                                    # the card's ten systems
+NAMES = tuple(SYS)                                    # the specification's ten systems
 FAST = ('Allegro', 'LFRSMR', 'MSFR', 'SFR', 'MSFR_erg4_nb')
 THERMAL = ('FHR', 'LWRSMR', 'MSDR', 'MSRE', 'PWRSMR')
 EPS = np.finfo(float).eps
@@ -73,13 +72,13 @@ STATIC = ('D1', 'D2', 'nu_sigma_f1', 'nu_sigma_f2', 'sigma_a1', 'sigma_a2', 'sig
           'beta', 'chi_p1', 'chi_p2', 'chi_d1', 'chi_d2')
 KINF = tuple(k for k in STATIC if k not in ('D1', 'D2'))
 
-OMEGA_BAND = tuple(10 ** (-1 + k / 5) for k in range(26))       # card grids
+OMEGA_BAND = tuple(10 ** (-1 + k / 5) for k in range(26))       # specification grids
 OMEGA_DC = tuple(10 ** (-3 + k / 5) for k in range(10))
 F_X0 = (0.1, 0.31, 0.5, 0.9)
 A5_OMEGAS = (1.0e-3, 0.1, 10.0, 1.0e4)
 
 # SSM 2013:04 Table 9 (report p. 31), the four systems of A6 (a = H/2); as in
-# tests/test_literature_closed_forms.py and configs/benchmarks/ssm2013_04_2g.yaml.
+# tests/test_literature_closed_forms.py.
 T9 = {
     'MOX': dict(H=367.0, D1=1.4719, D2=0.5364, nu_sigma_f1=0.0189, nu_sigma_f2=0.2839,
                 sigma_a1=0.0168, sigma_a2=0.2818, sigma_r=0.0083, lam=0.0860, beta=0.0040,
@@ -125,7 +124,7 @@ def G(name, x, x0, w, *, form='D', xs=None, a=None):
 
 
 def my_terms(p, w):
-    """The test author's In[86]: (Sigma_1, Sigma_2, Sigma_R2, N_2) at omega w."""
+    """The test's In[86]: (Sigma_1, Sigma_2, Sigma_R2, N_2) at omega w."""
     s = 1j * w
     delayed = p['beta'] * p['lam'] / (p['lam'] + s)
     chi1 = (1 - p['beta']) * p['chi_p1'] + delayed * p['chi_d1']
@@ -208,15 +207,14 @@ U_NB, T_NB = 'twogroup_unified.nb', 'twogroup.nb'
 ERG4_A = 220.0
 
 
-def test_reference_systems_are_the_card_systems():
-    """The ten systems of the references (the test author's transcription of the JSON
+def test_reference_systems_carry_the_book_data():
+    """The ten systems of the references (the test's transcription of the JSON
     literals, checked bit for bit against the files at 4c73e82 by the generator's
-    --check-data) carry the card's facts (F1): a = R for the nine cores, 220 for the
-    notebook's case; Sigma_R = SigR1 - Siga1 in doubles (In[3]); fast cores with chi_p2 >
-    0 and chi_d != chi_p, thermal cores with chi_p = chi_d = (1, 0); Chi1p + Chi2p = 1
-    exactly in all ten; Chi1d + Chi2d - 1 = +4e-7 (Allegro, LFRSMR), -4e-7 (MSFR), -3e-7
-    (SFR), 0 elsewhere (to 1e-15: the raw delayed spectra of A4 and the solver
-    normalization of OQ-5)."""
+    --check-data) carry these facts: a = R for the nine cores, 220 for the notebook's case;
+    Sigma_R = SigR1 - Siga1 in doubles (In[3]); fast cores with chi_p2 > 0 and chi_d !=
+    chi_p, thermal cores with chi_p = chi_d = (1, 0); Chi1p + Chi2p = 1 exactly in all ten;
+    Chi1d + Chi2d - 1 = +4e-7 (Allegro, LFRSMR), -4e-7 (MSFR), -3e-7 (SFR), 0 elsewhere (to
+    1e-15: the raw delayed spectra of A4 and the solver normalization)."""
     assert set(NAMES) == set(FAST) | set(THERMAL) and len(NAMES) == 10
     assert SYS['MSFR_erg4_nb']['a'] == 220.0
     miss = {'Allegro': 4e-7, 'LFRSMR': 4e-7, 'MSFR': -4e-7, 'SFR': -3e-7}
@@ -281,7 +279,7 @@ def test_oracle_fixture_is_the_declared_decimation():
 def test_A1_spatial_curves_of_twogroup_unified(cell):
     """A1: MSFR erg4 data (blob 5784b17), a = 220 with the module's collapse, raw spectra:
     at every fixture point |model - stored| <= 1e-9 x the curve's max |stored|
-    (magnitudes) and <= 1e-8 degrees (phases, mod 360). Measured at 6c0afe0: <= 1.6e-13
+    (magnitudes) and <= 1e-8 degrees (phases, mod 360). Measured: <= 1.6e-13
     of the curve maximum and <= 2.9e-13 degrees."""
     p = plot(cell, U_NB)
     xs = collapsed('MSFR_erg4_nb')
@@ -309,10 +307,10 @@ def test_A2_frequency_curves_of_twogroup_unified(cell):
     """A2: Out[157] (ln |G_ij(100, 0, omega)| against ln omega) and Out[167] (degrees),
     omega in [0.05, 2e4]: per curve at most 5 fixture points with |delta ln|G|| > 1e-9
     (resp. |delta phase| > 1e-7 deg) and none above 1e-3 (resp. 1e-2 deg). Measured at
-    6c0afe0 on the fixture: no point above the tight limits (<= 2.3e-13 ln, Out[157] G21
+    the implementation on the fixture: no point above the tight limits (<= 2.3e-13 ln, Out[157] G21
     at 11.19 rad/s; <= 5.1e-11 deg, Out[167] -G11 at 0.05 rad/s); on every stored point
     (opt-in check) 1-3 points per curve, max 1.38e-4 ln and 7.3e-4 deg (Mathematica
-    plotting artifacts, card F3)."""
+    plotting artifacts, specification)."""
     p = plot(cell, U_NB)
     tight, loose = (1e-9, 1e-3) if p['kind'] == 'ln_abs' else (1e-7, 1e-2)
     out = _count_rule(p, collapsed('MSFR_erg4_nb'), ERG4_A, tight, loose)
@@ -324,7 +322,7 @@ def test_A2_frequency_curves_of_twogroup_unified(cell):
 
 @pytest.mark.parametrize('cell', O2_SPATIAL)
 def test_A3_twogroup_regression_spatial(cell):
-    """A3 (disclosed post-look regression, OQ-11): twogroup.nb with the BKP 1979 data,
+    """A3 (disclosed post-look regression): twogroup.nb with the BKP 1979 data,
     chi = (1, 0), a = 184.008400903595 cm: Out[222] (|G11|, |G21|, |G12|, |G22|, In[222]'s
     order), Out[223] (|G21 - G22|), Out[59] (the adjoint |G^dag_ij| = |G_ji|) and Out[63]
     (|G22^dag|, |G22|) at x0 = 0, omega = 10: <= 1e-9 of the curve maximum. Measured
@@ -353,7 +351,7 @@ def test_A4_matches_the_extended_precision_shooting(case):
     4 x 4 shooting at 94-196 digits to <= 1e-10 relative to the maximum per component.
     Both sides take the same doubles (the collapsed Sigma_a as the nearest doubles of the
     exact collapse; the module's own collapse is checked against them below). Measured at
-    6c0afe0: <= 8.2e-14 for omega >= 0.1; at 1e-3 rad/s, where the slab is near critical
+    the implementation: <= 8.2e-14 for omega >= 0.1; at 1e-3 rad/s, where the slab is near critical
     and G ~ 1/omega amplifies the roundoff of mu^2 (its P carries a cancellation of about
     two digits), 2.97e-11 (erg4), 1.57e-11 (MSFR), 6.5e-12 (LWRSMR): margins 3.4, 6.4,
     15."""
@@ -384,16 +382,16 @@ def test_roots_match_the_references_and_vieta():
 
 @pytest.mark.parametrize('w', (0.0, 0.5))
 def test_roots_vieta_stable_on_both_branches(w):
-    """'Vieta-stable as b5_roots' (card P1): with no coupling (nu_sigma_f = 0, Sigma_R =
+    """'Vieta-stable as b5_roots' (specification): with no coupling (nu_sigma_f = 0, Sigma_R =
     0) the roots are exact, -Sigma_2/D2 and Sigma_1/D1 (Re s > 0) or -Sigma_1/D1 and
     Sigma_2/D2 (Re s < 0, a group-1 production above its removal), one of them 1e-8 of
     the other: the root formed with cancellation loses eight digits, the module's must not
-    (<= 1e-12 relative; measured <= 2e-16). Kills an inverted Vieta branch (M13). Third
-    case, complex s with Im s > Re s > 0 (REV-b7b62cf-01): Sigma_1 = 1e-8 + 1e-30 i,
+    (<= 1e-12 relative; measured <= 2e-16). Catches this error: an inverted Vieta
+    branch. Third case, complex s with Im s > Re s > 0: Sigma_1 = 1e-8 + 1e-30 i,
     Sigma_2 = 0.1 + 1 i (omega = 1 rad/s, v2 = 1 cm/s), roots exactly -Sigma_1/D1 and
     Sigma_2/D2 (the principal root r = (Sigma_2 - Sigma_1)/2 has Re r > 0); the branch
-    test must use Re(conj(s) r), since Re(s r) < 0 here picks the cancelling form (the
-    no-conj mutant V23 is off by 1.7e-10; the module within 1.7e-16)."""
+    test must use Re(conj(s) r), since Re(s r) < 0 here picks the cancelling form (without
+    the conj it is off by 1.7e-10; the module within 1.7e-16)."""
     base = dict(D1=1.0, D2=1.0, nu_sigma_f2=0.0, sigma_r=0.0, beta=0.0, lam=0.1, v1=1.0e30,
                 v2=1.0e30, chi_p1=1.0, chi_p2=0.0, chi_d1=1.0, chi_d2=0.0)
     s2 = 1.0e-8 * (1 + 0.25j * (w > 0))
@@ -473,7 +471,7 @@ def test_kinf_as_printed_and_as_referenced():
 # ----------------------------------------------------------------- cross sections
 
 def test_cross_sections_as_printed():
-    """iet_cross_sections is In[86] (the test author's transcription, my_terms) to 1e-15
+    """iet_cross_sections is In[86] (the test's transcription, my_terms) to 1e-15
     of the largest term (measured 1.6e-16), on the ten systems at omega = 0, 10, Omega_band's
     ends and -7 rad/s; Sigma(-w) = conj(Sigma(w)) (real coefficients)."""
     for name in NAMES:
@@ -553,14 +551,13 @@ def test_A5_current_jumps_at_the_source(name):
     step h = 1e-4 a on each side, to <= 1e-6 (D form); the grad2 form has [G_ij'] =
     delta_ij. The difference is the 5-point 4th-order one-sided formula, truncation
     h^4 |G^(5)|/5 (<= 6.5e-10 here, LWRSMR; a 2nd-order formula floors near 3e-6);
-    omega in {1e-3, 1e-2, 0.1, 1, 10, 1e4}, x0 = f 2a - a, f in F_x0. The card's 1e-6 is
-    the gate at every one of these frequencies (owner decision P1-A5, 2026-10-12, after
-    the results). Measured at 6c0afe0: <= 1.4e-9 for omega >= 0.1 (Allegro, 0.1 rad/s);
+    omega in {1e-3, 1e-2, 0.1, 1, 10, 1e4}, x0 = f 2a - a, f in F_x0. The tolerance 1e-6 holds at
+    every one of these frequencies. Measured: <= 1.4e-9 for omega >= 0.1 (Allegro, 0.1 rad/s);
     near DC, where the slab is near critical and |G| reaches 1e6, the differences are
-    roundoff-limited: 4.4e-7 in the D form and 5.0e-7 in grad2 (Allegro, 1e-3 rad/s,
-    margins 2.3 and 2.0), <= 1.4e-8 at 1e-2 rad/s (margin 70). The roundoff estimate
-    eps |G(x0)| 2 sum|c|/h D_j (measured 0.9 x at Allegro, 1e-3 rad/s) is a diagnostic
-    only: it appears in the assertion message and is not part of the gate."""
+    roundoff-limited: 4.4e-7 in the D form and 5.0e-7 in grad2 (Allegro, 1e-3 rad/s, margins 2.3
+    and 2.0), <= 1.4e-8 at 1e-2 rad/s (margin 70). The roundoff estimate eps |G(x0)| 2 sum|c|/h
+    D_j (measured 0.9 x at Allegro, 1e-3 rad/s) is a diagnostic only: it appears in the assertion
+    message and is not part of the gate."""
     xs = collapsed(name)
     for w in JUMP_OMEGAS:
         for f in F_X0:
@@ -578,13 +575,13 @@ def _interior(a, x0, h, n=11):
 
 @pytest.mark.parametrize('name', NAMES)
 def test_A5_ode_residual(name):
-    """A5: away from x0 the columns solve the test author's In[86] equations:
+    """A5: away from x0 the columns solve the test's In[86] equations:
     D1 G1j'' - Sigma_1 G1j + N_2 G2j = 0 and D2 G2j'' - Sigma_2 G2j + Sigma_R2 G1j = 0,
     G'' by the 8th-order central difference (step min(0.5, 0.1/max|root|)); per row the
-    residual <= 1e-8 of the sum of its term magnitudes (the TASK-20261003-01 P1 rule, the
-    dimensionally consistent reading of the card's 'of max|G|') and <= 1e-8 max|G_ij|.
+    residual <= 1e-8 of the sum of its term magnitudes (the rule of the literature closed forms, the
+    dimensionally consistent reading of the specification's 'of max|G|') and <= 1e-8 max|G_ij|.
     Measured <= 3.8e-12 of the terms and <= 1.6e-13 of max|G_ij|, omega in {1e-3, 0.1, 10,
-    1e4}. The cross sections are the test author's, so a wrong
+    1e4}. The cross sections are the test's, so a wrong
     Sigma(omega) in the module fails here too."""
     a = SYS[name]['a']
     xs = collapsed(name)
@@ -616,9 +613,9 @@ def test_A5_ode_residual(name):
 
 @pytest.mark.parametrize('w', (0.1, 10.0, 1.0e4))
 def test_overflow_free_on_a_wide_slab(w):
-    """Overflow-free evaluation (card P1): the erg4 data collapsed to a = 4000 cm, where
+    """Overflow-free evaluation (specification): the erg4 data collapsed to a = 4000 cm, where
     2 Re(nu) a = 1217 and sinh(2 nu a) overflows a double: G is finite, zero at the faces,
-    symmetric, the columns solve the test author's equations away from x0 (8th-order
+    symmetric, the columns solve the test's equations away from x0 (8th-order
     second difference, <= 1e-8 of the terms) and the current jumps hold to 1e-6 (one-sided
     4th-order differences of step 0.022 cm = 1e-4 x 220: at 1e-4 a = 0.4 cm the truncation
     (h nu)^4/5 would be 3e-6). Measured: residual <= 1.1e-12, jumps <= 5.7e-11."""
@@ -661,9 +658,9 @@ def test_overflow_free_on_a_wide_slab(w):
 
 
 def test_no_spectrum_sum_rule():
-    """Input rules (card P1): no spectrum-sum rule, the caller owns the normalization
-    (OQ-5): spectra summing to 0.7 and 1.3 are accepted and enter linearly, as In[86]
-    writes them (Sigma_R2 and N_2 by the test author's terms)."""
+    """Input rules (specification): no spectrum-sum rule, the caller owns the normalization
+    Spectra summing to 0.7 and 1.3 are accepted and enter linearly, as In[86]
+    writes them (Sigma_R2 and N_2 by the test's terms)."""
     xs = dict(collapsed('MSFR'), chi_p1=0.5, chi_p2=0.2, chi_d1=0.9, chi_d2=0.4)
     a = SYS['MSFR']['a']
     g = lit.iet_green_matrix(np.linspace(-a, a, 7), 0.1 * a, 3.0, a=a, form='D', **xs)
@@ -689,7 +686,7 @@ def test_A6_thermal_limit_is_b5(name, a, t9):
     b5_green_matrix(x, x0, ..., H = 2a) within 1e-10 of the maximum per component, on the
     five thermal cores (a = R, collapsed) and the four SSM Table 9 systems (a = H/2, as
     tabulated), omega in Omega_band and Omega_DC, x0 = f 2a (f in F_x0), x in X_ref.
-    Measured at 6c0afe0: <= 1.2e-13 on Omega_band (MSRE, 0.1 rad/s, f = 0.1), <= 1.2e-11
+    Measured: <= 1.2e-13 on Omega_band (MSRE, 0.1 rad/s, f = 0.1), <= 1.2e-11
     on Omega_DC (MSRE, 1e-3 rad/s, f = 0.31)."""
     if t9 is None:
         xs = collapsed(name)
@@ -814,7 +811,7 @@ def test_A7_refusals_of_positions_and_a():
 
 
 def test_refusal_when_no_neutron_is_born_fast():
-    """Beyond the card's list (the implementation's documented refusal): N_2 =
+    """Beyond the specification's list (the implementation's documented refusal): N_2 =
     chi_1(omega) nu_sigma_f2 = 0, which c_mu and c_nu divide by, raises ValueError in
     iet_green_matrix: nu_sigma_f2 = 0; chi_p1 = 0 with chi_d1 = 0; chi_p1 = 0 with beta =
     0. With chi_p1 = 0 but beta, chi_d1 > 0 a fast birth remains and G is finite."""

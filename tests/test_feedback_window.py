@@ -1,66 +1,61 @@
-"""Card TASK-20261201-01 R4a2: the thermal window of feedback.ThermalModel
-(``window_cm``; D2), with the separate heat transport of TASK-20261027-03
-P7 (``heat_speed_cm_s``, ``heat_loop_time_s``).
+"""The thermal window of feedback.ThermalModel (``window_cm``), with the
+separate heat transport (``heat_speed_cm_s``, ``heat_loop_time_s``).
 
-References are the test author's: hand values from D2, the energy balance
-of D3's rows (owner ruling 2026-12-01: CA2-3 judges the balance including
+References are the test's own: hand values from the window rule, the energy balance
+of the thermal rows (the energy check judges the balance including
 the stored heat omega (M_f sum w T + M_g sum w Gamma), bound 1e-10), and
 the dense closed-loop solve of ``tests/cell_feedback_ref.py`` with the
-window's node map (cells below a in node 0, above b in the last node) and
-card R4a2f's attachment (OQ-14 (a)): an attached cell's whole fission
-power goes to its end node's salt, none to graphite, its graphite channel
-is zero and its salt channel reads the end node's T. The mesh convergence,
-the jump reference and the energy rows of R4a2f are in
-``tests/test_feedback_window_mesh.py``.
+window's node map (cells below a in node 0, above b in the last node) and the
+attachment to the salt: an attached cell's whole fission power goes to its end
+node's salt, none to graphite, its graphite channel is zero and its salt
+channel reads the end node's T. Mesh convergence is not tested in this module.
 
-* CA2-0  window None: the CA1-0 digests (tests/test_noise_sim_cells.py,
-         base 6527d2ca) cover every default array and record; here, no
-         window key in describe() or the derived record.
-* CA2-1  window (0, L) with the heat option equals the heat option alone,
+* Window None: no window key in describe() or the derived record. The
+         comparison of every default array and record with the earlier
+         code is not part of this release.
+* Full window (0, L) with the heat option equals the heat option alone,
          every array bit for bit (dtype included), records differing by the
-         added keys only: the P7a1 two-speed fixture tN1 (16 cells, u_h =
+         added keys only: the fixture tN1 with separate speeds of heat and precursors (16 cells, u_h =
          25 cm/s, tau_h = 3.25 s), tN2 on 12 cells (cell widths whose sum
          is not L in floating point) and the TS-1-F CellSystem; nodes 1,
          'cells' and edges; kernel routes A and B, thermal_block,
          augmented_block, thermal_omega_res, reactivity_coefficients.
-* CA2-2  by hand on TS-1-F (40 cells of 2 cm) with the window (22, 50)
+* By hand on TS-1-F (40 cells of 2 cm) with the window (22, 50)
          (11 cells below, one of them fissile; 15 above, five fissile):
          Wc = M_f u_h/28, the node weights, flow rates, tau_L, the node map
          with the attached cells, n_T, the derived record (window length,
          attached counts, attached power fractions, node power fractions)
          and thermal_omega_res = sqrt(2 eps u_h^2/(dx_max 28)); nodes
          'cells' and edges (22, 30, 40, 50).
-* CA2-3  energy: omega = 1e-8 rad/s, r_T = 0, every alpha 0.0, a unit
+* Energy: omega = 1e-8 rad/s, r_T = 0, every alpha 0.0, a unit
          relative fission mode over the slab: Wc dT_out + i omega sum_j w_j
          (M_f T_j + M_g Gamma_j) = P0 p within 1e-10 relative, p the whole
          slab's fission power fraction computed here from the states, Wc
          by hand (TS-1-F and tN1, nodes 'cells' and edges, both routes).
          Without the storage term the balance is off by about 3e-7
-         (reported in the implementer's notes; checked here > 1e-8).
-* CA2-4  uniform-dT reactivity with a window (amended by R4a2f, CF-5): the
-         salt alpha within 1e-8 (and the central difference's exact
-         alpha/(1 - alpha^2) within 1e-9), k0 = 1; the graphite alpha with
-         cells attached is the window's part, within 1e-7 of the test
-         author's masked central difference and strictly between alpha_g
-         and 0; with no window or (0, L) both alphas as in R4a2.
-* CA2-5  refusals: no heat option; a window or node edge off a cell face;
+         (checked here > 1e-8).
+* Uniform-dT reactivity with a window: the salt alpha within 1e-8 (and the
+         central difference's exact alpha/(1 - alpha^2) within 1e-9), k0 = 1;
+         the graphite alpha with cells attached is the window's part, within
+         1e-7 of the test's masked central difference and strictly between
+         alpha_g and 0; with no window or (0, L) both alphas as given, within
+         1e-8.
+* Refusals: no heat option; a window or node edge off a cell face;
          b > L, a < 0, a >= b, non-finite, bool, wrong length; node edges
          not from a to b; a stagnant system, an open inlet, decay heat,
          time_domain, at_power.
 * extra  the windowed kernel (nonzero alphas, two speeds) against the dense
-         reference (R4a2f's attachment) within 10 kappa_1 eps, route B
-         within 1e-10; the reference with R4a2's attachment, or with the
-         attached cells' salt channel removed, is far outside that bound;
-         the plant's residence sum checked against heat_loop_time_s with a
-         window.
-* CF-6   (R4a2f, CA2-2 amended) by hand on TS-1-F and tN1, nodes 'cells' and
-         edges: the coupling rows (attached cells at P0/(w_end M_f) in the
-         end node's salt, graphite 0), B_T (no graphite entry in an attached
-         cell's rows, its salt column the end node's), the record's direct
-         power e (graphite: window cells only), the thermal rows' direct
-         terms, power_input_attached and the three new record keys; no new
-         key without a window. CA2-1's DERIVED_KEYS gain attached_deposit,
-         graphite_channel and cells_with_graphite.
+         reference (the attachment above) within 10 kappa_1 eps, route B within
+         1e-10; the reference with the attached cells split by gamma, both
+         channels reading the end node, or with their salt channel removed, is
+         far outside that bound; the plant's residence sum checked against
+         heat_loop_time_s with a window.
+* Attachment by hand on TS-1-F and tN1, nodes 'cells' and edges: the coupling rows (attached cells
+         at P0/(w_end M_f) in the end node's salt, graphite 0), B_T (no graphite entry in an
+         attached cell's rows, its salt column the end node's), the record's direct power e
+         (graphite: window cells only), the thermal rows' direct terms, power_input_attached and
+         the three new record keys; no new key without a window. The full-window check's
+         DERIVED_KEYS gain attached_deposit, graphite_channel and cells_with_graphite.
 """
 from __future__ import annotations
 
@@ -77,7 +72,7 @@ from msrnoise import feedback as fb
 from msrnoise import noise_sim as ns
 
 EPS = X.EPS
-CARD = 'TASK-20261201-01'
+LABEL = 'thermal window'
 WIN = (22.0, 50.0)                # TS-1-F window: W = 28 cm
 W_LEN = 28.0
 U_H = 3.5                         # cm/s, heat speed on TS-1-F (W/8 s)
@@ -88,7 +83,6 @@ WINDOW_KEYS = ('window_cm', 'window_attachment')
 DERIVED_KEYS = ('window_cm', 'window_length_cm', 'cells_attached_below',
                 'cells_attached_above', 'power_fraction_attached_below',
                 'power_fraction_attached_above', 'attachment',
-                # card R4a2f (design item 4)
                 'attached_deposit', 'graphite_channel', 'cells_with_graphite')
 ATTACHED_DEPOSIT = 'salt: the whole fission power, no graphite share'
 GRAPHITE_CHANNEL = 'window cells only'
@@ -114,10 +108,10 @@ def ts1f():
 
 
 # ===========================================================================
-# CA2-0: no window, no keys
+# no window, no keys
 # ===========================================================================
 
-def test_ca20_no_window_keys_by_default():
+def test_window_none_keys_by_default():
     th = tm(window=None)
     assert th.window_cm is None
     d = th.describe()
@@ -131,7 +125,7 @@ def test_ca20_no_window_keys_by_default():
 
 
 # ===========================================================================
-# CA2-1: (0, L) is the heat option alone, bit for bit
+# (0, L) is the heat option alone, bit for bit
 # ===========================================================================
 
 def _digest(a) -> tuple:
@@ -160,7 +154,7 @@ IDENTITY = {
 
 @pytest.mark.parametrize('key', sorted(IDENTITY))
 @pytest.mark.parametrize('nodes', [1, 'cells', 'edges'])
-def test_ca21_full_window_is_the_heat_option_bitwise(key, nodes):
+def test_full_window_is_the_heat_option_bitwise(key, nodes):
     make, u_h, tau_h, edges = IDENTITY[key]
     s = make()
     if nodes == 'edges':
@@ -205,8 +199,8 @@ def test_ca21_full_window_is_the_heat_option_bitwise(key, nodes):
         ra['alpha_salt_per_K'], ra['alpha_graphite_per_K'], ra['k0'])
 
 
-def test_ca21_mesh_sum_differs_from_length():
-    """The tN2-12 mesh of CA2-1 is the one where the cell widths do not sum
+def test_full_window_mesh_sum_differs_from_length():
+    """The tN2-12 mesh of the full-window check is the one where the cell widths do not sum
     to L in floating point (so weights over b - a differ from weights over
     the summed lengths)."""
     m = fx.flowing_fixture('tN2', 12).mesh
@@ -215,19 +209,19 @@ def test_ca21_mesh_sum_differs_from_length():
 
 
 # ===========================================================================
-# CA2-2: by hand
+# by hand
 # ===========================================================================
 
 def _phi_power(key='TS-1-F'):
-    """Per-cell steady fission power fraction of a fixture, from the test
-    author's arrays: nu/k phi0 dx / sum."""
+    """Per-cell steady fission power fraction of a fixture, from the test's
+    arrays: nu/k phi0 dx / sum."""
     sd = C.ref_system(key)
     p = (np.asarray(sd['ns'])*sd['phi0']*sd['w']).sum(axis=0)
     return p/p.sum()
 
 
 @pytest.mark.parametrize('nodes', ['cells', 'edges'])
-def test_ca22_window_by_hand(nodes):
+def test_window_by_hand(nodes):
     s = ts1f()
     nd = EDGES_W if nodes == 'edges' else 'cells'
     th = tm(nodes=nd)
@@ -272,7 +266,7 @@ def test_ca22_window_by_hand(nodes):
     # inputs: the thermal model's description
     inp = tb['record']['inputs']['thermal']
     assert inp['window_cm'] == list(WIN) and 'attached' in inp['window_attachment']
-    # D7 omega_T from b - a and the largest node length
+    # The thermal flag omega_T from b - a and the largest node length
     res = fb.thermal_omega_res(s, fm)
     dxm = lengths.max()
     assert res['length_cm'] == W_LEN and res['dx_max_cm'] == dxm and res['u_cm_s'] == U_H
@@ -289,7 +283,7 @@ def test_ca22_window_by_hand(nodes):
     assert np.allclose(np.diag(pin[nT:]), (1-GAM)*P0/(w*MG), rtol=1e-15, atol=0)
 
 
-def test_ca22_window_on_a_noise_system():
+def test_by_hand_window_on_a_noise_system():
     """tN1 (100 cm, 16 cells of 6.25 cm) with the window (12.5, 75): Wc =
     M_f u_h/62.5, attached 2 below and 4 above, weights over the window."""
     s = fx.system_by_key(('tN1', 16))
@@ -309,7 +303,7 @@ def test_ca22_window_on_a_noise_system():
 
 
 # ===========================================================================
-# CA2-3: energy with storage
+# energy with storage
 # ===========================================================================
 
 ENERGY = {
@@ -329,7 +323,7 @@ def _nu_cells(key, s):
 @pytest.mark.parametrize('force', [False, True], ids=['zero', 'augmented'])
 @pytest.mark.parametrize('nodes', ['cells', 'edges'])
 @pytest.mark.parametrize('key', sorted(ENERGY))
-def test_ca23_energy_balance_with_storage(key, nodes, force):
+def test_energy_balance_with_storage(key, nodes, force):
     make, win, u_h, tau_h, edges = ENERGY[key]
     s = make()
     nd = edges if nodes == 'edges' else 'cells'
@@ -360,11 +354,11 @@ def test_ca23_energy_balance_with_storage(key, nodes, force):
 
 
 # ===========================================================================
-# CA2-4 (amended by R4a2f CF-5 where cells are attached): reactivity
+# Uniform dT: reactivity
 # ===========================================================================
 
 def masked_graphite_alpha_ts1f(window, alpha_g) -> float:
-    """The test author's central difference of surrogate.lambda_mode k on
+    """The test's own central difference of surrogate.lambda_mode k on
     TS-1-F's own arrays (C.arrays) with the graphite production derivative
     alpha_g nu_sigma_f applied only in the cells inside the window (own
     mask from the faces), rho(dT) = 1 - k(0)/k(dT): alpha = k0 (1/k(-1) -
@@ -388,10 +382,10 @@ def masked_graphite_alpha_ts1f(window, alpha_g) -> float:
 
 
 @pytest.mark.parametrize('nodes', ['cells', EDGES_W], ids=['cells', 'edges'])
-def test_ca24_uniform_dT_reactivity_with_window(nodes):
+def test_window_reactivity_uniform_dT(nodes):
     """Salt: alpha_s within 1e-8 (and alpha_s/(1 - alpha_s^2) within 1e-9);
-    graphite (R4a2f, CF-5): the window's part only, within 1e-7 of the test
-    author's masked central difference and strictly between alpha_g and 0."""
+    graphite: the window's part only, within 1e-7 of the test's masked central
+    difference and strictly between alpha_g and 0."""
     s = ts1f()
     a = (C.TH['alpha_s'], C.TH['alpha_g'])
     rc = fb.reactivity_coefficients(s, model(tm(nodes=nodes), a))
@@ -408,9 +402,9 @@ def test_ca24_uniform_dT_reactivity_with_window(nodes):
 
 
 @pytest.mark.parametrize('window', [None, (0.0, 80.0)], ids=['none', 'full'])
-def test_ca24_no_attached_cells_reactivity_unchanged(window):
+def test_window_reactivity_no_attached_cells_unchanged(window):
     """With no window or (0, L) each alpha within 1e-8 (and the central
-    difference's alpha/(1 - alpha^2) within 1e-9), as in R4a2."""
+    difference's alpha/(1 - alpha^2) within 1e-9)."""
     s = ts1f()
     a = (C.TH['alpha_s'], C.TH['alpha_g'])
     rc = fb.reactivity_coefficients(s, model(tm(nodes='cells', window=window), a))
@@ -421,21 +415,21 @@ def test_ca24_no_attached_cells_reactivity_unchanged(window):
 
 
 # ===========================================================================
-# CA2-5: refusals
+# refusals
 # ===========================================================================
 
 @pytest.mark.parametrize('win', [(-1.0, 50.0), (50.0, 22.0), (22.0, 22.0), (np.nan, 50.0),
                                  (22.0, np.inf), (True, 50.0), (22.0,), (22.0, 30.0, 50.0),
                                  '22,50', 22.0, (22.0, 1j)])
-def test_ca25_window_value_refused(win):
+def test_window_refusal_value_refused(win):
     with pytest.raises(ValueError):
         tm(window=win)
 
 
-def test_ca25_window_needs_heat_option():
+def test_window_refusal_needs_heat_option():
     with pytest.raises(ValueError, match='heat_speed_cm_s') as e:
         tm(window=WIN, u_h=None)
-    assert CARD in str(e.value)
+    assert fb.WINDOW_DOC in str(e.value)
 
 
 @pytest.mark.parametrize('win, nodes, what', [
@@ -450,7 +444,7 @@ def test_ca25_window_needs_heat_option():
     ((22.0, 50.0), (22.0, 31.0, 50.0), 'not on a cell face'),
     ((22.0, 50.0), (22.0, 30.0, 30.0, 50.0), 'increasing'),
 ])
-def test_ca25_window_refused_against_the_system(win, nodes, what):
+def test_window_refusal_refused_against_the_system(win, nodes, what):
     s = ts1f()
     if what == 'increasing':                   # refused by the node spec itself
         with pytest.raises(ValueError, match=what):
@@ -464,14 +458,14 @@ def test_ca25_window_refused_against_the_system(win, nodes, what):
             fn()
 
 
-def test_ca25_window_edges_within_tolerance_snap():
+def test_window_refusal_edges_within_tolerance_snap():
     """An edge within NODE_EDGE_RTOL L of a face is that face."""
     s = ts1f()
     d = fb.thermal_block(s, model(tm(window=(22.0+1e-13, 50.0-1e-13))), 1.0)['record']['derived']
     assert d['cells_attached_below'] == 11 and d['n_nodes'] == 14
 
 
-def test_ca25_heat_option_refusals_apply():
+def test_window_refusal_heat_option_applies():
     from msrnoise import at_power, decay_heat as dh, time_domain as td
     th = tm(nodes='cells', window=(12.5, 75.0), u_h=25.0, tau_h=3.25)
     fm = model(th)
@@ -486,9 +480,9 @@ def test_ca25_heat_option_refusals_apply():
         fb.FeedbackModel(th, fb.ProductionChannels(-1e-5, 0.0),
                          decay_heat=dh.DecayHeat((dh.HeatFamily('f1', 0.0053, 0.041,
                                                                 'fixed'),)))
-    with pytest.raises(ValueError, match='TASK-20261027-03 P7'):
+    with pytest.raises(ValueError, match='time_domain refuses a feedback model with a separate heat transport'):
         td.from_noise_system(s, base='fv_critical', feedback=fm)
-    with pytest.raises(ValueError, match='TASK-20261027-03 P7'):
+    with pytest.raises(ValueError, match='at_power refuses a feedback model with a separate heat transport'):
         at_power.solve(s, fm)
     with pytest.raises(ValueError):
         td.from_noise_system(s, base='fv_critical',
@@ -534,9 +528,9 @@ def test_window_kernel_against_dense_reference(nodes):
 
 
 def test_window_reference_sees_the_attachment():
-    """Not vacuous: the reference with R4a2's attachment (the attached cells
-    split by gamma, both channels reading the end node) or with the attached
-    cells' salt channel removed is far outside the bound the kernel meets."""
+    """Not vacuous: the reference with another attachment (the attached cells split by
+    gamma, both channels reading the end node) or with the attached cells' salt
+    channel removed is far outside the bound the kernel meets."""
     s = ts1f()
     sd = C.ref_system('TS-1-F')
     th = C.ref_thermal(edges=EDGES_W, u_h=U_H, tau=TAU_H, window=WIN)
@@ -549,8 +543,8 @@ def test_window_reference_sees_the_attachment():
     bound = X.C_KAPPA*X.kappa_1(aug['Z'])*EPS
     r, _ = X.augmented_rhs(sd, th, aug, mspecs[1])
     assert C.rel(kA['states'][0, 1], X.solve_hp(aug['Z'], r)) <= bound
-    # R4a2's rule (the superseded attachment)
-    old = X.augmented(sd, th, 1e-2, attachment='r4a2')
+    # the attached cells split by gamma, both channels reading the end node
+    old = X.augmented(sd, th, 1e-2, attachment='end_node')
     r_old, _ = X.augmented_rhs(sd, th, old, mspecs[1])
     assert C.rel(kA['states'][0, 1], X.solve_hp(old['Z'], r_old)) > 1e3*bound
     # the attached cells' salt channel removed
@@ -566,7 +560,7 @@ def test_window_reference_sees_the_attachment():
 
 
 # ===========================================================================
-# CF-6 (card R4a2f; CA2-2 amended): the attachment by hand
+# The attachment by hand
 # ===========================================================================
 
 CF6 = {
@@ -593,7 +587,7 @@ def _close(got, want, rtol=1e-15) -> bool:
 
 @pytest.mark.parametrize('nodes', ['cells', 'edges'])
 @pytest.mark.parametrize('key', sorted(CF6))
-def test_cf6_attachment_by_hand(key, nodes):
+def test_attachment_by_hand(key, nodes):
     """Each attached cell's power is deposited in its end node's salt at
     P0/(w_end M_f) per unit power fraction and nothing in graphite (the
     coupling rows); B_T's graphite columns are zero in the attached cells'

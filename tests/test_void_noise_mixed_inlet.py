@@ -1,4 +1,4 @@
-"""Checks M0-M8 of card TASK-20261221-02 P1: the flow forcing of
+"""Checks M0-M8 of the flow forcing of
 msrnoise.void_noise on a 'mixed' inlet of an msrnoise.fv2d system, x-z
 (channel_flow_*) and r-z (rz_flow_*, a ring and a channel section).
 
@@ -9,16 +9,16 @@ u_j A_j/sum_k u_k A_k. Linearized for delta u_j = c_j delta_u:
     b_i = -(c_i/dz_0)[C0_i,0 - C0_in] + (u_i/dz_0) h(omega) sum_j dw_j C0_j,out,
     C0_in = h(0) sum_j w_j C0_j,out,  dw_j = (c_j A_j - w_j sum_l c_l A_l)/Q,
 
-h(omega) = r exp(-(lambda + i omega) tau). The code before the correction had
-h(0) on both terms.
+h(omega) = r exp(-(lambda + i omega) tau). With h(0) on both terms the forcing
+is wrong for omega > 0.
 
 References, derived here from these equations. No test of this module calls
 ``fv2d.block_velocity_derivative``:
 
 * M0: every row of the forcing against ``own_forcing`` above (the interior
   rows -c_i (C0_k - C0_(k-1))/dz_k), on the static state of the system; the
-  six systems of the P2c and P2d modules and the graded two-family systems
-  of M2, all inlets there.
+  six systems of the channel-flow and disk-flow tests and the graded two-family
+  systems of M2, all inlets there.
 * M1: the first harmonic of the nonlinear flow-weighted mixing of fixed
   outlet concentrations with u_j(t) = u_j + eps c_j cos(omega t), 4096
   samples per period.

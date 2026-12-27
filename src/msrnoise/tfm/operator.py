@@ -1,10 +1,10 @@
-"""Born-type TFM kinetics operator (TFM-C P2a).
+"""Born-type TFM kinetics operator.
 
 States are ``(g, d)``: birth group ``g`` of a grouping of the born types
 (``'family'``: the C + 1 types; ``'pooled'``: prompt-born and delayed-born;
 ``'blind'``: one group) and mesh bin ``d`` with births in that group
-(``s_g[d] > 0``). States are ordered group-major, bins ascending, as
-``tools/tfm_b_p3.grouped_operator``. Production types are ``i = 0``
+(``s_g[d] > 0``). States are ordered group-major, bins ascending, as in
+:func:`grouped_operator`. Production types are ``i = 0``
 (nu-fission minus the delayed production, clipped at 0) and ``i = 1..C``
 (delayed family i). The operator is
 
@@ -21,7 +21,7 @@ equals it only without status-3 columns). ``'none'`` divides by 1
 (``sum x0 = 1``) and ``psi`` the left one with ``psi^T x0 = 1``. The
 operator refines the eigensolver's right vector by one inverse-iteration
 step in residual-correction form (:func:`perron`, ``refine=1``; x0 and,
-with flow, x0_static; TASK-20261012-04 P8a): LAPACK's vector can carry a
+with flow, x0_static): LAPACK's vector can carry a
 componentwise null residual ``rho0 = max_i |(I - K0/k) x0|_i /
 (|I - K0/k| |x0|)_i`` far above eps in components small against its
 maximum (1.5e-12 on an MSRE replica, in a state at 1.6e-5 of the
@@ -31,17 +31,17 @@ so its fallback to the plain LU decided the low-omega path. After the
 step rho0 is ~1e-15; x0 moves by ~5e-15 of its maximum and k by ~2e-16
 relative. psi is renormalized, not refined.
 
-K0 is accumulated exactly as ``tools/tfm_b_p3.grouped_operator`` sums it
+K0 is accumulated exactly as :func:`grouped_operator` sums it
 (running sums in (i, j) order, then the division by ``s_h``; bitwise equal
 on equal inputs), without the ``(C+1)^2 n^2`` production array.
 
-Stated assumption (recorded, registered in P5): the production kernel
-``F_i[d, b]`` does not depend on the born type h of the birth; no
-born-type-resolved production moments exist (TFM_NORMALIZATION_ORIENTATION
-section 11.4: delayed-born absorption mean times 7.9e-5 .. 1.44e-4 s against
-1.372e-4 s prompt-born). It is the default, ``born_kernels='independent'``,
-and recorded only there. TASK-20261121-03 P1c: ``born_kernels='resolved'``
-removes it with the born-type moment tallies of the P1a/P1b tally sets
+Stated assumption (recorded): the production kernel
+``F_i[d, b]`` does not depend on the born type h of the birth; the
+production moments that it uses are not resolved by the born type (in a
+TRIGA the mean times to absorption are 7.9e-5 .. 1.44e-4 s for
+delayed-born and 1.372e-4 s for prompt-born neutrons). It is the default, ``born_kernels='independent'``,
+and recorded only there. ``born_kernels='resolved'``
+removes it with the born-type moment tallies of an export that carries them
 (``MomentSet.born_type``): F_i^(h)[d, b] per born group h
 (:data:`BORN_KERNELS_DEFINITION`; elements keyed ``h n^2 + d n + b``); a
 fixed-source kernel then applies to the prompt-born group only and must
@@ -49,8 +49,8 @@ declare ``born: 'prompt'`` (which, under 'independent', restricts it the
 same way). Grouping 'blind' has one born group: 'resolved' equals
 'independent' bit for bit.
 
-Absorption (P2b, :class:`AbsorptionData`): with the born-type absorption
-moments (``bt_absorption_mom``, TFM-B P3 mesh A, or ``from_arrays(...,
+Absorption (:class:`AbsorptionData`): with the born-type absorption
+moments (``bt_absorption_mom``, TRIGA mesh A, or ``from_arrays(...,
 absorption=)``) the operator carries the absorption per birth
 ``Ab^(h)[d, b] = sum_{t in h} mom[t, 0, d, b] / s_h[b]`` on its states, for
 the closure-B absorption mode and the absorption detector. It is not
@@ -59,9 +59,10 @@ divided by k: the critical normalization rescales production only.
 Kinetics parameters in two conventions (both recorded with their
 difference):
 
-* ``'p3'``: ``tools/tfm_b_p3.resolved_parameters`` (beta over the active
+* ``'p3'``: the moment-row convention
+  (:meth:`TFMOperator.moment_row_parameters`; beta over the active
   columns, birth-fraction weighted; Lambda_TFM from moment rows summed over
-  all births, status-3 included), for identity with the TFM-B record;
+  all births, status-3 included), for identity with a gate record;
 * ``'operator'``: ``beta_f = psi^T G_f x0 / k``,
   ``Lambda_c = psi^T (sum_i G_i o T_i) x0 / k`` with ``T_i`` the declared
   means of the kernel actually used (``o`` elementwise). The low-frequency
@@ -69,7 +70,7 @@ difference):
   ``K1 = -dK/ds(0)``. ``Lambda_c = k Lambda_TFM`` when x0 is proportional
   to the birth fraction.
 
-Flowing fuel (TASK-20261012-04 P5, ``from_arrays(..., flow=)``,
+Flowing fuel (``from_arrays(..., flow=)``,
 ``build_operator(..., flow=)``): with a :class:`~msrnoise.tfm.flow.
 FlowNetwork` the precursors made in bin d emit in bin d' through the
 emission operator ``E_f(s)[d', d]`` (:mod:`msrnoise.tfm.flow`) instead of
@@ -88,19 +89,19 @@ reactivity loss. ``dA(s) = (1/k)[G_0 o (1 - F_0) + sum_f E_f(0) (G_f o (1 -
 F_f)) + (E_f(0) - E_f(s)) (G_f o F_f)]`` with the network's
 cancellation-free difference; ``K1 = (1/k)[G_0 o T_0 + sum_f (E_f(0) (G_f
 o T_f) - E_f'(0) G_f)]``; ``beta_f = psi^T E_f(0) G_f x0 / k`` and the delay
-part ``psi^T (-E_f'(0)) G_f x0 / k`` (operator convention); the P3
+part ``psi^T (-E_f'(0)) G_f x0 / k`` (operator convention); the moment-row
 convention is the static operator's. ``H(s)`` returns emission operators
 for the delayed types (acting on state vectors, :meth:`TFMOperator.emit`),
 and the per-entry ``entry_values(s, 'HF' | 'D')`` is refused. Flow needs a
 dense operator (``n_states <= DENSE_MAX_STATES``). ``flow=None`` (the
 default) is the static operator, bit for bit.
 
-Replaced delayed-born columns (TASK-20261012-04 P7b, card W3;
-``from_arrays(..., delayed_columns=)``, ``build_operator(...,
+Replaced delayed-born columns
+(``from_arrays(..., delayed_columns=)``, ``build_operator(...,
 delayed_columns=)``): a :class:`DelayedColumns` (the per-birth production
 of one delayed-born birth, per production type, from uniform-in-fuel
 fixed-source runs, :func:`msrnoise.tfm.validate.bind_delayed_columns`)
-replaces the delayed-born columns of the pooled grouping (owner Q35: pooled
+replaces the delayed-born columns of the pooled grouping (pooled
 only):
 
     G_i^(1)[d, b] = columns[i, d, b]     (not divided by eigen births)
@@ -109,18 +110,18 @@ for every production type i and every bin b with a column. The delayed-born
 states are exactly the bins with a column (with or without eigen
 delayed-born births there); a bin with eigen delayed-born births and no
 column is refused. Prompt-born columns stay the eigen ones. A replaced
-element (i, d, b) takes its own time kernel (owner Q34) of the kernel
+element (i, d, b) takes its own time kernel of the kernel
 policy's first form (two_moment, gamma or exponential; the policy must use
 these forms only) from the columns' moments of that element (M1/M0, and
 c2 = M0 M2/M1^2 - 1 from the same moments whatever ``shape_source`` says;
 directly tallied, kappa = 1; the total moments where the type's own lack a
 positive M0 and M1), so the born-type independence assumption holds for
-the prompt-born columns only. The P3-convention production rows weight a
+the prompt-born columns only. The production rows of the moment-row convention weight a
 replaced column by the eigen birth fraction of its bin. ``delayed_columns
 =None`` (the default) is the eigen operator, bit for bit. Refused with the
 key: another grouping, a type-blind export, a fixed-source kernel, a
-binned (or non-moment) kernel policy and ``delayed_kernel='instantaneous'``
-(owner 2026-10-23); absorption data are not carried (the
+binned (or non-moment) kernel policy and ``delayed_kernel='instantaneous'``;
+absorption data are not carried (the
 columns replace production only), so the absorption mode and detector are
 refused.
 
@@ -134,6 +135,7 @@ import numpy as np
 
 from . import kernels as kn
 from .layout import TFMDataError
+from .uncertainty import _least_of, _worst_of
 
 GROUPING_NAMES = ('family', 'pooled', 'blind')
 NORMALIZATIONS = ('critical', 'none')
@@ -155,14 +157,14 @@ K0_DENSE_MAX = 6000
 PERRON_RESIDUAL_MAX = 1e-9
 STATUS_CODES = {0: 'none', 1: 'sampled', 2: 'empty', 3: 'dropped'}
 BORN_TYPE_ASSUMPTION = (
-    'the production kernel F_i[d, b] does not depend on the born type h of the birth: no '
-    'born-type-resolved production moments exist (TFM_NORMALIZATION_ORIENTATION 11.4: '
-    'delayed-born absorption mean times 7.9e-5 .. 1.44e-4 s against 1.372e-4 s prompt-born)')
-BORN_KERNELS = ('independent', 'resolved')     # TASK-20261121-03 P1c
-BORN_SLICES = ('own', 'total')                 # 'total': the identity hook (card L-2)
+    'the production kernel F_i[d, b] does not depend on the born type h of the birth: the '
+    'production moments that it uses are not resolved by the born type (in a TRIGA the mean times '
+    'to absorption are 7.9e-5 .. 1.44e-4 s for delayed-born and 1.372e-4 s for prompt-born neutrons)')
+BORN_KERNELS = ('independent', 'resolved')     # element kernels shared, or one per born group
+BORN_SLICES = ('own', 'total')                 # 'total': the identity hook
 FIXED_SOURCE_BORN = ('prompt',)
 BORN_KERNELS_DEFINITION = (
-    "born_kernels 'resolved' (TASK-20261121-03 P1c, card item 2): the element kernel "
+    "born_kernels 'resolved': the element kernel "
     'F_i^(h)[d, b] of production type i in columns of born group h takes its moments (the '
     "mean and, per shape_source, the c2 shape: 'own' the replica's slice, 'pooled' the pooled "
     "replicas' slice) from the born-group-h slice of the born-type moment tallies (the sum of "
@@ -174,7 +176,7 @@ BORN_KERNELS_DEFINITION = (
     'the prompt-born group only (born: prompt). Grouping blind: one born group, identical to '
     "'independent'.")
 APPLICABILITY = 'solid_fuel_workflow_verification'
-FLOW_APPLICABILITY = 'msr_flowing_fuel_model'    # card D9: flowing operators (a model)
+FLOW_APPLICABILITY = 'msr_flowing_fuel_model'    # flowing operators (a model)
 
 
 def groupings(n_families: int = 6) -> dict:
@@ -192,9 +194,8 @@ def production_by_type(nu_bt, de_bt):
     b (type 0 = nu-fission - sum_f delayed, clipped at 0; i >= 1 = delayed
     family i), the stationarity birth fractions s[i, d] and the most negative
     raw prompt element (clipped). nu_bt (T, n, n) = bt_nu_fission,
-    de_bt (T, n, n, C) = bt_delayed_nu_fission (T = C + 1 born types). As
-    ``tools/tfm_b_p3.production_by_type``; materializes prod (the operator
-    itself never does)."""
+    de_bt (T, n, n, C) = bt_delayed_nu_fission (T = C + 1 born types).
+    Materializes prod (the operator itself never does)."""
     nu = np.asarray(nu_bt, dtype=float)
     de = np.asarray(de_bt, dtype=float)
     c = de.shape[3]
@@ -212,7 +213,7 @@ def production_by_type(nu_bt, de_bt):
 
 def grouped_operator(prod, s, groups) -> dict:
     """The grouped generation operator K0 = sum_i G_i on the active states,
-    with the state structure, as ``tools/tfm_b_p3.grouped_operator``:
+    with the state structure:
     K[g<-h][d, b] = sum_{j in h} sum_{i in g} prod[i, j, d, b] / s_h[b] on
     states with s_g[d] > 0. Column status per (h, b): 0 none, 1 sampled,
     2 empty, 3 dropped."""
@@ -247,7 +248,7 @@ def moment_rows(total_mom, delayed_rows) -> np.ndarray:
     over all births (status-3 columns included): type 0 = total - delayed,
     type f = delayed family f. total_mom (3, n, n) (dest, born);
     delayed_rows (3, n, C) (A: delayed_nu_fission_mom summed over born;
-    R1: r1_delayed_nu_fission_rowmom). As ``tools/tfm_b_p3.moment_rows``."""
+    R1: r1_delayed_nu_fission_rowmom)."""
     tot = np.asarray(total_mom, dtype=float).sum(axis=2)
     dl = np.asarray(delayed_rows, dtype=float)
     rows = np.empty((tot.shape[0], dl.shape[2] + 1, tot.shape[1]))
@@ -276,7 +277,7 @@ class MomentSet:
     delayed_kappa: np.ndarray | None = None
     label: str = ''
     derived_rows_check: dict = field(default_factory=dict)
-    # TASK-20261121-03 P1c: born-type moments {'prompt': (T, 3, n, n), 'total': (T, 3, n, n),
+    # born-type moments {'prompt': (T, 3, n, n), 'total': (T, 3, n, n),
     # 'delayed': (T, 3, n, n, C) or None}; None without born_kernels 'resolved'
     born_type: dict | None = None
     # a fixed-source substitution of the prompt-born slice (verification.kernel_check under
@@ -303,7 +304,7 @@ class MomentSet:
                          self.delayed_kappa, self.label, dict(self.derived_rows_check), bt)
 
     def born_group(self, members) -> 'MomentSet':
-        """The born-group slice (TASK-20261121-03 P1c): the born-type moments summed over
+        """The born-group slice: the born-type moments summed over
         the group's born types ``members`` (running sums in member order) as a MomentSet of
         the type-level layout; delayed moments tallied per family where the born-type delayed
         moments exist, else derived from the slice's total and prompt moments
@@ -365,13 +366,13 @@ def derive_delayed_moments(total, prompt):
 
 
 def born_type_moments(ds, mesh: str = 'A') -> dict:
-    """The born-type moment tallies of an export on one mesh (TASK-20261121-03 P1a/P1b
-    tally sets): {'prompt', 'total' (T, 3, n, n), 'delayed' (T, 3, n, n, C) or None (R1:
+    """The born-type moment tallies of an export on one mesh:
+    {'prompt', 'total' (T, 3, n, n), 'delayed' (T, 3, n, n, C) or None (R1:
     not tallied)}. TFMDataError when the export has none."""
     if not (ds.has('bt_nu_fission_mom', mesh) and ds.has('bt_prompt_nu_fission_mom', mesh)):
         raise TFMDataError(f"{ds.label}: born_kernels 'resolved' needs the born-type moment "
-                           f'tallies on mesh {mesh} (bt_nu_fission_mom, bt_prompt_nu_fission_mom; '
-                           "tally sets 'p3bt' / 'full-bt'), which this export does not carry")
+                           f'tallies on mesh {mesh} (bt_nu_fission_mom, '
+                           "bt_prompt_nu_fission_mom), which this export does not carry")
     return {'prompt': np.asarray(ds.load('bt_prompt_nu_fission_mom', mesh), dtype=float),
             'total': np.asarray(ds.load('bt_nu_fission_mom', mesh), dtype=float),
             'delayed': (np.asarray(ds.load('bt_delayed_nu_fission_mom', mesh), dtype=float)
@@ -379,13 +380,13 @@ def born_type_moments(ds, mesh: str = 'A') -> dict:
 
 
 def moment_set(ds, mesh: str = 'A', *, born_types: bool = False) -> MomentSet:
-    """The kernel moments of a TFM-B eigenvalue export on one mesh: prompt
+    """The kernel moments of an eigenvalue export on one mesh: prompt
     = prompt_nu_fission_mom, total = nu_fission_mom; delayed per family where
     the export tallies element moments (delayed_nu_fission_mom, mesh A), else
     family-summed total - prompt (clipped, difference-derived, shared by all
     families: R1). The derived rows are compared with
-    r1_delayed_nu_fission_rowmom when present (recorded). born_types
-    (TASK-20261121-03 P1c): also the born-type moments (:func:`born_type_moments`,
+    r1_delayed_nu_fission_rowmom when present (recorded). born_types:
+    also the born-type moments (:func:`born_type_moments`,
     ``MomentSet.born_type``) for born_kernels 'resolved'."""
     bt = born_type_moments(ds, mesh) if born_types else None
     out = _moment_set(ds, mesh)
@@ -427,7 +428,7 @@ def pool_moment_sets(sets) -> MomentSet:
         raise ValueError('no moment sets to pool')
     prompt = sum(m.prompt for m in sets)
     total = None if any(m.total is None for m in sets) else sum(m.total for m in sets)
-    if any(m.born_type is not None for m in sets):     # TASK-20261121-03 P1c
+    if any(m.born_type is not None for m in sets):     # born-type moments pool beside the rest
         out = pool_moment_sets([MomentSet(m.prompt, m.delayed, m.total, m.delayed_origin,
                                           m.delayed_kappa, m.label) for m in sets])
         out.born_type = _pool_born_types(sets)
@@ -456,18 +457,17 @@ def _pool_born_types(sets) -> dict | None:
 # ------------------------------------------------- replaced delayed-born columns
 
 DELAYED_COLUMNS_DEFINITION = (
-    'replaced delayed-born columns (TASK-20261012-04 P7b, W3): G_i^(1)[d, b] = columns[i, d, b], '
+    'replaced delayed-born columns: G_i^(1)[d, b] = columns[i, d, b], '
     'the production of type i in dest d per delayed-born birth in born bin b (type 0: '
     'nu-fission minus the delayed families, clipped at 0; type f: delayed family f), from '
     'uniform-in-fuel fixed-source kernels (per-birth arrays = tally / source share); not '
     'divided by eigen births; the delayed-born states are the bins with a column; each '
-    'replaced element has its own time kernel from the columns\' moments (owner Q34)')
+    'replaced element has its own time kernel from the columns\' moments')
 
 
 @dataclass
 class DelayedColumns:
-    """Replaced delayed-born columns on one mesh (module docstring; card
-    TASK-20261012-04 P7b W3), per birth.
+    """Replaced delayed-born columns on one mesh (module docstring), per birth.
 
     columns (C + 1, n, n): production of type i in dest d per delayed-born
     birth in born bin b (type 0 prompt production, types 1..C the delayed
@@ -715,7 +715,7 @@ def perron(k0, v0=None, *, refine: int = 0):
     psi^T (I - k0/k) x0 drops from 5.5e-15 to 7e-18), which a near-DC solve
     would amplify by 1/|sigma|. The eigensolver value is recorded.
 
-    refine (keyword-only, default 0; TASK-20261012-04 P8a): the number of
+    refine (keyword-only, default 0): the number of
     bordered Newton steps (:func:`_newton_step`: one inverse-iteration step
     each, residual-correction form) applied to x0 after the Rayleigh
     quotient; after each, x0 = _positive(x0 + d) with sum 1, psi
@@ -726,7 +726,7 @@ def perron(k0, v0=None, *, refine: int = 0):
     (1.5e-12 on an MSRE replica), which the near-DC deflated solve of
     :mod:`msrnoise.tfm.frequency` inherits as its backward error;
     refining the solve instead (against the assembled near-singular
-    I - K(s)) loses the exact-critical answer (P8a attempt 1). With
+    I - K(s)) loses the exact-critical answer. With
     refine > 0 the returned info holds 'refine' (steps, form,
     ``dx0_max_rel`` = max|x0_new - x0_old| / max x0_old, ``dk_rel``, and
     the componentwise null residuals of x0 and psi against I - k0/k before
@@ -753,7 +753,7 @@ def perron(k0, v0=None, *, refine: int = 0):
             w, vr = eigs(k0, k=1, which='LM', v0=start, tol=1e-14, maxiter=20000)
             wl, vl = eigs(k0.T, k=1, which='LM', v0=np.ones(n), tol=1e-14, maxiter=20000)
             lam, r, l = w[0], vr[:, 0], vl[:, 0]
-            if abs(wl[0] - lam) > 1e-9 * abs(lam):
+            if not abs(wl[0] - lam) <= 1e-9 * abs(lam):
                 raise RuntimeError('ARPACK left and right roots differ')
             method = 'arpack'
         except Exception:                      # noqa: BLE001 - verified dense fallback
@@ -761,7 +761,7 @@ def perron(k0, v0=None, *, refine: int = 0):
                 raise
             lam, r, l = dense()
             method = 'dense (ARPACK fallback)'
-    if abs(lam.imag) > 1e-10 * abs(lam) or not lam.real > 0:
+    if not (abs(lam.imag) <= 1e-10 * abs(lam) and lam.real > 0):
         raise TFMDataError(f'Perron root is not real positive: {lam}')
     x0 = _positive(r, 'right')
     psi = _positive(l, 'left')
@@ -790,7 +790,8 @@ def perron(k0, v0=None, *, refine: int = 0):
                                                                              left=True)}
     res_r = float(np.linalg.norm(k0 @ x0 - k * x0) / (k * np.linalg.norm(x0)))
     res_l = float(np.linalg.norm(k0.T @ psi - k * psi) / (k * np.linalg.norm(psi)))
-    if max(res_r, res_l) > PERRON_RESIDUAL_MAX or abs(k / k_solver - 1.0) > PERRON_RESIDUAL_MAX:
+    if not (_worst_of([res_r, res_l]) <= PERRON_RESIDUAL_MAX
+            and abs(k / k_solver - 1.0) <= PERRON_RESIDUAL_MAX):
         raise TFMDataError(f'Perron pair not converged (residuals {res_r:.2e}, {res_l:.2e}; '
                            f'Rayleigh quotient vs eigensolver {k / k_solver - 1:.2e})')
     info = {'method': method, 'residual_right': res_r, 'residual_left': res_l,
@@ -952,16 +953,17 @@ class _FlowBinding:
             dropped += e_drop
             oom += e_oom
             made += float(y.sum())
-        share = dropped / tot if tot > 0 else 0.0
+        # `<= 0`, not `> 0`: a NaN total must give a NaN share, which the test below refuses
+        share = 0.0 if tot <= 0 else dropped / tot
         self.records = {'no_column_share': share, 'no_column_share_max': NO_COLUMN_SHARE_MAX,
-                        'out_of_model_share': oom / made if made > 0 else 0.0,
+                        'out_of_model_share': 0.0 if made <= 0 else oom / made,
                         'steady_by_type': per,
                         'definition': 'no_column_share: steady delayed emission into bins without '
                                       'a state of the receiving group (dropped) over the in-model '
                                       'steady delayed emission (kept + dropped), at the flowing '
                                       'Perron pair; out_of_model_share: precursors decaying out of '
                                       'the model (loop, exits) over those created'}
-        if share > NO_COLUMN_SHARE_MAX:
+        if not share <= NO_COLUMN_SHARE_MAX:
             raise TFMDataError(f'flow: {share:.3e} of the steady delayed emission lands in bins '
                                'without an active delayed-born state (above '
                                f'NO_COLUMN_SHARE_MAX = {NO_COLUMN_SHARE_MAX:g}); give those bins '
@@ -975,10 +977,10 @@ class _FlowBinding:
                                    'the same columns; positive is a loss',
                 'perron_static': op.perron_static,
                 'conservation': self.conservation,
-                'conservation_max_abs_defect': max([c['max_abs_defect']
-                                                    for c in self.conservation.values()],
-                                                   default=0.0),
-                'min_E0': min([c['min_E0'] for c in self.conservation.values()], default=0.0),
+                'conservation_max_abs_defect': _worst_of(
+                    [c['max_abs_defect'] for c in self.conservation.values()] or [0.0]),
+                'min_E0': _least_of(
+                    [c['min_E0'] for c in self.conservation.values()] or [0.0]),
                 **self.records,
                 'approximations': [dict(a) for a in FLOW_APPROXIMATIONS],
                 'applicability': FLOW_APPLICABILITY}
@@ -987,7 +989,7 @@ class _FlowBinding:
 class TFMOperator:
     """The born-type TFM kinetics operator of one mesh (module docstring).
 
-    Build it with :func:`build_operator` (a validated TFM-B export) or
+    Build it with :func:`build_operator` (a validated export) or
     :meth:`from_arrays` (synthetic and manufactured systems). Attributes:
     ``k`` (Perron root of K0), ``sum_M``, ``x0``, ``psi``, ``k_norm`` (k or
     1), ``normalization``, ``grouping``, ``groups``, ``gmap`` (production
@@ -1023,7 +1025,7 @@ class TFMOperator:
         mesh, for the binned forms. kernel_policy: e.g. 'two_moment'
         (default) or 'binned_moment>two_moment' (default with fixed_source).
         shape_moments: shape source of the two-moment c2 (None: each run's
-        own moments, ``shape_source='own'``). rows: (3, C + 1, n) P3 moment
+        own moments, ``shape_source='own'``). rows: (3, C + 1, n) moment
         rows (:func:`moment_rows`); None derives them from ``moments`` when
         they hold per-family delayed element moments. exact_kernels: the
         'exact' form, one :class:`~msrnoise.tfm.kernels.ExactField` for every
@@ -1039,8 +1041,8 @@ class TFMOperator:
         must be a network bin, TFMDataError otherwise). delayed_columns:
         None (eigen columns, default) or a :class:`DelayedColumns` on the
         same mesh and families, which replaces the delayed-born columns
-        (module docstring; grouping 'pooled' only). born_kernels
-        (TASK-20261121-03 P1c): 'independent' (default, every born group's
+        (module docstring; grouping 'pooled' only). born_kernels:
+        'independent' (default, every born group's
         columns share the element kernel of their (dest, born) element) or
         'resolved' (:data:`BORN_KERNELS_DEFINITION`; needs
         ``moments.born_type`` and, with ``shape_moments``, its
@@ -1134,7 +1136,7 @@ class TFMOperator:
                                 '(or None)')
             if grouping != 'pooled' or typeblind:
                 raise TFMDataError("delayed_columns replace the delayed-born columns of the "
-                                   "pooled grouping only (owner Q35); grouping "
+                                   "pooled grouping only; grouping "
                                    f"{grouping!r}{' (type-blind export)' if typeblind else ''} "
                                    'is refused')
             if dcol.n_bins != n or dcol.n_families != c:
@@ -1147,7 +1149,7 @@ class TFMOperator:
             if delayed_kernel != 'element':
                 raise TFMDataError(f"delayed_kernel {delayed_kernel!r} is refused with "
                                    "delayed_columns (the replaced columns take their own moment "
-                                   "kernels, owner Q34): use delayed_kernel='element'")
+                                   "kernels): use delayed_kernel='element'")
             # the columns replace production only: the delayed-born absorption per
             # birth would stay the eigen one, so no absorption data are carried
             # (the absorption mode and detector are refused)
@@ -1224,7 +1226,7 @@ class TFMOperator:
                         acc = dcol.columns[i].copy() if acc is None else acc + dcol.columns[i]
                     if acc is not None and k0 is not None:
                         k0[off[g]:off[g + 1], off[h]:off[h + 1]] = acc[np.ix_(idx[g], idx[h])]
-                w_h = sg[h][idx[h]][None, :]       # eigen birth weight (P3 rows)
+                w_h = sg[h][idx[h]][None, :]       # eigen birth weight (production rows)
                 for i in range(c + 1):
                     bi = dcol.columns[i]
                     colsum[h] += bi.sum(axis=0)
@@ -1332,7 +1334,7 @@ class TFMOperator:
         self.moments = moments
         self.fixed_source_info = None
         self._build_kernels(forms, moments, fixed_source, shape_moments, exact_kernels)
-        # ---- P3 moment rows ---------------------------------------------------
+        # ---- moment rows ------------------------------------------------------
         if rows is None and moments is not None and moments.delayed.ndim == 4 \
                 and moments.total is not None:
             rows = moment_rows(moments.total, moments.delayed.sum(axis=2))
@@ -1414,7 +1416,7 @@ class TFMOperator:
                                       if k not in ('a', 'm', 'edges', 'support_mask')}
             self.fixed_source_info['n_time_bins'] = int(fa.shape[2])
             sup = fixed_source.get('support_mask')
-            if sup is not None:          # TASK-20261121-03 P1c: support 'common' (SD-1)
+            if sup is not None:          # support 'common' of a set of kernel replicas
                 sup = np.asarray(sup, dtype=bool)
                 if sup.shape != (n, n):
                     raise TFMDataError(f'fixed-source support mask shape {sup.shape} does not '
@@ -1574,7 +1576,7 @@ class TFMOperator:
         cache = self.__dict__.setdefault('_slice_cache', {})
         key = (what, h)
         if key not in cache:
-            if self.born_slices == 'total':      # identity hook (card L-2)
+            if self.born_slices == 'total':      # identity hook
                 cache[key] = moments.type_level_for_group(self.groups[h])
             else:
                 cache[key] = moments.born_group(self.groups[h])
@@ -1632,7 +1634,7 @@ class TFMOperator:
         if bad.any():
             c2 = [getattr(k, 'c2', None) for k, _ in parts]
             c2 = [x for x in c2 if x is not None]
-            worst = min(float(np.min(x)) for x in c2) if c2 else float('nan')
+            worst = _least_of(float(np.min(x)) for x in c2) if c2 else float('nan')
             raise TFMDataError(f'production type {i}: {int(bad.sum())} elements refused '
                                f'by the {kernel.form} kernel (c2 below -tau; c2 min '
                                f'{worst:.3e})')
@@ -1643,7 +1645,7 @@ class TFMOperator:
         policy: the kinetics kernel itself, except for the delayed types under
         ``delayed_kernel='instantaneous'``, whose element kernel is built here
         on first use for the production detector (default
-        ``delayed_production='fission'``, P2b). The kinetics operator never
+        ``delayed_production='fission'``). The kinetics operator never
         uses these."""
         if self._flight is None:
             if self.delayed_kernel == 'element':
@@ -1962,7 +1964,7 @@ class TFMOperator:
         return out
 
     def _flow_parameters(self) -> dict:
-        """parameters() of a flowing operator (card D8; module docstring)."""
+        """parameters() of a flowing operator (module docstring)."""
         psi, x0, k, c = self.psi, self.x0, self.k, self.n_families
         nst = self.n_states
         gx = self.G_x0()
@@ -1988,7 +1990,7 @@ class TFMOperator:
             'beta_prompt_type': float(psi @ gx[0]) / k,
             'Lambda_c_s': lam_c, 'delay_part_s': delay, 'delay_part_by_family_s': delay_f.tolist(),
             'residue_s': lam_c + delay,
-            'definition': "flowing operator (card D8): beta_f = psi^T E_f(0) G_f x0 / k, Lambda_c "
+            'definition': "flowing operator: beta_f = psi^T E_f(0) G_f x0 / k, Lambda_c "
                           "= psi^T (G_0 o T_0 + sum_f E_f(0) (G_f o T_f)) x0 / k, delay part "
                           "psi^T (-E_f'(0)) G_f x0 / k (T_i: declared means of the kernel used; "
                           "psi, x0, k: the Perron pair of K_flow(0), psi^T x0 = 1)",
@@ -2003,9 +2005,9 @@ class TFMOperator:
         out['flow'] = {'k_flow': k, 'k_static': ks,
                        'drho_circ_pcm': float((1.0 / k - 1.0 / ks) * 1e5),
                        'beta_flow_over_static_minus_1': float(beta.sum() / beta_s.sum() - 1.0),
-                       'definition': 'drho_circ = (1/k_flow - 1/k_static) x 1e5 (card D7, positive '
+                       'definition': 'drho_circ = (1/k_flow - 1/k_static) x 1e5 (positive '
                                      'is a loss); beta flow/static from the operator convention'}
-        p3 = self.p3_parameters()
+        p3 = self.moment_row_parameters()
         out['p3'] = p3
         diff = {'beta_op_over_p3_minus_1': float(beta_s.sum() / p3['beta'] - 1.0),
                 'beta_by_family_op_over_p3_minus_1':
@@ -2013,8 +2015,8 @@ class TFMOperator:
         if p3['Lambda_TFM_s'] is not None:
             diff['Lambda_c_op_over_k_Lambda_TFM_minus_1'] = float(
                 lam_cs / (ks * p3['Lambda_TFM_s']) - 1.0)
-        diff['note'] = ('the static operator (operator convention) against the P3 convention, both '
-                        'on the static Perron pair of the same columns')
+        diff['note'] = ('the static operator (operator convention) against the moment-row '
+                        'convention, both on the static Perron pair of the same columns')
         out['difference'] = diff
         return out
 
@@ -2037,9 +2039,9 @@ class TFMOperator:
     # ----------------------------------------------------------- parameters
     def parameters(self) -> dict:
         """Kinetics parameters in both conventions and their differences.
-        With flow: the flowing operator convention (card D8), the static
+        With flow: the flowing operator convention, the static
         operator of the same columns ('static'), the flow scalars ('flow':
-        k_flow, k_static, drho_circ) and the static P3 convention."""
+        k_flow, k_static, drho_circ) and the static moment-row convention."""
         if self._flow is not None:
             return self._flow_parameters()
         psi, k = self.psi, self.k
@@ -2055,7 +2057,7 @@ class TFMOperator:
             'definition': 'beta_f = psi^T G_f x0 / k, Lambda_c = psi^T (sum_i G_i o T_i) x0 / k '
                           '(T_i: declared means of the kernel used; psi^T x0 = 1)',
             'delayed_kernel': self.delayed_kernel, 'kernel_policy': self.kernel_policy}}
-        p3 = self.p3_parameters()
+        p3 = self.moment_row_parameters()
         out['p3'] = p3
         diff = {'beta_op_over_p3_minus_1': float(beta_op.sum() / p3['beta'] - 1.0),
                 'beta_by_family_op_over_p3_minus_1':
@@ -2063,18 +2065,18 @@ class TFMOperator:
         if p3['Lambda_TFM_s'] is not None:
             diff['Lambda_c_op_over_k_Lambda_TFM_minus_1'] = float(
                 lam_c / (k * p3['Lambda_TFM_s']) - 1.0)
-        diff['note'] = ('Lambda_c = k Lambda_TFM and beta_op = beta_p3 when x0 is proportional '
-                        'to the birth fraction and the kernel means are the eigenvalue element '
-                        'means of the P3 rows')
+        diff['note'] = ('Lambda_c = k Lambda_TFM and beta is that of the moment rows when x0 is '
+                        'proportional to the birth fraction and the kernel means are the '
+                        'eigenvalue element means of the moment rows')
         out['difference'] = diff
         return out
 
-    def p3_parameters(self) -> dict:
-        """The P3 convention (tools/tfm_b_p3.resolved_parameters): beta over the
+    def moment_row_parameters(self) -> dict:
+        """The moment-row convention: beta over the
         operator's active columns (birth-fraction weighted, importance psi of
         the receiving group), Lambda_TFM from the moment rows summed over all
         births (status-3 included; None without rows). With flow: on the
-        static Perron pair (the static operator's P3 values)."""
+        static Perron pair (the static operator's values)."""
         psi_v, k_v = (self.psi, self.k) if self._flow is None else \
             (self.psi_static, self.k_static)
         ng, n = self.sg.shape
@@ -2089,7 +2091,9 @@ class TFMOperator:
             lam = float((w * self._rows[1]).sum() / (k_v * (w * self._rows[0]).sum()))
         return {'beta_by_family': beta_i.tolist(), 'beta': float(beta_i.sum()), 'k': k_v,
                 'Lambda_TFM_s': lam,
-                'definition': 'tools/tfm_b_p3.resolved_parameters (P3 convention)'}
+                'definition': 'moment-row convention: beta over the active columns weighted by the '
+                              'birth fraction, Lambda_TFM from the moment rows summed over all '
+                              'births (TFMOperator.moment_row_parameters)'}
 
     def residue(self) -> dict:
         """Low-frequency residue psi^T K1 x0 (K1 = -dK/ds(0) from the declared
@@ -2203,7 +2207,7 @@ class TFMOperator:
                'definition': 'share of the steady production G_i x0 / k carried by the elements '
                              'of each form (sums to 1); n_elements counts (type, mesh element) '
                              'kernels'}
-        if getattr(self, '_resolved', False):        # TASK-20261121-03 P1c
+        if getattr(self, '_resolved', False):        # one kernel per born group
             sh, cnt = 0.0, {}
             for b, flow in zip(self.blocks, flows):
                 if b.slice_fallback is not None and b.vals.size:
@@ -2252,7 +2256,7 @@ class TFMOperator:
             'parameters': self.parameters(), 'dense': self.dense,
             'dense_max_states': DENSE_MAX_STATES, 'provenance': self.provenance,
             'applicability': APPLICABILITY}
-        if getattr(self, 'born_kernels', 'independent') != 'independent':    # P1c
+        if getattr(self, 'born_kernels', 'independent') != 'independent':    # recorded when chosen
             out['born_kernels'] = {
                 'born_kernels': self.born_kernels, 'resolved': self._resolved,
                 'born_slices': self.born_slices,
@@ -2263,13 +2267,13 @@ class TFMOperator:
         if self._flow is not None:
             out['flow'] = self._flow.record(self)
             out['applicability'] = FLOW_APPLICABILITY
-        if self.delayed_columns is not None:          # TASK-20261012-04 P7b (W3)
+        if self.delayed_columns is not None:          # replaced delayed-born columns
             dc = self.delayed_columns
             out['delayed_columns'] = dict(self._dc_record, label=dc.label, source=dc.record,
                                           n_bins_with_column=int(dc.bins.size),
                                           columns_definition=DELAYED_COLUMNS_DEFINITION,
                                           born_type_independence='prompt-born columns only '
-                                          '(replaced elements have their own kernels, Q34)',
+                                          '(replaced elements have their own kernels)',
                                           absorption='not carried: the columns replace '
                                           'production only (absorption mode and detector '
                                           'refused)')
@@ -2280,7 +2284,7 @@ class TFMOperator:
 
 def _absorption_moments(absorption, nt: int, n: int) -> np.ndarray:
     """The (T, 3, n, n) born-type absorption moments, checked: finite and
-    nonnegative to -1e-12 x max (the P1 tally rule; such roundoff is set to
+    nonnegative to -1e-12 x max (the tally rule of the export checks; such roundoff is set to
     0). Read-only copy."""
     a = np.array(absorption, dtype=float)
     if a.shape != (nt, 3, n, n):
@@ -2297,7 +2301,7 @@ def _absorption_moments(absorption, nt: int, n: int) -> np.ndarray:
 
 
 class AbsorptionData:
-    """Born-type absorption per birth on an operator's states (TFM-C P2b).
+    """Born-type absorption per birth on an operator's states.
 
     Input ``mom`` (T, 3, n, n): absorptions x s^m in ``dest`` per source
     neutron, by the born type t of the birth in ``born``
@@ -2451,7 +2455,7 @@ def fixed_source_data(binding, ds, mesh: str = 'A') -> dict:
            'edges': k.time_edges['time'], 'kernel': k.label,
            'kernel_npz_sha256': (k.files.get('npz') or {}).get('sha256'),
            'no_kernel_share': binding.no_kernel_share.get(ds.label)}
-    # TASK-20261121-03 P1c: a prompt-born-only kernel (born: prompt) and the common
+    # a prompt-born-only kernel (born: prompt) and the common
     # support of a kernel set (support: common); keys only when set
     if getattr(binding, 'born', None) is not None:
         out['born'] = binding.born
@@ -2463,13 +2467,13 @@ def fixed_source_data(binding, ds, mesh: str = 'A') -> dict:
 
 def operator_inputs(ds, mesh: str = 'A', *, binding=None,
                     allow_typeblind: bool = False, born_kernels: str = 'independent') -> dict:
-    """The :meth:`TFMOperator.from_arrays` data inputs of one validated TFM-B
+    """The :meth:`TFMOperator.from_arrays` data inputs of one validated
     eigenvalue export on one mesh (what :func:`build_operator` reads):
     ``nu_bt``, ``de_bt``, ``lam``, ``moments``, ``rows``, ``fixed_source``,
     ``typeblind``, ``absorption``, ``mesh_key`` and ``provenance``, plus the
     pooling tallies ``decay_rate`` and ``delayed_global`` (family vectors,
     None when the export has none). Refusals as :func:`build_operator`. born_kernels
-    'resolved' (TASK-20261121-03 P1c) also reads the born-type moments
+    'resolved' also reads the born-type moments
     (``moments.born_type``, :func:`born_type_moments`), except under grouping 'blind'
     (the caller passes 'independent' there)."""
     from .validate import require_kinetics
@@ -2497,10 +2501,10 @@ def operator_inputs(ds, mesh: str = 'A', *, binding=None,
         dl_rows = None
     if dl_rows is not None:
         rows = moment_rows(total, dl_rows)
-    else:            # P2 R1: no delayed time-moment rows; total rows (exact for 'blind')
+    else:            # no delayed time-moment rows (R1): total rows (exact for 'blind')
         rows = np.zeros((3, lam.size + 1, total.shape[1]))
         rows[:, 0] = total.sum(axis=2)
-    # born-type absorption moments (TFM-B P3 mesh A): the closure-B absorption
+    # born-type absorption moments (TRIGA mesh A): the closure-B absorption
     # mode and the absorption detector; other meshes and exports carry none
     absorption = (ds.load('bt_absorption_mom', mesh)
                   if (not typeblind and ds.has('bt_absorption_mom', mesh)) else None)
@@ -2544,17 +2548,17 @@ def build_operator(ds, mesh: str = 'A', *, grouping: str = 'pooled',
                    absorption_kernel: str = 'two_moment', flow=None,
                    delayed_columns: DelayedColumns | None = None,
                    born_kernels: str = 'independent') -> TFMOperator:
-    """The kinetics operator of one validated TFM-B eigenvalue export.
+    """The kinetics operator of one validated eigenvalue export.
 
-    ds: a :class:`~msrnoise.tfm.dataset.TFMDataset` (a P3 born-type export;
-    a P2 type-blind one only with ``allow_typeblind`` and grouping 'blind').
+    ds: a :class:`~msrnoise.tfm.dataset.TFMDataset` (a born-type export;
+    a type-blind one only with ``allow_typeblind`` and grouping 'blind').
     binding: a :class:`~msrnoise.tfm.validate.KernelBinding` holding ds;
     it enables the binned forms, and the default policy is then
     'binned_moment>two_moment' (elements without a fixed-source tally use
     two_moment from the eigenvalue moments). shape_moments: pooled shape
     moments (:func:`pool_moment_sets`; ``shape_source='pooled'``); None =
     ``'own'``. A born-type export that carries ``bt_absorption_mom`` on the
-    mesh (TFM-B P3: mesh A) gives the operator its absorption data
+    mesh (TRIGA mesh A) gives the operator its absorption data
     (:class:`AbsorptionData`, kernel form ``absorption_kernel``); without
     it the absorption mode and detector are refused. flow: None (static
     fuel) or a :class:`~msrnoise.tfm.flow.FlowNetwork` on the mesh's bins

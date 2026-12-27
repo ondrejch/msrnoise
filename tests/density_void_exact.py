@@ -1,16 +1,16 @@
-"""Independent references for msrnoise.density_void (card TASK-20261211-02,
-phase DV1: salt expansion with leakage and removal).
+"""Independent references for msrnoise.density_void (salt expansion with
+leakage and removal).
 
-Written from the card (design D1-D3, the DV1 acceptance DE-0 to DE-8), not
+Written from the specification (the design, the salt expansion acceptance DE-0 to DE-8), not
 from msrnoise.density_void, which this module never imports. It imports
-tests/feedback_exact.py read-only (fixtures tZ, tN2, the D10 thermal
+tests/feedback_exact.py read-only (fixtures tZ, tN2, the AP-toy thermal
 values, F6 and the loop algebra's conventions). It holds:
 
 * the fixture tZ2 (msr_2g_flowing, 100 cm, zero-flux faces at both ends,
   loop 8.0 s, return 1.0) and the share sets S-mix, S-one;
-* the leakage derivative L'(D)[delta] written densely from the card's
-  bracket form of dK (D1), and central differences of flowing.leakage;
-* the D2 law as per-cell arrays at a per-cell salt temperature, and the
+* the leakage derivative L'(D)[delta] written densely from the specified
+  bracket form of dK, and central differences of flowing.leakage;
+* the expansion law as per-cell arrays at a per-cell salt temperature, and the
   open-loop block of those arrays (flowing.coupled_block_arrays);
 * the exact uniform-temperature reactivity of the stretched medium (DE-3:
   every salt cross section times rho and D/rho on length L at speed u is the
@@ -22,8 +22,8 @@ values, F6 and the loop algebra's conventions). It holds:
   for the leakage part, and to the removal's source for the scatter part,
   calibrated in sign and unit on the absorption column, then the one-node
   loop algebra of FX-1 with a general channel column;
-* route B of RT-1 (DE-4b) with the channel columns -A^-1 (dA/dtheta_j) x0
-  built here from the D2 law (the cross-section parts exactly, by the
+* route B of tests/test_feedback_routes.py (DE-4b) with the channel columns -A^-1 (dA/dtheta_j) x0
+  built here from the expansion law (the cross-section parts exactly, by the
   affine dependence of the block; the leakage part from the bracket form).
 
 Conventions: exp(+i omega t). B_T theta = (dA/dtheta) x0, A the open-loop
@@ -45,7 +45,7 @@ from msrnoise.mesh import Mesh1D, slab_1d
 
 import feedback_exact as fx
 
-BETA_V = 2.0e-4                    # card: beta_V of every check (1/K)
+BETA_V = 2.0e-4                    # specified: beta_V of every check (1/K)
 S_MIX = {'sigma_a': 0.8, 'nu_sigma_f': 1.0, 'D': 0.9, 'scatter': 0.7}
 S_ONE = {'sigma_a': 1.0, 'nu_sigma_f': 1.0, 'D': 1.0, 'scatter': 1.0}
 S_LEAK = {'sigma_a': 0.0, 'nu_sigma_f': 0.0, 'D': 1.0, 'scatter': 0.0}
@@ -60,7 +60,7 @@ L_CM = fx.L_CM
 
 @functools.lru_cache(maxsize=None)
 def tZ2(n: int):
-    """tZ2 of the card: msr_2g_flowing, 100 cm, zero-flux faces at both ends,
+    """tZ2 of the specification: msr_2g_flowing, 100 cm, zero-flux faces at both ends,
     loop 8.0 s, return 1.0."""
     med, pre = fx.material('msr_2g_flowing')
     return ns.flowing_system(slab_1d(L_CM, n), med, pre, 8.0, 1.0,
@@ -110,7 +110,7 @@ def node_edges(mesh: Mesh1D, k: int) -> tuple:
 
 
 # ===========================================================================
-# D1: the leakage derivative, written from the card's bracket form
+# The leakage derivative, written from the specification's bracket form
 # ===========================================================================
 
 def leakage_derivative_ref(mesh: Mesh1D, D, delta, left: str, right: str) -> np.ndarray:
@@ -167,7 +167,7 @@ def vacuum_diagonal(mesh: Mesh1D, left: str, right: str) -> np.ndarray:
 
 
 # ===========================================================================
-# D2: the law as per-cell arrays, and the open-loop block of those arrays
+# The law as per-cell arrays, and the open-loop block of those arrays
 # ===========================================================================
 
 def medium_arrays(system) -> dict:
@@ -193,7 +193,7 @@ def share_vector(shares: dict, key: str, G: int) -> np.ndarray:
 
 
 def expansion_arrays(system, beta_V: float, shares: dict, T) -> dict:
-    """The D2 law at the per-cell salt temperature T (n,) (K): per-cell
+    """The expansion law at the per-cell salt temperature T (n,) (K): per-cell
     (G, n) D, sigma_a, nu_sigma_f and (G, G, n) scatter,
     X(T) = X (1 - beta_V s_X T) for the cross sections, D (1 + beta_V s_D T),
     scatter[g, h] (1 - beta_V s_S,h T) for g != h (the diagonal unchanged)."""
@@ -436,7 +436,7 @@ def _tup(a) -> tuple:
 def shoot_calibration(key, omega: float) -> complex:
     """The factor c with shoot(phi0) = c F6(sigma_a 1/cm in every group)
     (least squares over every entry): the shooting route's sign and unit
-    for a source that stands for an absorption change, card DE-4a."""
+    for a source that stands for an absorption change, DE-4a."""
     s = system_by_key(key)
     phi0 = static_exact(key)['phi0']
     sh = shoot(key, float(omega), _tup(phi0))
@@ -446,7 +446,7 @@ def shoot_calibration(key, omega: float) -> complex:
 
 def channel_column_exact(key, omega: float, beta_V: float, shares: dict) -> dict:
     """The exact open-loop response (G, n) per kelvin of uniform salt
-    temperature to the D2 law: the cross-section parts from F6 (sigma_a per
+    temperature to the expansion law: the cross-section parts from F6 (sigma_a per
     group, nu_sigma_f relative), the leakage part from the shooting response
     to -dD_g/D_g (D_g phi0_g'')_avg, the removal part to the source of
     dS[g, h] (absorption-like dS phi0_h on row h, -dS phi0_h on row g),
@@ -551,13 +551,13 @@ def fxd_exact(key, omega: float, beta_V: float, shares: dict, r_T: float, mode: 
 
 
 # ===========================================================================
-# DE-4b: route B of RT-1 with the expansion's channel columns built here
+# DE-4b: route B (as in tests/test_feedback_routes.py) with the expansion's channel columns
 # ===========================================================================
 
 def route_b_expansion(system, th: dict, beta_V: float, shares: dict, nodes, modes,
                       omega: float) -> dict:
     """feedback_exact.route_b with the salt columns R_j = -A^-1 B_j, B_j =
-    bt_reference (the D2 law, built here), no graphite column, and the
+    bt_reference (the expansion law, built here), no graphite column, and the
     direct feedback power of the production change dnu_g = -beta_V s_f,g
     nu_g on node j: E[j, j] = sum over node j of dnu phi0 dx/Pi0."""
     part = fx.partition(system.mesh, nodes) if nodes in (1, 'cells') else None

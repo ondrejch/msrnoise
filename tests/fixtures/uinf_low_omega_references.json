@@ -133,7 +133,7 @@
  "meta": {
   "c": 100.0,
   "dps": 160,
-  "generator": "tests/fixtures/make_uinf_low_omega_references.py",
+  "generator": "tests/fixtures/make_uinf_low_omega_references.py (not part of this release)",
   "h": 2.3283064365386963e-10,
   "mpmath": "1.4.1",
   "n_cells": 60,

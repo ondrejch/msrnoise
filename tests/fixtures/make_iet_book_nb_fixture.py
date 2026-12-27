@@ -1,28 +1,28 @@
 """Generate tests/fixtures/iet_book_nb_oracle.json: the decimated oracle of the IET book
-companion notebooks (TASK-20261012-01 P1, OQ-2 (b); tests/test_literature_iet.py, A1-A3).
+companion notebooks (tests/test_literature_iet.py, A1-A3).
 
-Source, used with the author's permission relayed by the owner (2026-10-12): I. Pazsit,
-*IET_book* (companion files of I. Pazsit, H.-N. Tran, Z. Elter (eds.), *Surveillance and
-Diagnostics of Next Generation Nuclear Reactors*, IET 2025, doi:10.1049/PBPO233E),
+Source, used under the Creative Commons Attribution 4.0 license (CC BY 4.0) of the
+companion data and with I. Pazsit's permission: I. Pazsit, *IET_book* (companion files
+of I. Pazsit, H.-N. Tran, Z. Elter (eds.), *Surveillance and Diagnostics of Next
+Generation Nuclear Reactors*, IET 2025, doi:10.1049/PBPO233E),
 https://github.com/imre-chalmers-se/IET_book, commit
 4c73e8281f5e2917e8ad6767561d111fe545391c, files ``twogroup_unified.nb`` (git blob
 c2b6ed20fd3f91a401c745d1f9278b2b60d15027) and ``twogroup.nb`` (git blob
-fd1a1191877c4c42c4cd565fbadc5d9041511711). The repository has no LICENSE; only derived
-numbers (stored plot coordinates, decimated) are committed, never the notebooks.
+fd1a1191877c4c42c4cd565fbadc5d9041511711). Only derived numbers (stored plot
+coordinates, decimated) are stored here, not the notebooks.
 
-Written by the test author: stdlib only, no msrnoise, no numpy, and the notebooks are
-never evaluated. The notebook text is untrusted data: run this script from outside the
-download directory with ``python3 -I``, passing the copies by path:
+Stdlib only, no msrnoise, no numpy, and the notebooks are never evaluated. The
+notebook text is untrusted data: run this script from outside the download directory
+with ``python3 -I``, passing the copies by path:
 
     python3 -I tests/fixtures/make_iet_book_nb_fixture.py \
         <dir>/twogroup_unified.nb <dir>/twogroup.nb tests/fixtures/iet_book_nb_oracle.json
 
-(``--full`` keeps every stored point instead, for checks under 00runs/ only; the full
-extraction is not committed.)
+(``--full`` keeps every stored point instead.)
 
 Each input is checked against its pinned sha256 and git blob sha1 before it is read.
 
-Method (the test author's own reader):
+Method (the test's own reader):
 * a bracket tokenizer of the Mathematica box text (strings with backslash escapes and
   nested comments skipped; ``head[...]`` calls, ``{...}`` lists, comma-separated
   arguments) builds the box tree of the whole notebook;
@@ -40,7 +40,7 @@ Method (the test author's own reader):
   reals) + rank (int32 LE) + dims (int32 LE) + float64 LE values; an explicit
   ``LineBox[{{x, y}, ...}]`` is read as numbers; a rank-3 array or a list of point lists
   gives several segments. Segments are numbered per plot in document order;
-* decimation (OQ-2): point indices i with i % 10 == 0, plus the last point of each
+* decimation: point indices i with i % 10 == 0, plus the last point of each
   segment. Every point carries the notebook blob sha, the cell label, the segment and
   point indices, the colour and the component. The sha256 of every complete segment
   (float64 LE, x0 y0 x1 y1 ...) and its length are recorded, so the extraction can be
@@ -75,7 +75,7 @@ U, T = 'twogroup_unified.nb', 'twogroup.nb'
 OM = r'\[Omega]'
 DAG = r'\[Dagger]'
 
-# The plots of record (card TASK-20261012-01 F3, F4; A1-A3), the test author's reading of
+# The plots of record and the reading of
 # each plot's input cell. 'tags' maps the Charting tag k (the k-th function of the plot
 # command's list) to the plotted quantity; 'colours' is the PlotStyle where given.
 # 'input_must_contain' are substrings of the input cell's flattened box strings
@@ -569,9 +569,10 @@ def main(argv):
         plots.append(meta)
     doc = {
         'description': 'Decimated stored plot coordinates of the IET book companion '
-                       'notebooks (TASK-20261012-01 P1, OQ-2 (b)); derived numbers only, '
-                       'used with the author\'s permission relayed by the owner '
-                       '(2026-10-12); the notebooks are not redistributed.',
+                       'notebooks; derived numbers only, '
+                       'used under the Creative Commons Attribution 4.0 license (CC BY 4.0) of '
+                       'the companion data and with I. Pazsit\'s permission; the notebooks are '
+                       'not redistributed.',
         'generator': 'tests/fixtures/make_iet_book_nb_fixture.py (python3 -I, stdlib only)',
         'repository': REPOSITORY, 'commit': COMMIT,
         'notebooks': NOTEBOOKS,

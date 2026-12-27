@@ -1,20 +1,18 @@
-"""TASK-20261015-01 P4a: per-cell scatter (G, G, n) in msrnoise.flowing.
+"""Per-cell scatter (G, G, n) in msrnoise.flowing.
 
-Card P4a, criteria S1 and S2, plus the per-cell layout rules. Every
-reference is the test author's: the pre-phase block digests were computed
-on an export of the base commit ``2ee6378`` (``git archive 2ee6378 src``,
-the test author's scratch), the dense FV block is transcribed from the
-documented discretization in ``tests/fv_percell_ref.py`` (no msrnoise
-assembly), and S2's exact reference is the card's,
-``flowing.point_source_response(regions)`` (pre-phase code, its own
-per-region (G, G) scatter).
+Criteria S1 and S2, plus the per-cell layout rules. Every
+reference is the test's: the block digests were computed on an export of the
+code before per-cell scatter (the base), the dense FV block is transcribed from
+the documented discretization in ``tests/fv_percell_ref.py`` (no msrnoise
+assembly), and S2's exact reference is the specification's,
+``flowing.point_source_response(regions)`` (its own per-region (G, G) scatter).
 
-* S1 (i): a (G, G) scatter gives the pre-phase block bitwise on three
-  random media (G = 2, 3, 5; every face kind; omega 0 and 10 rad/s), plus
-  G = 8 and 9 (numpy sums 8 or more terms pairwise): the sha256 of the
-  canonical CSC arrays equals the digest of the base commit.
+* S1 (i): a (G, G) scatter gives the base block bitwise on three random media
+  (G = 2, 3, 5; every face kind; omega 0 and 10 rad/s), plus G = 8 and 9 (numpy
+  sums 8 or more terms pairwise): the sha256 of the canonical CSC arrays equals
+  the digest of the base.
 * S1 (ii): a (G, G, n) scatter with every column equal to the (G, G) one
-  gives the same block bitwise, G = 1, 2, 3 and 5 (the card's bound is
+  gives the same block bitwise, G = 1, 2, 3 and 5 (the specification's bound is
   bitwise for G <= 2 and 4 eps x max|entry| for G >= 3; the code promises
   bitwise for any G, ``_cell_outscatter``, and both are asserted), and the
   same solution of ``solve_coupled_arrays``.
@@ -100,18 +98,18 @@ def same_csc(A, B) -> bool:
 
 # ------------------------------------------------------------------ S1 (i)
 # (seed, G, n, left, right, gamma_left, gamma_right); u = 0.7 cm/s, loop 3 s, r = 0.9. The
-# card's three random media, plus G = 8 and 9, where numpy sums an 8-term column pairwise.
+# specification's three random media, plus G = 8 and 9, where numpy sums an 8-term column pairwise.
 S1_MEDIA = [(101, 2, 7, 'zero_flux', 'vacuum', None, None),
             (202, 3, 9, 'robin', 'zero_flux', 0.37, None),
             (303, 5, 6, 'reflecting', 'robin', None, [0.2, 0.4, 0.6, 0.8, 1.1]),
             (404, 8, 5, 'vacuum', 'zero_flux', None, None),
             (505, 9, 4, 'zero_flux', 'reflecting', None, None)]
-# Computed on `git archive 2ee6378 src` (the pre-phase flowing.py), owl, numpy 2.5.3,
-# scipy 1.18.1; the block is elementwise arithmetic (no BLAS), so kernel independent.
-# TASK-20261201-01 R4b2-1 changed the face conductance where both the widths and D differ
-# (these random media have such faces): this table is the pre-phase block under the old
-# rule (tests/face_rule_ref.py patched in, test_s1_old_rule_reproduces_the_pre_phase_digests),
-# S1_HEAD_DIGESTS the same blocks under the R4b2-1 rule (5daa2969, owl, the same versions).
+# Computed on the reference machine, numpy 2.5.3, scipy 1.18.1; the block is elementwise
+# arithmetic (no BLAS), so kernel independent. These random media have faces where both the
+# widths and D differ. S1_BASE_DIGESTS holds the blocks with the harmonic mean over the centre
+# distance at every face (tests/face_rule_ref.py patched in,
+# test_s1_harmonic_mean_rule_reproduces_the_base_digests), S1_HEAD_DIGESTS the same blocks with
+# the face rule of flowing.leakage (reference machine, the same versions).
 S1_BASE_DIGESTS = {
     (101, 0.0): '2224425956d99aba80da09834dbf5fec34e34dae6d72af563af010c131ec0554',
     (101, 10.0): 'd0ccaf6d92502b64709cea3c99520ec7130ef84d55fded3148fdfe78482aa824',
@@ -148,20 +146,20 @@ def _s1_block(case, omega, scatter=None):
 
 @pytest.mark.parametrize('omega', [0.0, 10.0])
 @pytest.mark.parametrize('case', S1_MEDIA, ids=lambda c: f'seed{c[0]}-G{c[1]}')
-def test_s1_uniform_scatter_block_is_the_pre_phase_block(case, omega):
-    """S1 (i): the (G, G) path is bitwise the pre-phase (2ee6378) block with
-    the R4b2-1 face rule (S1_HEAD_DIGESTS; the pre-phase table itself under
-    the old rule: test_s1_old_rule_reproduces_the_pre_phase_digests)."""
+def test_s1_uniform_scatter_block_matches_its_digest(case, omega):
+    """S1 (i): the (G, G) path gives the recorded digests with the face rule of
+    flowing.leakage (S1_HEAD_DIGESTS; with the harmonic mean at every face:
+    test_s1_harmonic_mean_rule_reproduces_the_base_digests)."""
     assert digest(_s1_block(case, omega)) == S1_HEAD_DIGESTS[(case[0], omega)]
 
 
 @pytest.mark.parametrize('omega', [0.0, 10.0])
 @pytest.mark.parametrize('case', S1_MEDIA, ids=lambda c: f'seed{c[0]}-G{c[1]}')
-def test_s1_old_rule_reproduces_the_pre_phase_digests(case, omega, monkeypatch):
-    """With the old face rule patched in (tests/face_rule_ref.py), the
-    (G, G) and the equal-columns paths hash to the 2ee6378 digests, and the
-    R4b2-1 head's differ (these media have faces where both the widths and D
-    differ)."""
+def test_s1_harmonic_mean_rule_reproduces_the_base_digests(case, omega, monkeypatch):
+    """With the harmonic mean at every face patched in
+    (tests/face_rule_ref.py), the (G, G) and the equal-columns paths hash to
+    S1_BASE_DIGESTS, and S1_HEAD_DIGESTS differ (these media have faces where
+    both the widths and D differ)."""
     FRR.old_rule(monkeypatch)
     old = digest(_s1_block(case, omega))
     assert old == S1_BASE_DIGESTS[(case[0], omega)]
@@ -175,9 +173,9 @@ def _equal_columns(S, n):
 
 @pytest.mark.parametrize('omega', [0.0, 10.0])
 @pytest.mark.parametrize('case', S1_MEDIA, ids=lambda c: f'seed{c[0]}-G{c[1]}')
-def test_s1_equal_columns_give_the_pre_phase_digest(case, omega):
-    """S1 (ii) on the S1 (i) media: (G, G, n) with equal columns hashes to
-    the pre-phase digest too (bitwise for G = 2, 3, 5; R4b2-1 rule)."""
+def test_s1_equal_columns_give_the_uniform_digest(case, omega):
+    """S1 (ii) on the S1 (i) media: (G, G, n) with equal columns hashes to the same digest
+    (bitwise for G = 2, 3, 5)."""
     assert digest(_s1_block(case, omega, _equal_columns)) == S1_HEAD_DIGESTS[(case[0], omega)]
 
 
@@ -185,7 +183,7 @@ def test_s1_equal_columns_give_the_pre_phase_digest(case, omega):
 @pytest.mark.parametrize('G', [1, 2, 3, 5, 8, 9])
 def test_s1_equal_columns_bitwise_any_group_count(G, omega):
     """S1 (ii): every column equal to the (G, G) matrix gives the (G, G)
-    block bitwise (card: G <= 2; within 4 eps x max|entry| for G >= 3, also
+    block bitwise (specification: G <= 2; within 4 eps x max|entry| for G >= 3, also
     asserted) and the same solve, bit for bit; faces zero_flux | vacuum.
     G = 8 (CASMO-8) and 9: from 8 terms numpy sums a column pairwise, so an
     out-scatter reduced along the group axis of the (G, G, n) array (in
@@ -445,9 +443,9 @@ def test_s2_observed_order(s2_errors):
 
 
 def test_s2_record_value_reproduced(s2_errors):
-    """The run of record's S2 (cell above the face): e_max at dz = 0.25 is
-    1.0144071728e-3 and the smallest order 1.8639124029 (the two kernels
-    of record differ by 2.6e-10 and 1.0e-10 relative); reproduced to 1e-7
+    """The recorded S2 (cell above the face): e_max at dz = 0.25 is
+    1.0144071728e-3 and the smallest order 1.8639124029 (the two BLAS
+    kernels differ by 2.6e-10 and 1.0e-10 relative); reproduced to 1e-7
     relative here."""
     e = max(max(v) for (dz, side, *_), v in s2_errors.items() if dz == 0.25 and side == 'above')
     order = min(math.log2(s2_errors[(0.5, 'above', g, om)][h]

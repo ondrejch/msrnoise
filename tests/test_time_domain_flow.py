@@ -1,7 +1,7 @@
-"""Nonlinear circuit-wide flow-rate change on the fluid clock (card
-TASK-20261025-03 P4b): V-N1, V-M1, V-C1, V-Z1, V-R2.
+"""Nonlinear circuit-wide flow-rate change on the fluid clock (the
+flow-rate model): V-N1, V-M1, constant shift, V-Z1, V-R2.
 
-The system (card D-P4.3): ``u(t) = u0 (1 + a p(t))`` uniform over core and
+The system (flow model): ``u(t) = u0 (1 + a p(t))`` uniform over core and
 loop, ``eps(t) = a p(t)``; with ``x = x0 + dx``,
 
     M dx' + A0 dx + eps(t) A_u (x0 + dx) + Lam(t) = extra(t),
@@ -18,24 +18,24 @@ Independent constructions (written here, never taken from time_domain):
 * M, A0 (flowing.coupled_block at omega = 0, open inlet), A_u from the
   mesh and u0, the recycle entry, the loop coefficients and decays;
 * C0 by the first-order upwind recursion of the precursor rows with the
-  loop entry as an affine fixed point (as the P4a module);
+  loop entry as an affine fixed point (as the linear-velocity module);
 * the realized loop time tau(t) by a root solve (scipy brentq) of the
   closed-form fluid displacement s(t) - s(t - tau) = tau0, never the
   solver's clock;
 * the clock's step times by brentq on s(t_k) = k ds;
 * the gain fit, least squares on [cos, sin, P_0..P_3] on the window
-  samples (card D8's basis, written here).
+  samples (the stepping and fit rule's basis, written here).
 
-Criteria (card P4b, fixed; owner ruling 2026-11-20 'Judge the +-a even
+Criteria (fixed; the +-a even
 part'):
 * V-N1 on tN 1-G, tN 2-G and tZ (64 cells), uniform absolute detectors per
   group, cos start, N = 256, a in {2e-2, 1e-2, 5e-3} and their negatives
   (du = a u0): E(a) = max over detectors |(G(a) + G(-a))/2 - G_lin| /
-  |G_lin|, G_lin the P4a linear gain at the same N; E(2a)/E(a) in
+  |G_lin|, G_lin the linear-velocity gain at the same N; E(2a)/E(a) in
   [3.5, 4.5] where E(a) > 1e-7, and E(5e-3) <= 2e-4. The odd part
   max |G(a) - G(-a)|/(2 |G_lin|) is reported (record_property), with its
-  window dependence (FULL), each also from the D8 basis plus cos 2wt and
-  sin 2wt (review REV-4846d65-01: the odd part is the a^2 second harmonic
+  window dependence (FULL), each also from the stepping and fit rule basis plus cos 2wt and
+  sin 2wt (the odd part is the a^2 second harmonic
   leaking through the cubic trend columns; reported, not judged). Default: tZ fv_critical at 1 rad/s; FULL
   (MSRNOISE_TD_FULL=1): 10 rad/s, tN 1-G and 2-G, and the system base.
 * V-M1 manufactured dx_m = Phi_c(x) f(t) (M-1's) on M-1's fixtures (tZ
@@ -44,18 +44,18 @@ part'):
   source built here with the delayed outlet value at t - tau(t) from the
   test's own root solve; CN order log2(E(m)/E(2m)) in [1.8, 2.2] for the
   pairs (64, 128) and (128, 256) (M-1's reading of "m = 64 and 128"); BE
-  reported. Added by the test author: the same on a tau = 0 loop (t0,
-  r = 0.5, the step from N), which the card's fixtures do not reach.
-* V-C1 FlowStep (p = 1 from t = 0), a = 0.1, three loop circuits: the
+  reported. Added by the test: the same on a tau = 0 loop (t0,
+  r = 0.5, the step from N), which the specified fixtures do not reach.
+* Constant shift: FlowStep (p = 1 from t = 0), a = 0.1, three loop circuits: the
   realized loop time t_k - t_(k-m) equals tau0/1.1 within 1e-12 relative
   for every k >= m, and dt is constant within 1e-12 relative. Reading
   (confirmed here): "every realized loop time" means the fluid that
   entered at t_k with k >= m, which left the outlet at t_(k-m) >= 0; the
   fluid entering at k < m left the outlet before t = 0, at u0, and its loop
   time is k ds/1.1 + (m - k) ds, between tau0/1.1 and tau0, as checked.
-* V-Z1 a = 0: dx exactly 0 for 1000 steps and the step times those of a P1
+* V-Z1 a = 0: dx exactly 0 for 1000 steps and the step times those of a linear-model
   run at dt = ds, bit for bit.
-* V-R2 the refusals of D-P4.5 and the API's (N, m, dt, FlowStep).
+* V-R2 the refusals of the flow model and of the API (N, m, dt, FlowStep).
 """
 from __future__ import annotations
 
@@ -82,7 +82,7 @@ BAND = (0.1, 1e3)
 LENGTH = 100.0
 U0 = 20.0
 
-# V-N1 (ruling 2026-11-20: the +-a even part)
+# V-N1 (the +-a even part)
 VN1_AMPS = (2e-2, 1e-2, 5e-3)
 VN1_RATIO = (3.5, 4.5)
 VN1_FLOOR = 1e-7
@@ -95,9 +95,9 @@ VM1_A = 0.2
 VM1_OMEGA = 2.0
 VM1_T_END = 4.0
 ORDER_CN = (1.8, 2.2)
-# V-C1
+# constant shift
 TOL_C1 = 1e-12
-# clock against the test's own root of s(t_k) = k ds (test author)
+# clock against the test's own root of s(t_k) = k ds
 TOL_CLOCK = 1e-13
 
 MODE = td.VelocityMode(0.0, 'advective', 'modulated')
@@ -110,7 +110,7 @@ def _full() -> bool:
 
 
 # ---------------------------------------------------------------------------
-# fixtures (the card's tN 1-G, 2-G, tZ of P1; M-1's 32-cell pair; t0)
+# fixtures (the specified tN 1-G, 2-G, tZ of the linear model; M-1's 32-cell pair; t0)
 # ---------------------------------------------------------------------------
 def _tN_1g(n=64):
     return ns.flowing_system(mesh.slab_1d(LENGTH, n), MED_1G, PRE_1G, 8.0, 1.0,
@@ -370,7 +370,7 @@ def _flow_residual(name, tds, a, omega, start, dx_m, dx_m_deriv):
 
 
 def _fit(t, y, omega, amplitude, start='cos', harmonic2=False):
-    """Least squares on [cos, sin, P_0..P_3(tau)] (card D8's basis, written
+    """Least squares on [cos, sin, P_0..P_3(tau)] (the stepping and fit rule's basis, written
     here); K per detector. ``harmonic2`` appends cos 2wt and sin 2wt (the
     reported odd-part diagnostic only, never a judged gain)."""
     t = np.asarray(t, dtype=float).ravel()
@@ -430,8 +430,8 @@ _MMS: dict = {}
 
 def _mms_errors(name, scheme, n=32, scaled=False):
     """E(level) over [0, 4 s] for the sine law u0 (1 + 0.2 sin(2 t)); the
-    level is m on a delayed loop, N (ds = T/N) on t0. ``scaled`` (test
-    author): each block of dx_m is 0.05 max|x0_block| Phi_c f, so the
+    level is m on a delayed loop, N (ds = T/N) on t0. ``scaled`` (for this
+    test only): each block of dx_m is 0.05 max|x0_block| Phi_c f, so the
     deviation is of the order of the steady state in every block (M-1's
     unit dx_m dwarfs C0 ~ 5e-4, and the x0 terms of the residual with it),
     and E is the worst block's own relative error."""
@@ -480,7 +480,7 @@ def _orders(errors):
 def test_VM1_manufactured_moving_delay(name, record_property):
     """V-M1: CN is second order on the fluid clock against the test's own
     residual (the delayed outlet value at t - tau(t) from the test's root
-    solve; t0 the test author's tau = 0 extension); BE reported."""
+    solve; t0 the test's own tau = 0 extension); BE reported."""
     cn = _mms_errors(name, 'cn')
     be = _mms_errors(name, 'be')
     for lbl, errs in (('CN', cn), ('BE', be)):
@@ -496,7 +496,7 @@ def test_VM1_manufactured_moving_delay(name, record_property):
 
 @pytest.mark.parametrize('name', ['tZ', 'tN_2g_looped', 't0'])
 def test_VM1_scaled_to_steady_state(name, record_property):
-    """Test author's V-M1 variant: dx_m scaled to the steady state per block
+    """Test's V-M1 variant: dx_m scaled to the steady state per block
     (the x0 terms eps A_u x0 and the loop's C0_out terms are then of the
     order of the rest), per-block error; CN order in [1.8, 2.2] on the
     pairs (64, 128) and (128, 256)."""
@@ -566,16 +566,16 @@ def test_clock_against_own_roots(start, a, record_property):
 
 
 # ---------------------------------------------------------------------------
-# V-C1 constant shift
+# constant shift
 # ---------------------------------------------------------------------------
 @pytest.mark.parametrize('a', [0.1, -0.1])
 @pytest.mark.parametrize('m', [32, 64, 256])
 def test_VC1_constant_shift(a, m, record_property):
-    """V-C1: u = u0 (1 + a) from t = 0, three loop circuits: every loop time
+    """Constant shift: u = u0 (1 + a) from t = 0, three loop circuits: every loop time
     of the fluid entering at t_k, k >= m, is tau0/(1 + a) and dt is constant
     (1e-12 relative); for k < m the loop time is k ds/(1 + a) + (m - k) ds
-    (the fluid left the outlet before t = 0). The card's case is a = 0.1,
-    m = 64; a = -0.1 and m = 32, 256 are the test author's."""
+    (the fluid left the outlet before t = 0). The specified case is a = 0.1,
+    m = 64; a = -0.1 and m = 32, 256 are the test's own."""
     tds = _tds('tZ', 'system', 64)
     tau0 = 2.0
     t_end = 3.0 * tau0 / (1.0 + a)
@@ -596,8 +596,8 @@ def test_VC1_constant_shift(a, m, record_property):
                        for j in k])
     e_after = float(np.abs(own_lt[m:] - target).max() / target)
     e_ret = float(np.abs(lt[m:] - target).max() / target)
-    # dt as returned (the card's check) and from the step-time differences
-    # (the test author's, rounding of t up to 6.7 s: bound 1e-11)
+    # dt as returned (the specified check) and from the step-time differences
+    # (the test's own, rounding of t up to 6.7 s: bound 1e-11)
     e_dt_ret = float(np.abs(dts / dts.mean() - 1.0).max())
     e_dt = float(np.abs(np.diff(t) / (ds / (1.0 + a)) - 1.0).max())
     before = k[:m] * ds / (1.0 + a) + (m - k[:m]) * ds
@@ -628,7 +628,7 @@ def test_VC1_constant_shift(a, m, record_property):
 @pytest.mark.parametrize('name', ['tZ', 'tN_1g', 'tN_2g'])
 def test_VZ1_zero_amplitude(name):
     """V-Z1: a = 0 gives dx = 0 exactly for 1000 steps, and the step times
-    are those of a P1 run (an absorption mode, dt = ds) bit for bit."""
+    are those of a linear-model run (an absorption mode, dt = ds) bit for bit."""
     tds = _tds(name, 'fv_critical', 64)
     ds = td.step_size(tds, 1.0, VN1_N)
     t_end = 1000 * ds
@@ -678,7 +678,7 @@ def test_forms_equal_bitwise():
 
 
 # ---------------------------------------------------------------------------
-# V-N1 linear limit (even part, ruling 2026-11-20)
+# V-N1 linear limit (even part)
 # ---------------------------------------------------------------------------
 _VN1: dict = {}
 
@@ -701,7 +701,7 @@ def _vn1(name, base, omega):
             g = td.gain(tds, MODE, dets, omega, amp, N=VN1_N)
             t = np.asarray(g['t'])
             ds = float(g['dt'])
-            # D-P4.4: the window is [t_s, t_s + 10 T] in t, on the clock
+            # the window is [t_s, t_s + 10 T] in t, on the clock
             assert t[0] >= t_s - 1e-9 and t[0] - t_s <= 2.0 * ds
             assert t[-1] <= t_s + 10.0 * T + 1e-9
             assert t_s + 10.0 * T - t[-1] <= 2.0 * ds
@@ -730,7 +730,7 @@ VN1_DEFAULT = ('tZ', 'fv_critical', 1.0)
 
 @pytest.mark.parametrize('name,base,omega', VN1_CASES)
 def test_VN1_linear_limit_even_part(name, base, omega, record_property):
-    """V-N1 (ruling 'Judge the +-a even part'): E(2a)/E(a) in [3.5, 4.5]
+    """V-N1 (the +-a even part is judged): E(2a)/E(a) in [3.5, 4.5]
     where E(a) > 1e-7, E(5e-3) <= 2e-4; the odd part reported."""
     if (name, base, omega) != VN1_DEFAULT and not _full():
         pytest.skip('V-N1 beyond tZ fv_critical 1 rad/s is behind '
@@ -763,7 +763,7 @@ def test_VN1_odd_part_window_dependence(record_property):
     """Reported: the odd part per a and the even part per a^2 on the windows
     [j t_s, j t_s + 10 T], j = 1, 2, 3 (tZ fv_critical, 1 rad/s, a = 0.01),
     against the linear run on the same windows; the odd part also from the
-    D8 basis plus cos 2wt, sin 2wt (REV-4846d65-01)."""
+    stepping and fit rule basis plus cos 2wt, sin 2wt."""
     tds = _tds('tZ', 'fv_critical', 64)
     omega, a = 1.0, 1e-2
     T = 2.0 * math.pi / omega
@@ -801,7 +801,7 @@ def test_VN1_odd_part_window_dependence(record_property):
 
 
 # ---------------------------------------------------------------------------
-# V-R2 refusals (D-P4.5 and the API)
+# V-R2 refusals (flow model and API)
 # ---------------------------------------------------------------------------
 def _flow(tds, law, **kw):
     kw.setdefault('t_end', 1.0)
@@ -883,11 +883,11 @@ def test_VR2_flowstep_only_on_the_nonlinear_flow_run():
     td.VelocityMode(0.03, 'advective', 'modulated'),
 ], ids=['adv_adve_unm', 'adv_cons_mod', 'k0_adve_unm', 'k003_adve_mod'])
 def test_VR2_nonlinear_only_circuit_wide(mode):
-    """OQ-20: linear=False stays refused for every mode but (k = 0.0,
+    """linear=False stays refused for every mode but (k = 0.0,
     'modulated'), with or without N, m or dt."""
     tz = _tds('tZ', 'system', 32)
     ds = td.step_size(tz, 1.0, 16)
-    msg = 'consistent nonlinear 1-D state.*D3'
+    msg = 'no consistent nonlinear 1-D state'
     for kw in (dict(N=16), dict(m=8), dict(dt=ds)):
         with pytest.raises(ValueError, match=msg):
             td.integrate(tz, mode, td.Sinusoid(1.0, 1.0), t_end=1.0,
@@ -967,7 +967,7 @@ def test_gain_flow_record():
 
 
 def test_window_samples_on_the_clock():
-    """D-P4.4: the window samples are the clock's step times in [w0, w1]
+    """The window samples are the clock's step times in [w0, w1]
     (non-uniform t), with the detector values of those steps."""
     tz = _tds('tZ', 'system', 32)
     dets = _abs_detectors(1)

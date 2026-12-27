@@ -1,6 +1,6 @@
 {
- "description": "Extended-precision references for tests/test_literature_iet.py (TASK-20261012-01 P1): the IET book collapse, k_inf, roots and Green's matrix (4 x 4 shooting), test author, mpmath.",
- "generator": "tests/fixtures/make_iet_book_references.py (system python3, mpmath 1.2.1; no msrnoise, no numpy)",
+ "description": "Extended-precision references for tests/test_literature_iet.py : the IET book collapse, k_inf, roots and Green's matrix (4 x 4 shooting), mpmath.",
+ "generator": "tests/fixtures/make_iet_book_references.py (system python3, mpmath 1.2.1; no msrnoise, no numpy) (not part of this release)",
  "repository": "https://github.com/imre-chalmers-se/IET_book",
  "commit": "4c73e8281f5e2917e8ad6767561d111fe545391c",
  "systems": {

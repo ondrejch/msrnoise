@@ -1,5 +1,5 @@
 """Independent exact references for the multigroup flowing-fuel equations
-with a prompt fission spectrum (TASK-20261004-01). Test helper, not a test
+with a prompt fission spectrum. Test helper, not a test
 module; no msrnoise code is imported or reproduced.
 
 The equations are the documented ones (exp(+i omega t), s = i*omega,
@@ -14,8 +14,8 @@ beta_h = sum_i beta_ih, J = +D phi'):
 with S[g, h] the rate from h into g, out_g = sum_{h != g} S[h, g], reflecting
 faces J_g(0) = J_g(L) = 0 and the loop C_i(0) = r exp(-lambda_i tau) C_i(L)
 (open inlet: C_i(0) = 0). The finite-slab solvers also take zero_flux faces,
-phi_g = 0 on that face (keyword bc = (left, right); TASK-20261003-01 P2, the
-test author's extension; default reflecting, whose arithmetic is unchanged).
+phi_g = 0 on that face (keyword bc = (left, right); the
+test extension; default reflecting, whose arithmetic is unchanged).
 
 * Infinite medium / flat mode (reflecting uniform slab, tau = 0, r = 1:
   every precursor returns undecayed, so a uniform source or fundamental is
@@ -357,7 +357,7 @@ REFLECTING = ('reflecting', 'reflecting')
 
 def _face_columns(bc, G: int, C: int) -> list:
     """Free components of y(0): phi_g on a reflecting left face (J_g(0) =
-    0), J_g on a zero_flux one (phi_g(0) = 0) (TASK-20261003-01 P2), then
+    0), J_g on a zero_flux one (phi_g(0) = 0), then
     C_i."""
     if bc[0] not in ('reflecting', 'zero_flux') or bc[1] not in ('reflecting', 'zero_flux'):
         raise ValueError(f'faces must be reflecting or zero_flux, got {bc!r}')
@@ -455,7 +455,7 @@ def slab_critical_scale(regions: list, pre: list[dict], tau, r, f0: float,
 
 
 # ---------------------------------------------------------------------------
-# conditioning bound (TASK-20261004-01 post-results rule)
+# conditioning bound
 # ---------------------------------------------------------------------------
 
 def system_matrix(med: dict, pre: list[dict], f: float = 1., omega: float = 0.):
@@ -496,8 +496,9 @@ def conditioning_bound(regions: list, pre: list[dict], omegas=(0.,), f: float = 
     """C*eps*exp(sum_r kappa_r L_r), eps = 2**-52, kappa_r = max over
     omegas of max |Re eig A_r(omega)|: the gate of two exact double-precision
     solves (single shooting, expm composite, det-sign roots) on slabs of
-    100 cm and longer (TASK-20261004-01 post-results rule, C = 1e3).
-    regions: [(x0, x1, medium)]."""
+    100 cm and longer (C = 1e3), where the roundoff of both grows as the
+    exponential and a fixed tolerance would not hold. regions: [(x0, x1,
+    medium)]."""
     import math
     kl = sum(kappa(med, pre, omegas, f)*(x1-x0) for x0, x1, med in regions)
     return C*2.**-52*math.exp(kl)
@@ -505,7 +506,7 @@ def conditioning_bound(regions: list, pre: list[dict], omegas=(0.,), f: float = 
 
 # ---------------------------------------------------------------------------
 # finite slab: steady fundamental and harmonic response in decimal
-# (TASK-20261004-01 P3 test-author; the truth of the root-aware tests)
+# (the truth of the root-aware tests)
 # ---------------------------------------------------------------------------
 #
 # The same single-shooting transfer matrix as slab_det, carried further: the
@@ -858,8 +859,7 @@ def slab_harmonic_cells(fund: dict, n_cells: int, omega: float, group: int = 0,
 
 # ---------------------------------------------------------------------------
 # point values and component cell averages of the steady fundamental
-# (TASK-20261023-01 P1 repair, the test author's addition; the functions
-# above are unchanged)
+# (added beside the functions above)
 # ---------------------------------------------------------------------------
 
 def slab_steady_points(fund: dict, xs) -> list:

@@ -1,6 +1,6 @@
-# Noise-output example 5 (card TASK-20261027-03 P2b): example 4
-# (flowing_slab_1g_feedback.yaml: the CI windows case at power with the
-# AP-toy feedback values of card D10, one thermal node per cell, r_T = 0)
+# Noise-output example 5: example 4 (flowing_slab_1g_feedback.yaml: the slab
+# of example 2 at power with toy feedback values, "AP-toy" below, one
+# thermal node per cell, r_T = 0)
 # plus a third mode, T_inlet, the inlet-temperature noise source: dT_in, a
 # zero-mean stationary inlet salt temperature deviation (K) added at the
 # core inlet after the loop return (T_in = r_T T_out(t - tau_L) + dT_in;
@@ -19,8 +19,8 @@
 #   T_inlet:    K^2 per Hz, one-sided (1.0e-2 K^2/Hz is a toy value: no
 #               measured MSRE inlet-temperature spectrum is used).
 # The outputs add S_T_outlet and S_T_inlet, the one-sided per-Hz APSDs of
-# the outlet and inlet salt temperatures (K^2/Hz). Not a CI case. YAML
-# exponents are signed.
+# the outlet and inlet salt temperatures (K^2/Hz).
+# YAML exponents are signed.
 name: flowing_slab_1g_feedback_inlet
 description: >-
   1-G flowing slab at power (AP-toy temperature feedback, one thermal node

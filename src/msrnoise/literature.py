@@ -1,5 +1,5 @@
 """Closed-form references for the published MSR neutron-noise benchmarks
-(TASK-20261003-01; definitions in ``configs/benchmarks/*.yaml``, loaded by
+(docs/METHODS.md, "Closed forms"; a definition file is loaded by
 :func:`msrnoise.config.load_benchmark`).
 
 Independent of the solvers: nothing here imports ``flowing``, ``shooting``,
@@ -17,10 +17,10 @@ Sources
   Eqs. (6)-(9) p. 94, Table 1 p. 98;
 * ssm2013_04: I. Pazsit, H. N. Tran, V. Dykin, A. Jonsson, SSM Report 2013:04,
   ch. 2, Eqs. (24)-(40), report pp. 27-30, Table 9 p. 31;
-* ane38 (S021): A. Jonsson, I. Pazsit, Ann. Nucl. Energy 38 (2011) 1238-1251,
+* ane38 (S021, this module's short name for it): A. Jonsson, I. Pazsit, Ann. Nucl. Energy 38 (2011) 1238-1251,
   Section 3 (infinite fuel speed), Eqs. (12)-(19) pp. 1240-1241, (21)-(41)
-  pp. 1243-1246, Table 1 p. 1240 (journal pages; TASK-20261003-01 P4c);
-* iet_book (TASK-20261012-01): the repository I. Pazsit, *IET_book* (companion
+  pp. 1243-1246, Table 1 p. 1240 (journal pages);
+* iet_book: the repository I. Pazsit, *IET_book* (companion
   files of the book below), https://github.com/imre-chalmers-se/IET_book,
   commit 4c73e8281f5e2917e8ad6767561d111fe545391c, file
   ``twogroup_unified.nb`` (git blob c2b6ed20fd3f91a401c745d1f9278b2b60d15027),
@@ -30,15 +30,13 @@ Sources
   kernels, coefficients, Green's matrix); and the book I. Pazsit, H.-N. Tran,
   Z. Elter (eds.), *Surveillance and Diagnostics of Next Generation Nuclear
   Reactors*, The Institution of Engineering and Technology (IET), 2025, ISBN
-  9781839537080 (print), 9781839537097 (electronic), doi:10.1049/PBPO233E,
-  read since 2026-10-16 in the owner's copy (lit:in/PBPO233E.pdf, sha256
-  b9d80501c8319128b82ca4507ca991eef9ad8e5fbf21bef96ae4b81ab69fad9b; printed
-  page = PDF page - 25): its Chs. 3-4 (pp. 107-173) come from the book's own
+  9781839537080 (print), 9781839537097 (electronic), doi:10.1049/PBPO233E
+  (page numbers are the printed ones): its Chs. 3-4 (pp. 107-173) come from the book's own
   notebook, which reads the repository's data/active (pp. 109, 263-265), with
   the theory in Ch. 2 (pp. 7-106); the alpha rules of the propagation adjoints
-  (pp. 37, 65-66, 133, 156-157, 170-171) are restated below (card P5a). The
-  repository has no LICENSE; used with the author's permission, relayed by the
-  owner (2026-10-12).
+  (pp. 37, 65-66, 133, 156-157, 170-171) are restated below. The
+  repository had no LICENSE file at that commit; its content is used with the
+  author's permission.
 
 Conventions
 -----------
@@ -86,45 +84,45 @@ Contents
   characteristic solve: :func:`msr_static_det`, :func:`msr_critical_nu_sigma_f`;
 * B5 (two groups): :func:`b5_green_matrix`, :func:`b5_roots`,
   :func:`b5_cross_sections`, :func:`b5_static_fluxes`, :func:`b5_k`;
-* S021 (two groups, u = infinity; TASK-20261003-01 P4c): the roots
+* S021 (two groups, u = infinity): the roots
   :func:`s021_roots`, the criticality (the derived Eq. (19) and, for the
   record, the printed one) :func:`s021_criticality_residual`,
   :func:`s021_critical_nu_sigma_f`, the static state (Eq. (14) with A = 1)
   :func:`s021_static_state` and the Green's matrix (Eqs. (23)-(41), the
   derived Eq. (41)) :func:`s021_green_matrix`; centred x in [-a, a], D form;
-* IET book (two groups, u = 0, prompt and delayed spectra per group;
-  TASK-20261012-01): the Green's matrix :func:`iet_green_matrix`, the roots
+* IET book (two groups, u = 0, prompt and delayed spectra per group):
+  the Green's matrix :func:`iet_green_matrix`, the roots
   :func:`iet_roots`, the cross sections :func:`iet_cross_sections`, the 3-D ->
   1-D collapse :func:`iet_collapse` and the diagnostic :func:`iet_kinf`;
-  centred x in [-a, a], D form as in the notebook; from the book (P5a), the
+  centred x in [-a, a], D form as in the notebook; from the book, the
   material buckling and critical half-width :func:`iet_material_buckling`,
   :func:`iet_critical_half_width`, the static flux ratio :func:`iet_static_c_mu`,
   the alpha rules :func:`iet_alpha` and the propagation adjoints :func:`iet_psi`;
-* IET handbook, finite u, two groups (TASK-20261018-01): the finite-velocity
+* IET handbook, finite u, two groups: the finite-velocity
   two-group Green's matrix :func:`msr_two_group_finite_u` (moving fuel, one
   precursor family, fast fission; u = 0 delegates to :func:`iet_green_matrix`;
   u > 0 by multiple shooting with a refine-2 determinacy estimate, refused above
-  FU_NULL_TOL, F1); centred x in [-a, a], D form; aliases
+  FU_NULL_TOL); centred x in [-a, a], D form; aliases
   :func:`msr_two_group_finite_u_green_matrix` and
   :func:`msr_fast_two_group_green_matrix`;
 * Table 8.1 rules: :func:`lecture_traditional_nu_sigma_f`,
   :func:`lecture_beta_over_Lambda_v`;
-* rule T-C (the card's anchor rule for digitized figure points):
+* rule T-C (the anchor rule for digitized figure points):
   :func:`tc_allowance`, :func:`tc_check`; the reproduction verdict
   :func:`figure_verdict`; closed-form figures of a loaded definition:
   :func:`figure_model`, :func:`evaluate_figure`; the tracked
-  stroke maxima of a figure's per_curve_maximum interpretations (reading
-  rule J6): :func:`curve_maximum`, :func:`visible_x`,
+  stroke maxima of a figure's per_curve_maximum interpretations:
+  :func:`curve_maximum`, :func:`visible_x`,
   :func:`per_curve_maximum_scale`;
-* phases and recirculation ripples (TASK-20261003-01 P3): :func:`wrap_phase`,
+* phases and recirculation ripples: :func:`wrap_phase`,
   :func:`phase_deviation`, :func:`tc_check_phase` (rule T-C mod 2 pi),
   :func:`recirculation_frequency`;
 * box and cell averages of a Green's function (the exact solution of a
-  one-cell box source of uniform density, averaged over the cells,
-  TASK-20261003-01 P2): :func:`box_cell_average`. It is not the
-  counterpart of the finite-volume one-cell box: that box is the 3-point
-  point source at the cell's centre (rule K1), whose counterpart is the
-  point-source Green's function at the cell centres (see the function).
+  one-cell box source of uniform density, averaged over the cells):
+  :func:`box_cell_average`. It is not the counterpart of the finite-volume
+  one-cell box: that box is the 3-point point source at the cell's centre,
+  whose counterpart is the point-source Green's function at the cell
+  centres (see the function).
 """
 from __future__ import annotations
 
@@ -136,7 +134,7 @@ from scipy.optimize import brentq
 
 GREEN_FORMS = ('grad2', 'D')
 
-# rule T-C (TASK-20261003-01, preregistered on the card)
+# rule T-C: the tolerance of a digitized point
 TC_SIGMA_FACTOR = 3.0
 TC_LINEAR_REL = 0.03          # linear axes: max(3 sigma, 0.03 |anchor|)
 TC_LOG_DECADES = 0.013        # log axes: max(3 sigma_log10, 0.013) in log10 units
@@ -483,7 +481,7 @@ def no_recirculation_uinf_nu_sigma_f(*, H: float, D: float, sigma_a: float,
     recirculation (open inlet C0(0) = 0, ANE 50:206 Eq. (55), p. 210) in the limit
     u -> infinity: every precursor leaves the core before it decays (C0 -> 0), so
     the slab is prompt critical, (1 - beta) nu_sigma_f - Sigma_a = D (pi/H)^2 (the
-    u -> infinity limit of Eq. (22), p. 208; TASK-20261003-01 P4a)."""
+    u -> infinity limit of Eq. (22), p. 208)."""
     _finite_positive(H=H, D=D)
     _finite_nonnegative(sigma_a=sigma_a)
     _check_beta(beta)
@@ -515,11 +513,9 @@ def box_cell_average(kernel, edges, box, n_gauss: int = _GL_NODES) -> np.ndarray
     (unit strength), averaged over each cell. This is NOT the exact
     counterpart of the finite-volume one-cell box source
     (msrnoise.flowing.box_source): with the 3-point leakage that box is the
-    point source at the cell's centre x_c (rule K1, TASK-20261003-01 P2),
-    so the FV solution converges at second order, in every cell including
+    point source at the cell's centre x_c, so the FV solution converges at second order, in every cell including
     the source cell, to the point-source Green's function G(x_i, x_c) at
-    the cell centres (the owner's 2026-10-06 redefinition of the P2 gates
-    G3 and G6b compares with that). In the source cell this average is
+    the cell centres (the finite-volume box is to be compared with that). In the source cell this average is
     G(x_c, x_c) + E|x - x0|/(2D) = G(x_c, x_c) + dx/(6D) (one group, D form,
     [D G'] = +1, the box equal to the cell), a first-order difference;
     elsewhere the two agree to second order. kernel(x, x0) broadcasts
@@ -665,7 +661,7 @@ def msr_critical_nu_sigma_f(*, H: float, u: float, loop_time_s: float | None, D:
                             sigma_a: float, beta: float, lam: float,
                             return_state: bool = False, n_probe: int = 1001):
     """Critical nu_sigma_f at fixed Sigma_a of the finite-speed one-group MSR
-    slab (the system of :func:`msr_static_det`; the B4 gate, ANE 90 Table 1,
+    slab (the system of :func:`msr_static_det`; the B4 values, ANE 90 Table 1,
     and the B3 criticality rule). The determinant is scanned upward from
     nu_sigma_f = Sigma_a to 1.01 x the prompt-critical bound
     (Sigma_a + D (pi/H)^2)/(1 - beta) and the first sign change (or exact
@@ -890,7 +886,7 @@ def b5_k(*, H: float, D1: float, D2: float, nu_sigma_f1: float, nu_sigma_f2: flo
 # --------------------------------------------------------------- S021 (two groups, u = infinity)
 #
 # A. Jonsson, I. Pazsit, Two-group theory of neutron noise in molten salt reactors,
-# Ann. Nucl. Energy 38 (2011) 1238-1251 (S021; TASK-20261003-01 P4c), Section 3: infinite
+# Ann. Nucl. Energy 38 (2011) 1238-1251 (S021), Section 3: infinite
 # fuel speed. D form throughout (rows D_g d^2/dx^2 - ..., as printed), centred x in
 # [-a, a], zero flux at +-a, fast fission neglected (nu_sigma_f is the thermal one), every
 # neutron (prompt and delayed) born fast, Sigma_1 = Sigma_a1 + Sigma_R, one precursor
@@ -899,8 +895,8 @@ def b5_k(*, H: float, D1: float, D2: float, nu_sigma_f1: float, nu_sigma_f2: flo
 #        + (beta nu_sigma_f/T) (lambda/(lambda + i omega)) int_{-a}^{a} phi2 dx' = S_1,
 #   D2 phi2'' - Sigma_2(omega) phi2 + Sigma_R phi1 = S_2,
 # Sigma_j(omega) = Sigma_j + i omega/v_j (Eqs. (21)-(22), p. 1243; omega = 0: Eqs.
-# (12)-(13), p. 1240). Re-derived here; errata recorded in
-# configs/benchmarks/jonsson2011_2g.yaml: the printed Eq. (19) (p. 1241) and Eq. (41)
+# (12)-(13), p. 1240). Re-derived here; errata of the
+# paper: the printed Eq. (19) (p. 1241) and Eq. (41)
 # (p. 1246) carry three wrong signs, (1 - mu^2/nu^2) for (1 + mu^2/nu^2),
 # (1 - mu^2 c_mu/(nu^2 c_nu)) for (1 + ...), and "- (2/nu sinh(nu a) - 2a cosh(nu a))
 # (mu^2/nu^2) cos(mu a)/cosh(nu a)" for "+ ...".
@@ -1164,7 +1160,7 @@ def s021_green_matrix(x, x0, omega, *, H: float, L: float, D1: float, D2: float,
 # --------------------------------------------------------------- rule T-C
 
 def tc_allowance(anchor: float, sigma: float, *, scale: str, kind: str = 'value') -> float:
-    """Rule T-C allowance (TASK-20261003-01): linear axes max(3 sigma,
+    """Rule T-C allowance: linear axes max(3 sigma,
     0.03 |anchor|) (data units); log axes max(3 sigma, 0.013) in log10
     units (sigma in decades); positions (``kind='position'``, peaks and
     ripples) max(3 sigma, 0.02 |anchor|), on either axis scale (``scale``
@@ -1209,14 +1205,14 @@ def tc_check(model: float, anchor: float, sigma: float, *, scale: str,
             'allowance': float(allowance)}
 
 
-# ------------------------------------------- phases and recirculation ripples (P3)
+# ------------------------------------------- phases and recirculation ripples
 
 PHASE_DISPLAY_LO = -2.0*math.pi      # ANE 90 figures show phases in [-2 pi, 0)
 
 
 def wrap_phase(phase, lo: float = PHASE_DISPLAY_LO) -> np.ndarray:
     """phase (rad) mapped into [lo, lo + 2 pi): the display range of the
-    ANE 90 phase panels for the default lo = -2 pi (TASK-20261003-01 P3)."""
+    ANE 90 phase panels for the default lo = -2 pi."""
     ph = np.asarray(phase, dtype=float)
     if np.any(~np.isfinite(ph)) or not np.isfinite(lo):
         raise ValueError('phase and lo must be finite (rad)')
@@ -1225,7 +1221,7 @@ def wrap_phase(phase, lo: float = PHASE_DISPLAY_LO) -> np.ndarray:
 
 def phase_deviation(model: float, anchor: float) -> float:
     """|model - anchor| mod 2 pi, in [0, pi] (rad): phases are compared mod
-    2 pi (rule T-C on a phase panel; TASK-20261003-01 P3)."""
+    2 pi (rule T-C on a phase panel)."""
     if not (np.isfinite(model) and np.isfinite(anchor)):
         return math.inf
     d = math.fmod(model-anchor, 2.0*math.pi)
@@ -1316,8 +1312,8 @@ def _figure(defn: dict, figure_id: str) -> dict:
 def curve_maximum(fig: dict, panel: str, curve: str) -> dict:
     """The tracked digitized stroke maximum of one curve of a figure (its
     ``curve_maxima`` entry: panel, curve, value, unit, visible_columns),
-    used by the per_curve_maximum interpretations (TASK-20261003-01 P2,
-    reading rule J6). ValueError when the figure has none for it."""
+    used by the per_curve_maximum interpretations.
+    ValueError when the figure has none for it."""
     cm = fig.get('curve_maxima')
     if cm is None:
         raise ValueError(f'figure {fig["id"]} has no curve_maxima')
@@ -1329,7 +1325,7 @@ def curve_maximum(fig: dict, panel: str, curve: str) -> dict:
 
 def visible_x(fig: dict, panel: str, curve: str) -> np.ndarray:
     """The plotted x of the raster columns where the curve's stroke was
-    visible (the J6 support): x = a*col + b, the panel's x_calibration, over
+    visible: x = a*col + b, the panel's x_calibration, over
     the curve's visible_columns runs (first and last column included)."""
     v = curve_maximum(fig, panel, curve)
     cal = fig['curve_maxima']['x_calibration'][panel]
@@ -1338,8 +1334,8 @@ def visible_x(fig: dict, panel: str, curve: str) -> np.ndarray:
 
 
 def per_curve_maximum_scale(fig: dict, panel: str, curve: str, model) -> float:
-    """Factor of a per_curve_maximum interpretation (reading rule J6,
-    TASK-20261003-01 P2): the digitized stroke maximum divided by the model's
+    """Factor of a per_curve_maximum interpretation:
+    the digitized stroke maximum divided by the model's
     maximum over the curve's visible columns, value/max(model(visible_x)).
     model: a callable of the plotted x returning the (real) model values;
     multiply the model at an anchor by the returned factor."""
@@ -1369,8 +1365,10 @@ COUNTED_SCALE_CLASSES = ('fixed', 'common')    # per_curve: shape diagnostics, n
 
 def figure_verdict(fig: dict, passing: list) -> dict:
     """The reproduction verdicts of a figure from its passing interpretations
-    (TASK-20261003-01 P3; owner decisions of 2026-10-06, post-results; the
-    card records the original rule), three side by side:
+    by three rules, side by side (the first, the final rule, was adopted after
+    the results of Figs. 1, 2, 5, and 6 of ANE 90 were known, and none of the
+    four is reproduced under the original rule, so the other two are kept
+    beside it):
 
     * final (``reproduced``, ``interpretation``; the verdict of record):
       exactly one passing interpretation whose ``scale_class`` is fixed or
@@ -1448,8 +1446,8 @@ def evaluate_figure(defn: dict, figure_id: str, omega_override: dict | None = No
 # 4c73e8281f5e2917e8ad6767561d111fe545391c, twogroup_unified.nb (git blob
 # c2b6ed20fd3f91a401c745d1f9278b2b60d15027), the companion files of I. Pazsit, H.-N. Tran,
 # Z. Elter (eds.), Surveillance and Diagnostics of Next Generation Nuclear Reactors, IET
-# (2025), doi:10.1049/PBPO233E (TASK-20261012-01; used with the author's permission,
-# relayed by the owner 2026-10-12). Static fuel, two groups, one precursor family
+# (2025), doi:10.1049/PBPO233E (used with the author's permission).
+# Static fuel, two groups, one precursor family
 # (eliminated), prompt spectrum chi_p and delayed spectrum chi_d per group, no upscatter,
 # centred x in [-a, a], zero flux at x = +-a, D form with +delta (as in the notebook):
 #   D1 G_1j'' - Sigma_1(omega) G_1j + N_2(omega) G_2j = delta_1j delta(x - x0),
@@ -1661,8 +1659,8 @@ def iet_kinf(*, nu_sigma_f1: float, nu_sigma_f2: float, sigma_a1: float, sigma_a
                   + nu_sigma_f2 * sigma_r) / den)
 
 
-# IET book (lit:in/PBPO233E.pdf, the owner's copy; card TASK-20261012-01 P5a, addendum B13 and
-# OQ-18): the static flux ratio c_mu and the weights alpha of the propagation adjoints
+# IET book:
+# the static flux ratio c_mu and the weights alpha of the propagation adjoints
 #   Psi_1 = alpha_1 G11 + alpha_2 G12            ((2.104) p. 37, (2.162) p. 66),
 #   Psi_2 = alpha_1 G21 + alpha_2 G22            ((2.105) p. 37; (2.163) p. 66 prints
 #                                                 alpha_2 G12 for alpha_2 G22),
@@ -1787,7 +1785,7 @@ def iet_psi(G, alpha, *, psi2_rule: str = 'eq2.105') -> np.ndarray:
     return out
 
 
-# --------------------------------------------------------------- finite-u two-group (TASK-20261018-01 P2)
+# --------------------------------------------------------------- finite-u two-group
 #
 # Moving-fuel (finite velocity) two-group neutron-noise Green's function for a
 # fast MSR slab. State (phi_1, J_1, phi_2, J_2, C) with J_g = D_g phi_g' and
@@ -1797,10 +1795,9 @@ def iet_psi(G, alpha, *, psi2_rule: str = 'eq2.105') -> np.ndarray:
 # exp(+i omega t). u = 0 delegates to :func:`iet_green_matrix` (static limit);
 # u -> infinity approaches msrnoise.uinf.
 #
-# Multiple shooting (TASK-20261018-01 F1, REV-abbaeb1-05): one propagator over
-# the whole slab (until F1) amplifies roundoff like exp(rate 2a) and returned
-# finite, wrong matrices without an error from about a = 50-75 cm on the probed
-# media. The slab is cut at x0 and into segments that span at most
+# Multiple shooting: one propagator over the whole slab would amplify roundoff
+# like exp(rate 2a) and return finite, wrong matrices without an error from
+# about a = 50-75 cm on the probed media. The slab is cut at x0 and into segments that span at most
 # FU_MS_GROWTH e-folds of the forward march (and at most FU_MS_SEG cm); a
 # second layout with every segment halved gives the determinacy estimate, and
 # a matrix whose estimate exceeds FU_NULL_TOL is refused. The constants are
@@ -2135,7 +2132,7 @@ def msr_two_group_finite_u(x, x0, omega, *, a: float, D1: float, D2: float,
     u > 0: the state y = (phi_1, J_1, phi_2, J_2, C) obeys y' = M(omega) y with
     J_j jumping by +1 at x0 (source group j), phi_g = 0 at x = +-a and
     C(-a) = r exp(-(lam + i omega) loop_length/u) C(a) (0: open inlet). It is
-    solved by multiple shooting (TASK-20261018-01 F1): exact propagators
+    solved by multiple shooting: exact propagators
     expm(M h) on segments of at most min(FU_MS_SEG, FU_MS_GROWTH/rate) cm
     (rate = max(0, max Re eig M), :func:`_fu_rate`), cut at x0, and one banded
     system of the node states (:func:`_fu_nodes`, which carries the precursor
@@ -2147,23 +2144,22 @@ def msr_two_group_finite_u(x, x0, omega, *, a: float, D1: float, D2: float,
     largest |flux| (:func:`_fu_estimate`); above FU_NULL_TOL = 1e-3 (or not
     finite) the matrix is refused with ValueError ("numerically
     undetermined"), never returned. The estimate is made per (x0, omega), on
-    probes independent of the requested x. Until F1 one propagator spanned the
-    slab, and its roundoff grew like exp(rate 2a): matrices wrong by 1e-4 to
-    1e+4 came back from a = 75-150 cm without an error.
+    probes independent of the requested x. One propagator over the whole slab
+    would not do: its roundoff grows like exp(rate 2a), and matrices wrong by
+    1e-4 to 1e+4 come back from a = 75-150 cm without an error.
 
-    Measured reach (owl, three media of rates 0.13-0.34 /cm, TASK-20261018-01
-    F1): every probed slab up to a = 2000 cm (L = 4000 cm, 400 segments)
+    Measured reach (three media of rates 0.13-0.34 /cm): every probed slab up to a = 2000 cm (L = 4000 cm, 400 segments)
     returns and agrees with flowing.green_function to that solver's own error
     (<= 1.3e-8; the closed form <= 1.6e-13 from a 160-digit truth at a = 500
     cm); speeds 1e-35 to 1e+300 cm/s, closed and open circuits. The estimates
     are measurements on the configurations named, not a bound; at the
     roundoff level they move with a, x0, omega and u:
-    - F1 probes (the three media, a = 200-2000 cm, x0 = 0.2a, u = 0.01 to
+    - probes (the three media, a = 200-2000 cm, x0 = 0.2a, u = 0.01 to
       1e+8 cm/s, open inlet and a loop of 8a, omega = 0.1 and 10 rad/s):
       <= 7.4e-13;
     - slow-fuel test of tests/test_msr_finite_u.py (u <= 1e-6 cm/s, below):
       up to 1.04e-11 (shipped medium, a = 1000 cm);
-    - review r3 scans (open inlet; x0 = 0.2a, -0.6a, 0.55a, 0.85a and -0.1a;
+    - scans (open inlet; x0 = 0.2a, -0.6a, 0.55a, 0.85a and -0.1a;
       omega = 0, 1, 5 and 30 rad/s; u = 1e-35 to 1e+3 cm/s): shipped medium
       up to 5.1e-11 (a = 1654 cm, u = 1e-9 cm/s; 4.2e-11 at u = 1e-3 cm/s,
       2.4e-11 at a = 1990 cm and u = 1e-35 cm/s), the stiff medium below
@@ -2184,8 +2180,8 @@ def msr_two_group_finite_u(x, x0, omega, *, a: float, D1: float, D2: float,
     bound, against the static form iet_green_matrix per component (max over x
     of |G[i, j] - G_static[i, j]| divided by max over x of |G_static[i, j]|,
     worst response group i and source group j; open inlet, u = 1e-9, 1e-20
-    and 1e-35 cm/s, omega = 0, 1 and 30 rad/s; TASK-20261018-01 F1):
-    - review r2 (21 points, x0 = 0.2a): test fixture 4.8e-8 at a = 40 cm (9
+    and 1e-35 cm/s, omega = 0, 1 and 30 rad/s):
+    - coarse scan (21 points, x0 = 0.2a): test fixture 4.8e-8 at a = 40 cm (9
       segments), not monotone in a (6.3e-9 at 1000 cm, 2.6e-8 at 2000 cm);
       shipped medium 1.1e-8 at a = 40 cm, 1.1e-7 at 1000 cm (200 segments)
       and 2.0e-7 at 2000 cm (400 segments); a third medium (D = 1.7, 0.6 cm;
@@ -2211,7 +2207,7 @@ def msr_two_group_finite_u(x, x0, omega, *, a: float, D1: float, D2: float,
     delegates to the closed form iet_green_matrix (measured against independent
     static solutions, not a bound: within 1.7e-13 on the slow-fuel test's
     configurations up to a = 2000 cm, 7.8e-13 on the shipped medium at
-    a = 1654 cm, x0 = 0.55a, omega = 0, review r3). From u ~ 1e-35 to 1e-39
+    a = 1654 cm, x0 = 0.55a, omega = 0). From u ~ 1e-35 to 1e-39
     cm/s down (by medium, omega and x0) the transfers overflow and the call
     is refused (the message names u).
 

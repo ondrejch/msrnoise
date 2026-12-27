@@ -1,19 +1,17 @@
-"""Card TASK-20261202-07 C2a: the plenum inlet with consistent precursor
+"""The plenum inlet with consistent precursor
 mixing (``system_2d(..., inlet='plenum', plenum=dict(f_b=, tau_b=,
 tau_m=))``) and column fields with partial coherence
-(``rz_column_element_kernels``, ``column_field_csd``), checks C2a.1-C2a.4
-and C2a.6. C2a.0 (the default path bit for bit) is the ninth link of the
-P7c re-binding chain, ``tests/test_fv2d_p7c.py::
-test_records_integrity_and_binding`` (record ``00runs/spacetime/2026-12-16/
-c2a-rebind2``, at the fv2d.py of the REV-41d7aad-01 fix), plus every existing fv2d module unchanged. C2a.5 (the modal
-second route at (120, 256)) is the record's; it is not repeated here.
+(``rz_column_element_kernels``, ``column_field_csd``), checks PL.1-PL.4
+and PL.6. PL.0 (the default path bit for bit) is the unchanged result of
+every other fv2d module. PL.5 (the modal second route at (120, 256)) is not repeated
+here.
 
-References are the test author's, derived from the card and the documented
-FV definitions, never from the implementer's drivers or records:
+References are derived in the tests from the specification and the documented
+FV definitions, never from the code under test or its records:
 
-* C2a.3: the dense 2-D block with an open inlet
+* PL.3: the dense 2-D block with an open inlet
   (``tests/test_fv2d_cells.my_dense``, written from the FV equations) plus
-  the plenum coupling written from the card's formula: per family c, a_c =
+  the plenum coupling written from the specified formula: per family c, a_c =
   lambda_c + i omega, h_c = r exp(-a_c tau), the entry -(u_i/dz_0) h_c
   [f_b exp(-a_c tau_b) delta_ij + (1 - f_b) w_j/(1 + a_c tau_m)] at (inlet
   row of column i, outlet of column j), the mixed part on order 0 only,
@@ -21,18 +19,18 @@ FV definitions, never from the implementer's drivers or records:
   nothing); removal_block (omega 0, the tank included), fission_block,
   block(omega) at orders 0 and 3, and s against the dense eigenvalue of the
   own static problem.
-* C2a.1: (a) f_b = 0, tau_m = 0 is the 'mixed' inlet (blocks equal bit for
+* PL.1: (a) f_b = 0, tau_m = 0 is the 'mixed' inlet (blocks equal bit for
   bit, s equal, kernels at roundoff, rz_kernel with an off-centre source so
   orders >= 1 enter); (b) f_b = 1, tau_b = 0 is the 'channel' loop at the
   same tau (blocks, s, x-z kernel, rz_kernel and rz_element_kernels on an
   off-centre channel section at m_max 3, so the bypass at orders >= 1 is
   seen in both r-z order loops).
-* C2a.2: one column, f_b = 0: s against 'channel' with return fraction
+* PL.2: one column, f_b = 0: s against 'channel' with return fraction
   r/(1 + lambda tau_m); the kernel against the one-column 'mixed' system
   at that static return fraction with inlet_gain r exp(-a tau)/(1 + a
   tau_m) (the static state must be the plenum's for the kernel identity
   to be posed; inlet_gain replaces the noise gain only).
-* C2a.4: x-z factors against the existing element_kernel on whole columns
+* PL.4: x-z factors against the existing element_kernel on whole columns
   times the own exact cell average of exp(-i k z) (k = omega/u_a per
   column) and against field_csd(propagating(S_in = 1)); r-z per-column
   element kernels against differences of rz_element_kernels on centered
@@ -41,12 +39,12 @@ FV definitions, never from the implementer's drivers or records:
   include a patch (azimuth factor R w) and an 'own' detector with
   electronics; superposition; S_col = F F^H and the squared column
   coherence; per-cell broadcast against the uniform path.
-* C2a.6: the propagating flag on the slowest listed (x-z) or flowing (r-z)
+* PL.6: the propagating flag on the slowest listed (x-z) or flowing (r-z)
   column at omegas between the columns' own bounds sqrt(2 lambda u eps/dz)
   (computed here), and the refusals of the API list.
 
-Default suite only (each test under a few seconds on owl; no 00runs/
-data). Roundoff values are junit properties with their margins; no
+Default suite only (each test under a few seconds on the reference machine; no stored run
+records). Roundoff values are junit properties with their margins; no
 kernel-dependent double is pinned.
 """
 from __future__ import annotations
@@ -64,7 +62,7 @@ from msrnoise import noise_sim as ns
 from test_fv2d_cells import my_dense, my_metric
 
 REPO = Path(__file__).resolve().parents[1]
-C2A_RE = r'card TASK-20261202-07 C2a'
+PLENUM_DOC = 'docs/METHODS.md, "Two dimensions"'
 BAND = (1.0e-2, 1.0e+3)
 ZF = ('zero_flux', 'zero_flux')
 RF = ('reflecting', 'reflecting')
@@ -73,7 +71,7 @@ W_XZ = 30.0
 R_RZ = 75.0
 TAU = 8.0
 PSTAR = dict(f_b=0.3, tau_b=0.5, tau_m=2.0)
-P2 = dict(f_b=0.7, tau_b=0.0, tau_m=0.5)
+PL2 = dict(f_b=0.7, tau_b=0.0, tau_m=0.5)
 U4_EDGES = (0.0, 30.0, 50.0, 65.0, 75.0)
 U4_SPEEDS = (24.0, 22.0, 19.0, 16.0)
 XZ_U4 = (16.0, 19.0, 22.0, 24.0, 24.0, 22.0, 19.0, 16.0)   # U4 mirrored about the centre
@@ -212,7 +210,7 @@ def built(*args, **kw):
 
 
 def plenum_coupling(spec, omega, order=0, plenum=None, mixed_inlet=False):
-    """(N, N) dense: the card's plenum inlet entries (or, mixed_inlet, the
+    """(N, N) dense: the specified plenum inlet entries (or, mixed_inlet, the
     'mixed' inlet's -(u_i/dz_0) h_c w_j), written from the formula."""
     pl = spec['plenum'] if plenum is None else plenum
     G, pre = spec['G'], spec['precursors']
@@ -260,7 +258,7 @@ def dense_s(a0, b) -> float:
 
 
 # ===========================================================================
-# C2a.3: the block definition against the own dense block
+# PL.3: the block definition against the own dense block
 # ===========================================================================
 
 C23_CASES = [(n, m, p) for n in ('rz-u4s', 'xz-u4', 'rz-u4') for m in MEDIA+('gdep2',)
@@ -269,13 +267,12 @@ C23_CASES = [(n, m, p) for n in ('rz-u4s', 'xz-u4', 'rz-u4') for m in MEDIA+('gd
 
 @pytest.mark.parametrize('name,mname,pkey', C23_CASES)
 def test_c23_dense_blocks(name, mname, pkey, record_property):
-    """C2a.3: removal_block (omega 0, so the tank's decay enters s),
+    """PL.3: removal_block (omega 0, so the tank's decay enters s),
     fission_block and block(omega) at omega 0, 0.1, 1 and 10 rad/s (r-z
     also order 3) against the open-inlet dense block plus the plenum
-    coupling from the card's formula, within 1e-14 relative abs-max; s
-    against the own dense eigenvalue within 1e-12 relative (CM1-CM5, CMx1-
-    CMx5)."""
-    pl = PSTAR if pkey == 'pstar' else P2
+    coupling from the specified formula, within 1e-14 relative abs-max; s
+    against the own dense eigenvalue within 1e-12 relative."""
+    pl = PSTAR if pkey == 'pstar' else PL2
     spec, s2 = built(name, mname, 'plenum', pl)
     assert s2.inlet == 'plenum' and s2.plenum == {k: float(v) for k, v in pl.items()}
     s = s2.nu_scale
@@ -307,7 +304,7 @@ def test_c23_entries_written_out():
     flowing columns, at the outlet cells of flowing columns, equal to the
     formula entry by entry (rel 1e-14); the stagnant column's rows and
     columns hold none; at order 3 only the diagonal (bypass) entries
-    remain (CM3, CM4, CM5, CMx5)."""
+    remain."""
     spec, s2 = built('rz-u4s', 'gdep2', 'plenum', PSTAR)
     _, s0 = built('rz-u4s', 'gdep2', 'open', nu_scale=s2.nu_scale)
     G, C, nz, nx = s2.G, s2.C, s2.nz, s2.nx
@@ -330,7 +327,7 @@ def test_c23_entries_written_out():
 
 
 # ===========================================================================
-# C2a.1: reductions to 'mixed' and to 'channel'
+# PL.1: reductions to 'mixed' and to 'channel'
 # ===========================================================================
 
 def rz_sources(G):
@@ -402,12 +399,12 @@ C21_NAMES = ('xz-u0', 'xz-u4', 'rz-u0', 'rz-u4', 'rz-u0s', 'rz-u4s')
 @pytest.mark.parametrize('name', C21_NAMES)
 @pytest.mark.parametrize('mname', MEDIA)
 def test_c21a_plenum_to_mixed(name, mname, record_property):
-    """C2a.1 (a): 'plenum' with f_b = 0 and tau_m = 0 (tau_b 0.5 s, which
+    """PL.1 (a): 'plenum' with f_b = 0 and tau_m = 0 (tau_b 0.5 s, which
     must not matter) against 'mixed' at the same tau and r = 0.9:
     removal_block, fission_block and block(omega) at omega 0, 0.1, 10
     rad/s (r-z also order 3) equal bit for bit, s equal bit for bit; the
     kernels (x-z kernel; r-z rz_kernel, m_max 3, an off-centre source) at
-    roundoff, 1e-13 relative abs-max (CM6 with order 0 left open)."""
+    roundoff, 1e-13 relative abs-max."""
     pl = dict(f_b=0.0, tau_b=0.5, tau_m=0.0)
     spec, sp_ = built(name, mname, 'plenum', pl, r=0.9)
     _, sm = built(name, mname, 'mixed', r=0.9)
@@ -427,13 +424,12 @@ def test_c21a_plenum_to_mixed(name, mname, record_property):
 @pytest.mark.parametrize('name', C21_NAMES)
 @pytest.mark.parametrize('mname', MEDIA)
 def test_c21b_plenum_to_channel(name, mname, record_property):
-    """C2a.1 (b): 'plenum' with f_b = 1 and tau_b = 0 (tau_m 2 s, which
+    """PL.1 (b): 'plenum' with f_b = 1 and tau_b = 0 (tau_m 2 s, which
     must not matter) against 'channel' at the same tau and r = 0.9: blocks
     within 1e-15 relative abs-max (r-z orders 0 and 3), s within 1e-13
     relative, kernels within 1e-12 relative (x-z kernel; r-z rz_kernel and
     rz_element_kernels at m_max 3 on an off-centre channel section, whose
-    orders >= 1 carry the bypass: CM4, CM6 in _rz_core and in
-    rz_element_kernels)."""
+    orders >= 1 carry the bypass)."""
     pl = dict(f_b=1.0, tau_b=0.0, tau_m=2.0)
     spec, sp_ = built(name, mname, 'plenum', pl, r=0.9)
     _, sc = built(name, mname, 'channel', r=0.9)
@@ -472,9 +468,9 @@ def test_c21b_plenum_to_channel(name, mname, record_property):
 def test_c21b_orders_carry_the_bypass():
     """The off-centre kernel needs orders >= 1, and they see the bypass: the
     order-1 block of P* differs from the open system's by the bypass
-    entries alone (so a builder left on the open base at m >= 1, CM6, is
-    a different matrix), and the rz_kernel at m_max 3 differs from that at
-    m_max 0 by more than 1e-3 relative."""
+    entries alone (so a builder left on the open base at m >= 1 is a different
+    matrix), and the rz_kernel at m_max 3 differs from that at m_max 0 by more
+    than 1e-3 relative."""
     spec, s2 = built('rz-u4', 'msr_1g_flowing', 'plenum', PSTAR)
     _, s0 = built('rz-u4', 'msr_1g_flowing', 'open', nu_scale=s2.nu_scale)
     d = dense(s2.block(1.0, order=1)-s0.block(1.0, order=1))
@@ -486,7 +482,7 @@ def test_c21b_orders_carry_the_bypass():
 
 
 # ===========================================================================
-# C2a.2: the tank identity on one column
+# PL.2: the tank identity on one column
 # ===========================================================================
 
 def one_column(inlet, *, plenum=None, r=1.0, nu_scale=None):
@@ -513,12 +509,11 @@ def tank_dets():
 
 @pytest.mark.parametrize('tau_m', [0.5, 2.0])
 def test_c22_tank_identity(tau_m, record_property):
-    """C2a.2: one column, reflecting x faces, 'plenum' f_b = 0 (tau_b 0.5 s,
+    """PL.2: one column, reflecting x faces, 'plenum' f_b = 0 (tau_b 0.5 s,
     irrelevant): s against 'channel' with return fraction 1/(1 + lambda
-    tau_m) within 1e-13 relative (CM2, CMx4); the kernel at 0.1, 1, 10
-    rad/s against the 'mixed' system at that static return fraction with
-    inlet_gain exp(-a tau)/(1 + a tau_m), a = lambda + i omega, within
-    1e-12 relative abs-max (CM2)."""
+    tau_m) within 1e-13 relative; the kernel at 0.1, 1, 10 rad/s against the
+    'mixed' system at that static return fraction with inlet_gain exp(-a
+    tau)/(1 + a tau_m), a = lambda + i omega, within 1e-12 relative abs-max."""
     lam = float(material('msr_1g_flowing')[1][0]['lambda'])
     sp_ = one_column('plenum', plenum=dict(f_b=0.0, tau_b=0.5, tau_m=tau_m))
     rs = 1.0/(1.0+lam*tau_m)
@@ -546,7 +541,7 @@ def test_c22_tank_identity(tau_m, record_property):
 
 
 # ===========================================================================
-# C2a.4: column fields
+# PL.4: column fields
 # ===========================================================================
 
 def w1(z_edges, u, omega):
@@ -596,12 +591,12 @@ def _inlet(i):
 
 @pytest.mark.parametrize('name,mname,ik', XZ_FIELD)
 def test_c24a_xz_against_field_csd_and_element_kernel(name, mname, ik, record_property):
-    """C2a.4 (a), x-z, uniform medium, every column, F = ones((8, 1)): S_y
+    """PL.4 (a), x-z, uniform medium, every column, F = ones((8, 1)): S_y
     against field_csd(propagating(S_in = 1), transverse_uniform) within
     1e-13 relative abs-max; the factor m against the existing element_kernel
     on whole columns times the own exact cell average of exp(-i k z) at
     each column's own speed within 1e-13 of the term scale sum |E| |w1|
-    (|w1| <= 1; the sum over cells cancels at 10 rad/s) (CM7, CMx7)."""
+    (|w1| <= 1; the sum over cells cancels at 10 rad/s)."""
     inlet, pl = _inlet(ik)
     spec, s2 = built(name, mname, inlet, pl, nz=16)
     dets, terms = xz_dets(s2.G), void_set(s2)
@@ -632,15 +627,15 @@ RZ_COLS = [(n, m, i) for n in ('rz-u4', 'rz-u4s', 'rz-u0s') for m in MEDIA
 
 @pytest.mark.parametrize('name,mname,ik', RZ_COLS)
 def test_c24b_rz_columns_against_disk_differences(name, mname, ik, record_property):
-    """C2a.4 (b), r-z: rz_column_element_kernels on the 13 columns inside r
+    """PL.4 (b), r-z: rz_column_element_kernels on the 13 columns inside r
     = 65 cm against differences of rz_element_kernels on centered disks of
     radius e_1, ..., e_13 (each a column edge, an exact projection; m_max
     1, whose order 1 is exactly 0), per (omega, detector, column, axial
     cell) within 1e-12 of the term scale |E_out| + |E_in|; and the sum over
     the columns inside r 30 and 50 cm against rz_element_kernels on that
-    disk at m_max 4 within 1e-12 of sum_a |E_a| (card (b)). Detectors:
+    disk at m_max 4 within 1e-12 of sum_a |E_a| (part (b)). Detectors:
     three standoff points, in-core points (one 'own' with electronics) and
-    two patches (azimuth factor R w): CM9, CMx6."""
+    two patches (azimuth factor R w)."""
     inlet, pl = _inlet(ik)
     spec, s2 = built(name, mname, inlet, pl)
     G = s2.G
@@ -677,12 +672,12 @@ def test_c24b_rz_columns_against_disk_differences(name, mname, ik, record_proper
 @pytest.mark.parametrize('mname', MEDIA)
 @pytest.mark.parametrize('ik', ['mixed', 'pstar'])
 def test_c24bc_rz_factor_against_element_kernels_and_propagating(mname, ik, record_property):
-    """C2a.4 (b), (c), r-z: column_field_csd's factor with a partially
+    """PL.4 (b), (c), r-z: column_field_csd's factor with a partially
     coherent F (q = 2) against the own sum over rz_column_element_kernels
     and the cell factor (1e-13 of the term scale sum |E| |F|); with F = ones on the columns inside a
     centered disk of radius 30 or 50 cm (U0, uniform medium) the factor
     against rz_propagating_kernel on that disk at u_p 20 cm/s, m_max 4,
-    within 1e-12 of the term scale sum_(a,k) |E w1| (CM7, CMx7)."""
+    within 1e-12 of the term scale sum_(a,k) |E w1|."""
     inlet, pl = _inlet(ik)
     _, s2 = built('rz-u0', mname, inlet, pl)
     G = s2.G
@@ -718,12 +713,12 @@ def test_c24bc_rz_factor_against_element_kernels_and_propagating(mname, ik, reco
 @pytest.mark.parametrize('name', ['xz-u4', 'rz-u4s'])
 @pytest.mark.parametrize('mname', MEDIA)
 def test_c24d_superposition_and_column_csd(name, mname, record_property):
-    """C2a.4 (d), (f): F = diag(sigma) on every flowing column gives S_y =
+    """PL.4 (d), (f): F = diag(sigma) on every flowing column gives S_y =
     sum_a sigma_a^2 m_a m_a^H, m_a the factor of F = e_a, within 1e-13 of
-    the term scale (CM8); the returned factors are sigma_a m_a; S_col = F
-    F^H (n_c, n_c) and the column coherence |S_col,ij|^2/(S_col,ii
-    S_col,jj) for a partially coherent F, NaN on a zero row (CMx8); every
-    S_y passes check_csd, detector and column coherence <= 1 + 1e-12."""
+    the term scale; the returned factors are sigma_a m_a; S_col = F F^H (n_c,
+    n_c) and the column coherence |S_col,ij|^2/(S_col,ii S_col,jj) for a
+    partially coherent F, NaN on a zero row; every S_y passes check_csd,
+    detector and column coherence <= 1 + 1e-12."""
     _, s2 = built(name, mname, 'plenum', PSTAR)
     dets = xz_dets(s2.G) if name.startswith('xz') else rz_dets(s2.G)
     terms = void_set(s2)
@@ -776,9 +771,9 @@ def test_c24d_superposition_and_column_csd(name, mname, record_property):
 @pytest.mark.parametrize('name', ['xz-u4', 'rz-u4'])
 @pytest.mark.parametrize('mname', MEDIA)
 def test_c24e_per_cell_broadcast(name, mname, record_property):
-    """C2a.4 (e): the uniform medium broadcast to cells against medium=,
+    """PL.4 (e): the uniform medium broadcast to cells against medium=,
     plenum P*, a callable F(omega) (n_c, 2): S_y and m within 1e-14
-    relative abs-max (the card's bound); rz_column_element_kernels' E (all
+    relative abs-max (the specified bound); rz_column_element_kernels' E (all
     elements, small ones included) within 1e-13 (r-z; own addition)."""
     spec, s2 = built(name, mname, 'plenum', PSTAR, nz=8)
     med, pre = material(mname)
@@ -824,7 +819,7 @@ def test_c24_columns_none_and_order():
 
 
 # ===========================================================================
-# C2a.6: flags and refusals
+# PL.6: flags and refusals
 # ===========================================================================
 
 def omega_res(u, lam, dz, eps=2e-2):
@@ -836,8 +831,7 @@ def test_c26_xz_flag_on_the_slowest_listed_column():
     100/1024 cm, so only the fission part can fire below 30 rad/s): two
     columns at 10 and 20 cm/s, bounds 0.567 and 0.801 rad/s (own formula);
     a fission term flags 0.7 rad/s with both columns listed and not with
-    the fast column alone; an absorption-only set flags nothing (CM10,
-    CMx11)."""
+    the fast column alone; an absorption-only set flags nothing."""
     med, pre = material('msr_1g_flowing')
     grid = fv2d.grid_xz(W_XZ, H, 2, 1024)
     s2 = fv2d.system_2d(grid, [10.0, 20.0], 'plenum', med, pre, loop_time_s=TAU,
@@ -864,7 +858,7 @@ def test_c26_rz_flag_on_the_slowest_flowing_column():
     slowest, bound 0.0634 rad/s at dz 12.5 cm) flags 0.066 rad/s; with the
     outer ring stagnant (U4s, slowest flowing 19 cm/s, bound 0.0691 rad/s)
     it does not, and 0.07 is flagged by both; an absorption-only set flags
-    nothing (CM10)."""
+    nothing."""
     lam = float(material('msr_1g_flowing')[1][0]['lambda'])
     dz = H/8
     assert omega_res(16.0, lam, dz) < 0.066/1.03
@@ -886,25 +880,25 @@ def test_c26_rz_flag_on_the_slowest_flowing_column():
 def test_c26_plenum_parameter_refusals():
     """plenum= required for 'plenum' and refused for every other inlet;
     f_b in [0, 1], tau_b >= 0, tau_m >= 0, finite real, exactly the three
-    keys; one loop_time_s (CMx13). The boundary values f_b 0 and 1, tau 0
-    are accepted."""
+    keys; one loop_time_s. The boundary values f_b 0 and 1, tau 0 are
+    accepted."""
     med, pre = material('msr_1g_flowing')
     grid = fv2d.grid_xz(W_XZ, H, 2, 6)
 
     def mk(inlet='plenum', plenum=dict(PSTAR), loop=TAU):
         return fv2d.system_2d(grid, [20.0, 24.0], inlet, med, pre, loop_time_s=loop,
                               plenum=plenum, nu_scale=1.0, verified_band_rad_s=BAND)
-    with pytest.raises(ValueError, match=C2A_RE):
+    with pytest.raises(ValueError, match=r"a 'plenum' inlet needs plenum=dict"):
         mk(plenum=None)
     for inlet in ('open', 'channel', 'mixed'):
-        with pytest.raises(ValueError, match=C2A_RE):
+        with pytest.raises(ValueError, match=r"plenum= is the parameter set of a 'plenum' inlet"):
             mk(inlet=inlet, loop=None if inlet == 'open' else TAU)
     bad = [dict(PSTAR, f_b=-1e-12), dict(PSTAR, f_b=1.0+1e-12), dict(PSTAR, tau_b=-1e-9),
            dict(PSTAR, tau_m=-1e-9), dict(PSTAR, tau_m=math.inf), dict(PSTAR, f_b=math.nan),
            dict(PSTAR, f_b=True), dict(PSTAR, tau_b=1j), dict(PSTAR, tau_m=None),
            dict(f_b=0.3, tau_b=0.5), dict(PSTAR, extra=1.0), [0.3, 0.5, 2.0]]
     for b in bad:
-        with pytest.raises(ValueError, match=C2A_RE):
+        with pytest.raises(ValueError, match=r'^plenum .*must be'):
             mk(plenum=b)
     with pytest.raises(ValueError, match="'plenum' inlet takes one loop_time_s"):
         mk(loop=[8.0, 9.0])
@@ -912,26 +906,25 @@ def test_c26_plenum_parameter_refusals():
         s = mk(plenum=ok)
         assert s.plenum == ok
         d = s.describe()
-        assert d['plenum']['f_b'] == ok['f_b'] and C2A_RE.replace('\\', '') in \
-            d['plenum']['card']
+        assert d['plenum']['f_b'] == ok['f_b'] and d['plenum']['card'] == PLENUM_DOC
         assert d['mixed_weights'] is not None
     assert 'plenum' not in mk(inlet='mixed', plenum=None).describe()
 
 
 def test_c26_api_refusals():
     """inlet_gain (block, kernel) and block_velocity_derivative refused with
-    'plenum' (CMx9, CMx12); a stagnant column in columns refused by both
-    column functions, and rz_column_element_kernels on x-z; F of the wrong
-    shape, or changing q with omega, refused (CMx10)."""
+    'plenum'; a stagnant column in columns refused by both column functions,
+    and rz_column_element_kernels on x-z; F of the wrong shape, or changing q
+    with omega, refused."""
     _, s2 = built('rz-u4s', 'msr_1g_flowing', 'plenum', PSTAR)
     _, sx = built('xz-u4', 'msr_1g_flowing', 'plenum', PSTAR)
-    with pytest.raises(ValueError, match=C2A_RE):
+    with pytest.raises(ValueError, match=r"inlet_gain is refused with a 'plenum' inlet"):
         s2.block(1.0, inlet_gain=[0.5])
-    with pytest.raises(ValueError, match=C2A_RE):
+    with pytest.raises(ValueError, match=r"inlet_gain is refused with a 'plenum' inlet"):
         fv2d.kernel(sx, xz_sources(1), xz_dets(1), [1.0], inlet_gain=[0.5])
-    with pytest.raises(ValueError, match=C2A_RE):
+    with pytest.raises(ValueError, match=r"block_velocity_derivative is refused with a 'plenum' inlet"):
         fv2d.block_velocity_derivative(sx, 1.0, [0])
-    with pytest.raises(ValueError, match=C2A_RE):
+    with pytest.raises(ValueError, match=r"block_velocity_derivative is refused with a 'plenum' inlet"):
         fv2d.block_velocity_derivative(s2, 1.0, [0])
     dets, terms = rz_dets(1, patch=False), void_set(s2)
     for cols in ([0, 13], [14]):
@@ -951,8 +944,8 @@ def test_c26_api_refusals():
 
 
 # ===========================================================================
-# column_field_csd: the detector-noise term S_e (REV-f4d4508-01) and the
-# column order (REV-41d7aad-01)
+# column_field_csd: the detector-noise term S_e and the
+# column order
 # ===========================================================================
 
 def _detector_noise(S, seed):
@@ -970,14 +963,14 @@ def _detector_noise(S, seed):
 
 @pytest.mark.parametrize('name', ['xz-u4', 'rz-u4s'])
 def test_column_field_detector_noise(name, record_property):
-    """REV-f4d4508-01: noise_csd = S_e is added, S_y = sum_q m_q m_q^H + S_e,
+    """noise_csd = S_e is added, S_y = sum_q m_q m_q^H + S_e,
     against the same call without S_e plus the own S_e (of the size of the
-    signal, so a dropped S_e is off by O(1)) within 1e-14 of max|S_y|
-    (VM4); S_e is returned as given (a copy) and detector_noise is True;
-    apsd, coherence and phase are those of the sum; the factors and S_col
-    are the signal's; without noise_csd, S_e is zeros and detector_noise
-    False; an S_e of the wrong shape, non-Hermitian, or not positive
-    semidefinite is refused (ValueError)."""
+    signal, so a dropped S_e is off by O(1)) within 1e-14 of max|S_y|; S_e is
+    returned as given (a copy) and detector_noise is True; apsd, coherence and
+    phase are those of the sum; the factors and S_col are the signal's; without
+    noise_csd, S_e is zeros and detector_noise False; an S_e of the wrong
+    shape, non-Hermitian, or not positive semidefinite is refused
+    (ValueError)."""
     _, s2 = built(name, 'msr_1g_flowing', 'plenum', PSTAR)
     dets = xz_dets(1) if name.startswith('xz') else rz_dets(1, patch=False)
     terms = void_set(s2)
@@ -1015,7 +1008,7 @@ def test_column_field_detector_noise(name, record_property):
 
 
 def test_column_field_csd_refuses_unsorted_columns():
-    """REV-41d7aad-01: columns not strictly increasing ([4, 1], [1, 4, 2]) or
+    """Columns not strictly increasing ([4, 1], [1, 4, 2]) or
     repeated ([2, 2], [1, 3, 3]) are refused with ValueError, every one a
     valid flowing column of the system; x-z and r-z (rz_column_element_kernels
     still sorts, test_c24_columns_none_and_order)."""
@@ -1033,7 +1026,7 @@ def test_column_field_csd_refuses_unsorted_columns():
 
 @pytest.mark.parametrize('name', ['xz-u4', 'rz-u4s'])
 def test_column_field_csd_row_a_acts_on_columns_a(name, record_property):
-    """REV-41d7aad-01, behavior of an accepted (sorted) list: row a of F acts
+    """Behavior of an accepted (sorted) list: row a of F acts
     on columns[a]. With columns [1, 4, 6] a factor nonzero only in row a
     gives the S_y and factor of the single-column call on columns[a] with
     that row; the same row on columns=None (every flowing column) at the

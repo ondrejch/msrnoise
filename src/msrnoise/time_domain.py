@@ -1,5 +1,4 @@
-"""Time-domain stepping of the finite-volume noise system (library of card
-TASK-20261025-03, P1).
+"""Time-domain stepping of the finite-volume noise system.
 
 This module integrates the semi-discrete finite-volume noise system of
 :mod:`msrnoise.noise_sim` by steady time stepping (Crank-Nicolson of record,
@@ -10,12 +9,12 @@ record and the discrete (warped) transfer kernel. Library only: no CLI, no
 schema, no run artifacts; pure Python plus numpy/scipy (imports only numpy,
 scipy and the msrnoise modules ``flowing``, ``operators``, ``noise_sim``,
 ``spectra``, ``mesh``, ``surrogate``/``transport`` allowed, ``synthesis`` only
-for the record's BLAS-kernel name; ``feedback`` since TASK-20261027-03 P3).
+for the record's BLAS-kernel name; ``feedback``).
 
 Conventions
 ===========
 * harmonic exp(+i omega t); a real signal is ``Re{amplitude exp(+i omega t)}``
-  (CONVENTIONS.md);
+  (docs/METHODS.md, "Scope and conventions");
 * the spatial model, first-order upwind precursors included, IS the FV model
   of ``noise_sim`` exactly: its documented upwind damping and O(dx) error
   against the exact references are reproduced, not corrected; the verified
@@ -25,7 +24,7 @@ Conventions
   delayed births ``beta_ih nu_sigma_f`` on the precursor rows, exactly as the
   block builds them.
 
-Semi-discrete system (card D1): the solver steps the deviation
+Semi-discrete system: the solver steps the deviation
 ``dx = x - x0`` of the block state ``x = (phi_1..phi_G, C_1..C_C)`` per cell::
 
     M d(dx)/dt + A0 dx + L[dx] = -dA(t) (x0 + dx) + q(t),
@@ -39,7 +38,7 @@ family i. ``tau = 0``: the recycle is an entry of the step matrix;
 comes from a ring buffer of ``m + 1`` entries per family; the values at
 t <= 0 come from a history callable. No interpolation of the history.
 
-Bases (card D4): ``base='system'`` (default) is exactly the given
+Bases: ``base='system'`` (default) is exactly the given
 ``noise_sim.NoiseSystem``, so the linearized solver is the time-domain form
 of exactly the system ``noise_sim.kernel`` solves; ``base='fv_critical'``
 (flowing only) rescales every nu_sigma_f by 1/k_FV with k_FV and phi0 from
@@ -48,7 +47,7 @@ so ``noise_sim.kernel`` on the rebuilt system is its exact FV target. A
 stagnant system has k_FV = 1 exactly: ``fv_critical`` returns the ``system``
 base there.
 
-Perturbations (card D5): one ``noise_sim.Mode`` and one amplitude law
+Perturbations: one ``noise_sim.Mode`` and one amplitude law
 (:class:`Sinusoid`, of record, or a vectorized callable ``a(t)``). The
 per-cell perturbation of each term is ``coefficient * w_g * scale_g *
 p_i(t)`` with ``scale`` as in ``Term.forcing``; ``p_i(t) = A Re(s_i
@@ -60,11 +59,11 @@ perturbs nu_sigma_f of the fissioning group in both places the block carries
 it; a source term adds p to the neutron rows exactly linearly. The forcing
 starts at t = 0 from the steady state (dx(0) = 0, zero history).
 
-Detectors (card D6): ``noise_sim.Detector`` objects, applied to dphi(t) with
+Detectors: ``noise_sim.Detector`` objects, applied to dphi(t) with
 the base system (``own`` divided by the steady y0); a detector with
 electronics raises ValueError.
 
-Gain (card D8): ``fit_gain`` fits ``[cos(omega t), sin(omega t),
+Gain: ``fit_gain`` fits ``[cos(omega t), sin(omega t),
 P_0..P_3(tau)]`` (tau in [-1, 1] over the window, P the Legendre
 polynomials) with ``numpy.linalg.lstsq(..., rcond=None)``; with a and b the
 cosine and sine coefficients, ``Y = a - i b`` and ``K_TD = Y exp(-i
@@ -72,26 +71,26 @@ phase_s)/A`` (cosine start: Y/A; sine start: (b + i a)/A). Reported with it:
 the trend coefficients c_0..c_3, the residual rms over |Y|, and the settle
 indicator ``|K_1 - K_2|/|K_TD|`` of the same fit on the window's two halves.
 
-Discrete kernel (card D9): for a sinusoid sampled at the step times and
+Discrete kernel: for a sinusoid sampled at the step times and
 ``tau = m dt`` the periodic CN response is
 ``X = [A0 + i omega' M + L(omega)]^{-1} B(omega)`` with the core warp
 ``omega' = (2/dt) tan(omega dt/2)`` and the loop entries at the true omega;
 ``B`` the ``Term.forcing`` sum of the mode at omega.
 
-Records (card D11): every public result carries a ``record`` dict: inputs,
+Records: every public result carries a ``record`` dict: inputs,
 base, k_FV, scheme, N, dt, m, t_s, window, steps, wall time, the
 ``noise_sim`` flags at omega, and the environment. Invalid input raises
-``ValueError`` (card R-1).
+``ValueError``.
 
-Temperature feedback (card TASK-20261027-03 P3, D8; ``msrnoise.feedback``)
-==========================================================================
+Temperature feedback (``msrnoise.feedback``)
+============================================
 Keyword-only ``feedback=None`` (a ``feedback.FeedbackModel``) on
 :func:`from_noise_system`, :func:`integrate`, :func:`gain`,
 :func:`discrete_kernel` and :func:`settle_time`. A system built with
 ``from_noise_system(..., feedback=fb)`` carries fb, and the other functions
 use it when called with ``feedback=None``; a different model at call time
 on such a system raises. Without a model anywhere, every function is the
-landed solver, unchanged. With a model the solver steps the augmented
+solver described above. With a model the solver steps the augmented
 semi-discrete system ``z = (dx, theta)``, ``theta = (T_0..T_{n_T-1},
 Gamma_0..Gamma_{n_T-1})`` in K::
 
@@ -114,18 +113,19 @@ theta|_inf/dT_core) <= 1e-12``, or ``<= 1e-10`` with ``s_j > s_{j-1}/2``,
 at most 30 increments (else ValueError naming the step, time and
 increment); ``linear=True`` drops N (one factorization per run). With every
 reactivity coefficient exactly 0.0 (the zero short-circuit) the neutron run
-is the landed one, bit for bit, the temperatures are stepped after it by
-the same scheme, and the settle rule, window and fit are the landed ones.
+is the one without a model, bit for bit, the temperatures are stepped after
+it by the same scheme, and the settle rule, window and fit are those without a
+model.
 Settle with feedback: ``t_s = max(10 T, 20 T_c, 10 T_th)``, ``T_th =
 max(M_g/hA, M_f/(Wc + hA))`` (stagnant: ``Wc -> K_s``); the gain fit adds
-one ``(-1)^k`` column (k the step index; owner ruling of 2026-10-27,
-TASK-20261025-03 I-1). The inlet-temperature mode
+one ``(-1)^k`` column (k the step index), since Crank-Nicolson leaves stiff
+modes undamped at that alternation. The inlet-temperature mode
 (``feedback.InletTemperatureMode``, flowing systems) takes a Sinusoid or a
 law ``a(t)`` in K: the forcing ``Wc/(w_0 M_f) a(t)`` on the first salt row;
 :func:`sampled_law` makes a law of a sampled record.
 
-Per-cell systems (card TASK-20261025-03 P3a, D-P3.1 to D-P3.4)
-==============================================================
+Per-cell systems
+================
 :func:`from_static_state` drives a per-cell (multi-region, multigroup) FV
 system given as a ``surrogate.StaticState`` (``lambda_mode``,
 ``static_state``, ``flowing_state``): ``base='fv_critical'``, ``k_fv =
@@ -140,18 +140,18 @@ its detectors :class:`CellDetector` (``y = sum w dphi``, absolute); each
 kind is refused on the other constructor's systems. ``integrate``,
 ``gain``, ``discrete_kernel``, ``forcing_at``, ``step_size``,
 ``settle_time`` and ``fit_gain`` take them otherwise unchanged (the fit
-of ``gain`` is the landed one, without the (-1)^k column; ``fit_gain(...,
-step=dt)`` on the returned window samples adds it). Settle rule: D7's
-with the system's ``L/u`` and loop, except ``u == surrogate.STAGNANT_U``
+of ``gain`` is the one without the (-1)^k column; ``fit_gain(...,
+step=dt)`` on the returned window samples adds it). Settle rule: that of
+:func:`settle_time` with the system's ``L/u`` and loop, except ``u == surrogate.STAGNANT_U``
 exactly with an open inlet, which takes the stagnant rule ``T_c =
 1/lambda_min``; the record names the rule (``settle_rule``). The records
 carry no advected flag and ``verified_band_rad_s: null``.
 
-Linear velocity modes (card TASK-20261025-03 P4a, D-P4.1, D-P4.2)
-================================================================
+Linear velocity modes
+=====================
 :class:`VelocityMode` ``(k='advected', velocity_form='advective',
 loop_transit='unmodulated')`` is the fuel-speed perturbation ``u -> u + du
-exp(-i k x)`` of TASK-20261025-06 as a source mode of a flowing
+exp(-i k x)`` of :mod:`msrnoise.perturbations` as a source mode of a flowing
 :func:`from_noise_system` system; its amplitude is ``du`` in cm/s. ``k =
 'advected'`` means ``omega/u`` (the true omega), a finite number is taken as
 given, and ``k = 0.0`` with ``'modulated'`` is the circuit-wide flow-rate
@@ -167,12 +167,12 @@ is ``A Re(phase_s B exp(+i omega t))`` (no dA: one factorization per run);
 :func:`discrete_kernel` and ``gain(..., linear=True)`` take the mode.
 Refused (ValueError): a per-cell or stagnant system; a feedback model; a
 general law ``a(t)``; ``linear=False`` (a fluid-carried ``du`` has no
-consistent nonlinear 1-D state, BENCHMARKS "Velocity forcing options",
-caveat D3), except for the circuit-wide change below; every refusal of
+consistent nonlinear 1-D state: it needs a change of the salt density that is
+not modeled), except for the circuit-wide change below; every refusal of
 ``velocity_forcing_fv``.
 
-Nonlinear circuit-wide flow-rate change (card TASK-20261025-03 P4b, D-P4.3 to D-P4.5)
-==================================================================================
+Nonlinear circuit-wide flow-rate change
+=======================================
 ``VelocityMode(0.0, loop_transit='modulated')`` (either velocity_form: one
 system) with ``linear=False`` steps ``u(t) = u0 (1 + a p(t))``, uniform over
 core and loop, without linearizing; the amplitude is ``du`` in cm/s, ``a =
@@ -185,24 +185,24 @@ steady state and the steady history)::
 ``eps = a p(t)``, ``A_u`` the u0-proportional entries of ``A0`` (on every
 family's precursor rows ``+u0/dx_j`` on the diagonal, ``-u0/dx_j`` on the
 sub-diagonal; on a tau = 0 loop also the recycle entry ``-(u0/dx_0) r``),
-``x0 = (phi0, C0)`` with P4a's ``C0``, and on a delayed loop, on the inlet
-row of family i, ``Lam_i(t) = -(r/dx_0)[u(t) exp(-lambda_i tau(t))
-(C0_i,out + dC_i,out(t - tau(t))) - u0 exp(-lambda_i tau0) C0_i,out]``,
+``x0 = (phi0, C0)`` with the linear velocity mode's ``C0``, and on a delayed
+loop, on the inlet row of family i, ``Lam_i(t) = -(r/dx_0)[u(t) exp(-lambda_i
+tau(t)) (C0_i,out + dC_i,out(t - tau(t))) - u0 exp(-lambda_i tau0) C0_i,out]``,
 ``tau(t)`` the realized loop time of the fluid entering at t. Fluid clock:
 ``s(t) = int_0^t u/u0 dt'`` (``s = t`` for t <= 0); steps uniform in s,
 ``ds = step_size(td, omega, N)`` (``tau0/m``) or ``ds = tau0/m`` with
 ``m=``; ``t_k = k ds + delta_k`` with ``s(t_k) = k ds`` solved by a
 bracketed Newton iteration to ``1e-14 max(k ds, ds)``. The fluid entering
-at ``t_k`` left the outlet at ``t_(k-m)`` exactly, so P1's ring buffer
+at ``t_k`` left the outlet at ``t_(k-m)`` exactly, so the ring buffer
 holds unchanged, the loop time is ``tau_k = tau0 + delta_k - delta_(k-m)``
 and the decay ``exp(-lambda_i tau_k)``. Crank-Nicolson over ``[t_k,
 t_(k+1)]`` with the operator at both ends (backward Euler the control), one
-splu per step. With a = 0 every ``delta_k`` is 0.0: the step times are P1's
-``k ds`` bit for bit and dx stays exactly 0. ``linear=True`` is P4a's
-source mode on the uniform step. Refused (ValueError): ``|a| >= 1``, a
-``dt=`` argument, both or neither of ``N`` and ``m``, ``m`` on a tau = 0
-loop, a FlowStep with ``N`` or anywhere else, an open inlet, and the P4a
-refusals (per-cell, stagnant, feedback, a general law).
+splu per step. With a = 0 every ``delta_k`` is 0.0: the step times are the uniform
+``k ds`` bit for bit and dx stays exactly 0. ``linear=True`` is the linear
+velocity mode's source mode on the uniform step. Refused (ValueError): ``|a| >=
+1``, a ``dt=`` argument, both or neither of ``N`` and ``m``, ``m`` on a tau = 0
+loop, a FlowStep with ``N`` or anywhere else, an open inlet, and the linear
+velocity mode refusals (per-cell, stagnant, feedback, a general law).
 """
 from __future__ import annotations
 
@@ -234,14 +234,14 @@ __all__ = ['TimeDomainSystem', 'LoopData', 'Sinusoid', 'from_noise_system',
            'forcing_at', 'sampled_law', 'from_static_state', 'CellMode',
            'CellDetector', 'VelocityMode', 'velocity_source', 'FlowStep']
 
-# The step, settle and window rule of record (card D7):
+# The step, settle and window rule of record:
 _SETTLE_PERIODS = 10.0        # t_s >= 10 T
 _SETTLE_TAU_FACTOR = 20.0     # t_s >= 20 T_c
 _WINDOW_PERIODS = 10.0        # the fit window is 10 T long
 _DECIMATE_MAX = 100000        # the whole run stored decimated to this many samples
-_TAU_INT_RTOL = 1e-12         # the explicit dt/tau integer tolerance (R-1)
+_TAU_INT_RTOL = 1e-12         # the explicit dt/tau integer tolerance
 
-# Feedback (card TASK-20261027-03 P3, D8):
+# Feedback:
 _SETTLE_THERMAL_FACTOR = 10.0  # t_s >= 10 T_th
 _CHORD_MAX = 30               # chord increments per step, at most
 _CHORD_TOL = 1e-12            # converged: scaled increment <= 1e-12, or
@@ -251,7 +251,7 @@ _SAMPLED_LAW_TOL = 1e-9       # sampled_law: |t fs - k| <= 1e-9
 
 
 # ---------------------------------------------------------------------------
-# environment record (card D11)
+# environment record
 # ---------------------------------------------------------------------------
 
 _THREAD_VARS = ('OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS', 'MKL_NUM_THREADS',
@@ -271,14 +271,14 @@ def _cpu_model() -> str:
 
 
 def environment() -> dict:
-    """The environment record (card D11): versions, the OpenBLAS runtime
+    """The environment record: versions, the OpenBLAS runtime
     core of ``msrnoise.synthesis._blas_kernel()`` and the six thread
     variables; refreshed on every call."""
     try:
         from .synthesis import _blas_kernel
         blas = tuple(None if v is None else str(v) for v in _blas_kernel())
     except Exception as exc:                # best effort; a record never raises
-        blas = (None, f'{type(exc).__name__}: {exc}')
+        blas = (None, type(exc).__name__)   # the text of an exception can hold a path
     import scipy
     return dict(python=platform.python_version(), numpy=np.__version__,
                 scipy=scipy.__version__, blas_kernel=list(blas),
@@ -287,7 +287,7 @@ def environment() -> dict:
 
 
 # ---------------------------------------------------------------------------
-# small validators (card R-1)
+# small validators
 # ---------------------------------------------------------------------------
 
 def _positive_omega(omega, what: str) -> float:
@@ -320,10 +320,9 @@ def _check_N(N, what: str = 'N') -> int:
 
 
 def _check_detectors(detectors, td=None) -> tuple:
-    """The detector tuple without electronics (card D6, R-1). With td: a
+    """The detector tuple without electronics. With td: a
     per-cell system (from_static_state) takes CellDetector objects only,
-    a from_noise_system system noise_sim.Detector objects only (card
-    TASK-20261025-03 D-P3.2)."""
+    a from_noise_system system noise_sim.Detector objects only."""
     try:
         dets = tuple(detectors)
     except TypeError:
@@ -348,18 +347,18 @@ def _check_detectors(detectors, td=None) -> tuple:
             raise ValueError(f'detectors must be Detector objects, got {d!r}')
         if d.electronics is not None:
             raise ValueError(f'detector {d.name!r} has electronics, which is '
-                             'refused in the time domain (card OQ-13): apply '
+                             'refused in the time domain: apply '
                              'its E(omega) after the gain fit')
     return dets
 
 
 # ---------------------------------------------------------------------------
-# the loop pieces (card D1, D3)
+# the loop pieces
 # ---------------------------------------------------------------------------
 
 @dataclasses.dataclass(frozen=True)
 class LoopData:
-    """The loop entries of the semi-discrete system (card D1, D3): per
+    """The loop entries of the semi-discrete system: per
     precursor family i the (inlet row, last-cell column) entry of the block,
     ``coeff_i = -(u/dx_0) r exp(-lambda_i tau)`` (real, the time-domain
     coefficient; the e^{-i omega tau} phase of L(omega) enters only in
@@ -406,7 +405,7 @@ def _loop_data(ns: NoiseSystem) -> LoopData | None:
 
 def _loop_matrix(loop: LoopData | None, ns: NoiseSystem,
                  omega: float) -> sp.csc_matrix:
-    """L(omega) of the loop (card F2-F3, D9): the value
+    """L(omega) of the loop: the value
     ``-(u/dx_0) r exp(-(lambda + i omega) tau)`` at the (inlet row, last-cell
     column) entry of family i, with the same last bits as the coupled
     block's own entries; the zero matrix without a loop."""
@@ -424,12 +423,12 @@ def _loop_matrix(loop: LoopData | None, ns: NoiseSystem,
 
 
 # ---------------------------------------------------------------------------
-# D1/D4: the semi-discrete system
+# the semi-discrete system
 # ---------------------------------------------------------------------------
 
 def _real_csc(a: sp.csc_matrix, what: str) -> sp.csc_matrix:
     """The real part of a block asserted exactly real, stored as a real csc
-    matrix (card D1)."""
+    matrix."""
     a = a.tocsc()
     data = np.asarray(a.data)
     if not np.iscomplexobj(data):
@@ -447,10 +446,10 @@ def _real_csc(a: sp.csc_matrix, what: str) -> sp.csc_matrix:
 
 @dataclasses.dataclass(frozen=True)
 class TimeDomainSystem:
-    """The semi-discrete FV noise system in deviation form (card D1, D4),
+    """The semi-discrete FV noise system in deviation form,
     built by :func:`from_noise_system`.
 
-    Attributes (card D11): ``noise_system`` the base ``NoiseSystem`` (the
+    Attributes: ``noise_system`` the base ``NoiseSystem`` (the
     given one, or rebuilt for ``base='fv_critical'``; the mode forcing and
     the ``own`` detectors are taken on it), ``mesh``, ``A0`` the real csc
     block at omega = 0 and open inlet, ``M`` the real diagonal mass matrix,
@@ -459,7 +458,7 @@ class TimeDomainSystem:
     ``k_fv``, plus the cached block pieces ``chi_p`` (G, n) and ``betas``
     (C, G).
 
-    A per-cell system (card TASK-20261025-03 P3a, :func:`from_static_state`)
+    A per-cell system (:func:`from_static_state`)
     has ``noise_system = None`` and ``cells`` its :class:`_CellSystem` (the
     ``surrogate.StaticState``, its steady precursors ``C0``, the loop data
     and the settle rule); ``cells`` is None on a :func:`from_noise_system`
@@ -474,11 +473,11 @@ class TimeDomainSystem:
     loop: LoopData | None
     chi_p: np.ndarray
     betas: np.ndarray
-    # card TASK-20261027-03 P3: the feedback model the system was built
-    # with (None: the landed solver) and its AugmentedSystem
+    # the feedback model the system was built
+    # with (None: the solver without feedback) and its AugmentedSystem
     feedback: object = dataclasses.field(default=None, repr=False)
     augmented: object = dataclasses.field(default=None, repr=False)
-    # card TASK-20261025-03 P3a: the per-cell system (from_static_state)
+    # the per-cell system (from_static_state)
     cells: object = dataclasses.field(default=None, repr=False)
 
     # the active base: the NoiseSystem, or the per-cell system's data
@@ -509,12 +508,11 @@ class TimeDomainSystem:
         return out
 
     def loop_matrix(self, omega: float) -> sp.csc_matrix:
-        """L(omega), the loop entries of the block at omega (card F2-F3,
-        D9)."""
+        """L(omega), the loop entries of the block at omega."""
         return _loop_matrix(self.loop, self._sys, omega)
 
     def perturb_matrix(self, delta_sigma, delta_nu) -> sp.csc_matrix:
-        """dA(t) as a sparse csc on the flux columns (card D4, D5):
+        """dA(t) as a sparse csc on the flux columns:
         ``+delta_sigma`` on the group's own phi diagonal and the fission
         deltas of nu_sigma_f in both places the block carries them
         (``-chi_p,g (1 - beta_h) dnu_h`` on the neutron rows and
@@ -566,7 +564,7 @@ class TimeDomainSystem:
 def _per_cell_groups(value, G: int, n: int):
     """A per-group coefficient as (G, n) when the group count equals the
     cell count (G = n >= 2): a 1-D length-n array is then ambiguous to
-    surrogate.lambda_mode's per-cell layout and raises NRH 8's ValueError,
+    surrogate.lambda_mode's per-cell layout and raises a ValueError,
     so it is repeated over the cells here. Otherwise the value is passed as
     given, which leaves those calls bit for bit unchanged."""
     a = np.asarray(value, dtype=float)
@@ -577,8 +575,7 @@ def _per_cell_groups(value, G: int, n: int):
 
 def from_noise_system(system: NoiseSystem, *, base: str = 'system',
                       feedback: object = None) -> TimeDomainSystem:
-    """Build the :class:`TimeDomainSystem` of a ``noise_sim.NoiseSystem``
-    (card D1, D4).
+    """Build the :class:`TimeDomainSystem` of a ``noise_sim.NoiseSystem``.
 
     base: ``'system'`` (default, exactly the given system) or
     ``'fv_critical'`` (flowing only: nu_sigma_f/k_FV and phi0 from
@@ -588,21 +585,21 @@ def from_noise_system(system: NoiseSystem, *, base: str = 'system',
     where a 1-D length-n array is ambiguous, and as given otherwise.
     Unknown base: ValueError.
 
-    feedback (keyword-only; card TASK-20261027-03 P3): a
+    feedback (keyword-only): a
     ``feedback.FeedbackModel``, set up on the base system (the rebuilt one
     for ``fv_critical``, so the channels and the power map see its medium
     and phi0) and carried by the result with its :class:`AugmentedSystem`;
-    every refusal of ``feedback`` (card R-1) is a ValueError here. The
+    every refusal of ``feedback`` is a ValueError here. The
     bases of record with feedback are ``fv_critical`` (flowing) and
-    ``system`` (stagnant): exact discrete steady states (D5). None (the
-    default): the landed system. A model with decay heat
-    (``FeedbackModel.decay_heat``, card TASK-20261111-01 P4) is refused:
-    ValueError; so is one with a plant (card TASK-20261027-03 P6b) or a
+    ``system`` (stagnant): exact discrete steady states. None (the
+    default): the system without feedback. A model with decay heat
+    (``FeedbackModel.decay_heat``) is refused:
+    ValueError; so is one with a plant or a
     separate heat transport (``ThermalModel.heat_speed_cm_s``,
-    ``heat_loop_time_s``; card TASK-20261027-03 P7, D13), and one with salt
+    ``heat_loop_time_s``), and one with salt
     expansion, void feedback (``density_void.VoidChannels``) or a
-    ``density_void.ChannelSet`` (card TASK-20261211-02 DV1, DV2, DV3,
-    OQ-6); an attributed mode (``density_void.AttributedMode``) and a
+    ``density_void.ChannelSet``;
+    an attributed mode (``density_void.AttributedMode``) and a
     pressure mode (``density_void.PressureMode``) are refused by every run.
     """
     noise_sim.refuse_cell_system(system, 'time_domain.from_noise_system')
@@ -621,7 +618,7 @@ def from_noise_system(system: NoiseSystem, *, base: str = 'system',
     if base == 'fv_critical' and ns.kind != 'flowing':
         # a stagnant system has k_FV = 1 exactly: the fv_critical base IS
         # the system base (A0, M, phi0 bitwise equal), so the label is the
-        # given base, not fv_critical (card D4)
+        # given base, not fv_critical
         base = 'system'
     if base == 'fv_critical' and ns.kind == 'flowing':
         p = flowing._group_arrays(medium)
@@ -645,7 +642,7 @@ def from_noise_system(system: NoiseSystem, *, base: str = 'system',
         med = dict(medium)
         # a new array: the caller's medium and its group tables stay as given
         med['nu_sigma_f'] = np.asarray(p['nu_sigma_f'], dtype=float)/k_fv
-        # card D4: the mode forcing, the own detectors and noise_sim.kernel
+        # the mode forcing, the own detectors and noise_sim.kernel
         # must see this medium and this phi0, not the reference system
         ns = dataclasses.replace(
             ns, medium=med,
@@ -685,24 +682,24 @@ def from_noise_system(system: NoiseSystem, *, base: str = 'system',
 
 
 # ---------------------------------------------------------------------------
-# TASK-20261025-03 P3a: per-cell systems (from_static_state, CellMode,
+# per-cell systems (from_static_state, CellMode,
 # CellDetector)
 # ---------------------------------------------------------------------------
 
-_KERNEL_CRIT_RTOL = 1e-9      # ||(A0 + L(0)) x0||_inf <= 1e-9 ||F x0||_inf (D-P3.1)
+_KERNEL_CRIT_RTOL = 1e-9      # ||(A0 + L(0)) x0||_inf <= 1e-9 ||F x0||_inf
 _CELL_KINDS = ('absorption', 'fission', 'source')
 _SETTLE_RULE_STAGNANT = ('stagnant limit (u == surrogate.STAGNANT_U exactly, open '
                          'inlet): T_c = 1/lambda_min (0 without families); t_s = '
                          'max(10 T, 20 T_c)')
-_SETTLE_RULE_FLOWING = ('D7: T_c = max(tau + L/u (closed loop) or L/u (open inlet), '
+_SETTLE_RULE_FLOWING = ('T_c = max(tau + L/u (closed loop) or L/u (open inlet), '
                         '1/lambda_min); t_s = max(10 T, 20 T_c)')
 _CELL_FLAGS_NOTE = ('a per-cell system (from_static_state) has no verified band of a '
-                    'noise_sim system and no advected shape (card D-P3.4)')
+                    'noise_sim system and no advected shape')
 
 
 def _cell_array(values, what: str) -> np.ndarray:
     """A real, finite 2-D float array (read-only copy) of a CellMode or
-    CellDetector; ValueError otherwise (card C-R1)."""
+    CellDetector; ValueError otherwise."""
     arr = np.asarray(values)
     if np.iscomplexobj(arr):
         raise ValueError(f'{what} must be real, got dtype {arr.dtype}')
@@ -724,9 +721,9 @@ def _array_sha256(a: np.ndarray) -> str:
 
 @dataclasses.dataclass(frozen=True, eq=False)
 class CellMode:
-    """One per-cell perturbation of a per-cell system (card TASK-20261025-03
-    D-P3.2), per unit amplitude: ``kind`` 'absorption' (``values`` the
-    change of sigma_a, 1/cm), 'fission' (the change of the critical
+    """One per-cell perturbation of a per-cell system, per unit amplitude:
+    ``kind`` 'absorption' (``values`` the change of sigma_a, 1/cm),
+    'fission' (the change of the critical
     system's nu_sigma_f, 1/cm, in both places the block carries it, as
     :meth:`TimeDomainSystem.perturb_matrix`) or 'source' (the neutron
     source on the neutron rows, exactly linear). ``values`` real, finite,
@@ -755,9 +752,9 @@ class CellMode:
 
 @dataclasses.dataclass(frozen=True, eq=False)
 class CellDetector:
-    """A per-cell detector of a per-cell system (card TASK-20261025-03
-    D-P3.2): ``y = sum_g,i weights[g, i] dphi[g, i]``, absolute (never
-    divided by a steady value). ``weights`` real, finite, (G, n) (checked
+    """A per-cell detector of a per-cell system:
+    ``y = sum_g,i weights[g, i] dphi[g, i]``, absolute (never divided by a
+    steady value). ``weights`` real, finite, (G, n) (checked
     against the system at use). Accepted only by a :func:`from_static_state`
     system; a ``noise_sim.Detector`` is refused there and a CellDetector on
     a :func:`from_noise_system` system."""
@@ -780,10 +777,10 @@ class CellDetector:
 
 @dataclasses.dataclass(frozen=True, eq=False)
 class _CellSystem:
-    """The per-cell system's data (internal; card D-P3.1): the attributes
+    """The per-cell system's data (internal): the attributes
     the loop pieces read (mesh, G, C, u, precursors, loop_time_s,
     return_fraction), the faces, the state, its steady precursors C0, the
-    settle rule (D-P3.3) and the criticality residual."""
+    settle rule and the criticality residual."""
     state: object
     mesh: Mesh1D
     G: int
@@ -828,8 +825,7 @@ class _CellSystem:
 def from_static_state(state, *, feedback: object = None) -> TimeDomainSystem:
     """Build the :class:`TimeDomainSystem` of a per-cell (multi-region,
     multigroup) finite-volume system given as a ``surrogate.StaticState``
-    (``lambda_mode``, ``static_state``, ``flowing_state``; card
-    TASK-20261025-03 P3a, D-P3.1).
+    (``lambda_mode``, ``static_state``, ``flowing_state``).
 
     ``base = 'fv_critical'``, ``k_fv = state.k``, ``phi0 = state.phi0``, the
     steady precursors ``state.C0`` (``td.cells.C0``); ``A0`` the real csc
@@ -838,10 +834,10 @@ def from_static_state(state, *, feedback: object = None) -> TimeDomainSystem:
     problem's ``loop_time_s`` and ``return_fraction``; ``M`` diagonal
     (``1/v`` per group and cell on the neutron rows, 1 on the precursor
     rows). Modes are :class:`CellMode`, detectors :class:`CellDetector`.
-    Settle rule (D-P3.3): D7's, except that ``problem['u'] ==
+    Settle rule: that of :func:`settle_time`, except that ``problem['u'] ==
     surrogate.STAGNANT_U`` exactly with an open inlet takes the stagnant
     rule ``T_c = 1/lambda_min``. The records carry no advected flag and
-    ``verified_band_rad_s: null`` (D-P3.4). No feedback.
+    ``verified_band_rad_s: null``. No feedback.
 
     ValueError: not a StaticState; a non-finite or non-positive k; phi0 not
     finite or not positive in every group and cell; C0 not finite or of
@@ -856,7 +852,7 @@ def from_static_state(state, *, feedback: object = None) -> TimeDomainSystem:
                          f'got {type(state).__name__}')
     if feedback is not None:
         raise ValueError('from_static_state: a per-cell system takes no feedback '
-                         'model (card TASK-20261025-03 D-P3.1); feedback must be None')
+                         'model; feedback must be None')
     prob = state.problem
     mesh = state.mesh
     if not isinstance(mesh, Mesh1D):
@@ -909,7 +905,7 @@ def from_static_state(state, *, feedback: object = None) -> TimeDomainSystem:
     loop = _loop_data(cells)
     td = TimeDomainSystem(None, mesh, 'fv_critical', k, phi0, A0, M, loop, chi_p,
                           betas, cells=cells)
-    # D-P3.1: x0 = (phi0, C0) is a steady state of the operator the solver
+    # x0 = (phi0, C0) is a steady state of the operator the solver
     # steps, A0 + L(0) (the state's loop at omega = 0), relative to F x0
     x0 = np.concatenate([phi0.ravel(), C0.ravel()])
     full = (A0 + _real_of(_loop_matrix(loop, cells, 0.0), 'L(0)')).tocsc()
@@ -933,7 +929,7 @@ def _require_cell_shape(td: TimeDomainSystem, arr: np.ndarray, what: str) -> Non
 
 
 # ---------------------------------------------------------------------------
-# TASK-20261025-03 P4a: linear velocity modes (VelocityMode, velocity_source)
+# linear velocity modes (VelocityMode, velocity_source)
 # ---------------------------------------------------------------------------
 
 _VELOCITY_FORMS = ('advective', 'conservative')       # flowing.VELOCITY_FORMS
@@ -948,8 +944,8 @@ _B_RULE = ('B = (b_n, b_C) of perturbations.velocity_forcing_fv at delta_u = 1.0
 
 @dataclasses.dataclass(frozen=True, eq=False)
 class VelocityMode:
-    """A linear fuel-speed perturbation mode (card TASK-20261025-03 P4a,
-    D-P4.1): ``u -> u + du exp(-i k x) exp(+i omega t)``, amplitude ``du`` in
+    """A linear fuel-speed perturbation mode:
+    ``u -> u + du exp(-i k x) exp(+i omega t)``, amplitude ``du`` in
     cm/s, as a source mode of a flowing :func:`from_noise_system` system.
 
     ``k``: ``'advected'`` (default; ``omega/u`` at the true omega, the
@@ -958,11 +954,11 @@ class VelocityMode:
     flow-rate change). ``velocity_form``: ``'advective'`` (default) or
     ``'conservative'``; ``loop_transit``: ``'unmodulated'`` (default) or
     ``'modulated'`` (needs a loop; refused at use otherwise, by
-    ``perturbations.velocity_forcing_fv``). Linear only (OQ-20): a
-    nonlinear run is refused (BENCHMARKS, "Velocity forcing options",
-    caveat D3), except for the circuit-wide flow-rate change (k = 0.0,
+    ``perturbations.velocity_forcing_fv``). Linear only: a
+    nonlinear run is refused (a fluid-carried ``du`` needs a change of the salt
+    density that is not modeled), except for the circuit-wide flow-rate change (k = 0.0,
     'modulated'), which ``integrate``/``gain`` with ``linear=False`` step on
-    the fluid clock (card P4b). ValueError on an unknown option or an
+    the fluid clock. ValueError on an unknown option or an
     invalid k."""
     k: object = 'advected'
     velocity_form: str = 'advective'
@@ -1001,7 +997,7 @@ class VelocityMode:
     @property
     def circuit_wide(self) -> bool:
         """True for the circuit-wide flow-rate change: k exactly 0.0 and a
-        modulated loop transit (the mode of card P4b)."""
+        modulated loop transit (the circuit-wide flow-rate change)."""
         return (not self.advected) and self.k == 0.0 \
             and self.loop_transit == 'modulated'
 
@@ -1020,8 +1016,8 @@ class VelocityMode:
 
 
 def _is_flow_run(mode, linear) -> bool:
-    """True for the nonlinear run of the circuit-wide flow-rate change (card
-    TASK-20261025-03 P4b, D-P4.3): a VelocityMode with k exactly 0.0 and
+    """True for the nonlinear run of the circuit-wide flow-rate change:
+    a VelocityMode with k exactly 0.0 and
     loop_transit 'modulated', and linear exactly False (a bool)."""
     return (isinstance(mode, VelocityMode) and mode.circuit_wide
             and isinstance(linear, (bool, np.bool_)) and not bool(linear))
@@ -1030,22 +1026,22 @@ def _is_flow_run(mode, linear) -> bool:
 def _velocity_refusals(td: TimeDomainSystem, fb, *, forcing=None,
                        check_law: bool = False, linear=None,
                        mode=None) -> None:
-    """The refusals of a VelocityMode (card D-P4.2, D-P4.5), in this order: a
+    """The refusals of a VelocityMode, in this order: a
     per-cell system, a stagnant system, a feedback model (the system's own
     or the call's), a law other than a Sinusoid (check_law; a
     :class:`FlowStep` is taken by the nonlinear circuit-wide run only),
-    linear=False on any mode but the circuit-wide flow-rate change (card
-    P4b; ``mode`` given)."""
+    linear=False on any mode but the circuit-wide flow-rate change (``mode``
+    given)."""
     if td.cells is not None:
         raise ValueError('a VelocityMode needs a flowing system built by '
                          'from_noise_system: a per-cell system (from_static_state) '
-                         'is refused (card TASK-20261025-03 D-P4.2)')
+                         'is refused')
     if td.noise_system.kind != 'flowing':
         raise ValueError('a VelocityMode needs a flowing system (u > 0): a stagnant '
-                         'system has no fuel speed to perturb (card D-P4.2)')
+                         'system has no fuel speed to perturb')
     if fb is not None:
-        raise ValueError('a VelocityMode is refused on a system with feedback (card '
-                         'TASK-20261025-03 D-P4.2): build the system without a '
+        raise ValueError('a VelocityMode is refused on a system with feedback: '
+                         'build the system without a '
                          'feedback model and pass feedback=None')
     flow = _is_flow_run(mode, linear)
     if check_law:
@@ -1054,23 +1050,23 @@ def _velocity_refusals(td: TimeDomainSystem, fb, *, forcing=None,
                 raise ValueError('a FlowStep (u = u0 (1 + a) held from t = 0) is '
                                  'the law of the nonlinear circuit-wide flow-rate '
                                  "change only (VelocityMode(0.0, loop_transit="
-                                 "'modulated') with linear=False; card "
-                                 'TASK-20261025-03 P4b, V-C1): refused here')
+                                 "'modulated') with linear=False): "
+                                 'refused here')
         elif not isinstance(forcing, Sinusoid):
             raise ValueError('a VelocityMode takes a Sinusoid only: a general law '
-                             f'a(t) is refused (card D-P4.2), got {forcing!r}')
+                             f'a(t) is refused, got {forcing!r}')
     if isinstance(linear, (bool, np.bool_)) and not linear and not flow:
         raise ValueError(_velocity_nonlinear_message())
 
 
 def _velocity_nonlinear_message() -> str:
     return ('this VelocityMode is a linear source mode only: linear=False is '
-            'refused (card TASK-20261025-03 D-P4.2, OQ-20). A fluid-carried '
+            'refused. A fluid-carried '
             'du(x, t) has no consistent nonlinear 1-D state (the continuity '
-            'equation makes it resonant; docs/BENCHMARKS.md, "Velocity forcing '
-            'options", caveat D3); only the circuit-wide flow-rate change '
-            "(k = 0.0, loop_transit='modulated') is stepped nonlinearly (card "
-            'P4b, the fluid clock): pass linear=True')
+            'equation makes it resonant; docs/METHODS.md, "A fluctuation of the '
+            'salt speed"); only the circuit-wide flow-rate change '
+            "(k = 0.0, loop_transit='modulated') is stepped nonlinearly "
+            '(the fluid clock): pass linear=True')
 
 
 def _steady_precursors(td: TimeDomainSystem) -> np.ndarray:
@@ -1092,8 +1088,7 @@ def _steady_precursors(td: TimeDomainSystem) -> np.ndarray:
 def velocity_source(td: TimeDomainSystem, mode: VelocityMode,
                     omega: float) -> dict:
     """The forcing per unit amplitude (du = 1 cm/s) of a :class:`VelocityMode`
-    at omega on a flowing :func:`from_noise_system` system (card
-    TASK-20261025-03 P4a, D-P4.1).
+    at omega on a flowing :func:`from_noise_system` system.
 
     Calls ``perturbations.velocity_forcing_fv(td.mesh, td.phi0, C0, 1.0,
     precursors, u, nu_sigma_f, k=k, omega=omega, loop_time_s=,
@@ -1108,7 +1103,7 @@ def velocity_source(td: TimeDomainSystem, mode: VelocityMode,
 
     Returns dict ``b_n`` (G, n), ``b_C`` (C, n), ``source_inlet`` (C,), ``B``,
     ``C0`` (C, n), ``k`` (rad/cm), ``omega``, ``u``, ``record``. ValueError:
-    the refusals of D-P4.2 that apply (per-cell, stagnant, feedback) and
+    the refusals of a :class:`VelocityMode` that apply (per-cell, stagnant, feedback) and
     every refusal of ``velocity_forcing_fv``."""
     if not isinstance(td, TimeDomainSystem):
         raise ValueError('td must be a TimeDomainSystem')
@@ -1150,7 +1145,7 @@ def velocity_source(td: TimeDomainSystem, mode: VelocityMode,
 
 
 def _velocity_plan(td: TimeDomainSystem, mode: VelocityMode, forcing):
-    """The plan of a VelocityMode (card D-P4.1): no cross-section term, the
+    """The plan of a VelocityMode: no cross-section term, the
     forcing vector B of :func:`velocity_source` at the Sinusoid's omega."""
     _velocity_refusals(td, td.feedback, forcing=forcing, check_law=True)
     omega = float(forcing.omega)
@@ -1161,14 +1156,14 @@ def _velocity_plan(td: TimeDomainSystem, mode: VelocityMode, forcing):
 
 def _velocity_signal(plan, t: float) -> np.ndarray:
     """The forcing of a velocity plan at t (n_state,) real: ``A Re(phase_s B
-    exp(+i omega t)) = A (B.real cph - B.imag sph)`` (card D-P4.1)."""
+    exp(+i omega t)) = A (B.real cph - B.imag sph)``."""
     cph, sph = _phase_scalars(plan.omega, t, plan.start)
     B = plan.velocity
     return plan.amplitude*(B.real*cph - B.imag*sph)
 
 
 # ---------------------------------------------------------------------------
-# TASK-20261027-03 P3, D8: the augmented (neutron + thermal) system
+# the augmented (neutron + thermal) system
 # ---------------------------------------------------------------------------
 
 def _real_of(a, what: str) -> sp.csc_matrix:
@@ -1187,7 +1182,7 @@ def _real_of(a, what: str) -> sp.csc_matrix:
 @dataclasses.dataclass(frozen=True, eq=False)
 class AugmentedSystem:
     """The augmented semi-discrete system of a :class:`TimeDomainSystem` and
-    a ``feedback.FeedbackModel`` (card TASK-20261027-03 P3, D8).
+    a ``feedback.FeedbackModel``.
 
     Unknowns ``z = (dx, theta)`` (length ``n_state + 2 n_nodes``), theta the
     salt then graphite node temperature deviations in K. ``A`` the real
@@ -1266,18 +1261,17 @@ class AugmentedSystem:
 
 
 def _build_augmented(td: TimeDomainSystem, fb) -> AugmentedSystem:
-    """The D8 augmented system of td and fb (feedback._setup on the base
+    """The augmented system of td and fb (feedback._setup on the base
     system td.noise_system: every feedback refusal is a ValueError)."""
     ns = td.noise_system
     if fb.thermal.plant is not None:
         raise ValueError('msrnoise.time_domain refuses a feedback model with a plant '
                          '(PlantReturn): the frequency-dependent loop return is frequency '
-                         'domain only (card TASK-20261027-03 P6b, D12)')
+                         'domain only')
     if fb.thermal.separate_heat_transport:
         raise ValueError('msrnoise.time_domain refuses a feedback model with a separate heat '
                          'transport (ThermalModel heat_speed_cm_s, heat_loop_time_s): the '
-                         'thermal loop entry shares the precursor loop and its ring index '
-                         '(card TASK-20261027-03 P7, D13)')
+                         'thermal loop entry shares the precursor loop and its ring index')
     st = _fbm._setup(ns, fb)
     N, nT = td.n_state, int(st['n_nodes'])
     if st['N'] != N:
@@ -1309,7 +1303,7 @@ def _build_augmented(td: TimeDomainSystem, fb) -> AugmentedSystem:
         A_CC = full[nG:, nG:].tocsc()
         A_Cp = full[nG:, :nG].tocsc()
         C0 = -splu(A_CC).solve(np.asarray(A_Cp@phi0, dtype=float))
-        x0_inf = max(x0_inf, float(np.abs(C0).max()))
+        x0_inf = float(np.maximum(x0_inf, np.abs(C0).max()))      # keeps a NaN, unlike max
     P0 = float(th.power_W)
     Mf = float(th.salt_heat_capacity_J_per_K)
     Mg = float(th.graphite_heat_capacity_J_per_K)
@@ -1328,43 +1322,41 @@ def _build_augmented(td: TimeDomainSystem, fb) -> AugmentedSystem:
 
 def _refuse_frequency_domain_feedback(feedback) -> None:
     """Refuse a feedback model that is frequency domain only: salt
-    expansion (density_void.SaltExpansion; card TASK-20261211-02 DV1,
-    OQ-6), void feedback (density_void.VoidChannels; DV3, OQ-6), a
-    density_void.ChannelSet (DV2, OQ-6), and decay heat (card
-    TASK-20261111-01 P4: the time-domain solver has no emitter state; the
+    expansion (density_void.SaltExpansion),
+    void feedback (density_void.VoidChannels), a
+    density_void.ChannelSet, and decay heat (the time-domain solver has no emitter state; the
     plug-flow cell transfer of salt-carried families has no finite-state
     time form)."""
     if feedback is not None and isinstance(getattr(feedback, 'channels', None),
                                            _dv.VoidChannels):
         raise ValueError('msrnoise.time_domain refuses a feedback model with void feedback '
-                         '(density_void.VoidChannels): frequency domain only (card '
-                         'TASK-20261211-02 DV3, OQ-6)')
+                         '(density_void.VoidChannels): frequency domain '
+                         'only')
     if feedback is not None and isinstance(getattr(feedback, 'channels', None),
                                            _dv.SaltExpansion):
         raise ValueError('msrnoise.time_domain refuses a feedback model with salt expansion '
-                         '(density_void.SaltExpansion): frequency domain only (card '
-                         'TASK-20261211-02 DV1, OQ-6)')
+                         '(density_void.SaltExpansion): frequency domain '
+                         'only')
     if feedback is not None and isinstance(getattr(feedback, 'channels', None),
                                            _dv.ChannelSet):
         raise ValueError('msrnoise.time_domain refuses a feedback model with a '
-                         'density_void.ChannelSet: frequency domain only (card '
-                         'TASK-20261211-02 DV2, OQ-6)')
+                         'density_void.ChannelSet: frequency domain only')
     if feedback is not None and getattr(feedback, 'decay_heat', None) is not None:
         raise ValueError('msrnoise.time_domain refuses a feedback model with decay heat '
                          '(FeedbackModel.decay_heat): the time-domain solver has no '
                          'emitter state; decay heat is frequency domain only '
-                         '(feedback.kernel, at_power; card TASK-20261111-01 P4)')
+                         '(feedback.kernel, at_power)')
 
 
 def _resolve_feedback(td: TimeDomainSystem, feedback):
     """The feedback model of a call: the keyword's, else the system's own
-    (None: the landed solver). A model at call time on a system built with
+    (None: the solver without feedback). A model at call time on a system built with
     another one raises."""
     if feedback is None:
         return td.feedback
     if td.cells is not None:
         raise ValueError('a per-cell system built by from_static_state takes no '
-                         'feedback model (card TASK-20261025-03 D-P3.1): pass '
+                         'feedback model: pass '
                          'feedback=None')
     if not isinstance(feedback, _fbm.FeedbackModel):
         raise ValueError('feedback must be a msrnoise.feedback.FeedbackModel '
@@ -1386,7 +1378,7 @@ def _augmented_of(td: TimeDomainSystem, fb) -> AugmentedSystem:
 def augmented_system(td: TimeDomainSystem, feedback: object = None) \
         -> AugmentedSystem:
     """The :class:`AugmentedSystem` of td with ``feedback`` (or td's own
-    model; card TASK-20261027-03 P3, D8). ValueError without a model."""
+    model). ValueError without a model."""
     if not isinstance(td, TimeDomainSystem):
         raise ValueError('td must be a TimeDomainSystem')
     fb = _resolve_feedback(td, feedback)
@@ -1398,12 +1390,12 @@ def augmented_system(td: TimeDomainSystem, feedback: object = None) \
 
 
 # ---------------------------------------------------------------------------
-# D5: the per-cell amplitude plan of one mode and one law
+# the per-cell amplitude plan of one mode and one law
 # ---------------------------------------------------------------------------
 
 @dataclasses.dataclass(frozen=True)
 class Sinusoid:
-    """The amplitude law of record (card D5): the per-cell perturbation of
+    """The amplitude law of record: the per-cell perturbation of
     every term of the mode is ``A Re(phase_s s_i exp(+i omega t))`` with
     ``phase_s = 1`` for ``start='cos'`` (of record) and ``-i`` for
     ``start='sin'``. ``omega > 0`` rad/s. ``amplitude`` finite (0 allowed:
@@ -1430,7 +1422,7 @@ class Sinusoid:
 
 @dataclasses.dataclass(frozen=True)
 class FlowStep:
-    """The constant flow-rate shift of card TASK-20261025-03 P4b (V-C1):
+    """The constant shift of the salt speed:
     ``u(t) = u0 + amplitude`` for t >= 0 (``p(t) = 1`` held from t = 0;
     ``u0`` before), ``amplitude`` = du in cm/s, finite (0 allowed: the
     unperturbed run). Taken only by the nonlinear run of the circuit-wide
@@ -1453,7 +1445,7 @@ class FlowStep:
 
 @dataclasses.dataclass(frozen=True)
 class _TermSignal:
-    """One mode term's per-cell amplitude pieces (card D5) (internal).
+    """One mode term's per-cell amplitude pieces (internal).
 
     ``unit``: the (G,) per-group per-unit-amplitude value
     ``coefficient*w_g*scale_g``. For the sinusoid path ``c`` is the (G, n)
@@ -1463,8 +1455,8 @@ class _TermSignal:
     re-evaluated per term with ``a(t)``: ``shape`` the (n,) real per-cell
     shape of a real shape, or ``delay`` the (n,) x/u time offsets of
     advected cells (one of the two, never both). A :class:`CellMode`'s law
-    path carries ``cells``, its (G, n) real values, instead (card
-    TASK-20261025-03 D-P3.2): the per-cell values are ``a(t) * cells``."""
+    path carries ``cells``, its (G, n) real values, instead: the
+    per-cell values are ``a(t) * cells``."""
     kind: str
     unit: np.ndarray
     c: np.ndarray | None = None
@@ -1484,8 +1476,8 @@ class _ModePlan:
     terms: tuple
     b_n: np.ndarray | None = None
     b_C: np.ndarray | None = None
-    inlet: bool = False           # an inlet-temperature mode (TASK-20261027-03 P3)
-    # TASK-20261025-03 P4a: a VelocityMode's forcing vector B (n_state,)
+    inlet: bool = False           # an inlet-temperature mode
+    # a VelocityMode's forcing vector B (n_state,)
     # complex per unit amplitude, and its record; None for every other mode
     velocity: np.ndarray | None = None
     velocity_record: dict | None = None
@@ -1517,26 +1509,24 @@ def _term_weights(term, G: int) -> np.ndarray:
 
 
 def _refuse_attributed(mode) -> None:
-    """Card TASK-20261211-02 DV2 (OQ-6): an attributed mode
-    (density_void.AttributedMode) is frequency domain only; DV3: so is a
+    """Refuse the modes that are frequency domain only: an attributed mode
+    (density_void.AttributedMode) and a
     pressure mode (density_void.PressureMode)."""
     if isinstance(mode, _dv.PressureMode):
         raise ValueError('msrnoise.time_domain refuses a pressure mode '
-                         f'(density_void.PressureMode {mode.name!r}): frequency domain only '
-                         '(card TASK-20261211-02 DV3, OQ-6)')
+                         f'(density_void.PressureMode {mode.name!r}): frequency domain only')
     if isinstance(mode, _dv.AttributedMode):
         raise ValueError('msrnoise.time_domain refuses an attributed mode '
-                         f'(density_void.AttributedMode {mode.name!r}): frequency domain only '
-                         '(card TASK-20261211-02 DV2, OQ-6); pass the wrapped noise_sim.Mode')
+                         f'(density_void.AttributedMode {mode.name!r}): frequency domain '
+                         'only; pass the wrapped noise_sim.Mode')
 
 
 def _plan(td: TimeDomainSystem, mode: Mode, forcing) -> tuple:
     """Build the per-cell amplitude plan of one mode with one amplitude law
-    (card D5, the R-1 refusals), returning ``(_ModePlan, ns)``. A per-cell
-    system takes a :class:`CellMode` (``ns`` is then None; card
-    TASK-20261025-03 D-P3.2). A :class:`VelocityMode` (card P4a) gives the
+    (with its refusals), returning ``(_ModePlan, ns)``. A per-cell
+    system takes a :class:`CellMode` (``ns`` is then None). A :class:`VelocityMode` gives the
     plan of :func:`_velocity_plan` (its refusals first). An attributed mode
-    (card TASK-20261211-02 DV2) is refused."""
+    is refused."""
     _refuse_attributed(mode)
     if isinstance(mode, VelocityMode):
         return _velocity_plan(td, mode, forcing), td.noise_system
@@ -1570,7 +1560,7 @@ def _plan(td: TimeDomainSystem, mode: Mode, forcing) -> tuple:
                 if ns.kind != 'flowing':
                     raise ValueError('an advected shape needs a flowing '
                                      'system (u > 0); it is refused on a '
-                                     'stagnant system (card R-1)')
+                                     'stagnant system')
                 delay = ns.mesh.cell_centers/float(ns.u)
                 terms.append(_TermSignal(term.kind, unit, delay=delay))
             else:
@@ -1590,8 +1580,8 @@ def _plan(td: TimeDomainSystem, mode: Mode, forcing) -> tuple:
 
 
 def _cell_plan(td: TimeDomainSystem, mode, forcing) -> _ModePlan:
-    """The plan of a :class:`CellMode` on a per-cell system (card
-    TASK-20261025-03 D-P3.2): one term, ``unit`` = ones (G,), the per-cell
+    """The plan of a :class:`CellMode` on a per-cell system:
+    one term, ``unit`` = ones (G,), the per-cell
     values ``A Re(phase_s values exp(+i omega t))`` for a Sinusoid and
     ``a(t) values`` for a law. Refusals (ValueError): a CellMode on a
     from_noise_system system, any other mode on a per-cell system, values
@@ -1629,7 +1619,7 @@ def _cell_plan(td: TimeDomainSystem, mode, forcing) -> _ModePlan:
 
 
 def _cell_forcing_vector(td: TimeDomainSystem, mode) -> np.ndarray:
-    """B (n_state,) complex of a CellMode per unit amplitude (card D9 on a
+    """B (n_state,) complex of a CellMode per unit amplitude (on a
     per-cell system): ``-dA(values) x0 + q(values)``, the deviation forcing
     at the unit per-cell values (real values: B is real)."""
     plan = _cell_plan(td, mode, Sinusoid(1.0, 1.0, 'cos'))
@@ -1642,12 +1632,12 @@ def _cell_forcing_vector(td: TimeDomainSystem, mode) -> np.ndarray:
 
 
 # ---------------------------------------------------------------------------
-# per-step forcing evaluation (card D4, D5)
+# per-step forcing evaluation
 # ---------------------------------------------------------------------------
 
 def _phase_scalars(omega: float, t: float, start: str):
-    """(cph, sph) = the real and imaginary parts of phase_s*exp(+i omega t)
-    (card D5); ``phase_s = 1`` for a cosine start and ``-i`` for a sine."""
+    """(cph, sph) = the real and imaginary parts of phase_s*exp(+i omega t);
+    ``phase_s = 1`` for a cosine start and ``-i`` for a sine."""
     c = math.cos(omega*t)
     s = math.sin(omega*t)
     if start == 'cos':
@@ -1657,7 +1647,7 @@ def _phase_scalars(omega: float, t: float, start: str):
 
 def _plan_signals(plan: _ModePlan, t: float, G: int, n: int):
     """(dsa, dnu, q), each (G, n) real: the per-cell multiplicative deltas
-    and the external source of the mode at t (card D5)."""
+    and the external source of the mode at t."""
     dsa = dnu = q = None
     if plan.sinusoid is not None:
         cph, sph = _phase_scalars(plan.omega, t, plan.start)
@@ -1675,7 +1665,7 @@ def _plan_signals(plan: _ModePlan, t: float, G: int, n: int):
             raise ValueError(f'a(t) must return a finite value at t={t!r}')
         for per in plan.terms:
             if per.cells is not None:
-                v = a_t*per.cells                  # a CellMode (D-P3.2)
+                v = a_t*per.cells                  # a CellMode
             elif per.delay is not None:
                 p = np.asarray(plan.law(np.asarray(t) - per.delay), dtype=float)
                 if p.shape != per.delay.shape:
@@ -1714,7 +1704,7 @@ def _real_if_exact(v):
     """A value to store into a real array: its real part when it is complex
     with every imaginary part exactly 0 (a tau = 0 loop's complex step
     matrix), else v unchanged. The stored value equals numpy's cast bit for
-    bit; only the spurious ComplexWarning goes (REV-1504bc4-02)."""
+    bit; only the spurious ComplexWarning goes."""
     v = np.asarray(v)
     if v.dtype.kind == 'c' and not np.any(v.imag):
         return v.real
@@ -1724,7 +1714,7 @@ def _real_if_exact(v):
 def _deviation_forcing(td: TimeDomainSystem, dsa: np.ndarray,
                        dnu: np.ndarray, q: np.ndarray) -> np.ndarray:
     """f (n*(G+C),) complex: ``-dA(t) x0 + q(t)`` from the per-cell deltas
-    (card D4: absorption and fission act on the flux, so only phi0 is
+    (absorption and fission act on the flux, so only phi0 is
     needed). The forcing b_n/b_C of a linearized mode per unit amplitude is
     exactly this at the sinusoid's per-unit values."""
     n, G, C = td.n, td.G, td.C
@@ -1742,7 +1732,7 @@ def _deviation_forcing(td: TimeDomainSystem, dsa: np.ndarray,
 
 
 # ---------------------------------------------------------------------------
-# TASK-20261027-03 P3: the inlet-temperature mode and the thermal forcing
+# the inlet-temperature mode and the thermal forcing
 # ---------------------------------------------------------------------------
 
 def _is_inlet(mode) -> bool:
@@ -1757,7 +1747,7 @@ def _plan_any(td: TimeDomainSystem, mode, forcing) -> _ModePlan:
         return _plan(td, mode, forcing)[0]
     if td.noise_system.kind != 'flowing':
         raise ValueError('an inlet-temperature mode needs a flowing system: a '
-                         'stagnant system has no inlet (card R-1)')
+                         'stagnant system has no inlet')
     sinusoid = forcing if isinstance(forcing, Sinusoid) else None
     if sinusoid is None and not callable(forcing):
         raise ValueError('forcing must be a Sinusoid or a callable of time '
@@ -1807,14 +1797,13 @@ def _thermal_forcing(aug: AugmentedSystem, plan: _ModePlan, t: float,
 def forcing_at(td: TimeDomainSystem, mode, forcing, t: float, *,
                feedback: object = None) -> np.ndarray:
     """The right side f(t) of the deviation equation of one mode and one
-    amplitude law at time t, as :func:`integrate` samples it (card U-1,
-    TASK-20261027-03 U-FB and IT-1). Without a feedback model: ``-dA(t) x0
-    + q(t)`` on the neutron and precursor rows (n_state,), the landed
-    forcing bit for bit. With one (keyword, or the system's own): the
+    amplitude law at time t, as :func:`integrate` samples it.
+    Without a feedback model: ``-dA(t) x0 + q(t)`` on the neutron and
+    precursor rows (n_state,). With one (keyword, or the system's own): the
     augmented vector (n_state + 2 n_T,), whose thermal rows hold the mode's
     direct power term (fission terms) or the inlet forcing ``Wc/(w_0 M_f)
     dT_in(t)`` on the first salt row (inlet mode). A :class:`VelocityMode`
-    (card TASK-20261025-03 P4a) gives ``A Re(phase_s B exp(+i omega t))``
+    gives ``A Re(phase_s B exp(+i omega t))``
     with B of :func:`velocity_source` (n_state,); its refusals apply (a
     feedback model, a general law, a per-cell or stagnant system)."""
     fb = _resolve_feedback(td, feedback)
@@ -1838,8 +1827,8 @@ def forcing_at(td: TimeDomainSystem, mode, forcing, t: float, *,
 
 
 def sampled_law(x, fs) -> object:
-    """A general amplitude law of a sampled record (card TASK-20261027-03 P3
-    addendum): ``a(t) = x[k mod N]`` with ``k = round(t fs)`` (numpy.rint),
+    """A general amplitude law of a sampled record:
+    ``a(t) = x[k mod N]`` with ``k = round(t fs)`` (numpy.rint),
     the record taken as periodic; vectorized (a scalar time gives a scalar,
     an array an array). x: a finite real 1-D record of N >= 1 samples;
     fs > 0 Hz finite. A time off the sample grid, ``|t fs - k| > 1e-9``,
@@ -1889,14 +1878,14 @@ def sampled_law(x, fs) -> object:
 
 
 # ---------------------------------------------------------------------------
-# D7: the step, settle and window rule of record
+# the step, settle and window rule
 # ---------------------------------------------------------------------------
 
 def _circuit_time(td: TimeDomainSystem) -> float:
-    """T_c of the settle rule (card D7): tau + L/u (closed loop), L/u (open
+    """T_c of the settle rule: tau + L/u (closed loop), L/u (open
     inlet, flowing), 0 (stagnant without families), and max with 1/lambda_min
-    over the precursor families. A per-cell system (card TASK-20261025-03
-    D-P3.3) takes its own L/u and loop by the same rule, except the
+    over the precursor families. A per-cell system
+    takes its own L/u and loop by the same rule, except the
     stagnant limit (u == surrogate.STAGNANT_U exactly, open inlet): the
     stagnant rule, 1/lambda_min (0 without families)."""
     if td.cells is not None:
@@ -1921,7 +1910,7 @@ def _circuit_time(td: TimeDomainSystem) -> float:
 
 
 def step_size(td: TimeDomainSystem, omega: float, N: int = 256) -> float:
-    """The step size of record (card D7): ``dt_max = T/N`` with ``T =
+    """The step size of record: ``dt_max = T/N`` with ``T =
     2 pi/omega``; on a closed loop with tau > 0 it is exact for the delay,
     ``dt = tau/m`` with ``m = ceil(tau/dt_max)``, so the loop history is
     sampled exactly. ``N >= 16``. Returns dt."""
@@ -1939,17 +1928,18 @@ def step_size(td: TimeDomainSystem, omega: float, N: int = 256) -> float:
 
 def settle_time(td: TimeDomainSystem, omega: float, *,
                 feedback: object = None, _force_augmented: bool = False) -> float:
-    """The settle time of record (card D7): ``t_s = max(10 T, 20 T_c)`` with
-    ``T = 2 pi/omega`` and ``T_c = tau + L/u`` on a closed loop, ``L/u`` at
-    an open inlet (flowing), ``1/lambda_min`` over the precursor families
-    (stagnant), and without families ``L/u`` (flowing) or 0 (stagnant).
+    """The settle time of record: ``t_s = max(10 T, 20 T_c)`` with
+    ``T = 2 pi/omega`` and ``T_c`` the larger of the circuit time (``tau +
+    L/u`` on a closed loop, ``L/u`` at an open inlet, 0 for a stagnant
+    system) and ``1/lambda_min`` over the precursor families (0 without
+    families).
 
-    feedback (keyword-only, or the system's own model; card TASK-20261027-03
-    P3, D8): ``t_s = max(10 T, 20 T_c, 10 T_th)``, ``T_th = max(M_g/hA,
+    feedback (keyword-only, or the system's own model):
+    ``t_s = max(10 T, 20 T_c, 10 T_th)``, ``T_th = max(M_g/hA,
     M_f/(Wc + hA))`` (stagnant ``Wc -> K_s``); a conductance hA = 0 has no
     graphite relaxation time and raises ValueError. With every reactivity
     coefficient exactly 0.0 the neutron response does not see the
-    temperatures and the landed rule is returned (the zero short-circuit;
+    temperatures and the rule without feedback is returned (the zero short-circuit;
     ``_force_augmented=True``, a test hook, applies the feedback rule)."""
     w = _positive_omega(omega, 'settle_time')
     fb = _resolve_feedback(td, feedback)
@@ -1968,7 +1958,7 @@ def settle_time(td: TimeDomainSystem, omega: float, *,
 
 
 def _delay_index(td: TimeDomainSystem, dt: float) -> int | None:
-    """The ring-buffer delay ``m = tau/dt`` on a delayed loop, with the R-1
+    """The ring-buffer delay ``m = tau/dt`` on a delayed loop, with the
     integer check. None without a delayed loop."""
     if td.loop is None or not td.loop.delayed:
         return None
@@ -1990,12 +1980,12 @@ def _delay_index(td: TimeDomainSystem, dt: float) -> int | None:
 
 
 # ---------------------------------------------------------------------------
-# D5/D2/D3/D6/D7: one run of the deviation equation
+# one run of the deviation equation
 # ---------------------------------------------------------------------------
 
 def _flags_at(td: TimeDomainSystem, omega: float) -> dict:
-    """The ``noise_sim`` flags of the D10 pass-through at omega. A per-cell
-    system has none (card TASK-20261025-03 D-P3.4): ``verified_band_rad_s``
+    """The ``noise_sim`` flags passed through at omega. A per-cell
+    system has none: ``verified_band_rad_s``
     None and no ``advected_above_omega_res`` key."""
     if td.cells is not None:
         return dict(verified_band_rad_s=None, note=_CELL_FLAGS_NOTE)
@@ -2021,11 +2011,11 @@ def _flags_at(td: TimeDomainSystem, omega: float) -> dict:
 def _apply_detectors(td: TimeDomainSystem, dets: tuple, dx_phi: np.ndarray,
                      y0s) -> np.ndarray:
     """Detector outputs (D,) from dphi (G, n): ``own`` divided by the steady
-    y0 (card D6)."""
+    y0."""
     out = np.empty(len(dets), dtype=complex
                    if np.iscomplexobj(dx_phi) else float)
     if td.cells is not None:
-        # a CellDetector is absolute: y = sum_g,i w_gi dphi_gi (D-P3.2)
+        # a CellDetector is absolute: y = sum_g,i w_gi dphi_gi
         for j, d in enumerate(dets):
             out[j] = np.sum(d.weights*dx_phi)
         return out
@@ -2048,8 +2038,8 @@ def _steady_values(td: TimeDomainSystem, dets: tuple) -> np.ndarray:
 
 def _run_args(td: TimeDomainSystem, scheme, dt, t_end, linear, detectors,
               window, extra_source, history) -> dict:
-    """The run-argument checks of :func:`integrate` (card R-1), in the
-    landed order, and the ring-buffer delay m."""
+    """The run-argument checks of :func:`integrate`, in the
+    order below, and the ring-buffer delay m."""
     scheme = _check_scheme(scheme)
     dt = float(dt)
     if not (math.isfinite(dt) and dt > 0):
@@ -2086,8 +2076,8 @@ def _run_args(td: TimeDomainSystem, scheme, dt, t_end, linear, detectors,
 
 
 def _geometry(dt: float, t_end: float, window, w0, w1) -> dict:
-    """Steps, window sample indices and the decimation stride of a run
-    (card D7): pure integer arithmetic, shared by every path."""
+    """Steps, window sample indices and the decimation stride of a run:
+    pure integer arithmetic, shared by every path."""
     steps = int(math.ceil(t_end/dt))
     w_first = w_last = None
     if window is not None:
@@ -2102,7 +2092,7 @@ def _geometry(dt: float, t_end: float, window, w0, w1) -> dict:
             w_first, w_last = None, None
     n_win = 0 if w_first is None else int(w_last - w_first + 1)
     # ceiling division: steps + 1 samples at stride s keep steps//s + 1 <=
-    # _DECIMATE_MAX of them (card D7); a floor division kept up to
+    # _DECIMATE_MAX of them; a floor division kept up to
     # 2*_DECIMATE_MAX - 1
     stride = max(1, -(-(steps + 1)//_DECIMATE_MAX))
     n_dec = steps//stride + 1
@@ -2117,14 +2107,13 @@ def integrate(td: TimeDomainSystem, mode, forcing, *, dt: float | None = None,
               feedback: object = None, N: int | None = None,
               m: int | None = None, _force_augmented: bool = False,
               _step_residuals: bool = False) -> dict:
-    """One run of the deviation equation (card D1, D2, D3, D4, D5, D6, D7,
-    D11).
+    """One run of the deviation equation.
 
     mode: one ``noise_sim.Mode``. forcing: the amplitude law, a
     :class:`Sinusoid` or a vectorized callable ``a(t)`` (a general law of
     real shapes; advected shapes take ``a(t - x_i/u)``; a complex explicit
     shape takes sinusoids only). dt the step size in s; on a closed loop
-    with tau > 0 it satisfies tau/dt an integer within 1e-12 relative (R-1).
+    with tau > 0 it satisfies tau/dt an integer within 1e-12 relative.
     t_end the end time in s (steps ``ceil(t_end/dt)`` from dx(0) = 0).
     scheme 'cn' (of record) or 'be' (a first-order control). linear: False
     keeps the bilinear term dA(t) dx (the multiplicative, nonlinear run);
@@ -2133,16 +2122,16 @@ def integrate(td: TimeDomainSystem, mode, forcing, *, dt: float | None = None,
     (t0, t1) in s or None: every step time inside is stored as a window
     sample; the whole run is stored decimated to at most 1e5 samples.
     extra_source(t): a test hook, a full-state vector (n*(G+C),) added to
-    the RHS at t (the manufactured test M-1). history(t): a test hook, the
+    the RHS at t (for a manufactured test). history(t): a test hook, the
     loop outlet values (C,) for t <= 0 (zero for the steady start; a
     manufactured test's callable). Returns a dict with ``K``-free values:
     ``t`` and ``y`` of the window samples (``(Tw,)`` and ``(Tw, D)``), the
     decimated samples ``t_all`` and ``dx_all`` (S, n*(G+C)), ``y_all``,
-    ``phi0_detectors``, ``m``, ``dt``, ``steps``, ``record`` (the D11
-    record, including the environment entry), and the descriptions of the
+    ``phi0_detectors``, ``m``, ``dt``, ``steps``, ``record`` (the
+    inputs and flags, including the environment entry), and the descriptions of the
     forcing plan.
 
-    feedback (keyword-only; card TASK-20261027-03 P3, D8): a
+    feedback (keyword-only): a
     ``feedback.FeedbackModel`` (or the system's own model): the augmented
     run of the module docstring. mode may then also be a
     ``feedback.InletTemperatureMode`` (flowing systems; refused without a
@@ -2155,15 +2144,16 @@ def integrate(td: TimeDomainSystem, mode, forcing, *, dt: float | None = None,
     ``theta_all`` (S, 2 n_T) decimated, and ``record['feedback']`` (the
     model, the derived thermal data, the zero short-circuit, the chord
     iteration counts: largest and total, with their step). With every
-    reactivity coefficient exactly 0.0 the neutron run is the landed one
-    bit for bit and the temperatures follow it; ``_force_augmented=True``
+    reactivity coefficient exactly 0.0 the neutron run is the one without a
+    model bit for bit and the temperatures follow it; ``_force_augmented=True``
     (a test hook) runs the augmented path anyway.
 
-    _step_residuals (private, keyword-only; card TASK-20261027-03 P3
-    addendum, RC-FB): True adds ``step_residuals``, a dict of arrays of
+    _step_residuals (private, keyword-only):
+    True adds ``step_residuals``, a dict of arrays of
     length ``steps``: ``iterations`` (int64, the chord increments taken),
-    ``s_last`` (D8's scaled norm of the accepted increment) and ``s_next``
-    (D8's scaled norm of ``d = -lu.solve(R(z_{k+1}))``, the step residual
+    ``s_last`` (the scaled norm s_j, module docstring, of the accepted
+    increment) and ``s_next``
+    (the same norm of ``d = -lu.solve(R(z_{k+1}))``, the step residual
     evaluated once more at the accepted iterate with the step's ``c`` and
     chord factors: one extra solve per step, no extra factorization).
     Nothing enters ``record`` and the state is not changed. Only on the
@@ -2171,17 +2161,17 @@ def integrate(td: TimeDomainSystem, mode, forcing, *, dt: float | None = None,
     the zero short-circuit unless ``_force_augmented``); elsewhere it raises
     ValueError. False (the default) adds no arithmetic and no key.
 
-    mode may also be a :class:`VelocityMode` (card TASK-20261025-03 P4a):
+    mode may also be a :class:`VelocityMode`:
     a Sinusoid only, ``linear=True`` only, no feedback, a flowing
-    :func:`from_noise_system` system (ValueError otherwise, D-P4.2); the
+    :func:`from_noise_system` system (ValueError otherwise); the
     forcing ``A Re(phase_s B exp(+i omega t))`` of :func:`velocity_source`,
     no dA (one factorization), and ``record['velocity']`` (k, the options,
     source_inlet, the C0 and B rules).
 
-    The circuit-wide flow-rate change (card TASK-20261025-03 P4b): a
+    The circuit-wide flow-rate change: a
     ``VelocityMode(0.0, loop_transit='modulated')`` (either velocity_form)
     with ``linear=False`` runs the nonlinear system on the fluid clock (the
-    module docstring, D-P4.3 to D-P4.5): a :class:`Sinusoid` (p the cosine or
+    module docstring): a :class:`Sinusoid` (p the cosine or
     sine of its start) or a :class:`FlowStep` (p = 1), ``a = amplitude/u0``
     with ``|a| < 1``; the step is set by the fluid clock, ``ds =
     step_size(td, omega, N)`` with ``N=`` (a Sinusoid) or ``ds = tau0/m``
@@ -2196,11 +2186,11 @@ def integrate(td: TimeDomainSystem, mode, forcing, *, dt: float | None = None,
     _started = time.perf_counter()
     if not isinstance(_step_residuals, (bool, np.bool_)):
         raise ValueError(f'_step_residuals must be a bool, got {_step_residuals!r}')
-    _refuse_attributed(mode)            # card TASK-20261211-02 DV2
+    _refuse_attributed(mode)
     fb = _resolve_feedback(td, feedback)
     if isinstance(mode, VelocityMode):
-        # card TASK-20261025-03 D-P4.2: per-cell, stagnant, feedback, a law,
-        # linear=False (P4b: the circuit-wide change is accepted nonlinearly)
+        # refused: per-cell, stagnant, feedback, a law,
+        # linear=False (but the circuit-wide change is accepted nonlinearly)
         _velocity_refusals(td, fb, forcing=forcing, check_law=True, linear=linear,
                            mode=mode)
         if _is_flow_run(mode, linear):
@@ -2214,8 +2204,8 @@ def integrate(td: TimeDomainSystem, mode, forcing, *, dt: float | None = None,
                                    started=_started)
     if N is not None or m is not None:
         raise ValueError('N= and m= set the fluid clock of the nonlinear '
-                         'circuit-wide flow-rate change only (card '
-                         'TASK-20261025-03 P4b, D-P4.3: VelocityMode(0.0, '
+                         'circuit-wide flow-rate change only '
+                         '(VelocityMode(0.0, '
                          "loop_transit='modulated'), linear=False); this run "
                          'takes dt=')
     if dt is None:
@@ -2229,7 +2219,7 @@ def integrate(td: TimeDomainSystem, mode, forcing, *, dt: float | None = None,
         args = _run_args(td, scheme, dt, t_end, linear, detectors, window,
                          extra_source, history)
         if _step_residuals:
-            _refuse_step_residuals('feedback=None (the landed solver)')
+            _refuse_step_residuals('feedback=None (the solver without feedback)')
         out = _integrate_landed(td, plan, mode, args, linear=linear,
                                 window=window, extra_source=extra_source,
                                 history=history, started=_started)
@@ -2271,8 +2261,7 @@ def _refuse_step_residuals(path: str) -> None:
 def _integrate_landed(td: TimeDomainSystem, plan: _ModePlan, mode, args: dict,
                       *, linear, window, extra_source, history, started,
                       step_hook=None) -> dict:
-    """The landed run (card TASK-20261025-03 D1-D7, D11), operation for
-    operation. step_hook(k, t_k, x, dnu_k, win_index, dec_index), called
+    """The run without feedback. step_hook(k, t_k, x, dnu_k, win_index, dec_index), called
     after each step (the zero short-circuit's temperatures), reads the
     state and changes nothing."""
     scheme, dt, t_end, dets = args['scheme'], args['dt'], args['t_end'], \
@@ -2305,7 +2294,7 @@ def _integrate_landed(td: TimeDomainSystem, plan: _ModePlan, mode, args: dict,
         lu = splu(left_base)
 
     # ring buffer of the delayed loop outflow: the sample at time j*dt is
-    # stored at slot j % (m + 1) (card D3; no interpolation)
+    # stored at slot j % (m + 1) (no interpolation)
     ring = np.zeros((m + 1, C)) if m is not None else None
     y0s = _steady_values(td, dets)
 
@@ -2323,7 +2312,7 @@ def _integrate_landed(td: TimeDomainSystem, plan: _ModePlan, mode, args: dict,
         if plan.velocity is None:
             f = _deviation_forcing(td, dsa, dnu, q)
         else:
-            # card TASK-20261025-03 P4a: a VelocityMode's source, no dA
+            # a VelocityMode's source, no dA
             f = _velocity_signal(plan, t)
         if extra_source is not None:
             s = np.asarray(extra_source(t), dtype=complex).ravel()
@@ -2337,7 +2326,7 @@ def _integrate_landed(td: TimeDomainSystem, plan: _ModePlan, mode, args: dict,
 
     def ring_read(j: int) -> np.ndarray:
         """C_out at the sample time j*dt from the history (j <= 0) or the
-        ring buffer (card D3)."""
+        ring buffer."""
         if j <= 0:
             if history is None:
                 return np.zeros(C)
@@ -2358,7 +2347,6 @@ def _integrate_landed(td: TimeDomainSystem, plan: _ModePlan, mode, args: dict,
     _dec_i += 1
     if w_first == 0:
         # window sample 0 is the initial state at t = 0: zero deviation
-        # (REV-1504bc4-01; was left uninitialized)
         t_win[0] = 0.0
         if dets:
             y_win[0] = _apply_detectors(td, dets, x[:nG].reshape(G, n), y0s)
@@ -2384,7 +2372,7 @@ def _integrate_landed(td: TimeDomainSystem, plan: _ModePlan, mode, args: dict,
             else:
                 rhs = m_vec/dt*x + f_k
         if m is not None:
-            # exact loop delay (card D3): the delayed devation C_out read at
+            # exact loop delay: the delayed deviation C_out read at
             # the step times on both halves
             d_prev = ring_read(k - m)
             d_next = ring_read(k + 1 - m)
@@ -2442,7 +2430,7 @@ def _integrate_landed(td: TimeDomainSystem, plan: _ModePlan, mode, args: dict,
         flags=(None if plan.omega is None else _flags_at(td, plan.omega)),
         environment=environment())
     if td.cells is not None:
-        # card TASK-20261025-03 D-P3.3, D-P3.4: the settle rule used and the
+        # the settle rule used and the
         # per-cell system's description
         record['settle_rule'] = td.cells.settle_rule
         record['system'] = td.describe()
@@ -2453,11 +2441,11 @@ def _integrate_landed(td: TimeDomainSystem, plan: _ModePlan, mode, args: dict,
 
 
 # ---------------------------------------------------------------------------
-# TASK-20261025-03 P4b: the nonlinear circuit-wide flow-rate change u(t) on the
-# fluid clock (D-P4.3 to D-P4.5)
+# the nonlinear circuit-wide flow-rate change u(t) on the
+# fluid clock
 # ---------------------------------------------------------------------------
 
-_CLOCK_RTOL = 1e-14           # |s(t_k) - k ds| <= 1e-14 max(k ds, ds) (D-P4.3)
+_CLOCK_RTOL = 1e-14           # |s(t_k) - k ds| <= 1e-14 max(k ds, ds)
 _CLOCK_MAXIT = 100            # bracketed Newton iterations per step time, at most
 _FLOW_RULE = ('M d(dx)/dt + A0 dx + eps(t) A_u (x0 + dx) + Lam(t) = extra(t); eps = '
               'u(t)/u0 - 1 = a p(t); A_u the u0-proportional entries of A0 (precursor '
@@ -2488,7 +2476,7 @@ def _check_m(m) -> int:
 
 
 def _flow_law(forcing):
-    """(p, S, describe) of the flow-rate law (card D-P4.3): p(t) the relative
+    """(p, S, describe) of the flow-rate law: p(t) the relative
     flow change per unit a for t >= 0 and S(t) = int_0^t p: a Sinusoid's
     cosine start p = cos(w t), S = sin(w t)/w; its sine start p = sin(w t),
     S = 2 sin(w t/2)^2/w (= (1 - cos(w t))/w without cancellation); a
@@ -2510,7 +2498,7 @@ def _flow_law(forcing):
 
 
 def _fluid_clock(a: float, ds: float, steps: int, p, S) -> dict:
-    """The fluid clock's step times (card D-P4.3): ``t_k = k ds + delta_k``,
+    """The fluid clock's step times: ``t_k = k ds + delta_k``,
     k = 0..steps, ``delta_k`` the root of ``f(delta) = delta + a S(k ds +
     delta)`` (f' = 1 + a p >= 1 - |a| > 0), by Newton kept inside the bracket
     of the root (bisection when a step leaves it), stopped when the step is
@@ -2548,7 +2536,7 @@ def _fluid_clock(a: float, ds: float, steps: int, p, S) -> dict:
                 break
         it_max = max(it_max, it)
         rel = abs(f)/scale
-        if not converged or rel > _CLOCK_RTOL:
+        if not converged or not rel <= _CLOCK_RTOL:
             raise ValueError(f'fluid clock: the root of s(t_k) = k ds did not converge '
                              f'at step {k} (t ~ {t0 + d!r} s): residual {rel!r} of '
                              f'max(k ds, ds) after {it} iterations (bound '
@@ -2559,7 +2547,7 @@ def _fluid_clock(a: float, ds: float, steps: int, p, S) -> dict:
 
 
 def _advection_matrix(td: TimeDomainSystem) -> sp.csc_matrix:
-    """A_u (card P4b): the u0-proportional entries of the block A0 (+ L0 on a
+    """A_u: the u0-proportional entries of the block A0 (+ L0 on a
     tau = 0 loop), real csc: on every family's precursor rows ``+u0/dx_j`` on
     the diagonal and ``-u0/dx_j`` on the sub-diagonal (j >= 1), the
     ``rates`` of ``transport.precursor_operator``; on a tau = 0 loop the
@@ -2616,11 +2604,11 @@ def _on_pattern(pat: sp.csc_matrix, X) -> np.ndarray:
 def _integrate_flow(td: TimeDomainSystem, mode: VelocityMode, forcing, *, dt, N,
                     m, t_end, scheme, detectors, window, extra_source, history,
                     started) -> dict:
-    """The nonlinear circuit-wide flow-rate change on the fluid clock (card
-    TASK-20261025-03 P4b, D-P4.3 to D-P4.5; the module docstring)."""
+    """The nonlinear circuit-wide flow-rate change on the fluid clock (the
+    module docstring)."""
     if dt is not None:
         raise ValueError('dt= is refused for the nonlinear circuit-wide flow-rate '
-                         'change (card D-P4.5): the step is set by the fluid clock '
+                         'change: the step is set by the fluid clock '
                          'ds; pass N (or m, the steps per loop transit)')
     ns = td.noise_system
     loop = td.loop
@@ -2631,8 +2619,8 @@ def _integrate_flow(td: TimeDomainSystem, mode: VelocityMode, forcing, *, dt, N,
     amp = float(forcing.amplitude)
     a = amp/u0
     if not abs(a) < 1.0:
-        raise ValueError(f'the flow-rate change needs |a| = |amplitude/u0| < 1 (card '
-                         f'D-P4.5: u(t) = u0 (1 + a p(t)) must stay positive), got '
+        raise ValueError(f'the flow-rate change needs |a| = |amplitude/u0| < 1 '
+                         f'(u(t) = u0 (1 + a p(t)) must stay positive), got '
                          f'a = {a!r} (amplitude {amp!r} cm/s, u0 {u0!r} cm/s)')
     scheme = _check_scheme(scheme)
     if (N is None) == (m is None):
@@ -2667,7 +2655,7 @@ def _integrate_flow(td: TimeDomainSystem, mode: VelocityMode, forcing, *, dt, N,
                          f'precursor family (C = {C})')
     loop_rows = np.asarray(loop.rows, dtype=np.int64)
 
-    # the clock (D-P4.3): steps to s(t_end), the step times, dt_k, eps_k
+    # the clock: steps to s(t_end), the step times, dt_k, eps_k
     steps = int(math.ceil((t_end + a*S(t_end))/ds))
     clk = _fluid_clock(a, ds, steps, p, S)
     delta = clk['delta']
@@ -2852,7 +2840,7 @@ def _integrate_flow(td: TimeDomainSystem, mode: VelocityMode, forcing, *, dt, N,
 
 
 # ---------------------------------------------------------------------------
-# TASK-20261027-03 P3, D8: the runs with feedback
+# the runs with feedback
 # ---------------------------------------------------------------------------
 
 def _extra_full(extra_source, NZ: int):
@@ -2893,8 +2881,8 @@ def _thermal_record(td, aug, plan, *, linear, zero, forced, chord) -> dict:
     return dict(augmented=aug.describe(), zero_short_circuit=bool(zero),
                 forced_augmented=bool(forced), linear=bool(linear),
                 inlet_mode=bool(plan.inlet),
-                scheme_note=('the thermal rows stepped after the landed neutron '
-                             'run (block forward substitution; every coefficient '
+                scheme_note=('the thermal rows stepped after the neutron run '
+                             '(block forward substitution; every coefficient '
                              '0.0)' if zero else
                              'the augmented system, one factorization per run'
                              if linear else
@@ -2910,7 +2898,7 @@ def _thermal_record(td, aug, plan, *, linear, zero, forced, chord) -> dict:
 
 def _bilinear(aug: AugmentedSystem, td: TimeDomainSystem, z: np.ndarray,
               dsa_m: np.ndarray, dnu_m: np.ndarray, out: np.ndarray) -> np.ndarray:
-    """N(z, t) (card D8) into out (NZ,): ``(dA_m(t) + dA_T(theta)) dx`` on
+    """N(z, t) into out (NZ,): ``(dA_m(t) + dA_T(theta)) dx`` on
     the neutron and precursor rows, ``-(rate_j/Pi0) sum_{i in N_j} sum_g
     dnu_tot,g,i dphi_g,i dx_i`` on the thermal rows."""
     st = aug.setup
@@ -2935,7 +2923,7 @@ def _bilinear(aug: AugmentedSystem, td: TimeDomainSystem, z: np.ndarray,
 
 
 class _JacobianPattern:
-    """The fixed sparsity pattern of J_N (card D8) and its value assembly.
+    """The fixed sparsity pattern of J_N and its value assembly.
 
     Blocks: (1) the neutron and precursor rows on the flux columns (the
     pattern of perturb_matrix, every group pair and family); (2) those rows
@@ -3099,7 +3087,7 @@ class _JacobianPattern:
 def _integrate_zero(td, aug, plan, mode, args, *, linear, window, extra_source,
                     history, started) -> dict:
     """The zero short-circuit (every reactivity coefficient exactly 0.0):
-    the landed neutron run, bit for bit, with the thermal rows stepped
+    the neutron run without feedback, bit for bit, with the thermal rows stepped
     after each neutron step by the same scheme (the augmented step's block
     forward substitution: B_T = 0 and no feedback power term)."""
     scheme, dt, dets, m = args['scheme'], args['dt'], args['dets'], args['m']
@@ -3204,7 +3192,7 @@ def _integrate_zero(td, aug, plan, mode, args, *, linear, window, extra_source,
 def _integrate_feedback(td, aug, plan, mode, args, *, linear, window,
                         extra_source, history, started, forced,
                         step_residuals: bool = False) -> dict:
-    """The augmented run (card D8): Crank-Nicolson (backward Euler the
+    """The augmented run: Crank-Nicolson (backward Euler the
     control), chord-Newton per step unless linear."""
     scheme, dt, t_end, dets = args['scheme'], args['dt'], args['t_end'], \
         args['dets']
@@ -3259,7 +3247,7 @@ def _integrate_feedback(td, aug, plan, mode, args, *, linear, window,
     theta_all = np.empty((n_dec, 2*nT))
     y_all = np.empty((n_dec, len(dets)))
     if step_residuals:
-        # RC-FB (card P3 addendum): per step, filled after each accepted step
+        # step residuals: one entry per step, filled after each accepted step
         sr_it = np.zeros(steps, dtype=np.int64)
         sr_last = np.empty(steps)
         sr_next = np.empty(steps)
@@ -3289,7 +3277,6 @@ def _integrate_feedback(td, aug, plan, mode, args, *, linear, window,
     _dec_i = 1
     if w_first == 0:
         # window sample 0 is the initial state at t = 0: zero deviation
-        # (REV-1504bc4-01; was left uninitialized)
         t_win[0] = 0.0
         theta_win[0] = z[N:]
         if dets:
@@ -3334,8 +3321,8 @@ def _integrate_feedback(td, aug, plan, mode, args, *, linear, window,
                      - c)
                 d = -lu.solve(R)
                 zi = zi + d
-                s = max(float(np.abs(d[:N]).max())/x0_inf,
-                        float(np.abs(d[N:]).max())/th_scale)
+                s = float(np.maximum(float(np.abs(d[:N]).max())/x0_inf,
+                                     float(np.abs(d[N:]).max())/th_scale))
                 if not math.isfinite(s):
                     break
                 if s <= _CHORD_TOL or (s <= _CHORD_FLOOR and s > 0.5*s_prev):
@@ -3346,7 +3333,7 @@ def _integrate_feedback(td, aug, plan, mode, args, *, linear, window,
                 raise ValueError(f'the chord-Newton iteration did not converge at '
                                  f'step {k + 1} (t = {t_k!r} s) within '
                                  f'{_CHORD_MAX} iterations: last scaled increment '
-                                 f'{s!r} (card D8: <= {_CHORD_TOL:g}, or <= '
+                                 f'{s!r} (accepted: <= {_CHORD_TOL:g}, or <= '
                                  f'{_CHORD_FLOOR:g} at the roundoff floor)')
             if it > it_max:
                 it_max, it_max_step = it, k + 1
@@ -3354,7 +3341,7 @@ def _integrate_feedback(td, aug, plan, mode, args, *, linear, window,
             z_new = zi
             n_new = jac.bilinear(z_new, dsa_k, dnu_k, np.empty(NZ))
             if step_residuals:
-                # RC-FB: the step residual once more at the accepted iterate,
+                # the step residual once more at the accepted iterate,
                 # the step's c and chord factors (one extra solve)
                 R_acc = (Mv/dt*z_new + theta_s*(A_s@z_new
                                                 + jac.bilinear(z_new, dsa_k, dnu_k,
@@ -3363,8 +3350,8 @@ def _integrate_feedback(td, aug, plan, mode, args, *, linear, window,
                 d_acc = -lu.solve(R_acc)
                 sr_it[k] = it
                 sr_last[k] = s
-                sr_next[k] = max(float(np.abs(d_acc[:N]).max())/x0_inf,
-                                 float(np.abs(d_acc[N:]).max())/th_scale)
+                sr_next[k] = np.maximum(float(np.abs(d_acc[:N]).max())/x0_inf,
+                                        float(np.abs(d_acc[N:]).max())/th_scale)
         if not np.all(np.isfinite(z_new)):
             raise FloatingPointError(f'non-finite state at step {k + 1} '
                                      f'(t = {t_k!r} s)')
@@ -3433,13 +3420,13 @@ def _integrate_feedback(td, aug, plan, mode, args, *, linear, window,
 
 
 # ---------------------------------------------------------------------------
-# D8: the gain fit
+# the gain fit
 # ---------------------------------------------------------------------------
 
 def _leg_t(t: np.ndarray, omega: float, start: str, tau: np.ndarray) \
         -> np.ndarray:
-    """The design matrix [cos(omega t), sin(omega t), P_0..P_3(tau)]
-    (card D8); tau the linear map to [-1, 1] over the window."""
+    """The design matrix [cos(omega t), sin(omega t), P_0..P_3(tau)];
+    tau the linear map to [-1, 1] over the window."""
     cols = [np.cos(omega*t), np.sin(omega*t)]
     from scipy.special import eval_legendre
     for p in range(4):
@@ -3449,7 +3436,7 @@ def _leg_t(t: np.ndarray, omega: float, start: str, tau: np.ndarray) \
 
 def fit_gain(t, y, omega, amplitude, start: str = 'cos', *,
              step: float | None = None) -> dict:
-    """The gain fit of record (card D8, adapted from WP2's C9).
+    """The gain fit.
 
     Least squares (``numpy.linalg.lstsq(..., rcond=None)``) of the detector
     output ``y`` (Tw,) for one detector or (Tw, D) for several on
@@ -3463,13 +3450,13 @@ def fit_gain(t, y, omega, amplitude, start: str = 'cos', *,
     (``nan`` when a half has fewer than 8 samples). The amplitude A is
     finite and nonzero (ValueError otherwise: a zero amplitude has no gain).
 
-    step (keyword-only; card TASK-20261027-03 P3, D8): the step size dt in
+    step (keyword-only): the step size dt in
     s; when given the basis gains one column ``(-1)^k``, ``k = rint(t/dt)``
-    the step index (Crank-Nicolson's undamped stiff mode; owner ruling of
-    2026-10-27 for TASK-20261025-03 I-1), the halves' fits too, and the
+    the step index (Crank-Nicolson's undamped stiff
+    mode), the halves' fits too, and the
     result its coefficient ``alternating`` (D,). Every window sample lies
     on the step grid within 1e-6 of a step (ValueError otherwise). None
-    (the default): the landed fit, unchanged.
+    (the default): no such column.
     """
     w = _positive_omega(omega, 'fit_gain')
     amp = float(amplitude)
@@ -3497,7 +3484,7 @@ def fit_gain(t, y, omega, amplitude, start: str = 'cos', *,
             raise ValueError(f'fit_gain: step must be finite and > 0 (s), '
                              f'got {step!r}')
         kk = np.rint(t/st_)
-        if np.any(np.abs(t/st_ - kk) > _ALT_STEP_RTOL):
+        if not np.all(np.abs(t/st_ - kk) <= _ALT_STEP_RTOL):
             raise ValueError('fit_gain: the (-1)^k column needs every sample '
                              'time on the step grid (|t/dt - k| <= 1e-6)')
         A = np.concatenate([A, np.where(np.mod(kk, 2.0) == 0.0, 1.0,
@@ -3540,12 +3527,12 @@ def fit_gain(t, y, omega, amplitude, start: str = 'cos', *,
 
 
 # ---------------------------------------------------------------------------
-# D9: the discrete (warped) kernel of Crank-Nicolson
+# the discrete (warped) kernel of Crank-Nicolson
 # ---------------------------------------------------------------------------
 
 def _forcing_vector(td: TimeDomainSystem, mode: Mode, omega: float) \
         -> np.ndarray:
-    """The full-state forcing per unit amplitude B(omega) (card D9), the
+    """The full-state forcing per unit amplitude B(omega), the
     ``Term.forcing`` sum as a flat complex vector in the block layout."""
     b_n, b_C = mode.forcing(td.noise_system, omega)
     b_C = np.zeros((td.C, td.n)) if b_C is None else np.asarray(b_C)
@@ -3556,7 +3543,7 @@ def _forcing_vector(td: TimeDomainSystem, mode: Mode, omega: float) \
 def discrete_kernel(td: TimeDomainSystem, mode: Mode, detectors: object,
                     omega: float, dt: float, *, feedback: object = None,
                     _force_augmented: bool = False) -> dict:
-    """The discrete kernel of the linearized Crank-Nicolson step (card D9):
+    """The discrete kernel of the linearized Crank-Nicolson step:
     a sinusoid sampled at the step times, ``tau = m dt`` on a delayed loop.
 
     ``K_disc = Dets [A0 + i omega' M + L(omega)]^{-1} B(omega)`` per unit
@@ -3567,25 +3554,25 @@ def discrete_kernel(td: TimeDomainSystem, mode: Mode, detectors: object,
     detector conventions). Returns ``K`` (D, complex), ``omega_warped``, and
     a record.
 
-    feedback (keyword-only, or the system's own model; card TASK-20261027-03
-    P3, D8): ``[A_a + i omega' M_a + L_a(omega)] z = (b_m(omega),
+    feedback (keyword-only, or the system's own model):
+    ``[A_a + i omega' M_a + L_a(omega)] z = (b_m(omega),
     b_T,m(omega))`` on the augmented system (both loops at the true omega;
     the right side of ``feedback.augmented_block``), one splu and one step
     of fixed-precision refinement on the same factors (feedback's route A);
     mode may be a ``feedback.InletTemperatureMode``. Added keys: ``theta``
     (2 n_T,) complex and ``K_T_outlet`` (the last salt node), K per unit
     mode amplitude. With every reactivity coefficient exactly 0.0, ``K`` is
-    the landed one bit for bit and the temperatures solve the warped
+    the one without a model bit for bit and the temperatures solve the warped
     thermal rows alone (``_force_augmented=True``, a test hook, solves the
     augmented block anyway).
 
-    mode may be a :class:`VelocityMode` (card TASK-20261025-03 P4a): ``B`` of
+    mode may be a :class:`VelocityMode`: ``B`` of
     :func:`velocity_source` at the true omega (``k = omega/u`` for
     ``'advected'``), its refusals (per-cell, stagnant, feedback), and
     ``record['velocity']``.
     """
     _started = time.perf_counter()
-    _refuse_attributed(mode)            # card TASK-20261211-02 DV2
+    _refuse_attributed(mode)
     w = _positive_omega(omega, 'discrete_kernel')
     dtf = float(dt)
     if not (math.isfinite(dtf) and dtf > 0):
@@ -3595,7 +3582,7 @@ def discrete_kernel(td: TimeDomainSystem, mode: Mode, detectors: object,
     fb = _resolve_feedback(td, feedback)
     vel = None
     if isinstance(mode, VelocityMode):
-        _velocity_refusals(td, fb)                 # card D-P4.2
+        _velocity_refusals(td, fb)
         vel = velocity_source(td, mode, w)
     if fb is None and _is_inlet(mode):
         raise ValueError('an inlet-temperature mode needs a feedback model: '
@@ -3603,7 +3590,7 @@ def discrete_kernel(td: TimeDomainSystem, mode: Mode, detectors: object,
                          'from_noise_system(..., feedback=...)')
     if fb is not None and _is_inlet(mode) and td.noise_system.kind != 'flowing':
         raise ValueError('an inlet-temperature mode needs a flowing system: a '
-                         'stagnant system has no inlet (card R-1)')
+                         'stagnant system has no inlet')
     m = _delay_index(td, dtf)
     wp = (2.0/dtf)*math.tan(w*dtf/2.0)
     left = (td.A0 + td.loop_matrix(w)
@@ -3613,9 +3600,9 @@ def discrete_kernel(td: TimeDomainSystem, mode: Mode, detectors: object,
     extra = {}
     if fb is None or (_fbm_zero(td, fb) and not _force_augmented):
         if vel is not None:
-            b = vel['B']                           # card D-P4.1
+            b = vel['B']
         elif td.cells is not None or isinstance(mode, CellMode):
-            b = _cell_forcing_vector(td, mode)     # card D-P3.2 (refusals too)
+            b = _cell_forcing_vector(td, mode)     # refusals too
         else:
             b = (np.zeros(td.n_state, dtype=complex) if _is_inlet(mode)
                  else _forcing_vector(td, mode, w))
@@ -3659,7 +3646,7 @@ def discrete_kernel(td: TimeDomainSystem, mode: Mode, detectors: object,
         record['feedback'] = dict(
             augmented=aug.describe(), zero_short_circuit=bool(zero),
             forced_augmented=bool(_force_augmented),
-            solve=('the landed neutron kernel; the warped thermal rows alone'
+            solve=('the neutron kernel without feedback; the warped thermal rows alone'
                    if zero else 'one splu of [A_a + i omega\' M_a + L_a(omega)] '
                    'and one refinement step on the same factors'),
             thermal_omega_res=tres,
@@ -3674,14 +3661,14 @@ def _fbm_zero(td: TimeDomainSystem, fb) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# D11: gain -- step, settle, window, run, fit (the rule of record)
+# gain: step, settle, window, run, fit (the rule of record)
 # ---------------------------------------------------------------------------
 
 def gain(td: TimeDomainSystem, mode: Mode, detectors: object, omega: float,
          amplitude: float, *, N: int = 256, linear: bool = False,
          start: str = 'cos', scheme: str = 'cn', feedback: object = None,
          _force_augmented: bool = False, _step_residuals: bool = False) -> dict:
-    """The gain of one mode on one detector set at omega (card D7, D8, D11):
+    """The gain of one mode on one detector set at omega:
     ``dt = step_size(td, omega, N)``, ``t_s = settle_time(td, omega)``, the
     window ``[t_s, t_s + 10 T]``, one :func:`integrate` run and one
     :func:`fit_gain` fit. Returns ``K``, ``c``, ``residual_rms``,
@@ -3691,33 +3678,33 @@ def gain(td: TimeDomainSystem, mode: Mode, detectors: object, omega: float,
     (multiplicative) one. ``amplitude`` is finite and nonzero (ValueError
     otherwise; the unperturbed run A = 0 is :func:`integrate`'s).
 
-    feedback (keyword-only, or the system's own model; card TASK-20261027-03
-    P3, D8): the settle time of :func:`settle_time` with the model
+    feedback (keyword-only, or the system's own model):
+    the settle time of :func:`settle_time` with the model
     (``max(10 T, 20 T_c, 10 T_th)``), the run with feedback and the fit with
     one ``(-1)^k`` column (``fit_gain(..., step=dt)``); mode may be a
     ``feedback.InletTemperatureMode``. Added keys: ``K_T_outlet`` (the
     outlet salt temperature's gain, K per unit amplitude, the same fit),
     ``alternating`` (D,) (the column's coefficients), ``T_outlet`` and
     ``theta`` (the window samples). With every reactivity coefficient
-    exactly 0.0 the settle rule, window, run and fit are the landed ones
-    (``K`` bit for bit), and ``K_T_outlet`` is fitted on that window.
+    exactly 0.0 the settle rule, window, run and fit are those without a
+    model (``K`` bit for bit), and ``K_T_outlet`` is fitted on that window.
 
-    _step_residuals (private, keyword-only; card TASK-20261027-03 P3
-    addendum, RC-FB): forwarded to the run as ``_force_augmented`` is; True
+    _step_residuals (private, keyword-only):
+    forwarded to the run as ``_force_augmented`` is; True
     adds the run's ``step_residuals`` (see :func:`integrate`), refused
     (ValueError) off the augmented nonlinear path.
 
-    mode may be a :class:`VelocityMode` (card TASK-20261025-03 P4a) with
-    ``linear=True`` (D-P4.2; the default ``linear=False`` is refused except
-    for the circuit-wide change below): the landed rule of record, the run of
-    :func:`integrate` and the fit of ``gain``, without the (-1)^k column (the
-    landed one; ``fit_gain(..., step=dt)`` on the returned window samples
+    mode may be a :class:`VelocityMode` with
+    ``linear=True`` (the default ``linear=False`` is refused except
+    for the circuit-wide change below): the rule above, the run of
+    :func:`integrate` and the fit of ``gain``, without the (-1)^k column
+    (``fit_gain(..., step=dt)`` on the returned window samples
     adds it); ``record['velocity']`` as the run's. The circuit-wide
     flow-rate change
-    (``VelocityMode(0.0, loop_transit='modulated')``, card P4b) with
+    (``VelocityMode(0.0, loop_transit='modulated')``) with
     ``linear=False`` runs on the fluid clock (:func:`integrate` with ``N=``,
     ``ds = step_size(td, omega, N)``; amplitude du in cm/s, ``|du/u0| < 1``):
-    the landed settle time and window ``[t_s, t_s + 10 T]`` in t, the landed
+    the settle time and window ``[t_s, t_s + 10 T]`` in t, the
     fit on the non-uniform step times; ``dt`` is ds, and ``record['clock']``
     gives ds, m, a, min and max dt and the realized loop times."""
     w = _positive_omega(omega, 'gain')
@@ -3733,8 +3720,8 @@ def gain(td: TimeDomainSystem, mode: Mode, detectors: object, omega: float,
     fb = _resolve_feedback(td, feedback)
     flow = False
     if isinstance(mode, VelocityMode):
-        _velocity_refusals(td, fb, linear=linear, mode=mode)   # card D-P4.2
-        flow = _is_flow_run(mode, linear)                      # card P4b
+        _velocity_refusals(td, fb, linear=linear, mode=mode)
+        flow = _is_flow_run(mode, linear)
     if fb is None and _is_inlet(mode):
         raise ValueError('an inlet-temperature mode needs a feedback model: '
                          'pass feedback=... (keyword) or build the system with '
@@ -3743,7 +3730,7 @@ def gain(td: TimeDomainSystem, mode: Mode, detectors: object, omega: float,
         raise ValueError(f'_step_residuals must be a bool, got {_step_residuals!r}')
     if _step_residuals:
         if fb is None:
-            _refuse_step_residuals('feedback=None (the landed solver)')
+            _refuse_step_residuals('feedback=None (the solver without feedback)')
         if _fbm_zero(td, fb) and not _force_augmented:
             _refuse_step_residuals('the zero short-circuit (every reactivity '
                                    'coefficient 0.0, no _force_augmented)')
@@ -3758,7 +3745,7 @@ def gain(td: TimeDomainSystem, mode: Mode, detectors: object, omega: float,
     T = 2.0*math.pi/w
     t_end = t_s + _WINDOW_PERIODS*T
     if flow:
-        # card TASK-20261025-03 P4b (D-P4.3, D-P4.4): the fluid clock with N,
+        # the circuit-wide change: the fluid clock with N,
         # ds = step_size(td, omega, N) = dt above; the window [t_s, t_end]
         run = integrate(td, mode, Sinusoid(w, amplitude, start), N=Nn,
                         t_end=t_end, scheme=scheme, linear=False,

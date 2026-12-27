@@ -1,27 +1,24 @@
-"""TASK-20261201-01 R4b2a: the 'rz' layout of ``msrnoise.surrogate`` (D9 (i)-(iii) of
-the R4b2 addendum; criteria B2a-3 and B2a-4 and the library mutants of B2a-7).
+"""The 'rz' layout of ``msrnoise.surrogate``.
 
-Written from the card (the R4b2a section and the addendum's design D1-D9) and the
-committed library (7f1143d2); the implementer's drivers, evidence and transcript were
-not read, only its mutant list. Every reference is this module's own:
+Every reference is this module's own:
 
 * the region map r = iz N_r + ir, written as explicit loops over (ir, iz, a, b) with
   coefficients that encode (ir, iz, g) in their digits, so a transposed map, a ring cut
   by m_z or a swapped D/D_z is visible entry by entry;
 * the ring sub-edges by this module's arithmetic (r_i + a w_i), the ring edges exact;
   the axial mesh against the 'z' layout's ``cell_arrays`` of a 'z' set on the same z
-  edges (D9 (ii): "cut as cell_arrays cuts them");
+  edges ("cut as cell_arrays cuts them");
 * fv2d as the oracle of the cell route: a uniform 'rz' set gives the medium path's
-  blocks bit for bit (R4b1's B1-1 route), D_z = D gives the isotropic blocks bit for
-  bit (R4b2-0's B2-0-1 identity), and a heterogeneous anisotropic set's
+  blocks bit for bit (the per-cell identity), D_z = D gives the isotropic blocks bit for
+  bit (the isotropic identity), and a heterogeneous anisotropic set's
   ``cell_values`` and production by region are read back against the set;
 * the on-disk refusals by this module's own npz and manifest writer (``_tamper``);
 * the default paths: the npz sha256 of a 'z' and an 'xz' set pinned as written by
-  the base library (master e778d14b, computed once by loading its blob), and the
+  the base library (computed once by loading its blob), and the
   member sets of 'z' and 'xz' files (no r_edges_cm, no D_z).
 
-No ``00runs/`` input; every test runs in the default suite (owl and CI). Kill map at
-the end of this module.
+No stored run records; every test runs in the default suite (reference machine and CI). The end of
+this module lists errors and the tests that catch them.
 """
 from __future__ import annotations
 
@@ -41,15 +38,15 @@ from msrnoise import surrogate as sg
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / 'src' / 'msrnoise' / 'surrogate.py'
 
-# D9 (i): the shape of the test set (N_r != N_z so a transposed map is visible)
+# The shape of the test set (N_r != N_z so a transposed map is visible)
 R_EDGES = (0.0, 2.0, 5.0, 9.0)
 Z_EDGES = (-10.0, -4.0, 8.0)
 NR, NZ = len(R_EDGES) - 1, len(Z_EDGES) - 1
 G, C = 2, 2
 
 # The npz sha256 of the 'z' and 'xz' sets below as the base library writes them
-# (master e778d14b's src/msrnoise/surrogate.py, sha256 f24c69ac..., loaded from its blob
-# on 2026-12-09 in the test author's scratch): a 'z' or 'xz' file keeps its bytes.
+# (the earlier src/msrnoise/surrogate.py, sha256 f24c69ac..., loaded from its blob
+# in the test's own run): a 'z' or 'xz' file keeps its bytes.
 BASE_Z_SHA256 = 'c12d1b26ffaa12fd725b520751118ec32f66d5e3f7001333ac1d119c8dc57496'
 BASE_XZ_SHA256 = 'b52aad6a85f4cb52cbadcc2545430c80b7275b480552204b14d1710ee2781bf5'
 
@@ -167,9 +164,9 @@ def _members(path: Path) -> set:
         return {n[:-4] for n in zf.namelist()}
 
 
-# ======================================================================= D9 (i): layout and V1
+# ======================================================================= layout and V1
 
-def test_layouts_and_the_new_members_are_d9():
+def test_layouts_and_the_new_members_are_as_specified():
     """LAYOUTS gains 'rz'; D_z is appended at the end of the stat arrays as an
     optional ('RG', 'positive') array; r_edges_cm is a meta array."""
     assert sg.LAYOUTS == ('z', 'xz', 'rz')
@@ -179,7 +176,7 @@ def test_layouts_and_the_new_members_are_d9():
 
 
 def test_surrogate_imports_no_fv2d():
-    """D9 (ii): surrogate.py imports no fv2d (syntax tree of the committed file)."""
+    """surrogate.py imports no fv2d (syntax tree of the committed file)."""
     tree = ast.parse(SRC.read_text())
     names = set()
     for node in ast.walk(tree):
@@ -208,8 +205,8 @@ def test_v1_accepts_the_rz_set_with_and_without_d_z():
                                   'inf edge', '2-D', 'one entry'])
 def test_v1_refuses_bad_r_edges_on_rz(case):
     """V1 on 'rz': r_edges_cm required; r_edges_cm[0] exactly 0.0 (1e-12 is
-    not the axis, MB2a-4); finite and strictly increasing (MI-15); N_r N_z =
-    R; each with its message."""
+    not the axis); finite and strictly increasing; N_r N_z = R; each with its
+    message."""
     a = rz_arrays()
     re_ = np.array(R_EDGES)
     if case == 'missing':
@@ -255,7 +252,7 @@ def test_v1_refuses_the_z_and_xz_members_on_rz(key):
 @pytest.mark.parametrize('layout', ['z', 'xz'])
 @pytest.mark.parametrize('key', ['r_edges_cm', 'D_z'])
 def test_v1_refuses_rz_members_on_z_and_xz(layout, key):
-    """r_edges_cm and D_z belong to 'rz' only (MB2a-15: D_z in a 'z' set)."""
+    """r_edges_cm and D_z belong to 'rz' only (a D_z in a 'z' set is refused)."""
     a = z_arrays() if layout == 'z' else xz_arrays()
     R = a['D'].shape[0]
     if key == 'r_edges_cm':
@@ -292,7 +289,7 @@ def test_v1_d_z_is_positive_finite_rg(bad):
 
 def test_write_read_round_trip_with_and_without_d_z(tmp_path):
     """write/read bitwise, read(...).sha256 == set.sha256, and the npz holds
-    r_edges_cm (MB2a-8) and D_z, D_z_std only when the set has D_z."""
+    r_edges_cm and D_z, D_z_std only when the set has D_z."""
     for d_z in ('distinct', None):
         s = rz_set(d_z=d_z)
         d = tmp_path / f'rz_{d_z}'
@@ -403,7 +400,7 @@ def test_read_refuses_bad_rz_files(tmp_path, case):
         sg.read(_tamper(tmp_path / 'src', tmp_path / 'bad', **kw))
 
 
-# ======================================================================= D9 (iii): z-only methods
+# ======================================================================= z-only methods
 
 def _z_only_calls(s):
     mesh = sg.Mesh1D(np.array([1.0]), np.array([2.0]), 2.0)
@@ -423,7 +420,7 @@ def _z_only_calls(s):
 
 @pytest.mark.parametrize('name', list(_z_only_calls(None)))
 def test_every_z_only_method_refuses_an_rz_set(name):
-    """D9 (iii): every 'z'-only adapter refuses 'rz' as it refuses 'xz'."""
+    """every 'z'-only adapter refuses 'rz' as it refuses 'xz'."""
     s = rz_set()
     with pytest.raises(ValueError, match="defined for the 'z' layout only \\(this set is 'rz'\\)"):
         _z_only_calls(s)[name]()
@@ -480,11 +477,11 @@ def test_material_set_and_yaml_refuse_a_set_with_d_z(what):
     getattr(rz_set(d_z=None, fission_everywhere=True), what)(0)
 
 
-# ======================================================================= D9 (ii): cell_arrays_rz
+# ======================================================================= cell_arrays_rz
 
 @pytest.mark.parametrize('m_r,m_z', [(1, 1), (3, 2), (2, 5)])
 def test_cell_arrays_rz_edges_and_axial_mesh(m_r, m_z):
-    """r_edges: each ring cut into m_r equal widths (MB2a-3: never by m_z),
+    """r_edges: each ring cut into m_r equal widths (never by m_z),
     first 0.0, ring edges and the last edge exact; z_mesh: the 'z' layout's
     cell_arrays mesh on the same z edges, bit for bit."""
     s = rz_set()
@@ -512,9 +509,8 @@ def test_cell_arrays_rz_edges_and_axial_mesh(m_r, m_z):
 def test_cell_arrays_rz_index_map_bitwise(m_r, m_z, d_z):
     """cells[k][g, ir m_r + a, iz m_z + b] = k[iz N_r + ir, g] bitwise for D,
     v, sigma_a, nu_sigma_f, chi_prompt and D_z (only with D_z; D and D_z
-    never swapped, MB2a-12); scatter [to, from, column, axial cell]; region
-    (n_r, n_z) = iz N_r + ir (MI-14). Explicit loops, coefficients encoding
-    (ir, iz, g)."""
+    never swapped); scatter [to, from, column, axial cell]; region (n_r, n_z) =
+    iz N_r + ir. Explicit loops, coefficients encoding (ir, iz, g)."""
     s = rz_set(d_z=d_z)
     out = s.cell_arrays_rz(m_r, m_z)
     cells = out['cells']
@@ -575,7 +571,7 @@ def _same_blocks(a, b):
 
 def test_uniform_rz_set_gives_the_medium_path_bitwise():
     """B2a-4: a set without D_z uniform in every cell: system_2d(cells=...)
-    of cell_arrays_rz equals the medium path bit for bit (R4b1's B1-1)."""
+    of cell_arrays_rz equals the medium path bit for bit (B1-1)."""
     s = rz_set(uniform=True, d_z=None)
     out = s.cell_arrays_rz(2, 3)
     grid = _grid(out)
@@ -630,24 +626,20 @@ def test_heterogeneous_anisotropic_set_through_fv2d():
     assert np.all(per_region > 0)
 
 
-# ======================================================================= kill map
-# Library mutants (card B2a-7 and the implementer's MI list), each with the tests
-# that kill it in the default suite:
-#   MB2a-3  cell_arrays_rz cutting rings by m_z: test_cell_arrays_rz_edges_and_axial_mesh
+# ======================================================================= errors and the tests that catch them
+#   * cell_arrays_rz cutting rings by m_z: test_cell_arrays_rz_edges_and_axial_mesh
 #           [(3, 2), (2, 5)], test_cell_arrays_rz_index_map_bitwise, the fv2d tests
-#   MB2a-4  r_edges_cm[0] = 1e-12 accepted: test_v1_refuses_bad_r_edges_on_rz[first 1e-12],
+#   * r_edges_cm[0] = 1e-12 accepted: test_v1_refuses_bad_r_edges_on_rz[first 1e-12],
 #           test_read_refuses_bad_rz_files[rz r_edges_cm[0] != 0]
-#   MB2a-8  write dropping r_edges_cm: test_write_read_round_trip_with_and_without_d_z
-#   MB2a-12 cell_arrays_rz giving D4' as D_z: test_cell_arrays_rz_index_map_bitwise[distinct],
+#   * write dropping r_edges_cm: test_write_read_round_trip_with_and_without_d_z
+#   * cell_arrays_rz giving D4' as D_z: test_cell_arrays_rz_index_map_bitwise[distinct],
 #           test_heterogeneous_anisotropic_set_through_fv2d
-#   MB2a-15 D_z written into a 'z' set: test_v1_refuses_rz_members_on_z_and_xz[D_z-z],
-#           test_read_refuses_bad_rz_files[z with D_z]; the tool's side:
-#           tests/test_mgxs_surrogate_rz.py (the export of the 'z' sets)
-#   MI-14   region map ir N_z + iz: test_cell_arrays_rz_index_map_bitwise, the fv2d tests
-#   MI-15   strictly-increasing r_edges_cm dropped: test_v1_refuses_bad_r_edges_on_rz
+#   * D_z written into a 'z' set: test_v1_refuses_rz_members_on_z_and_xz[D_z-z],
+#           test_read_refuses_bad_rz_files[z with D_z]
+#   * region map ir N_z + iz: test_cell_arrays_rz_index_map_bitwise, the fv2d tests
+#   * strictly-increasing r_edges_cm dropped: test_v1_refuses_bad_r_edges_on_rz
 #           [not increasing, repeated edge]
-# The test author's own (run on exports of 7f1143d2, 2026-12-09):
-#   OM-5    the last ring sub-edge not exactly r_edges_cm[-1]:
+#   * the last ring sub-edge not exactly r_edges_cm[-1]:
 #           test_cell_arrays_rz_edges_and_axial_mesh
-#   OM-6    V1's N_r N_z == R check dropped: test_v1_refuses_bad_r_edges_on_rz[nr*nz != R],
+#   * V1's N_r N_z == R check dropped: test_v1_refuses_bad_r_edges_on_rz[nr*nz != R],
 #           test_read_refuses_bad_rz_files[rz nr*nz != R]

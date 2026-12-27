@@ -1,9 +1,10 @@
-# TFM-C V5 (TASK-20261002-02 P3): the manufactured deterministic TFM of the
+# Verification case V5: the manufactured deterministic TFM of the
 # stagnant 1-G FV slab (msr_1g_baseline on slab_1d_uniform: L = 100 cm,
 # 64 cells, reflecting) against operators.noise_block with the stacked
 # right-hand sides of perturbations.fission_forcing (nu mode) and
-# perturbations.absorption_source (closure B, exact in 1-G FV), plus the
-# kernel-form report. Code verification only (applicability
+# perturbations.absorption_source (closure B: an absorbed neutron counts as
+# a negative birth at its place, exact in 1-G FV), plus the comparison of
+# the kernel forms. Code verification only (applicability
 # manufactured_code_verification); no MSR claim. YAML exponents are signed.
 name: v5_fv_manufactured_1g
 description: >-
@@ -11,7 +12,7 @@ description: >-
   (births, production and flux; nu, closure-B absorption and source modes;
   pooled, family and blind groupings), and the kernel-form report
   (exponential, gamma, two_moment from the exact moments; binned and
-  binned_moment from the exact histogram on the P2 time edges).
+  binned_moment from the exact histogram on the fixed time edges).
 source:
   kind: manufactured
   material: ../materials/msr_1g_baseline.yaml

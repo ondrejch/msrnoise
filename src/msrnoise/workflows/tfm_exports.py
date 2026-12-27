@@ -1,5 +1,5 @@
-"""The TFM-C P5 evaluation of an exports case for ``run_tfm`` (card
-TASK-20261002-02): the V6 identity gates and the reported diagnostics.
+"""The evaluation of an exports case for ``run_tfm``: the identity gates
+and the reported diagnostics.
 
 :class:`ExportsEvaluation` is fed every replica operator of every operator
 label while it is alive (:meth:`ExportsEvaluation.on_replica`, the
@@ -9,11 +9,11 @@ npz arrays. Configuration: ``verification.identity`` and ``reporting`` of
 the case (``schemas/tfm_case.schema.json``, resolved by
 :func:`msrnoise.config.load_tfm_case`).
 
-V6 identity gates (exit 1 on failure; every value per operator label and
+Identity gates (exit 1 on failure; every value per operator label and
 replica in the manifest):
 
-``identity_parameters``  P3-convention beta_f (every family), beta and
-                         Lambda_TFM against the TFM-B gates_v2 record
+``identity_parameters``  beta_f (every family), beta, and Lambda_TFM over
+                         the active columns against the gate record
                          (``resolved[mesh][grouping]``), relative.
 ``identity_k``           k against the recorded Perron root (relative) and
                          ``k/sum M - 1`` against the recorded value
@@ -33,8 +33,7 @@ replica in the manifest):
                          the fixed-source run's own moments, per band.
 ``additivity``           regional modes against their total: the uniform mode
                          (the parts partition the mesh) or a regional total
-                         (the parts partition its region; TASK-20261012-04 P4,
-                         owner 2026-10-20).
+                         (the parts partition its region).
 ``no_kernel_share``      the fixed-source binding's no-kernel share (a kernel
                          set: on the pooled support, each kernel's share
                          reported; with a cross-mesh binding, max over both).
@@ -45,48 +44,45 @@ Reported (never gated): TFM against PK(tfm_own) over the whole grid and
 PK(IFP), unpaired and paired, per band; regional modes against the
 worth-weighted PK; beta and Lambda against IFP; systematic spreads
 (kernel form, tilt against shift, grouping, shape source, eigenvalue
-against fixed-source moments); the cross-mesh comparison with the OD-3 claim
+against fixed-source moments); the cross-mesh comparison with the claim
 band; replica statistics with the pooled-vs-mean bias and the jackknife,
 and the uncertainty band of the replica mean (``reporting.statistics.band``:
 half-width ``k_stat se`` plus, above a set omega, the systematic term
-``|pooled - mean|`` added linearly; npz ``stats_band_*``; owner decision
-2026-10-04 for R1 above 100 rad/s);
+``|pooled - mean|`` added linearly; npz ``stats_band_*``);
 spatial kernels with replica bands; static products; the discrepancy
 candidates and their reconciliation with the pinned register.
 
-TFM-C P7b3: a fixed-source binding may be a kernel replica set
+A fixed-source binding may be a kernel replica set
 (:func:`msrnoise.tfm.validate.bind_fixed_source_set`; the point kernel is the
 pooled kernel) and the cross mesh may have its own binding
 (``reporting.cross_mesh.fixed_source``, used by the cross-mesh operator
 only). With a kernel set on the source mesh and a binned primary, the
 primary is evaluated with each kernel alone (:meth:`ExportsEvaluation.
-on_replica` with ``kernel``): per-kernel V6 rows and kernel checks are
+on_replica` with ``kernel``): per-kernel identity rows and kernel checks are
 reported under ``kernel_set``, and the band's statistical half-width becomes
-``k_stat sqrt(se_rep^2 + se_ker^2)`` (owner decision (4) of 2026-10-06,
-:data:`msrnoise.tfm.uncertainty.KERNEL_TERM`); the claim band still compares
+``k_stat sqrt(se_rep^2 + se_ker^2)`` (:data:`msrnoise.tfm.uncertainty.KERNEL_TERM`); the claim band still compares
 replica means.
 
-TFM-C P8a (card P8 addendum 2026-10-10; owner answers OQ-P8 of 2026-10-11):
-with ``reporting.wp5`` the primary of every replica is also evaluated by
+With ``reporting.wp5`` the primary of every replica is also evaluated by
 :func:`msrnoise.tfm.wp5.evaluate_replica` (the RAPID-comparable scalars, the
 three RAPID-slow flavors on the wp5 modes and detectors, their identities
 W1-W5 and the overflow-bin sensitivity), and the pooled-matrix primary, when
 the case computes it, by :func:`msrnoise.tfm.wp5.rapid_scalars`
 (:meth:`ExportsEvaluation.on_pooled`). :meth:`ExportsEvaluation.finish`
 records them under ``reporting.wp5`` and the npz arrays ``wp5_*``. Reported
-only: no V6 gate, discrepancy candidate, register entry or claim band uses
+only: no identity gate, discrepancy candidate, register entry or claim band uses
 them, their solves stay out of the ``backward_error`` gate, and a broken
-identity raises TFMDataError (run_tfm exit 2). The WP5 solves use their own
+identity raises TFMDataError (run_tfm exit 2). These solves use their own
 mode and detector objects and derived operators, so every other array and
 record is bitwise that of the run without ``reporting.wp5``.
 
-Flowing fuel (TASK-20261012-04 P6, ``operator.flow``): run_tfm evaluates a
-flowing exports case twice. The V6 identity gates are computed on the
+Flowing fuel (``operator.flow``): run_tfm evaluates a
+flowing exports case twice. The identity gates are computed on the
 case's static operators (the same configurations without flow, by an
 identity-only :class:`ExportsEvaluation`; its rows equal those of the case
 without the flow keys bit for bit), and the flowing operators feed an
 :class:`ExportsEvaluation` with ``flow=True``, which computes per replica
-the flow checks (no V6 parameter identity: the flowing parameters are a
+the flow checks (no parameter identity: the flowing parameters are a
 model's, with no record to equal) and the reported quantities:
 
 ``flow_residue_delay``,  the split complex-step residue of the flowing
@@ -101,16 +97,15 @@ model's, with no record to equal) and the reported quantities:
                          ``additivity``, on the flowing kernels (with
                          verification.identity.additivity).
 
-Replaced delayed-born columns (TASK-20261012-04 P7b, card W3,
-``operator.delayed_columns``): run_tfm evaluates a static case with the key
-twice too. The V6 identity gates are computed on the eigen-column operators
+Replaced delayed-born columns (``operator.delayed_columns``): run_tfm evaluates a static case with the key
+twice too. The identity gates are computed on the eigen-column operators
 (the same configurations without the key, an identity-only
 :class:`ExportsEvaluation`, rows bitwise those of the case without it), and
 the operators with replaced columns feed an :class:`ExportsEvaluation`
 with ``delayed_columns=True``, which computes per replica the split
 complex-step residue and the additivity of every operator and gates those
 of the operators with replaced columns (a variant with ``delayed_columns:
-null`` has eigen columns; the V6 twin covers it):
+null`` has eigen columns; the static twin covers it):
 
 ``delayed_columns_residue_delay``,  the static complex-step residue
 ``delayed_columns_residue_flight``  (:func:`msrnoise.tfm.verification.
@@ -123,13 +118,13 @@ null`` has eigen columns; the V6 twin covers it):
                                     identity.additivity).
 
 With a set of two or more kernels the primary is also evaluated with each
-kernel alone (the kernel term of the band, :data:`DC_KERNEL_TERM`). A
+kernel alone (the kernel term of the band, :func:`dc_kernel_term`). A
 flowing case with the key keeps the flow checks above (its flowing
 operators carry the replaced columns).
 
-Applicability (card TASK-20261012-04 D9, P4): the records of a static
+Applicability: the records of a static
 evaluation carry the label of the replicas' producer, :func:`applicability`
-(``msr_static_fuel_workflow_verification`` on TFM-MSRE exports,
+(``msr_static_fuel_workflow_verification`` on exports with fuel salt,
 ``solid_fuel_workflow_verification`` on every other producer, TRIGA
 included); the records of a flowing evaluation carry
 ``msr_flowing_fuel_model``.
@@ -145,11 +140,12 @@ from ..tfm import verification as vf
 from ..tfm import wp5
 from ..tfm.layout import TFMDataError
 from ..tfm.operator import FLOW_APPLICABILITY
-from ..tfm.uncertainty import (KERNEL_TERM, KERNEL_TERM_JACKKNIFE, kernel_jackknife_se,
-                               kernel_set_se)
+from ..tfm.readers import TEXT, rules_of
+from ..tfm.uncertainty import (KERNEL_TERM, KERNEL_TERM_JACKKNIFE, _is_worse, _worse, _worst_of,
+                               kernel_jackknife_se, kernel_set_se)
 
 APPLICABILITY = 'solid_fuel_workflow_verification'
-MSR_STATIC_APPLICABILITY = 'msr_static_fuel_workflow_verification'   # card D9: static MSRE cases
+MSR_STATIC_APPLICABILITY = 'msr_static_fuel_workflow_verification'   # static MSRE cases
 PRIMARY = config.TFM_PRIMARY_LABEL
 BANDS = cmp.DEFAULT_BANDS
 ADDITIVITY_DEFINITION = ('pointwise |sum of the regional modes - uniform mode| / |uniform mode|, '
@@ -158,41 +154,49 @@ ADDITIVITY_DEFINITION_REGIONAL = (
     'pointwise |sum of the regional modes - total mode| / |total mode|, every detector, omega, '
     'operator and replica; the total is the uniform mode (the parts partition the mesh) or a '
     'regional mode (the parts partition its region)')
-# TASK-20261012-04 P7b (card 4.2, "Kernel term"): a delayed-column set of >= 2 kernels
-DC_KERNEL_TERM = dict(
-    KERNEL_TERM, term='delayed-column kernel set (operator.delayed_columns, >= 2 kernels)',
-    decision='card TASK-20261012-04 P7b (4.2, kernel term): the TFM-C P7b3 rule for a '
-             'delayed-column kernel set: the pooled kernel is the point kernel; se_ker in '
-             'quadrature with se_rep',
-    supersedes='nothing: the replica statistics exclude it (the band only)')
+
+
+def dc_kernel_term(datasets) -> dict:
+    """The kernel term of a delayed-column set of two or more kernels, in the wording of the
+    replicas' producer."""
+    return dict(
+        KERNEL_TERM, term='delayed-column kernel set (operator.delayed_columns, >= 2 kernels)',
+        decision=_text(datasets)['column_kernel_term'] +
+        ' for a delayed-column kernel set: the pooled kernel is the point kernel; se_ker in '
+        'quadrature with se_rep',
+        supersedes='nothing: the replica statistics exclude it (the band only)')
+
+
+def _text(datasets) -> dict:
+    """The wording of the replicas' producer (:attr:`msrnoise.tfm.readers.Rules.text`)."""
+    return rules_of(getattr(datasets[0], 'producer', None)).text if datasets else TEXT
 
 
 def applicability(datasets) -> str:
     """The applicability label of a static exports evaluation by the
-    replicas' producer (card TASK-20261012-04 D9): ``msr_static_fuel_
-    workflow_verification`` when every replica is a TFM-MSRE export
-    (:data:`msrnoise.tfm.readers.CYL_PRODUCERS`, the fuel-salt producers of
-    the P6 flow rule), ``solid_fuel_workflow_verification`` when none is.
+    replicas' producer: ``msr_static_fuel_workflow_verification`` when
+    every replica is an export with fuel salt
+    (:meth:`msrnoise.tfm.readers.Rules.fuel_salt`),
+    ``solid_fuel_workflow_verification`` when none is.
     A replica set mixing the two is refused (TFMDataError)."""
-    from ..tfm import readers
-    salt = [getattr(ds, 'producer', None) in readers.CYL_PRODUCERS for ds in datasets]
+    rules = [rules_of(getattr(ds, 'producer', None)) for ds in datasets]
+    salt = [r.fuel_salt(ds) for r, ds in zip(rules, datasets)]
     if not salt:
         raise TFMDataError('applicability: no replica')
     if all(salt):
         return MSR_STATIC_APPLICABILITY
     if not any(salt):
         return APPLICABILITY
-    raise TFMDataError('applicability: the replica set mixes TFM-MSRE (fuel-salt) exports with '
-                       'other producers')
+    raise TFMDataError('applicability: the replica set mixes '
+                       f'{rules[salt.index(True)].text["fuel_salt_exports"]} with other producers')
 
 
 def _check_partition(part, modes, n_bins: int) -> None:
     """The parts' regions of an additivity partition partition the total's
     region: the whole ``n_bins`` mesh for a uniform total (no region), the
-    total's own bins for a regional total (TASK-20261012-04 P4, owner
-    2026-10-20), with at least two parts: one part that partitions the
-    total's region is that region, a vacuous identity (REV-2408112-01; the
-    loader refuses a regional total's, the mesh is known here only).
+    total's own bins for a regional total, with at least two parts: one part
+    that partitions the total's region is that region, a vacuous identity
+    (the loader refuses a regional total's, the mesh is known here only).
     TFMDataError otherwise."""
     cells = np.concatenate([np.asarray(modes[p].region, dtype=int) for p in part['parts']])
     treg = modes[part['total']].region
@@ -214,7 +218,7 @@ def _check_partition(part, modes, n_bins: int) -> None:
 
 def _additivity_definition(partitions, modes) -> str:
     """The additivity gate's definition: the uniform-total text when every
-    total is the uniform mode (as before P4), else the regional form."""
+    total is the uniform mode, else the regional form."""
     if all(modes[p['total']].region is None for p in partitions):
         return ADDITIVITY_DEFINITION
     return ADDITIVITY_DEFINITION_REGIONAL
@@ -222,7 +226,7 @@ def _additivity_definition(partitions, modes) -> str:
 
 def flow_complex_step_residue(op, h: float = vf.COMPLEX_STEP_H) -> dict:
     """The low-frequency residue of a flowing operator analytically and by a
-    split complex step (TASK-20261012-04 P6 W2; the flowing counterpart of
+    split complex step (the flowing counterpart of
     :func:`msrnoise.tfm.verification.complex_step_residue`, whose scalar
     ``H_f`` a flowing operator does not have). ``analytic``:
     :meth:`TFMOperator.residue` (``psi^T K1 x0`` with ``K1 = (1/k_norm)[G_0
@@ -237,7 +241,7 @@ def flow_complex_step_residue(op, h: float = vf.COMPLEX_STEP_H) -> dict:
     of a delayed product equal their s = 0 values at s = 0, so ``-dK/ds(0)``
     is the sum of the two parts. Reported beside the relative differences:
     the analytic identity, the delay part's truncation estimated from the
-    steps h and 2h (``-(cs(h) - cs(2h))/3``, the h^2 term), and the O2
+    steps h and 2h (``-(cs(h) - cs(2h))/3``, the h^2 term), and the ``o2_*``
     diagnostics as in the static function. The gates use the split parts."""
     h = float(h)
     if not (np.isfinite(h) and h > 0):
@@ -317,13 +321,14 @@ def _strip(rec):
 
 
 def _band_max(values, omega) -> dict:
-    """{band: max of values over the band's omega} (values (omega, ...))."""
+    """{band: max of values over the band's omega} (values (omega, ...)); a NaN
+    is an undefined point and left out, an infinite value is kept."""
     v = np.asarray(values, dtype=float)
     out = {}
     for lab, lo, hi in BANDS:
         m = cmp.band_mask(omega, lo, hi)
         x = v[m]
-        x = x[np.isfinite(x)] if x.size else x
+        x = x[~np.isnan(x)]
         out[lab] = float(x.max()) if x.size else None
     return out
 
@@ -336,18 +341,18 @@ def _per_observable_band_max(values, omega, det_ids, mode_ids) -> dict:
 
 
 class ExportsEvaluation:
-    """Accumulates the per-replica V6 checks and reported quantities of an
+    """Accumulates the per-replica identity checks and reported quantities of an
     exports case (module docstring)."""
 
     def __init__(self, case, omega, mode_pairs, det_pairs, datasets, gate_records, binding,
                  cross_binding=None, flow: bool = False, delayed_columns: bool = False):
-        # flow (TASK-20261012-04 P6): the evaluation of the flowing operators
-        # (flow checks and reporting; the V6 identity rows come from the
+        # flow: the evaluation of the flowing operators
+        # (flow checks and reporting; the identity rows come from the
         # static operators' own identity-only evaluation)
         self.flow = bool(flow)
-        # delayed_columns (TASK-20261012-04 P7b): the evaluation of a static case's
+        # delayed_columns: the evaluation of a static case's
         # operators with replaced delayed-born columns (their residue and additivity
-        # checks and the reporting; the V6 rows come from the eigen-column twin)
+        # checks and the reporting; the identity rows come from the eigen-column twin)
         self.dc = bool(delayed_columns) and not self.flow
         self.case = case
         self.omega = np.asarray(omega, dtype=float)
@@ -359,27 +364,28 @@ class ExportsEvaluation:
         self.modes = dict(mode_pairs)
         self.dets = dict(det_pairs)
         self.datasets = list(datasets)
-        # card D9 (TASK-20261012-04 P4): the static records' label by producer
+        self.text = _text(self.datasets)
+        # the static records' label by producer
         self.applicability = FLOW_APPLICABILITY if self.flow else applicability(self.datasets)
         self.binding = binding
         fs = case['source']['fixed_source']
         self.binding_mesh = None if fs is None else fs['mesh']
-        # TFM-C P7b3: the cross-mesh binding (reporting.cross_mesh.fixed_source;
+        # the cross-mesh binding (reporting.cross_mesh.fixed_source;
         # only the cross-mesh operator uses it) and, for a kernel set on the
-        # source mesh, the per-kernel bindings and their reported V6 rows
+        # source mesh, the per-kernel bindings and their reported identity rows
         self.cross_binding = cross_binding
         self.cross_mesh_name = (self.rep.get('cross_mesh') or {}).get('mesh')
         self.members = (dict(zip(binding.member_ids, binding.members))
                         if binding is not None and getattr(binding, 'is_kernel_set', False)
                         else {})
-        self.kernel_rows = {}        # kernel id -> label -> replica -> V6 record (reported)
+        self.kernel_rows = {}        # kernel id -> label -> replica -> identity record (reported)
         self.kernel_lambda_c = {}    # kernel id -> [Lambda_c^op per replica]
         self.kernel_kc = {}          # kernel id -> [kernel-check K per replica]
         self.kernel_kc_be = []       # backward errors of the per-kernel kernel-check solves
         self.analysis = None
         self.reference = None
         if self.ident is not None and not self.flow and not self.dc:
-            if 'analysis' in self.ident:      # TASK-20261121-03 P5t (owner OQ-54)
+            if 'analysis' in self.ident:
                 ia = case['identity_analysis']
                 self.analysis = vf.identity_analysis(ia['resolved_path'], ia['sha256'])
                 self.reference = (ia['path'], ia['sha256'], '')
@@ -390,15 +396,15 @@ class ExportsEvaluation:
                 self.analysis = vf.gate_record_analysis(self.gate_record)
                 self.reference = (self.gate_record.path, self.gate_record.sha256,
                                   ' analysis.json')
-        self.rows = {}               # label -> replica -> V6 record
+        self.rows = {}               # label -> replica -> identity record
         self.lambda_c = {}           # label -> [Lambda_c^op per replica]
         self.prim = {'pk_own': [], 'pk_ifp': [], 'pk_worth': [], 'kc': [], 'spatial': [],
                      'static': [], 'scalars': [], 'pk_params': [], 'kc_records': []}
-        # TFM-C P8a: reporting.wp5 (per-replica evaluations, pooled scalars)
+        # reporting.wp5 (per-replica evaluations, pooled scalars)
         self.wp5 = self.rep.get('wp5')
         self.wp5_rows, self.wp5_labels, self.wp5_pooled = [], [], None
 
-    # ----------------------------------------- chunked runs (TASK-20261121-03 P1c)
+    # ----------------------------------------- chunked runs
     STATE_KEYS = ('rows', 'lambda_c', 'prim', 'kernel_rows', 'kernel_lambda_c', 'kernel_kc',
                   'kernel_kc_be', 'wp5_rows', 'wp5_labels', 'wp5_pooled')
 
@@ -447,10 +453,10 @@ class ExportsEvaluation:
 
     # ------------------------------------------------------- per replica
     def on_replica(self, label, oc, op, resp, ds, kernel=None) -> dict:
-        """The V6 checks of one replica operator (and, for the primary, the
-        reported per-replica quantities). Returns the replica's V6 record.
+        """The identity checks of one replica operator (and, for the primary, the
+        reported per-replica quantities). Returns the replica's identity record.
 
-        kernel (TFM-C P7b3): the case id of one kernel of the source-mesh
+        kernel: the case id of one kernel of the source-mesh
         kernel set, for the per-kernel evaluation of the primary (the
         operator built with that kernel alone). The record then goes to the
         per-kernel rows (reported, never gated: the gates use the pooled
@@ -553,7 +559,7 @@ class ExportsEvaluation:
         rows.setdefault(label, {})[ds.label] = rec
         return rec
 
-    # --------------------------------------------- flowing operators (P6)
+    # --------------------------------------------- flowing operators
     def _residue_settings(self) -> dict:
         """The residue step and tolerances: verification.identity.residue
         (resolved), else the defaults."""
@@ -623,7 +629,7 @@ class ExportsEvaluation:
                 for r, row in reps.items():
                     for tot, v in row.get('flow_additivity', {}).items():
                         perop.setdefault(lab, {}).setdefault(r, {})[tot] = v['max_rel']
-                        if v['max_rel'] > best[0]:
+                        if _is_worse(best[0], v['max_rel']):
                             best = (v['max_rel'], lab, r, tot)
             g['flow_additivity'] = {'pass': best[0] <= add['rtol'], 'max': best[0],
                                     'limit': add['rtol'],
@@ -635,7 +641,7 @@ class ExportsEvaluation:
                                     'per_operator': perop}
         return g
 
-    # ---------------------------------- replaced delayed-born columns (P7b)
+    # ---------------------------------- replaced delayed-born columns
     def _on_dc_replica(self, label, op, resp, ds) -> dict:
         """The checks of one replica operator of a static case with
         replaced delayed-born columns (module docstring) and, for the
@@ -701,7 +707,7 @@ class ExportsEvaluation:
                 for r, row in reps.items():
                     for tot, v in row.get('dc_additivity', {}).items():
                         perop.setdefault(lab, {}).setdefault(r, {})[tot] = v['max_rel']
-                        if v['max_rel'] > best[0]:
+                        if _is_worse(best[0], v['max_rel']):
                             best = (v['max_rel'], lab, r, tot)
             g['delayed_columns_additivity'] = {
                 'pass': best[0] <= add['rtol'], 'max': best[0], 'limit': add['rtol'],
@@ -744,7 +750,7 @@ class ExportsEvaluation:
         if rep.get('static_products'):
             self.prim['static'].append(op.static_products())
 
-    # ------------------------------------------------------- TFM-C P8a WP5
+    # ------------------------------------------------------- reporting.wp5
     def _wp5_objects(self):
         """Fresh mode and detector objects of the wp5 ids (their caches follow
         the derived operators; the shared objects of the main solves are not
@@ -754,7 +760,7 @@ class ExportsEvaluation:
         return [mp[m] for m in self.wp5['modes']], [dp[d] for d in self.wp5['detectors']]
 
     def _wp5_replica(self, op, ds) -> None:
-        """The WP5 evaluation of one replica's primary operator
+        """The ``wp5`` evaluation of one replica's primary operator
         (:func:`msrnoise.tfm.wp5.evaluate_replica`; the overflow sensitivity
         on the operator's own fixed-source binding). A broken identity raises
         TFMDataError."""
@@ -767,7 +773,7 @@ class ExportsEvaluation:
         self.wp5_labels.append(ds.label)
 
     def on_pooled(self, op) -> None:
-        """The WP5 scalars of the primary's pooled-matrix operator (run_tfm
+        """The ``wp5`` scalars of the primary's pooled-matrix operator (run_tfm
         forwards it only with ``reporting.wp5``); W1 and W2 checked."""
         if self.wp5 is not None:
             self.wp5_pooled = wp5.rapid_scalars(op, None, check=True)
@@ -809,7 +815,7 @@ class ExportsEvaluation:
                     continue
                 v = row[key][field]
                 v = abs(v) if absval else v
-                if best[0] is None or v > best[0]:
+                if best[0] is None or _is_worse(best[0], v):
                     best = (float(v), lab, r)
         return best
 
@@ -826,14 +832,15 @@ class ExportsEvaluation:
         worst = []
         for f in ('beta_by_family_rel_max', 'beta_rel', 'Lambda_TFM_rel'):
             worst.append((f,) + self._worst('parameters', f))
-        wv = max(w[1] for w in worst)
+        wv = _worst_of(w[1] for w in worst)
         g['identity_parameters'] = {
             'pass': wv <= ident['parameters_rtol'], 'max': wv,
             'limit': ident['parameters_rtol'],
             'worst': {w[0]: {'value': w[1], 'operator': w[2], 'replica': w[3]} for w in worst},
             'reference': f'{self.reference[0]}{self.reference[2]} replicas[].resolved'
                          f'[{self.mesh}][grouping] (sha256 {self.reference[1]})',
-            'definition': 'P3 convention (beta over the operator\'s active columns; Lambda from '
+            'definition': self.text['parameter_convention'] +
+                          ' (beta over the operator\'s active columns; Lambda from '
                           'the moment rows summed over all births, status-3 included): '
                           'relative difference of every beta_f, beta and Lambda_TFM, every '
                           'operator (primary and variants) and replica',
@@ -859,8 +866,8 @@ class ExportsEvaluation:
             'pass': dl[0] <= res['delay_rtol'], 'max': dl[0], 'limit': res['delay_rtol'],
             'h_rad_s': res['h'], 'worst': {'operator': dl[1], 'replica': dl[2]},
             'definition': 'complex step -Im psi^T K_H(i h) x0 / h (K_H: delay factors only, '
-                          'F = 1) against sum_f beta_f^op/lambda_f, relative (split by part, '
-                          'verifier note O2)',
+                          'F = 1) against sum_f beta_f^op/lambda_f, relative ('
+                          + self.text['residue_split'] + ')',
             'per_operator': per('residue', ('delay_rel', 'delay_truncation_rel_estimate',
                                             'delay_corrected_rel'))}
         g['residue_flight'] = {
@@ -920,12 +927,12 @@ class ExportsEvaluation:
             for i, b in enumerate(kc['bands']):
                 vals = {r: row['kernel_check']['bands'][i]['max_rel']
                         for r, row in rows.get(PRIMARY, {}).items()}
-                m = max(vals.values())
+                m = _worst_of(vals.values())
                 bands.append({'omega_max': b['omega_max'], 'rtol': b['rtol'], 'max_rel': m,
                               'pass': m <= b['rtol'], 'per_replica': vals})
                 ok = ok and m <= b['rtol']
             g['kernel_check'] = {
-                'pass': ok, 'max': max(b['max_rel'] / b['rtol'] for b in bands),
+                'pass': ok, 'max': _worst_of(b['max_rel'] / b['rtol'] for b in bands),
                 'max_is': 'max over the bands of max_rel / rtol', 'bands': bands,
                 'definition': 'binned_moment primary against two_moment built from the '
                               'fixed-source run\'s own moments (shape_source own on the '
@@ -942,7 +949,7 @@ class ExportsEvaluation:
                 for r, row in reps.items():
                     for tot, v in row.get('additivity', {}).items():
                         perop.setdefault(lab, {}).setdefault(r, {})[tot] = v['max_rel']
-                        if v['max_rel'] > best[0]:
+                        if _is_worse(best[0], v['max_rel']):
                             best = (v['max_rel'], lab, r, tot)
             g['additivity'] = {'pass': best[0] <= add['rtol'], 'max': best[0],
                                'limit': add['rtol'],
@@ -957,12 +964,13 @@ class ExportsEvaluation:
             main, main_mesh = self.cross_binding, self.cross_mesh_name
         if main is not None:
             shares = dict(main.no_kernel_share)
-            m = max(shares.values())
+            m = _worst_of(shares.values())
             rec = {
                 'pass': m <= ident['no_kernel_share_max'], 'max': m,
                 'limit': ident['no_kernel_share_max'], 'per_replica': shares,
                 'binding_mesh': main_mesh,
-                'definition': 'P1 no-kernel share of the fixed-source binding: replica '
+                'definition': self.text['no_kernel_share'] +
+                              ' of the fixed-source binding: replica '
                               'production in elements without a fixed-source tally over the '
                               'total (those elements use two_moment from the eigenvalue '
                               'moments); the fallback sensitivity is recorded under '
@@ -977,14 +985,14 @@ class ExportsEvaluation:
             if main is self.binding and self.cross_binding is not None:
                 cb = self.cross_binding
                 cs = dict(cb.no_kernel_share)
-                cmx = max(cs.values())
+                cmx = _worst_of(cs.values())
                 rec['cross_mesh'] = {'binding_mesh': self.cross_mesh_name, 'max': cmx,
                                      'per_replica': cs}
                 if getattr(cb, 'is_kernel_set', False):
                     rec['cross_mesh']['per_kernel'] = {
                         kid: dict(mb.no_kernel_share)
                         for kid, mb in zip(cb.member_ids, cb.members)}
-                rec['max'] = max(m, cmx)
+                rec['max'] = _worse(m, cmx)
                 rec['pass'] = rec['max'] <= ident['no_kernel_share_max']
                 extra.append('the cross-mesh binding (reporting.cross_mesh.fixed_source) is '
                              'gated too: max over both bindings (cross_mesh)')
@@ -999,7 +1007,7 @@ class ExportsEvaluation:
     def _paired_candidates(self, comparison, k_rep, ref_rep, omega, det_ids, mode_ids,
                            floor, shape_source):
         """Paired (same replicas) candidates of K_r against ref_r: Hotelling
-        on the per-replica differences (P4 band rule, reported only at R =
+        on the per-replica differences (band rule, reported only at R =
         5), the exact floor-disk rule from its QR factor (cov_factor) at
         the band's critical T2, the floor relative to the mean reference."""
         d = np.asarray(k_rep) - np.asarray(ref_rep)
@@ -1060,12 +1068,12 @@ class ExportsEvaluation:
         (the pooled-matrix estimate's departure from the replica mean),
         added linearly. Reported only. Returns (npz arrays, record).
 
-        kernel_term (TFM-C P7b3, a kernel set on the source mesh with a
+        kernel_term (a kernel set on the source mesh with a
         binned primary): ``{'se_ker', 'kbar', 'ids'}``; the statistical
-        half-width is then ``k_stat sqrt(se_rep^2 + se_ker^2)`` (owner
-        decision (4), :data:`msrnoise.tfm.uncertainty.KERNEL_TERM`), se_rep
+        half-width is then ``k_stat sqrt(se_rep^2 + se_ker^2)``
+        (:data:`msrnoise.tfm.uncertainty.KERNEL_TERM`), se_rep
         the replica se with the pooled kernel. Without it the band is the
-        P5 band, computed as before."""
+        band of the replicas alone."""
         w = self.omega
         k_stat = float(cfg['k_stat'])
         w0 = float(cfg['pooled_bias_above_rad_s'])
@@ -1118,7 +1126,7 @@ class ExportsEvaluation:
                                     if v is not None), default=None))
                          for lab, _, _ in BANDS}
                    for key in ('rel_stat_half_width', 'rel_sys_half_width', 'rel_half_width')},
-               'used_by': 'reported only: no V6 gate, discrepancy candidate or the OD-3 claim '
+               'used_by': 'reported only: no identity gate, discrepancy candidate or the claim '
                           'band uses it (the claim band compares replica means)',
                'mesh': self.mesh}
         if kernel_term is not None:
@@ -1167,10 +1175,11 @@ class ExportsEvaluation:
         return arrays, rec
 
     def _kt2(self, kernel_set: dict, se_ker) -> tuple:
-        """The KT-2 held-out statistic of every split of the kernel set into halves
-        (TASK-20261121-03 P1c, kernel_term jackknife; reported, not gated): (record, npz
-        arrays)."""
+        """The comparison of half pools for every split of the kernel set into
+        halves (kernel_term jackknife): (record, npz arrays). A reported value and no test;
+        the record gives the ceiling of the ratio and whether ``k`` lies below it."""
         w = self.omega
+        ceiling = tfm.uncertainty.kt2_ratio_ceiling(len(kernel_set['ids']))
         ids = list(kernel_set['half_ids'])
         hbar = np.asarray(kernel_set['half_K']).mean(axis=1)
         rows, fracs, meets = [], [], []
@@ -1202,15 +1211,23 @@ class ExportsEvaluation:
                'omega_min_rad_s': tfm.uncertainty.KT2_OMEGA_MIN_RAD_S,
                'k': tfm.uncertainty.KT2_K, 'fraction_min': tfm.uncertainty.KT2_FRACTION,
                'splits': rows, 'all_splits_meet': bool(all(r['all_meet'] for r in rows)),
-               'used_by': 'reported only (card TASK-20261121-03 P5 judges KT-2)'}
+               'ratio_ceiling': ceiling,
+               'can_fail': bool(tfm.uncertainty.KT2_K < ceiling),
+               'ratio_ceiling_definition': (
+                   'the largest |K_H1 - K_H2| / se_ker that n kernels can give, 2 sqrt(n - 1), '
+                   'where K of a pool is the mean of one term per kernel, up to an offset '
+                   'common to the pools of one size; K is not linear in the kernels, so in a '
+                   'run this holds approximately. can_fail: k < ratio_ceiling; where it is '
+                   'false, meeting the fraction says nothing about the kernels'),
+               'used_by': 'reported only: a value with its ceiling, no test'}
         arrays = {'kt2_fraction': np.array(fracs), 'kt2_meets': np.array(meets),
                   'kt2_splits': np.array([list(x) for x in kernel_set['splits']]),
                   'kernel_set_half_K_mean': hbar}
         return rec, arrays
 
     def _kernel_set_record(self, kernel_set: dict, prim, se_ker, kernel_term=None) -> dict:
-        """The per-kernel record of a source-mesh kernel set (TFM-C P7b3):
-        the per-kernel V6 rows and kernel checks (reported; the gates use
+        """The per-kernel record of a source-mesh kernel set:
+        the per-kernel identity rows and kernel checks (reported; the gates use
         the pooled kernel), each kernel's replica mean against the pooled
         kernel's (the kernel spread) and se_ker relative to |mean|."""
         w = self.omega
@@ -1229,7 +1246,7 @@ class ExportsEvaluation:
                'definition': 'the primary operator with each kernel of the set alone (same '
                              'operator configuration, every replica): K_kernel[kappa, replica, '
                              'omega, detector, mode] (npz kernel_set_K); Kbar_kappa its replica '
-                             'mean. The V6 gates, the kernel check, the band\'s point estimate '
+                             'mean. The identity gates, the kernel check, the band\'s point estimate '
                              'and the claim band use the pooled kernel; these per-kernel values '
                              'are reported only',
                'kernel_mean_vs_pooled_kernel_mean': _strip(spread),
@@ -1246,8 +1263,8 @@ class ExportsEvaluation:
             for kid, rows in self.kernel_rows.items():
                 reps = rows.get(PRIMARY, {})
                 per[kid] = [{'omega_max': b['omega_max'], 'rtol': b['rtol'],
-                             'max_rel': max(r['kernel_check']['bands'][i]['max_rel']
-                                            for r in reps.values()),
+                             'max_rel': _worst_of(r['kernel_check']['bands'][i]['max_rel']
+                                                  for r in reps.values()),
                              'per_replica': {lab: r['kernel_check']['bands'][i]['max_rel']
                                              for lab, r in reps.items()}}
                             for i, b in enumerate(kc['bands'])]
@@ -1255,7 +1272,7 @@ class ExportsEvaluation:
         if self.kernel_lambda_c:
             out['Lambda_c_op_s_per_kernel'] = {kid: list(v)
                                                for kid, v in self.kernel_lambda_c.items()}
-        if (kernel_term or {}).get('loo_ids') is not None:     # TASK-20261121-03 P1c
+        if (kernel_term or {}).get('loo_ids') is not None:
             out['jackknife'] = {'loo_ids': kernel_term['loo_ids'],
                                 'definition': KERNEL_TERM_JACKKNIFE['treatment']}
             if kernel_set.get('half_ids'):
@@ -1270,8 +1287,8 @@ class ExportsEvaluation:
         """Gates, records and npz arrays. k_by_label: label -> K (R, omega,
         det, mode); stats_rk: the primary's ReplicaKernels with the pooled
         and leave-one-out estimates (or None); cross: the cross-mesh
-        ReplicaKernels (or None); labels: replica labels; kernel_set (TFM-C
-        P7b3): the per-kernel evaluation of the primary on a source-mesh
+        ReplicaKernels (or None); labels: replica labels; kernel_set:
+        the per-kernel evaluation of the primary on a source-mesh
         kernel set, ``{'ids', 'set_id', 'K' (kernel, replica, omega, det,
         mode), 'records', 'backward_error_max'}`` (or None)."""
         rep = self.rep
@@ -1287,9 +1304,9 @@ class ExportsEvaluation:
             kbar = np.asarray(kernel_set['K']).mean(axis=1)
             kernel_term = {'se_ker': kernel_set_se(kbar), 'kbar': kbar,
                            'ids': list(kernel_set['ids']), 'set_id': kernel_set.get('set_id')}
-            if kernel_set.get('term_record') is not None:      # P7b: a delayed-column set
+            if kernel_set.get('term_record') is not None:      # a delayed-column set
                 kernel_term['term_record'] = kernel_set['term_record']
-            if kernel_set.get('term_record_name') == 'jackknife':   # TASK-20261121-03 P1c
+            if kernel_set.get('term_record_name') == 'jackknife':
                 loo_bar = np.asarray(kernel_set['loo_K']).mean(axis=1)
                 kernel_term.update(se_ker=kernel_jackknife_se(loo_bar), loo_bar=loo_bar,
                                    loo_ids=list(kernel_set['loo_ids']),
@@ -1305,9 +1322,9 @@ class ExportsEvaluation:
             if self.kernel_kc:
                 arrays['kernel_set_kernel_check_K'] = np.array(
                     [self.kernel_kc[kid] for kid in kernel_term['ids']])
-        if self.flow:              # P6: the flowing operators' flow checks
+        if self.flow:              # the flowing operators' flow checks
             records['flow_checks'] = {lab: reps for lab, reps in self.rows.items()}
-        elif self.dc:              # P7b: the replaced-column operators' checks
+        elif self.dc:              # the replaced-column operators' checks
             records['delayed_columns_checks'] = {lab: reps for lab, reps in self.rows.items()}
         elif self.ident is not None:
             records['identity'] = {lab: reps for lab, reps in self.rows.items()}
@@ -1419,7 +1436,7 @@ class ExportsEvaluation:
                                   '(paired)',
                        replicas=[dict(r, replica=lab) for lab, r in cross.records.get(
                            'replicas', {}).items()])
-            if self.cross_binding is not None:      # TFM-C P7b3: the cross binding
+            if self.cross_binding is not None:      # the cross binding
                 cb = self.cross_binding
                 cfs = cm['fixed_source']
                 out['fixed_source'] = {
@@ -1427,7 +1444,7 @@ class ExportsEvaluation:
                     'kernel_set': ([k['id'] for k in cfs['replicas']]
                                    if 'replicas' in cfs else None),
                     'used_by': 'the cross-mesh operator only (reporting.cross_mesh.'
-                               'fixed_source); the primary, the variants and the V6 '
+                               'fixed_source); the primary, the variants and the '
                                'kernel check never see it',
                     'binding_record': 'manifest inputs.cross_mesh_fixed_source'}
             # scalars: Lambda_c^op and beta^op across meshes
@@ -1511,7 +1528,7 @@ class ExportsEvaluation:
                                               'birth state)', 'modes': rep['spatial']['modes'],
                                   'axes': ['replica', 'omega', 'bin', 'mode'],
                                   'n_bins': int(ks.shape[2]), 'field': _strip(rs),
-                                  'backward_error_max': max(self.prim.get('spatial_be', [0.0]))}
+                                  'backward_error_max': _worst_of(self.prim.get('spatial_be', [0.0]))}
         # ---- static products ---------------------------------------------------
         if self.prim['static']:
             st = self.prim['static']
@@ -1539,7 +1556,7 @@ class ExportsEvaluation:
             srec['note'] = ('production per bin is a local-power proxy: watts need kappa-'
                             'Sigma_f, which the exports do not carry')
             records['static_products'] = srec
-        # ---- TFM-C P8a: WP5 comparability (reported only; no candidate) -------
+        # ---- wp5: comparison with RAPID (reported only; no candidate) -------
         if self.wp5 is not None:
             records['wp5'], wp_arrays = self._wp5_finish(prim, arrays.get('claim_claimed'),
                                                          labels)

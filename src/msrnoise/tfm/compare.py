@@ -1,9 +1,7 @@
-"""Comparison of TFM-C kernels with references: complex error, floors, band
-summaries, gate statistics, reference adapters and the discrepancy register
-(TFM-C P4).
+"""Comparison of TFM kernels with references: complex error, floors, band
+summaries, gate statistics, reference adapters and the discrepancy register.
 
-Complex error (``docs/CONVENTIONS.md`` "Numerical reporting";
-:func:`complex_error`): ``e = theta/theta_ref - 1``, the magnitude ratio
+Complex error (:func:`complex_error`): ``e = theta/theta_ref - 1``, the magnitude ratio
 ``|theta/theta_ref|`` and the phase ``angle(theta/theta_ref)`` (never a
 difference of wrapped angles). Declared floors (:class:`Floor`): a point
 agrees when ``|theta - theta_ref| <= eps_abs + eps_rel |theta_ref|``, so a
@@ -11,11 +9,10 @@ reference zero crossing is judged by ``eps_abs``. Band and region summaries
 (:func:`band_summary`) use ``np.abs(ref).max()`` denominators, never a
 signed maximum (an all-negative reference would pass vacuously).
 
-Gate rules (card TASK-20261002-02, "Settled by this card": the gate
-statistic):
+Gate rules (the statistic of a pass or fail test):
 
-* Scalars, MC against MC (:func:`scalar_mc_vs_mc`): the owner's unpaired
-  2-sigma precedent, ``|mean_a - mean_b| <= 2 sqrt(se_a^2 + se_b^2)``; the
+* Scalars, MC against MC (:func:`scalar_mc_vs_mc`): the unpaired
+  2-sigma rule, ``|mean_a - mean_b| <= 2 sqrt(se_a^2 + se_b^2)``; the
   paired statistic (same replicas) is always reported beside it.
 * Scalars, MC against an exact value (:func:`scalar_mc_vs_exact`):
   ``|mean - exact| <= t_{1-alpha/2, R-1} se`` with ``alpha = 1 -
@@ -32,7 +29,7 @@ statistic):
   index that are not they, is reported only (``gated`` False, with the
   reason). Critical T2 = 45.0 at R = 10 and 471 at R = 5 (13 points). The
   Sidak family (``family_scope``, :data:`FAMILY_SCOPES`) is ``'observable'``
-  by default (the card's literal 13 points of one detector/mode pair; a gate
+  by default (the 13 points of one detector/mode pair; a gate
   over m observables then false-fails at up to about ``1 - 0.99^m``) or,
   selected explicitly, ``'gate'`` (every gate point of every gated
   observable, 13 m points: 1 % for the whole gate; critical T2 67.3 at m = 4
@@ -43,8 +40,8 @@ statistic):
   m alpha``, valid under any dependence). The multiple-testing procedure
   (``procedure``, :data:`PROCEDURES`) is the single-step Sidak test
   (``'sidak'``, the default) or, selected explicitly, the Holm-Sidak step-down
-  (``'holm_sidak'``, :func:`holm_sidak`; owner decision 2026-10-05 for the
-  TFM-C P6b V7/V8 gates, with ``family_scope='gate'``): the family's gate
+  (``'holm_sidak'``, :func:`holm_sidak`; meant for the comparisons with
+  one-speed exact solutions, with ``family_scope='gate'``): the family's gate
   points are ordered by T2 (largest first) and the k-th of n is rejected
   while its T2 exceeds the critical T2 at per-point alpha ``1 -
   level^(1/(n - k + 1))``. Its first step is the single-step test, so the
@@ -54,11 +51,10 @@ statistic):
   The maximum T2 over all points and
   the per-point t on log-gain and on phase are reported. Gated only with
   ``shape_source='own'`` (independent replicas, exact replica covariance)
-  and R >= :data:`GATE_MIN_REPLICAS` (R = 5 has little power: reported only
-  in this card).
+  and R >= :data:`GATE_MIN_REPLICAS` (R = 5 has little power: reported only).
 * K(omega) fields, MC against MC (:func:`compare_mc_fields`): unpaired
   (two-sample) and paired (one-sample on per-replica differences) Hotelling
-  statistics, both always reported (reported only; no gate in this card).
+  statistics, both always reported (reported only; no pass or fail).
 * Mismatched omega grids raise :class:`OmegaGridMismatch` (a
   ``TFMDataError``: exit 2 in the CLIs); grids are never interpolated.
 
@@ -78,8 +74,8 @@ s)``:
 Parameters (:class:`PKParameters`): ``tfm_own`` (beta_f^op and the
 Lambda_c^op of the kernel actually used, :func:`pk_parameters_tfm_own`),
 ``ifp`` (``Lambda_c,IFP = k_combined Lambda_IFP``, family fractions from
-``ifp_beta_num_by_family``, :func:`pk_parameters_ifp`) and the TFM-B gate
-record (:func:`pk_parameters_gate_record`). With an operator, a mode's
+``ifp_beta_num_by_family``, :func:`pk_parameters_ifp`) and the gate record
+of a set of eigenvalue exports (:func:`pk_parameters_gate_record`). With an operator, a mode's
 first-order worth ``w = psi^T q(0)`` and direct share p (:func:`mode_weights`;
 1 and 1 for the uniform nu and x0-shaped source modes up to the psi
 weighting) give the worth-weighted forms of regional modes (reported, not
@@ -109,8 +105,8 @@ an isotropic covariance), so to rounding it flags a superset (conservative).
 Scalars ``|d| > floor + crit se``; deterministic comparisons ``|d| > floor``.
 Candidates are reconciled against a pinned register YAML
 (``schemas/tfm_register.schema.json``) whose entries carry a cause
-hypothesis, an owner and the next discriminating experiment (WP5
-acceptance). An entry with ``status: resolved`` registers nothing: a
+hypothesis, the person in charge and the next discriminating experiment.
+An entry with ``status: resolved`` registers nothing: a
 candidate it matches is reported as a recurrence and, unless a live entry
 (open or explained) registers it, counts as unregistered. With
 ``require_registered`` an unregistered candidate gives exit code 1.
@@ -134,11 +130,11 @@ from .uncertainty import field_stats, reim, sample_cov2, scalar_stats
 
 FAMILY_LEVEL = 0.99            # family-wise confidence of every gate (1 % family-wise error)
 GATE_STRIDE = 5                # gate points: every fifth point of the 61-point reporting grid
-# The 13 preregistered gate omegas [rad/s] (card P4): matched on any grid BY VALUE
+# The 13 preregistered gate omegas [rad/s]: matched on any grid BY VALUE
 GATE_OMEGA = REPORTING_OMEGA[::GATE_STRIDE].copy()
 GATE_OMEGA.flags.writeable = False
 # Sidak family of a field gate: 'observable' (the gate points of one detector/mode
-# pair; the card's literal 13, the default) or 'gate' (every gate point of every
+# pair: 13, the default) or 'gate' (every gate point of every
 # gated observable, 13 m points), selected explicitly
 FAMILY_SCOPES = ('observable', 'gate')
 # multiple-testing procedure within a family: the single-step Sidak test (the default)
@@ -146,7 +142,7 @@ FAMILY_SCOPES = ('observable', 'gate')
 # the rejected points), selected explicitly
 PROCEDURES = ('sidak', 'holm_sidak')
 GATE_MIN_REPLICAS = 10         # Hotelling field gates need R >= 10 (R = 5: reported only)
-TWO_SIGMA = 2.0                # the owner's unpaired MC-vs-MC precedent
+TWO_SIGMA = 2.0                # factor of the unpaired MC-vs-MC rule
 OMEGA_RTOL = 1e-12             # omega grids must agree to this relative tolerance
 DEGENERATE_RTOL = 1e-12        # 2 x 2 replica covariance treated as singular below this
 EXIT_PASS, EXIT_FAIL, EXIT_INVALID = 0, 1, 2
@@ -276,11 +272,12 @@ class Floor:
 
     def margin(self, theta, ref) -> np.ndarray:
         """|d| / (eps_abs + eps_rel |ref|) (inf where the bound is 0 and d is
-        not)."""
+        not; NaN where d or the bound is)."""
         d = np.abs(np.asarray(theta) - np.asarray(ref))
         b = self.bound(ref)
         with np.errstate(divide='ignore', invalid='ignore'):
-            return np.where(b > 0, d / np.where(b > 0, b, 1.0), np.where(d > 0, np.inf, 0.0))
+            r = np.where(b > 0, d / np.where(b > 0, b, 1.0), np.where(d > 0, np.inf, 0.0))
+        return np.where(np.isnan(d) | np.isnan(b), np.nan, r)
 
     def record(self) -> dict:
         return {'eps_abs': self.eps_abs, 'eps_rel': self.eps_rel,
@@ -309,13 +306,12 @@ def _summary(t, r, floor) -> dict:
            'max_rel_absmax': (float(d.max()) / ref_absmax) if ref_absmax > 0 else
            (0.0 if not d.size or d.max() == 0 else float('inf')),
            'max_rel_pointwise': float(np.abs(ce['e'][ok]).max()) if ok.any() else None,
-           'max_abs_log_gain': float(np.nanmax(np.abs(ce['log_gain'][ok])))
-           if ok.any() and np.any(np.isfinite(ce['log_gain'][ok])) else None,
+           'max_abs_log_gain': _nanmax_abs(ce['log_gain'][ok]),
            'max_abs_phase_rad': float(np.abs(ce['phase_rad'][ok]).max()) if ok.any() else None,
            'n_ref_zero': int((~ok).sum())}
     if floor is not None:
         m = floor.margin(t, r)
-        out['floor'] = {'n_exceed': int((m > 1).sum()), 'max_margin': float(m.max())
+        out['floor'] = {'n_exceed': int((~(m <= 1)).sum()), 'max_margin': float(m.max())
                         if m.size else 0.0, 'pass': bool(np.all(m <= 1))}
     return out
 
@@ -461,7 +457,7 @@ def scalar_mc_vs_exact(values, exact: float, *, n_scalars: int, family: float = 
 def scalar_mc_vs_mc(a, b, *, k: float = TWO_SIGMA, labels_a=None, labels_b=None,
                     name: str = '') -> dict:
     """MC against MC scalars: the unpaired gate ``|mean_a - mean_b| <= k
-    sqrt(se_a^2 + se_b^2)`` (k = 2, the owner's precedent) and the paired
+    sqrt(se_a^2 + se_b^2)`` (default k = 2) and the paired
     statistic (per-replica differences of the same runs: R equal, labels
     equal when given), always reported (None with the reason when not
     defined)."""
@@ -684,7 +680,7 @@ def hotelling_band(replicas, ref, omega, omega_ref=None, *, gate=None,
                    procedure: str = 'sidak',
                    shape_source: str | None = None, gated: bool | None = None,
                    cov_scale: float = 1.0, detectors=None, modes=None) -> dict:
-    """The P4 K(omega) band rule, MC replicas against a deterministic
+    """The K(omega) band rule, MC replicas against a deterministic
     reference. replicas (R, omega, ...) complex, ref (omega, ...) on
     ``omega_ref`` (default: the same grid; a mismatch raises
     OmegaGridMismatch). Observables: every index of the axes after omega
@@ -702,7 +698,7 @@ def hotelling_band(replicas, ref, omega, omega_ref=None, *, gate=None,
     family of their own size.
 
     Family (``family_scope``, :data:`FAMILY_SCOPES`): ``'observable'``
-    (default; the card's literal family: the gate points of one observable,
+    (default: the gate points of one observable,
     critical T2 45.0 at R = 10) or ``'gate'`` (selected explicitly: every gate
     point of every observable, n m points). ``family`` (the record) gives
     the definition and the gate's overall false-fail rate as run (Sidak
@@ -801,7 +797,7 @@ def hotelling_band(replicas, ref, omega, omega_ref=None, *, gate=None,
                        'independent: the replica covariance leaves out shape noise)')
     if r < GATE_MIN_REPLICAS:
         reasons.append(f'R = {r} < {GATE_MIN_REPLICAS}: little power (critical T2 '
-                       f'{crit:.4g}); reported only in this card')
+                       f'{crit:.4g}); reported only')
     auto = not reasons
     is_gated = auto if gated is None else (bool(gated) and auto)
     if gated and not auto:
@@ -821,7 +817,7 @@ def hotelling_band(replicas, ref, omega, omega_ref=None, *, gate=None,
                             'omega_at_T2_max_all': float(w[int(np.argmax(t2[:, j, m]))])}
                 if procedure == 'holm_sidak':
                     # an observable passes when the step-down rejects none of its gate
-                    # points (REV-1c8c250-02); the single-step verdict is kept beside it
+                    # points; the single-step verdict is kept beside it
                     obs[key]['pass'] = (nrej == 0) if has_gate else None
                     obs[key]['pass_single_step'] = single
     i_all = np.unravel_index(int(np.argmax(np.where(np.isfinite(t2), t2, np.inf))), t2.shape)
@@ -860,7 +856,7 @@ def _welch_t2(a, b):
 
     Both quadratic forms come from QR factors of stacked, weighted, centred
     (Re, Im) replica rows, never from an explicit 2 x 2 covariance (no
-    squared condition number; TASK-20261020-01, REV-2ee6378-02): X_a, X_b
+    squared condition number): X_a, X_b
     the centred rows of each sample, U_u from QR of [X_a/sqrt(R_a (R_a -
     1)); X_b/sqrt(R_b (R_b - 1))] (U_u^T U_u = S_u) and U_p from QR of
     [X_a; X_b]/sqrt(R_a + R_b - 2) (U_p^T U_p = S_p, the pooled
@@ -1022,7 +1018,7 @@ def reference_from_transfer_function(path, *, key: str = 'g_exact', by_group: bo
     K[omega, detector, mode]: ``key`` 'g_exact' or 'g_num' (``by_group``:
     the ``*_by_group`` arrays, one detector per group), times ``scale``
     (e.g. ``Sigma_a/phi0`` to express a flux transfer function per unit
-    relative absorption, V1). The npz sha256 must equal the pin when given
+    relative absorption). The npz sha256 must equal the pin when given
     and the sibling manifest's ``artifacts_sha256`` when a manifest
     exists."""
     if key not in ('g_exact', 'g_num'):
@@ -1115,7 +1111,7 @@ class PKParameters:
 def pk_parameters_tfm_own(op) -> PKParameters:
     """``parameters: tfm_own``: beta_f^op = psi^T G_f x0 / k and Lambda_c^op
     = psi^T (sum_i G_i o T_i) x0 / k with T_i the declared means of the
-    kernel actually used (P2a operator convention), the operator's decay
+    kernel actually used (the operator's convention), the operator's decay
     constants."""
     p = op.parameters()['operator']
     return PKParameters(p['beta_by_family'], op.lam, p['Lambda_c_s'], 'tfm_own',
@@ -1125,9 +1121,9 @@ def pk_parameters_tfm_own(op) -> PKParameters:
 
 
 def pk_parameters_ifp(ds) -> PKParameters:
-    """``parameters: ifp`` from a TFM-B eigenvalue export: Lambda_IFP =
-    time_num/(denom k_combined), beta_IFP = beta_num/denom (OpenMC IFP
-    definitions, ``tools/tfm_b.ifp_kinetics``), Lambda_c,IFP = k_combined
+    """``parameters: ifp`` from an eigenvalue export: Lambda_IFP =
+    time_num/(denom k_combined), beta_IFP = beta_num/denom (OpenMC's IFP
+    definitions), Lambda_c,IFP = k_combined
     Lambda_IFP, beta_f = beta_IFP x ifp_beta_num_by_family_f / sum (family
     fractions), the export's decay constants. Refused when the export has
     no IFP tallies (OpenMC MG)."""
@@ -1173,13 +1169,15 @@ def _gate_analysis(gate_record) -> dict:
 
 def pk_parameters_gate_record(gate_record, replica, *, which: str = 'ifp',
                               mesh: str | None = None, variant: str = 'pooled') -> PKParameters:
-    """PK parameters of one replica from a verified TFM-B gate record
+    """PK parameters of one replica from a verified gate record
     (:func:`~msrnoise.tfm.validate.load_gate_record`; its
     ``analysis/analysis.json``, sha256-checked). replica: the seed (int) or
     a dataset (matched by its manifest sha256). which 'ifp': beta_IFP by
-    family and Lambda_c = k_combined lambda_IFP; 'tfm': the TFM-B P3
-    resolved parameters of ``mesh`` (default the record's gate mesh) and
-    ``variant`` (P3 convention), Lambda_c = k Lambda_TFM."""
+    family and Lambda_c = k_combined lambda_IFP; 'tfm': the matrix
+    parameters of ``mesh`` (default the record's gate mesh) and
+    ``variant`` (moment-row convention,
+    :meth:`~msrnoise.tfm.operator.TFMOperator.moment_row_parameters`),
+    Lambda_c = k Lambda_TFM."""
     if which not in ('ifp', 'tfm'):
         raise ValueError("which must be 'ifp' or 'tfm'")
     a = _gate_analysis(gate_record)
@@ -1577,6 +1575,9 @@ def discrepancy_candidates(comparison: str, theta, ref, omega, *, detectors, mod
       covariance;
     * none: ``|d| > floor`` (deterministic comparisons).
 
+    A NaN difference is a candidate under the floor rule and the T2 rule;
+    the exact rule refuses it (ValueError).
+
     T2, cov_mean and cov_factor are alternatives (more than one:
     ValueError); each must have the field's shape (never broadcast).
     ``omega_ref``: the reference grid, checked against omega
@@ -1611,7 +1612,7 @@ def discrepancy_candidates(comparison: str, theta, ref, omega, *, detectors, mod
         else:
             excess = t2_beyond_floor(t, r, None, fb, cov_factor=cm)
             stat += '; covariance from its QR factor'
-        hit = excess > T2_critical
+        hit = ~(excess <= T2_critical)                            # a NaN is a candidate
         rule = 'exact_floor_disk'
     elif T2 is not None:
         tt = np.asarray(T2, dtype=float)
@@ -1621,14 +1622,14 @@ def discrepancy_candidates(comparison: str, theta, ref, omega, *, detectors, mod
             raise ValueError('T2 must be >= 0 (inf allowed: a degenerate covariance), not NaN')
         with np.errstate(divide='ignore', invalid='ignore'):
             shrink = np.where(d > 0, np.clip(1.0 - fb / np.where(d > 0, d, 1.0), 0.0, None), 0.0)
-            excess = np.where(shrink > 0, tt * shrink ** 2, 0.0)
-        hit = excess > T2_critical
+            excess = np.where(shrink > 0, tt * shrink ** 2, np.where(np.isnan(d), np.nan, 0.0))
+        hit = ~(excess <= T2_critical)                            # a NaN is a candidate
         rule = 'radial_shrink'
         stat = ('radially floor-shrunk Hotelling T2 (1 - floor/|d|)_+^2 > critical '
                 '(conservative: >= the exact floor-disk minimum)')
     else:
         excess = None
-        hit = d > fb
+        hit = ~(d <= fb)                                          # a NaN is a candidate
         rule = 'floor'
         stat = '|d| > floor'
     out = []

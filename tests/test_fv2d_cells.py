@@ -1,12 +1,12 @@
-"""Card TASK-20261201-01 R4b1: per-cell media in ``msrnoise.fv2d``
+"""Per-cell media in ``msrnoise.fv2d``
 (``system_2d(..., cells=...)``), checks B1-1 to B1-5.
 
-References are the test author's, derived from the card and the documented
-FV definitions (fv2d's module docstring), never from the implementer's
-drivers:
+References are derived in the tests from the specification and the documented
+FV definitions (fv2d's module docstring), never from the code under
+test:
 
 * the dense 2-D block (``my_dense``): per column the dense per-cell FV
-  block of ``tests/fv_percell_ref.blocks`` (TASK-20261015-01 P4a; written
+  block of ``tests/fv_percell_ref.blocks`` (written
   from the documented discretization, no msrnoise assembly), the
   transverse coupling of group g in axial row k from that row's D_g,i,k
   (harmonic-mean faces D_f = 2 D_i D_(i+1)/(D_i + D_(i+1)), conductance
@@ -26,10 +26,10 @@ drivers:
 * detector rows (patch: w_g 2 D_g,b,k/dx_b ov_k; face current 2 D_g,b,k
   phi0_b/dx_b; r-z wall rows the uniform rows at D = 1 times D_g,b,k), the
   production normalization sum s nu_sigma_f phi0 V = 1;
-* B1-2: ``surrogate.lambda_mode(refine=1)`` (NRH 54) and
-  ``noise_sim.kernel`` on ``noise_sim.cell_system`` of the same column (R4a1);
-  at omega = 1e-3 and 1e-2 (owner 2026-12-08, 'NRH 41 at 1e-3' and 'NRH 41
-  at 1e-2 too'; original: 1e-10 at every band frequency): each route against a
+* B1-2: ``surrogate.lambda_mode(refine=1)`` and
+  ``noise_sim.kernel`` on ``noise_sim.cell_system`` of the same column;
+  at omega = 1e-3 and 1e-2, near the critical pole (in place of 1e-10 at
+  every band frequency): each route against a
   high-precision solve of the matrix it solves (LAPACK LU, clongdouble
   residual and iterate, ``tests/cell_feedback_ref.solve_hp``) within
   10 kappa_1 eps (kappa_1 from the dense double inverse);
@@ -53,7 +53,7 @@ drivers:
         inlet with the 10 s loop: k within 1e-12, W phi0 of every column
         within 1e-10 of phi0_1D, every column's kernel within 1e-10
         relative of the 1-D kernel (times 1/W, 1 or W by the
-        normalization) at omega 1e-1..1e2; at 1e-3 and 1e-2 the ruled NRH 41
+        normalization) at omega 1e-1..1e2; at 1e-3 and 1e-2 the high-precision-solve
         check (the 2-D/1-D difference there a junit property).
 * B1-3  transverse heterogeneity: the 2-D blocks (A0, F, block(omega)) of
         two column groups with different D and sigma_a, and of a system
@@ -64,15 +64,12 @@ drivers:
 * B1-4  r-z, 1-G, stagnant (u = 1e-8 cm/s, open inlet), two radial
         regions, reflecting z faces: k on n_r 40, 80, 160, 320, observed
         order in [1.8, 2.2], Richardson k within 1e-6 of the analytic k.
-* B1-5  refusals naming the card: medium and cells together or neither, a
+* B1-5  refusals naming the documentation: medium and cells together or neither, a
         CellSystem as medium, void_terms, field_csd, local_white,
         propagating (and the classes), rz_propagating_kernel, group_values;
         the cell-media input rules.
 
-Kill tests (default suite, no 00runs/ data): the implementer's MB1-MB6 and
-M7-M22 and the test author's TA1-TA6 (list in the report). The P7c
-re-binding (B1-0's record) is checked in
-``tests/test_fv2d_p7c.py::test_records_integrity_and_binding``.
+The tests run in the default suite and read no stored run records.
 """
 from __future__ import annotations
 
@@ -85,18 +82,17 @@ import scipy.sparse as sp
 
 import cell_feedback_ref as X
 import fv_percell_ref as R
+from fv2d_cylinder_sets import H as H_CYL
+from fv2d_cylinder_sets import R as R_CYL
+from fv2d_cylinder_sets import det_set, groups, material, src_set
 from msrnoise import fv2d, modal, noise_field
 from msrnoise import noise_sim as ns
 from msrnoise import surrogate as sg
-from test_fv2d_p7c import H as H_CYL
-from test_fv2d_p7c import R as R_CYL
-from test_fv2d_p7c import det_set, groups, material, src_set
-from test_noise_sim_cells import P3F, mesh_of
+from test_noise_sim_cells import MSRE_FAMILIES, mesh_of
 from test_noise_sim_cells import TAU as TS_TAU
 from test_noise_sim_cells import U as TS_U
 from test_noise_sim_cells import arrays as ts_arrays
 
-CARD = 'TASK-20261201-01'
 EPS = 2.0**-52
 C_KAPPA = 10.0
 BAND = (1e-3, 1e2)
@@ -136,8 +132,7 @@ def my_metric(e, geom):
 
 def my_transverse(e, Drow, faces, geom, order=0) -> np.ndarray:
     """(n, n) div(D grad) per unit volume of one group in one axial row
-    (negative diagonal), D one value per column. Face conductance (card
-    TASK-20261201-01 R4b2-1): the harmonic mean over the centre distance,
+    (negative diagonal), D one value per column. Face conductance: the harmonic mean over the centre distance,
     D_f A_f/(c_(i+1) - c_i), or, where both the widths and D differ (exact
     float !=), K A_f, K = 2 D_i D_(i+1)/(dx_i D_(i+1) + dx_(i+1) D_i)."""
     c, dx, V, Af, _ = my_metric(e, geom)
@@ -227,7 +222,7 @@ FAM2 = [dict(beta=[2.0e-3, 3.0e-3], chi=[0.9, 0.1], **{'lambda': 0.08}),
 
 
 def spec_groups(geom='xz', inlet='channel'):
-    """B1-3 of the card: two column groups (3 + 3) with different D and
+    """B1-3: two column groups (3 + 3) with different D and
     sigma_a, 2-G, nz = 5, zero-flux faces, a non-uniform profile."""
     nx, nz = 6, 5
     if geom == 'xz':
@@ -343,7 +338,7 @@ def test_b13_dense_blocks(name, geom, inlet, record_property):
 def test_b13_static_state_and_normalization(name, geom, inlet):
     """k1 the dominant eigenvalue of -A0^-1 B (own dense power iteration
     agrees within 1e-11), phi0 the Perron vector at unit production sum_g
-    sum_cells s nu_sigma_f phi0 V = 1 (own volumes; M10)."""
+    sum_cells s nu_sigma_f phi0 V = 1 (own volumes)."""
     spec, s2 = built(name, geom, inlet)
     _, a0, b = my_dense(spec, 0.0, 1.0)
     M = -np.linalg.solve(a0.real, b.real)
@@ -380,7 +375,7 @@ def test_b13_transverse_operator_per_column():
 
 
 # ===========================================================================
-# own forcings and detector rows on per-cell systems (M8, M11-M14, M20)
+# own forcings and detector rows on per-cell systems
 # ===========================================================================
 
 def my_term_vector(s2, spec, term, f):
@@ -444,7 +439,7 @@ def test_forcing_per_cell_against_own(geom):
     window over columns 1-3) equals my_term_vector within 1e-14 on the
     graded system: per-cell sigma_a, s nu_sigma_f, chi_prompt, scatter
     and each column's phi0; the reflector column gets no relative
-    fission forcing and is not refused (M14)."""
+    fission forcing and is not refused."""
     spec, s2 = built('graded', geom, 'mixed')
     e = spec['x_edges']
     for tr, f in ((modal.transverse_uniform(), np.ones(s2.nx)),
@@ -483,7 +478,7 @@ def test_forcing_convention_on_uniform_medium():
 
 def test_patch_rows_and_face_current_per_cell():
     """x-z patch rows w_g (2 D_g,b,k/dx_b) ov_k and face_current 2 D_g,b,k
-    phi0_g,b,k/dx_b on both faces (M8), the face column's own D."""
+    phi0_g,b,k/dx_b on both faces, the face column's own D."""
     spec, s2 = built('graded', 'xz', 'mixed')
     e, zw = spec['x_edges'], spec['z_widths']
     D = spec['cells']['D']
@@ -507,7 +502,7 @@ def test_patch_rows_and_face_current_per_cell():
 def test_rz_wall_rows_per_cell():
     """r-z wall rows (patch and standoff, every order): the per-cell rows
     are the rows of the same grid with a uniform D = 1 times D_g,b,k of the
-    wall column (z-varying; M9, TA3); the azimuth factors are equal."""
+    wall column (z-varying); the azimuth factors are equal."""
     spec, s2 = built('graded', 'rz', 'mixed')
     D = spec['cells']['D']
     gw = [1.0, 0.5]
@@ -536,14 +531,14 @@ def test_rz_wall_rows_per_cell():
 
 
 # ===========================================================================
-# column_view, views, group_values (MB5, M18, M20, M21)
+# column_view, views, group_values
 # ===========================================================================
 
 def test_column_view_is_a_cell_system():
     """column_view of a per-cell system is a noise_sim.CellSystem of the
     column's arrays at s nu_sigma_f (bit for bit), its phi0, salt speed,
     precursors, faces and the open inlet; cached; refused for the
-    reflector column (no fission), naming the card."""
+    reflector column (no fission), naming the documentation."""
     spec, s2 = built('graded', 'xz', 'mixed')
     cl = spec['cells']
     for i in range(s2.nx-1):
@@ -557,14 +552,14 @@ def test_column_view_is_a_cell_system():
         assert np.array_equal(v.phi0, s2.phi0[:, i, :])
         assert v.u == spec['profile'][i] and v.loop_time_s is None
         assert tuple(v.faces) == tuple(spec['faces_z'])
-    with pytest.raises(ValueError, match=CARD):
+    with pytest.raises(ValueError, match=r'has no fission .*CellSystem needs fission'):
         fv2d.column_view(s2, s2.nx-1)
 
 
 def test_group_values_and_cell_values():
     spec, s2 = built('groups', 'xz', 'channel')
     for key in ('D', 'sigma_a', 'nu_sigma_f', 'v', 'chi_prompt'):
-        with pytest.raises(ValueError, match=CARD):
+        with pytest.raises(ValueError, match='per-cell media have no uniform medium'):
             s2.group_values(key)
         assert np.array_equal(s2.cell_values(key), spec['cells'][key])
     assert np.array_equal(s2.cell_values('scatter'), spec['cells']['scatter'])
@@ -689,10 +684,10 @@ def test_b11_system_arrays(geom, mname, inlet):
     _close(c.c0, m.c0, 1e-14, 'c0', st)
 
 
-# The medium (uniform) path itself, record-free (REV-5c11e87-01): sha256 of the dense removal and
+# The medium (uniform) path itself, record-free: sha256 of the dense removal and
 # fission blocks, block(0.7) (r-z also at order 3) and block_velocity_derivative(0.7, [2, 3, 4]) of
-# the twelve B11 systems at a supplied nu_scale 1.0 (no eigen-solve), computed with fv2d.py of the
-# R4b1 base b811cc77 (git archive, owl); the same at the R4b2-0 head 7be6bc20, native and with
+# the twelve B11 systems at a supplied nu_scale 1.0 (no eigen-solve), computed with fv2d.py as it was
+# before the per-cell media; the same after the axial coefficient D_z was added, native and with
 # OPENBLAS_CORETYPE=Haswell and numpy's AVX-512 loops disabled (the assembly is elementwise
 # arithmetic; no BLAS, no reduction).
 UNIFORM_BASE_SHA256 = {
@@ -746,9 +741,9 @@ def _uniform_hash(geom, mname, inlet):
 
 
 @pytest.mark.parametrize('geom,mname,inlet', B11)
-def test_b11_uniform_path_equals_the_r4b1_base(geom, mname, inlet):
+def test_b11_uniform_path_equals_the_earlier_base(geom, mname, inlet):
     """The medium path's operator blocks equal those of fv2d.py before the
-    per-cell media (b811cc77) bit for bit, without the P7c records."""
+    per-cell media bit for bit, without the run records."""
     assert len(UNIFORM_BASE_SHA256) == len(B11) == 12
     assert _uniform_hash(geom, mname, inlet) == UNIFORM_BASE_SHA256[f'{geom}/{mname}/{inlet}']
 
@@ -848,7 +843,7 @@ def test_b11_column_view_kernel_open():
 
 W12, NX12, NZ12 = 30.0, 3, 40
 OM_TIGHT = (1e-1, 1.0, 10.0, 1e2)
-OM_LOW = (1e-3, 1e-2)      # owner 2026-12-08: NRH 41 at 1e-3, and at 1e-2 too
+OM_LOW = (1e-3, 1e-2)      # near the pole: judged against a high-precision solve
 
 
 @pytest.fixture(scope='module', params=['open', 'channel'])
@@ -857,7 +852,7 @@ def b12(request):
     a = ts_arrays('TS-1-F', NZ12)
     loop = None if inlet == 'open' else TS_TAU
     st = sg.lambda_mode(mesh_of(a['w']), a['D'], a['v'], a['sigma_a'], a['nu_sigma_f'],
-                        [dict(q) for q in P3F], u=TS_U, scatter=a['scatter'],
+                        [dict(q) for q in MSRE_FAMILIES], u=TS_U, scatter=a['scatter'],
                         chi_prompt=a['chi_prompt'], groups=2, left='zero_flux',
                         right='zero_flux', loop_time_s=loop, return_fraction=1.0, refine=1)
     cs = ns.cell_system(st, verified_band_rad_s=BAND, name=f'ts1f-{inlet}')
@@ -865,7 +860,7 @@ def b12(request):
     cells = {k: np.repeat(a[k][:, None, :], NX12, axis=1)
              for k in ('D', 'v', 'sigma_a', 'nu_sigma_f', 'chi_prompt')}
     cells['scatter'] = np.repeat(a['scatter'][:, :, None, :], NX12, axis=2)
-    s2 = fv2d.system_2d(grid, TS_U, inlet, None, [dict(q) for q in P3F], cells=cells,
+    s2 = fv2d.system_2d(grid, TS_U, inlet, None, [dict(q) for q in MSRE_FAMILIES], cells=cells,
                         loop_time_s=loop, return_fraction=1.0,
                         faces_x=('reflecting', 'reflecting'),
                         faces_z=('zero_flux', 'zero_flux'), verified_band_rad_s=BAND)
@@ -944,9 +939,9 @@ def _hp_kernel(A, B, rows):
 
 
 @pytest.mark.parametrize('w', OM_LOW)
-def test_b12_low_omega_nrh41(b12, w, record_property):
-    """B1-2 at omega = 1e-3 and 1e-2 (owner 2026-12-08, 'NRH 41 at 1e-3',
-    'NRH 41 at 1e-2 too'; original 1e-10 against the 1-D kernel): the fv2d
+def test_b12_low_omega_high_precision(b12, w, record_property):
+    """B1-2 at omega = 1e-3 and 1e-2 (near the critical pole, in
+    place of 1e-10 against the 1-D kernel): the fv2d
     kernel (adjoint and forward) against the high-precision solve of
     System2D.block(omega) with fv2d.forcing and detector_rows, and the 1-D
     noise_sim.kernel against that of CellSystem.block(omega) with the modes'
@@ -1103,7 +1098,7 @@ def test_b14_order_and_richardson(b14_analytic, record_property):
     record_property('b14_p', p)
     record_property('b14_p_40_80_160', math.log2((k[40]-k[80])/(k[80]-k[160])))
     record_property('b14_kR_rel', kr/b14_analytic-1.0)
-    record_property('b14_kR_p2_rel', (k[320]+(k[320]-k[160])/3.0)/b14_analytic-1.0)
+    record_property('b14_kR_order2_rel', (k[320]+(k[320]-k[160])/3.0)/b14_analytic-1.0)
     assert 1.8 <= p <= 2.2
     assert abs(kr/b14_analytic-1.0) <= 1e-6
 
@@ -1118,14 +1113,13 @@ def _min_cells(nx=3, nz=4, G=1):
 
 
 def test_b15_medium_and_cells():
-    """Exactly one of medium and cells (the refusal says so, M17: without
-    the check, neither would still be refused downstream by the cells
-    reader); a CellSystem as medium or cells; each ValueError names the
-    card."""
+    """Exactly one of medium and cells (the refusal says so; without the check,
+    neither would still be refused downstream by the cells reader); a
+    CellSystem as medium or cells; each ValueError names the documentation."""
     grid = fv2d.grid_xz(30.0, 40.0, 3, 4)
     med, pre = material('msr_1g_flowing')
     kw = dict(verified_band_rad_s=BAND)
-    one = f'exactly one of medium .*{CARD}'
+    one = r'takes exactly one of medium .* and cells '
     with pytest.raises(ValueError, match=one):
         fv2d.system_2d(grid, 20.0, 'open', med, pre, cells=_min_cells(), **kw)
     with pytest.raises(ValueError, match=one):
@@ -1134,16 +1128,16 @@ def test_b15_medium_and_cells():
         fv2d.system_2d(grid, 20.0, 'open', medium=None, precursors=pre, cells=None, **kw)
     p = pair('xz', 'msr_2g_flowing', 'open')
     cs = fv2d.column_view(p.c, 0)
-    with pytest.raises(ValueError, match=CARD):
+    with pytest.raises(ValueError, match=r'not a noise_sim\.CellSystem'):
         fv2d.system_2d(p.grid, 20.0, 'open', cs, pre, **kw)
-    with pytest.raises(ValueError, match=CARD):
+    with pytest.raises(ValueError, match=r'not a noise_sim\.CellSystem'):
         fv2d.system_2d(p.grid, 20.0, 'open', None, pre, cells=cs, **kw)
 
 
 def test_b15_unsupported_paths():
     """void_terms, field_csd, local_white, propagating, the covariance
     classes and rz_propagating_kernel refuse a per-cell system naming the
-    card (and the medium path still accepts each)."""
+    documentation (and the medium path still accepts each)."""
     pc = pair('xz', 'msr_2g_flowing', 'channel')
     s2, m2 = pc.c, pc.m
     tr = modal.transverse_window(10.0, 40.0)
@@ -1159,27 +1153,27 @@ def test_b15_unsupported_paths():
                                               fv2d.local_white(m2, tr, 1.0), (0.5,)),
     }
     for name, fn in calls.items():
-        with pytest.raises(ValueError, match=CARD):
+        with pytest.raises(ValueError, match='does not support per-cell media'):
             fn(s2)
         fn(m2)
     pr = pair('rz', 'msr_2g_flowing', 'channel')
     rd = det_set(2)[:2]
     shapes = [modal.disk_channel(40.0, 30.0, 3.0)]
-    with pytest.raises(ValueError, match=CARD):
+    with pytest.raises(ValueError, match='rz_propagating_kernel does not support per-cell'):
         fv2d.rz_propagating_kernel(pr.c, rd, terms, shapes, (0.5,), m_max=2, u_p=20.0)
     fv2d.rz_propagating_kernel(pr.m, rd, terms, shapes, (0.5,), m_max=2, u_p=20.0)
 
 
 def test_b15_rz_propagating_refuses_before_argument_checks():
-    """REV-28b9f4c-01 (M23): rz_propagating_kernel refuses a per-cell system
-    before it checks its arguments, so bad detectors, omega and m_max still
-    give the refusal naming the card."""
+    """rz_propagating_kernel refuses a per-cell system before it checks its
+    arguments, so bad detectors, omega and m_max still give the refusal of
+    per-cell media."""
     pr = pair('rz', 'msr_2g_flowing', 'channel')
     terms = (ns.Term('absorption', ns.uniform(), 0, 'relative', 1.0),)
     shapes = [modal.disk_channel(40.0, 30.0, 3.0)]
     for dets, om, mm in (('bad', (0.5,), 2), (det_set(2)[:2], (-1.0,), 2),
                          (det_set(2)[:2], (0.5,), -3), ('bad', (-1.0,), -3)):
-        with pytest.raises(ValueError, match=f'{CARD} R4b1'):
+        with pytest.raises(ValueError, match='rz_propagating_kernel does not support per-cell'):
             fv2d.rz_propagating_kernel(pr.c, dets, terms, shapes, om, m_max=mm, u_p=20.0)
 
 
@@ -1194,7 +1188,7 @@ def test_b15_cell_media_rules():
     kw = dict(verified_band_rad_s=BAND, nu_scale=1.0)
 
     def bad(cells, match, p=pre):
-        # each refusal for its own reason (REV-5c11e87-02)
+        # each refusal for its own reason
         with pytest.raises(ValueError, match=match):
             fv2d.system_2d(grid, 20.0, 'open', None, p, cells=cells, **kw)
 
@@ -1237,8 +1231,8 @@ def test_b15_cell_media_rules():
 
 def test_b15_relative_term_rules():
     """A relative term is refused only when its coefficient is 0 in every
-    cell of the system (M14): relative fission of a group without
-    fission anywhere, relative removal of a zero scatter entry."""
+    cell of the system: relative fission of a group without fission anywhere,
+    relative removal of a zero scatter entry."""
     spec = spec_graded('xz', 'open')
     cl = {k: v.copy() for k, v in spec['cells'].items()}
     cl['nu_sigma_f'][0] = 0.0

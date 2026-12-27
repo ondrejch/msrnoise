@@ -30,7 +30,7 @@ out of either face reads J(0) > 0 and J(L) < 0:
 * robin: J(0) = +g_L*phi(0), J(L) = -g_R*phi(L) with user-supplied g
   (extrapolation distance D/g);
 * zero_flux: phi(0) = 0, phi(L) = 0 (the face is the extrapolated
-  boundary of the literature's bare slabs, TASK-20261003-01). The FV face
+  boundary of the literature's bare slabs). The FV face
   current is the half-cell difference J(0) = +2*D_0*phi_0/dx_0,
   J(L) = -2*D_n*phi_n/dx_n (the face value 0 a half cell from the boundary
   cell's centre; second order, since phi'' vanishes with phi at the face
@@ -79,7 +79,7 @@ _REFLECTING = ('reflecting', 'reflecting')
 def _bckw(bc: tuple[str, str]) -> dict:
     """bc as a keyword argument of an internal call, only for a face pair
     other than the default: the reflecting call stays the one it was before
-    zero_flux existed (TASK-20261003-01 P2), argument for argument."""
+    zero_flux existed, argument for argument."""
     return {} if tuple(bc) == _REFLECTING else {'bc': tuple(bc)}
 
 
@@ -330,6 +330,20 @@ def _face_gamma(boundary: str, gamma, name: str) -> float:
     return g
 
 
+def _face_conductance(dx_a, dx_b, D_a, D_b, c) -> tuple[np.ndarray, np.ndarray]:
+    """(num, den) of the interior face between cells a and b (widths dx_a,
+    dx_b, centre distance c); num/den is the conductance of leakage().
+    Where both the widths and D differ (exact float !=): num = 2 D_a D_b,
+    den = dx_a D_b + dx_b D_a, the two half-cell resistances in series.
+    Elsewhere: num = 2 D_a D_b/(D_a + D_b), the harmonic mean, den = c.
+    The pair is not divided here, so that a caller keeps its own order of
+    operations. The arrays broadcast."""
+    series = (dx_a != dx_b) & (D_a != D_b)
+    twice = 2.0*D_a*D_b
+    return (np.where(series, twice, twice/(D_a+D_b)),
+            np.where(series, dx_a*D_b+dx_b*D_a, c))
+
+
 def leakage(mesh: Mesh1D, D, left: str = 'reflecting', right: str = 'reflecting',
             gamma_left: float | None = None,
             gamma_right: float | None = None) -> sp.csc_matrix:
@@ -338,7 +352,7 @@ def leakage(mesh: Mesh1D, D, left: str = 'reflecting', right: str = 'reflecting'
     conductance. Between cells i and i + 1 (widths dx_i, dx_(i+1)): where
     both the widths and D differ (exact float !=) the conductance is K =
     2 D_i D_(i+1)/(dx_i D_(i+1) + dx_(i+1) D_i), the two half-cell
-    resistances in series (flux continuity; card TASK-20261201-01 R4b2-1),
+    resistances in series (flux continuity),
     K/dx_i on row i and K/dx_(i+1) on row i + 1; otherwise the harmonic mean
     D_f = 2 D_i D_(i+1)/(D_i + D_(i+1)) over the centre distance c_i, D_f/
     c_i/dx_i and D_f/c_i/dx_(i+1), bit for bit as before (the two forms are
@@ -369,20 +383,10 @@ def leakage(mesh: Mesh1D, D, left: str = 'reflecting', right: str = 'reflecting'
             raise ValueError(f'boundary must be one of {_BOUNDS}, got {b!r}')
     dx = mesh.cell_widths
     c = np.diff(mesh.cell_centers)
-    upper = np.zeros(n-1)
-    lower = np.zeros(n-1)
     diag = np.zeros(n)
-    for i in range(n-1):
-        if dx[i] != dx[i+1] and D[i] != D[i+1]:
-            # card TASK-20261201-01 R4b2-1: both widths and D differ, the two
-            # half-cell resistances in series (flux continuity)
-            K = 2.0*D[i]*D[i+1]/(dx[i]*D[i+1]+dx[i+1]*D[i])
-            upper[i] = K/dx[i]
-            lower[i] = K/dx[i+1]
-            continue
-        D_if = 2.0*D[i]*D[i+1]/(D[i]+D[i+1])
-        upper[i] = D_if/c[i]/dx[i]
-        lower[i] = D_if/c[i]/dx[i+1]
+    num, den = _face_conductance(dx[:-1], dx[1:], D[:-1], D[1:], c)
+    upper = num/den/dx[:-1]
+    lower = num/den/dx[1:]
     diag[:-1] -= upper
     diag[1:] -= lower
     if left == 'zero_flux':
@@ -557,8 +561,8 @@ def coupled_block_arrays(mesh: Mesh1D, D, v, sigma_a, nu_sigma_f, u: float,
     if not np.isfinite(u) or u < 0:
         raise ValueError('medium u must be finite and nonnegative')
     if u == 0:
-        raise ValueError('flowing.py requires positive velocity; '
-                         'use operators.noise_block for u=0')
+        raise ValueError('flowing.py requires positive velocity; for u = 0 use msrnoise.uzero, or '
+                         'operators.noise_block for the one-group stagnant problem')
     check_precursors(precursors)
     C = len(precursors)
     betas, chis = _precursor_arrays(precursors, G)
@@ -706,10 +710,10 @@ def solve_coupled(mesh: Mesh1D, medium: dict, precursors: list[dict], omega: flo
     precursor volume source on the T C row (beta*nu_sf*phi + source_c), not
     the ODE form divided by u: exactly one entry per family, each a scalar
     or one value per cell (else ValueError; the rule of
-    _precursor_source_entries, shared with steady_source_cell_averages). source_inlet (TASK-20261025-06 P1):
-    None (default; not entered) or one finite complex value per family,
-    added as (u/dx_0) q_in on the upwind inlet row 0 of family i (the
-    exact reference's source_inlet; D7)."""
+    _precursor_source_entries, shared with steady_source_cell_averages).
+    source_inlet: None (default; not entered) or one finite complex value per
+    family, added as (u/dx_0) q_in on the upwind inlet row 0 of family i (the
+    exact reference's source_inlet)."""
     p = _group_arrays(medium)
     G, C = p['G'], len(precursors)
     n = mesh.n_cells
@@ -769,7 +773,7 @@ def solve_coupled_arrays(mesh: Mesh1D, D, v, sigma_a, nu_sigma_f, u: float,
 
 
 # ---------------------------------------------------------------------------
-# point sources and Green's functions (TASK-20261003-01 P2)
+# point sources and Green's functions
 # ---------------------------------------------------------------------------
 #
 # A unit point source density at x0 in neutron group j is the term
@@ -789,7 +793,7 @@ def solve_coupled_arrays(mesh: Mesh1D, D, v, sigma_a, nu_sigma_f, u: float,
 # exactly, as a jump of the state at x0: [J_j] = -1 (J = +D phi') for a
 # neutron source, [C_i] = +1/u for a precursor source; the FV solves carry
 # it as a one-cell box of density 1/dx in one cell (box_source). That box
-# is the point source at the cell's node (rule K1, TASK-20261003-01 P2):
+# is the point source at the cell's node:
 # with the 3-point leakage the FV row of the source cell, multiplied by
 # dx, reads D (phi_{k+1} - 2 phi_k + phi_{k-1})/dx + ... = -1, the 3-point
 # discretization of a unit point source at the cell centre x_c. The FV
@@ -799,9 +803,8 @@ def solve_coupled_arrays(mesh: Mesh1D, D, v, sigma_a, nu_sigma_f, u: float,
 # same box (in x0) and the same cells (in x) is not its counterpart: in
 # the source cell it differs from G(x_c, x_c) by E|x - x0|/(2D) = dx/(6D)
 # (one group, D form: [D G'] = +1, so the average is G(x_c, x_c) +
-# dx/(6D)), a first-order difference. The owner's 2026-10-06
-# redefinition of the P2 gate G3 (and of G6b) compares with the
-# point-source closed form at the cell centres accordingly.
+# dx/(6D)), a first-order difference. A comparison with the point-source
+# closed form therefore takes it at the cell centres.
 
 GREEN_FORMS = ('grad2', 'D')
 
@@ -879,10 +882,10 @@ def fv_green_function(mesh: Mesh1D, medium: dict, precursors: list[dict],
     group), 'C': [per family]}, G = -response (D form) and, for a neutron
     source in group j with form='grad2', times D_j (see the comment above).
     The one-cell box is the 3-point discretization of a unit point source
-    at the cell's centre x_c (rule K1, the comment above GREEN_FORMS), so
+    at the cell's centre x_c (see the comment above GREEN_FORMS), so
     the exact counterpart is the point-source Green's function G(x_i, x_c)
     at every cell centre x_i, the source cell included (second order; the
-    owner's 2026-10-06 redefinition of the P2 gates G3 and G6b). The exact
+    comparison to use). The exact
     solution averaged over the same box and cells
     (msrnoise.literature.box_cell_average) is not: in the source cell it
     is G(x_c, x_c) + dx/(6D) (one group, D form), a first-order difference
@@ -914,8 +917,8 @@ def eliminated_neutron_operator(mesh: Mesh1D, medium: dict, precursors: list[dic
     prompt fission spectrum is the medium's chi_prompt, as in coupled_block."""
     p = _group_arrays(medium)
     if p['u'] == 0:
-        raise ValueError('flowing.py requires positive velocity; '
-                         'use operators.noise_block for u=0')
+        raise ValueError('flowing.py requires positive velocity; for u = 0 use msrnoise.uzero, or '
+                         'operators.noise_block for the one-group stagnant problem')
     G, C = p['G'], len(precursors)
     betas, chis = _precursor_arrays(precursors, G)
     check_precursors(precursors)
@@ -1006,7 +1009,9 @@ def _a_matrix(p: dict, precursors: list[dict], omega: float,
     C = len(precursors)
     n = 2*G+C
     if p['u'] <= 0:
-        raise ValueError('flowing reference requires positive velocity; use operators/reference for u=0')
+        raise ValueError('flowing reference requires positive velocity; for u = 0 use '
+                         'msrnoise.uzero, or operators and reference for the one-group '
+                         'stagnant problem')
     s = 1j*omega
     a = np.zeros((n, n), dtype=complex)
     chi_p = p['chi_prompt']
@@ -1035,7 +1040,7 @@ def _region_full_matrix(p: dict, precursors: list[dict], omega: float,
     q: length-G uniform source (J_g rows get -q).
     qc: length-C precursor volume source on the conservative row
     u C_i' + (lambda_i + i omega) C_i = ... + qc_i, so the ODE row C_i'
-    gets +qc_i/u (TASK-20261003-01 P3); None: none.
+    gets +qc_i/u; None: none.
     sines: list of (g, q0, kappa); adds q0 sin(kappa x) to the J_g row via the
     companion states (sin, cos)."""
     a = _a_matrix(p, precursors, omega, betas, chis)
@@ -1173,7 +1178,7 @@ def _cell_matrices(regions, cell_left, cell_right, precursors, omega, betas, chi
     """Full augmented matrix per cell; cells must align with region boundaries.
     q_cell (G, n) overrides q_list with a per-cell source when given. The
     precursor source likewise: qc_cell (C, n) per cell, else qc_list (per
-    region, length C), else none (TASK-20261003-01 P3)."""
+    region, length C), else none."""
     out = []
     for i, (x_a, x_b) in enumerate(zip(cell_left, cell_right)):
         for idx, (x0, x1, p) in enumerate(regions):
@@ -1256,7 +1261,7 @@ def _state_at(regions, x: float, z0: np.ndarray, precursors, omega, betas, chis,
 # are percents off critical on long slabs. Measured on the shipped media
 # (open inlet, 8 s loop r = 0.9, 20 s loop r = 1), the det sign about a
 # critical_sigma_a root brackets it at relative offsets of +-1e-10 for 1-G
-# up to L = 500 cm and for 2-G (the 0.3.0 medium, f628aa5) up to L = 90 cm;
+# up to L = 500 cm and for 2-G (the 0.3.0 medium) up to L = 90 cm;
 # for 2-G at L = 108 cm the +-1e-10 bracket fails for two inlets (8 s,
 # 20 s loops), at 126-144 cm +-1e-9 fails for some (20 s loop; open inlet
 # at 126 cm) and at 144 cm +-1e-8 for the open inlet (a bracket is a
@@ -1300,8 +1305,8 @@ _CRIT_RTOL = 1e-5
 # so a returned state's measured per-group error stays below _NULL_TOL
 # (measured against the extended-precision references below, not
 # guaranteed), consistent with the per-group harmonic check below and the
-# case workflow's per-group gate. With one maximum over all groups
-# (9e43938 and earlier) a group far below the others was held only to the
+# case workflow's per-group check. With one maximum over all groups
+# a group far below the others was held only to the
 # others' accuracy (for
 # 1-G and for the group holding the maximum the two definitions agree up
 # to a factor 1 + O(error)): on the 0.3.0 sets below that definition
@@ -1326,7 +1331,7 @@ _CRIT_RTOL = 1e-5
 # ~2e-4) and no estimate built from m alone can see it.
 # The estimate is _NULL_EST_FACTOR = 1.25 times the discrepancy. Validated
 # against an independent decimal single-shooting truth (70 digits, no
-# msrnoise numerics; scripts/measure_2g_record.py, TASK-20261004-01 P2) on
+# msrnoise numerics) on
 # the 0.3.0 sets (the pre-0.3.0 record's lengths mapped by the ratio of the
 # flux spatial rates): the shipped 2-G material (L = 108-216 cm), two
 # 6-family 2-G sets with chi, two two-zone sets (one with a stiffer zone,
@@ -1341,8 +1346,8 @@ _CRIT_RTOL = 1e-5
 # At the scan root the truth also carries the scan root's offset from the
 # exact root, up to 6e-6 relative for the roots the scan returns near the
 # resolvable length, where the det sign is roundoff. A check at the scan
-# root itself (the default path until TASK-20261004-01 P3, and a supplied
-# sigma_a now) cannot see it: estimate / true 0.89-1.82 (243 states),
+# root itself (as for a supplied
+# sigma_a) cannot see it: estimate / true 0.89-1.82 (243 states),
 # the scan's probe-point estimate 0.91-3.12 of its probe states' per-group
 # error (210 states); at the truth's own largest |flux| 0.70-1.82, at unit
 # fission production (as the references return them) 0.76-2.87. Decisions at
@@ -1351,8 +1356,8 @@ _CRIT_RTOL = 1e-5
 # production; the all-group definition accepts 5 above it); 3 accurate states
 # refused, 7.9e-4 to 8.5e-4 at the estimate's normalization, one of them
 # (7.9e-4: the second 6-family set, 180 cm, 20 s loop r = 1, 40 cells)
-# outside the 1.25 margin (a reported finding of TASK-20261004-01 P2). The
-# default path's root-aware check (P3; the comment above _MS_ROOT_RTOL),
+# outside the 1.25 margin. The
+# default path's root-aware check (see the comment above _MS_ROOT_RTOL),
 # against the same truth and decisions: estimate / true 1.20-1.37 at the
 # roots the scan returns (191 states; at unit production 0.78-2.46), 1.16-
 # 1.37 at every judged fundamental within sigma_a*(1 -+ _CRIT_RTOL) of its
@@ -1417,7 +1422,7 @@ _CRIT_RTOL = 1e-5
 # per-group check refuses (true per-group errors 1.0e-3 to 1.5e-3). The
 # estimate is _NULL_EST_FACTOR times the discrepancy, refused above
 # _NULL_TOL. Validated against a 70-digit decimal single-shooting truth
-# (independent of msrnoise numerics; scripts/measure_2g_record.py), 66
+# (independent of msrnoise numerics), 66
 # configurations x 1-8 frequencies in 0.1-1e3 rad/s on the 0.3.0 sets
 # (lengths mapped as above): shipped 2-G L = 36-173 cm (40, 120, 400, 512
 # cells), the 6-family, second 6-family, no-precursor, two-zone, stiff-zone
@@ -1427,11 +1432,11 @@ _CRIT_RTOL = 1e-5
 # no response with a true error above 1e-3 is accepted. At the scan root the
 # truth also carries the scan root's offset from the exact root (up to
 # 2.5e-6 relative in this set), which moves the response at 0.1-10 rad/s by
-# up to ~1e-2. A check at the scan root itself (until TASK-20261004-01 P3;
-# a supplied sigma_a now) cannot see it: estimate / true 0.095-4.7 (151
+# up to ~1e-2. A check at the scan root itself (as for
+# a supplied sigma_a) cannot see it: estimate / true 0.095-4.7 (151
 # responses), and 4 of the 398 accepted responses have a true per-group
 # error of 1.2e-3 to 2.3e-3 (L = 132-166 cm, 0.1-10 rad/s; a reported
-# finding of TASK-20261004-01 P2; on the Haswell kernel 2 of 400, 1.3e-3 and
+# finding; on the Haswell kernel 2 of 400, 1.3e-3 and
 # 1.8e-3); 3 of 1e-3 or less refused (6.5e-4 to 9.3e-4). The root-aware
 # check (the default path, and run_case's sweep, which passes the static
 # reference's root_bracket): estimate / true 1.250-1.252 (151 responses;
@@ -1446,7 +1451,7 @@ _CRIT_RTOL = 1e-5
 # frequencies moving, since each limit follows its own states' errors:
 # native, 21 of the 123 entries at 40 cells by up to 15 cm and 12 of the 41
 # at 400 cells by that column's one 18 cm grid step; Haswell, 12 of 123 by
-# 5 cm and 8 of 41 by 18 cm; docs/VERIFICATION.md); 1-G, 40 cells:
+# 5 cm and 8 of 41 by 18 cm); 1-G, 40 cells:
 # 1000 cm (the longest tested) to
 # 316 rad/s, 850-900 at 398, 750-800 at 501, 650 at 631 and 500-550 cm at
 # 1e3 rad/s. The shipped cases (L = 100 cm) sit at estimates <= 1.4e-7
@@ -1545,7 +1550,7 @@ def _fundamental_sign(regions, coef: np.ndarray, precursors, betas, chis,
     # grows with the slab length on near-degenerate multi-group systems, so
     # any fixed relative tolerance eventually rejects the true fundamental
     # (the shipped 0.3.0 2-G material with an open inlet at L = 90, 108 and
-    # 144-180 cm for the -1e-8 rule removed in ca089e6; the computed sign is
+    # 144-180 cm for a sign rule with a margin of -1e-8; the computed sign is
     # roundoff, so not at every length). Higher
     # spatial and energy modes are rejected by the strict all-group flux test
     # above: they have O(1) negative flux lobes. Whether the null state is
@@ -1576,7 +1581,7 @@ def _require_critical(regions, precursors, betas, chis, G: int, loop_time_s,
     """Raise ValueError unless the steady system at sigma_a*scale is critical
     to a relative _CRIT_RTOL: det(m) must change sign (or vanish) between the
     common factors 1 - _CRIT_RTOL and 1 + _CRIT_RTOL applied to scale. A
-    non-critical sigma_a has no steady state; without this gate its
+    non-critical sigma_a has no steady state; without this check its
     smallest singular vector would be returned, normalized, as if it were
     one. A root of even multiplicity (two modes critical at one sigma_a)
     shows no sign change and is rejected; critical_sigma_a's sign-change
@@ -1860,7 +1865,7 @@ def _ms_null_states(regions, precursors, betas, chis, G: int, loop_time_s,
                      cells, [2*g for g in range(G)])
 
 
-# Root-aware determinacy (TASK-20261004-01 P3). The determinacy checks
+# Root-aware determinacy. The determinacy checks
 # (_cell_average_error, _harmonic_error) compare the returned
 # single-shooting state or response with a multiple-shooting solve of the
 # same problem. At a supplied sigma_a both solves are at that sigma_a: the
@@ -1878,7 +1883,7 @@ def _ms_null_states(regions, precursors, betas, chis, G: int, loop_time_s,
 # computed zero is biased, not only noisy, its sign consistent on both
 # sides of a zero up to ~1e-5 from the exact root. So no det-sign bracket
 # of the single-shooting system contains the exact root reliably (on the
-# P2 sets, sampled at relative offsets 1e-5*2**-k from the root, the exact
+# test sets, sampled at relative offsets 1e-5*2**-k from the root, the exact
 # root lies outside the interval in which that det's sign agrees with its
 # sign at sigma_a*(1 -+ _CRIT_RTOL) for 38 of 340 steady configurations, 23
 # of them roots the scan returns, up to 40 times beyond it, and for 10 of
@@ -1898,8 +1903,8 @@ def _ms_null_states(regions, precursors, betas, chis, G: int, loop_time_s,
 # (_ms_det_sign) within sigma_a*(1 -+ _CRIT_RTOL) to a relative width
 # below _MS_ROOT_RTOL = 1e-13, the scan's own bisection width, and the
 # final bracket (7.4e-14 wide) is the root's resolved bracket. Against the
-# decimal truth (scripts/measure_2g_record.py; 70 or 250 digits) it
-# contains the exact root on 393 of the 396 P2 problems whose window
+# decimal truth (70 or 250 digits) it
+# contains the exact root on 393 of the 396 test problems whose window
 # brackets one (2-G and 1-G, the stiff set included) and misses it by at
 # most 7.9e-16 (a few ulps) on the other 3, where the scan's roots lie up
 # to 6e-6 off; the window brackets no root only about judged roots 1.1e-5
@@ -1917,7 +1922,7 @@ def _ms_null_states(regions, precursors, betas, chis, G: int, loop_time_s,
 # returned state's error against the physical fundamental. Measured (see
 # the _NULL_TOL comment): estimate / true 1.20-1.37 for the steady cell
 # averages at the roots the scan returns and 1.250-1.252 for the harmonic
-# responses, as at the double nearest the exact root, and the preregistered
+# responses, as at the double nearest the exact root, and the
 # criterion holds at the scan root on the native and the Haswell OpenBLAS
 # kernels (no state or response with a true error above 1e-3 accepted, no
 # accurate one refused outside the 1.25 margin). A root offset never
@@ -1926,12 +1931,12 @@ def _ms_null_states(regions, precursors, betas, chis, G: int, loop_time_s,
 # scan root (a triangle-inequality bound) overstates it (estimate / true up
 # to 10.6, harmonic) and cannot undo an estimate at the scan root that
 # already exceeds the true error, so accurate responses are refused (4
-# outside the 1.25 margin on the P2 harmonic set, against 0 for the
+# outside the 1.25 margin on the harmonic test set, against 0 for the
 # estimate at the root). When the window brackets no root of that det, the
 # scan root is not confirmed and the references raise ValueError.
 # critical_sigma_a's own probe-state test is unchanged: it selects the
 # mode (positivity) and refuses undetermined roots, and the state it
-# judges is not returned (on the P2 sets every scan root it accepts has
+# judges is not returned (on the test sets every scan root it accepts has
 # probe states accurate to 7.5e-4 against the exact-root truth, and the 4
 # it refuses with probe states accurate to 1e-3 or better lie inside the
 # 1.25 margin, 8.2e-4 to 9.3e-4). Callers that supply a scan root
@@ -1941,7 +1946,7 @@ def _ms_null_states(regions, precursors, betas, chis, G: int, loop_time_s,
 # bracket's end signs are re-checked, two LU factorizations, and a wider
 # bracket is bisected to _MS_ROOT_RTOL). Cost: locating the root takes ~30
 # LU factorizations of the multiple-shooting steady system (13-34 ms on the
-# P2 sets and the shipped cases), once per default-path call; the check
+# test sets and the shipped cases), once per default-path call; the check
 # itself costs what it did (one multiple-shooting solve, at another
 # sigma_a). The shipped 2-G case workflow takes 5.5 s before and after.
 _MS_ROOT_RTOL = 1e-13
@@ -2248,7 +2253,7 @@ def _harmonic_error(regions, precursors, betas, chis, G: int, loop_time_s,
     _NULL_EST_FACTOR times its largest difference from an independent
     multiple-shooting solve of the same problem at the _sampled_cells, each
     group relative to that group's largest |response| there, maximized over
-    the groups (the case gate compares every group's transfer function, and
+    the groups (the case check compares every group's transfer function, and
     the thermal response is ~2x below the fast one on the shipped 0.3.0
     material, 0.46 at 1e3 rad/s, so a common denominator would hide its
     error). This
@@ -2413,7 +2418,7 @@ def _harmonic_undetermined_message(err: float, omega: float,
 # negative lobe is. The local fundamental of a decoupled, less reactive part
 # is such a mode: in fuel A | thick absorber | fuel B with A the more
 # reactive, the B-localized mode is negative in A only far below the
-# state's accuracy (REV-df52d9d-02: computed min/max 4.6e-13 > 0 against an
+# state's accuracy (an example: computed min/max 4.6e-13 > 0 against an
 # estimate of 6.6e-12; without the margin the scan certified it and both
 # references accepted it as the fundamental). Integrating the
 # fundamental's balance over the slab (reflecting faces, continuous
@@ -2431,11 +2436,11 @@ def _harmonic_undetermined_message(err: float, omega: float,
 # certified positive (sign_class). The grid resolves a
 # sign change only per 0.3 % cell: a cell holding the fundamental and mode 1
 # (an even count) shows none, and the grid returned a higher mode silently
-# (REV-d8e23da-02: shipped beta = 0.0064 with D = 0.3 cm on an open inlet at
+# (for example with the shipped beta = 0.0064 with D = 0.3 cm on an open inlet at
 # L >= 500 cm, beta = 4e-5 at L = 600 and 1000 cm; 26 of the 672 uniform
-# configurations of the TASK-20261001-06 verifier sweep); a region set more
-# reactive than its root medium has its fundamental above the grid
-# (REV-b96676b-01); a non-fissile root medium has no grid. In those cases
+# configurations of a test sweep); a region set more
+# reactive than its root medium has its fundamental above the grid;
+# a non-fissile root medium has no grid. In those cases
 # (no grid root, or one that is undetermined or not certified positive)
 # _scan_1g walks the bounds downward in cells of _SCAN_CELL = 0.3 % of the
 # upper bound, bisects each sign change (or exact zero of det) and returns
@@ -2454,19 +2459,19 @@ def _harmonic_undetermined_message(err: float, omega: float,
 # the largest unresolved root is returned provided it is the largest root
 # found: no higher mode lies above it (the fundamental would lie higher
 # still) and no undetermined root does (it can be the fundamental:
-# REV-df52d9d-01, a fuel | absorber | fuel slab whose fundamental and modes
+# for example, a fuel | absorber | fuel slab whose fundamental and modes
 # 1 and 2 were undetermined returned mode 3 as unresolved). "Found" is the
 # limit of that rule: the walk sees a root only as a det sign change between
 # neighbouring scales, so two roots closer than its final cell are found only
 # when a cell edge of the final pass falls between them (otherwise they show
-# no sign change at any refinement and are not found; REV-0b40355-01, on the
-# TASK-20261002-01 P2 sets: 37 of the 101 such pairs of r120v were found, 31
-# of 117 of pf2, 4 of 19 of pfp). Two equally reactive parts of the slab
+# no sign change at any refinement and are not found; on three
+# test sets 37 of 101, 31 of 117 and 4 of 19 such pairs were
+# found). Two equally reactive parts of the slab
 # decoupled by absorbers give such a pair (by mirror symmetry, or by
 # accident: a split below about 6e-6), and the next root down can be the
 # local fundamental of a less reactive part, whose negative lobes in the
 # pair's parts lie far below the single-shooting state's accuracy
-# (REV-d0f0f8e-01: fuel | absorber | fuel | absorber | fuel without
+# (for example fuel | absorber | fuel | absorber | fuel without
 # precursors, kappa*d = 15 per absorber, the outer fuels' pair 1.1763124515
 # split by 1.6e-18 (exact); the middle fuel's mode 2, 1.124339, was returned as
 # unresolved and both references accepted it: its computed probe flux
@@ -2483,7 +2488,7 @@ def _harmonic_undetermined_message(err: float, omega: float,
 # e ~ 8e-15, linear in e and of the other sign past the singular point. So
 # the sign is judged at both ends of a bracket of that point and against the
 # local roundoff of two segment layouts. A single solve with one global
-# error estimate (the r2 verifier's prototype) misses lobes smaller than
+# error estimate misses lobes smaller than
 # ~2e-13 of the maximum, as a mode localized at a face beyond a thick
 # absorber carries (A | absorber | A'' tuned to A | absorber of kappa*d 30
 # or more | X at the face: mode 2 returned), and keeps such a fundamental
@@ -2491,17 +2496,17 @@ def _harmonic_undetermined_message(err: float, omega: float,
 # largest e*S term on the sets below. A lower mode whose lobes the re-solve
 # cannot resolve either (within the e*S term, ~1e-12 of the maximum with
 # precursors, or below the local roundoff) and that lies below an unfound
-# pair was returned, silently, as the largest root found, until
-# TASK-20261007-04; since then critical_sigma_a checks every unresolved
+# pair would be returned, silently, as the largest root found;
+# critical_sigma_a therefore checks every unresolved
 # return against an independent finite-volume Perron root of the same
 # steady problem and raises ValueError unless the two agree to _DOM_TOL of
 # the upper bound (see the comment above _DOM_TOL): all 78 returns below
-# raise (REV-03a4362-01, the round-3 verifier's counterexample: one family,
+# raise (an example: one family,
 # beta = 4e-5, lambda = 0.08 /s, u = 100 cm/s, open inlet, root medium B;
 # fuel A | absorber (kappa*d 14.9) | fuel B | absorber (kappa*d 27.8) | a
 # less reactive fuel part C at the outlet face, L = 690.6 cm. The fundamental
 # 1.1562862524 and mode 1 1.1562843077 are 1.68e-6 apart, below the walk's
-# final cell; the scan returned mode 2, 1.11123113691 (445a54c to b57263d),
+# final cell; the scan returned mode 2, 1.11123113691,
 # whose lobes in A and B reach -2.85e-14 of the maximum. The
 # multiple-shooting residual at the root places the singular point only to
 # ~6e-14 relative, and the pair's nodes move ~14 times the relative offset,
@@ -2521,7 +2526,7 @@ def _harmonic_undetermined_message(err: float, omega: float,
 # what it found (undetermined roots, higher modes with an unseparated
 # fundamental above them, unresolved roots below either, no root).
 # Measured (one thread; 1 and 8 threads give identical roots). The
-# TASK-20261001-06 verifiers' 726-configuration sweep (D 0.3-2.5 cm,
+# 726-configuration sweep (D 0.3-2.5 cm,
 # L 50-1000 cm, four precursor sets, seven inlets, 54 two-region rows):
 # 44 roots change, every one a higher mode before (26 uniform rows, 18
 # regions whose more fissile half puts the fundamental 15-20 % above the
@@ -2544,19 +2549,19 @@ def _harmonic_undetermined_message(err: float, omega: float,
 # refused their states as undetermined (stiff absorbers: the computed
 # state is roundoff). Uniform slabs with delayed neutrons and no loss
 # beyond 30-50 m raise the same way (they used to return a root, wrong in
-# 33 of 50 such rows). The TASK-20261002-01 P2 r1 verifier's sets against
-# its own second-order FV fundamental (generalized eigenproblem,
+# 33 of 50 such rows). Two further test sets against
+# an independent second-order FV fundamental (generalized eigenproblem,
 # Richardson-extrapolated): 300 harsh random slabs (1-4 regions of fuel,
 # weak fuel, reflector or strong absorber up to sigma_a = 1 /cm, 0-3
 # families, open, closed and random loops, L 20-1500 cm, any absorbing
 # root medium) and 160 fuel | absorber | fuel slabs (kappa*d 6-100 in the
 # absorber, either fuel the more reactive): all 264 and 102 returned roots
 # are the fundamental; without the margin and the undetermined-above rule
-# (0346f83) 1 and 29 were higher modes (28 unresolved roots below
+# 1 and 29 were higher modes (28 unresolved roots below
 # undetermined ones, 2 grid roots positive only within their error, as
 # above), which now raise. No fundamental is lost: the default static
 # reference accepts 252 and 72 of the returned states (the harmonic one
-# at omega = 1 rad/s 251 and 72), as at 0346f83, where both also accepted
+# at omega = 1 rad/s 251 and 72); without those two rules both also accepted
 # 2 of the higher modes. Two returned roots moved by 2.6e-9 and 3.9e-9
 # relative (a band of roundoff det sign changes about the root, now the
 # largest of it), both refused as undetermined by the references before
@@ -2564,7 +2569,7 @@ def _harmonic_undetermined_message(err: float, omega: float,
 # stiff refusal there, with dets of +-inf and exact zeros, names other
 # roundoff roots: see _brackets). Cost (one thread): the test adds
 # 20-27 ms to a grid-root scan (30 to 34 ms at the shipped 1-group case
-# geometry, 10-14 ms without it at 445a54c, 22-32 ms without the margin's
+# geometry, 10-14 ms without it, 22-32 ms without the margin's
 # 401-point estimate), a walk takes 60-110 ms; slabs with hundreds of
 # roundoff roots, and unresolved roots (the walk refines above them down
 # to _CRIT_RTOL), take up to 2.4 s for a refusal and 1.9 s for a returned
@@ -2575,17 +2580,17 @@ _SCAN_MAX_CELLS = 20000
 _SIGN_BRACKETS = (1e-12, 1e-10, 1e-8, 1e-6)
 
 # Independent dominance check of the 1-group unresolved return
-# (TASK-20261007-04 P1; _fv_perron_scale_1g, run by critical_sigma_a).
+# (_fv_perron_scale_1g, run by critical_sigma_a).
 # The walk returns a root whose flux sign is unresolved only as the
 # largest root FOUND, and it finds a root only as a det sign change, so a
 # top pair closer than its final cell (5.9e-6 of the upper bound when every
 # pass is walked; coarser when the cell cap or an undetermined root ends the
 # walk earlier, and the refusal names the cell walked) is invisible unless a
 # cell edge of the final pass
-# falls between its roots (REV-0b40355-01), and a lower mode below an
+# falls between its roots, and a lower mode below an
 # unfound pair whose lobes neither the single-shooting margin nor the
-# multiple-shooting re-solve resolves was returned silently (REV-03a4362-01,
-# above). That return is therefore checked against a second computation of the
+# multiple-shooting re-solve resolves was returned silently (above).
+# That return is therefore checked against a second computation of the
 # fundamental's common scale f*, by a different discretization and a
 # different criterion: the Perron root of a vertex-centred finite-volume
 # discretization of the same steady problem, the scale as eigen-parameter
@@ -2625,7 +2630,7 @@ _SIGN_BRACKETS = (1e-12, 1e-10, 1e-8, 1e-6)
 # a pencil that is not a Z-matrix (a positive off-diagonal entry, from a
 # negative precursor beta, or a negative decay constant at an open inlet),
 # where the M-matrix criterion does not apply. critical_sigma_a refuses
-# such data at entry (operators.check_precursors, TASK-20261011-01 B93), so
+# such data at entry (operators.check_precursors), so
 # from there this guard is unreachable; it stays as defence in depth.
 # Independence: the check shares no numerical kernel with the walk
 # (_composite, _steady_system, _state_at, the _ms_* solves, sign_class),
@@ -2651,24 +2656,23 @@ _SIGN_BRACKETS = (1e-12, 1e-10, 1e-8, 1e-6)
 # fundamental: not confirmed" (f_r - f_R > _DOM_TOL*top) or "the
 # independent check could not be resolved: not confirmed". It never picks
 # a root: it never returns f_R, nor a root other than the walk's, nor
-# where the walk raised. The constants are the card's preregistered values
+# where the walk raised. The constants are values set beforehand
 # (no tuning after results): _DOM_TOL = 1e-4 lies above the scan root's
-# own double-precision error on stiff slabs (TASK-20261002-01 P2 tail2i
-# rows 272 and 295: 5.1e-6 and 7.9e-6 relative off their decimal roots)
+# own double-precision error on stiff slabs (two
+# test rows: 5.1e-6 and 7.9e-6 relative off their decimal roots)
 # and far below the wrong returns (1.3e-2 of top and more); _DOM_RES =
 # _DOM_TOL/4.
-# Measured (TASK-20261007-04 P1 implementer, one OpenBLAS thread, owl
-# SkylakeX unless stated). The TASK-20261002-01 P2 r3 verifier's 19 sets
-# (6018 rows; 1924 returned at b57263d, 844 of them unresolved): the 78
-# wrong returns (pfp row 120, 61 of r120v, 16 of pf2) raise "a root lies
+# Measured (one OpenBLAS thread, SkylakeX kernel unless stated). 19 test
+# sets (6018 rows; 1924 returned, 844 of them unresolved): the 78
+# wrong returns (1, 61 and 16 on the three sets above) raise "a root lies
 # above", f_R 1.27e-2 to 5.85e-2 of top above the returned root and within
-# 9.3e-7 of top of that verifier's FV fundamental (within 1.2e-8 of the
-# decimal fundamentals of pfp 120, 1.1562862524, and pf2 rows 2, 7 and 65),
+# 9.3e-7 of top of an independent FV fundamental (within 1.2e-8 of the
+# decimal fundamentals of four of them, 1.1562862524 for one),
 # and both default references raise the scan's error; the 766 unresolved
 # fundamentals are accepted and returned bit for bit (|f_r - f_R| <= 7.7e-6
 # of top, median 1.5e-9; on the five largest offsets, 3.4e-6 to 7.7e-6, f_R
-# agrees with that verifier's FV fundamental to 7.6e-8 of top and, on
-# tail2i rows 272 and 295, with the decimal roots to 2.6e-9: the offset is
+# agrees with that FV fundamental to 7.6e-8 of top and, on
+# the two test rows above, with the decimal roots to 2.6e-9: the offset is
 # the scan root's own error; e <= 2.49e-5; 741, 24 and 1 at 1, 2 and 3
 # halvings); every other row (certified returns and refusals) is
 # unchanged. A random zero_flux set (300 slabs of 1-3 regions, one or two
@@ -2678,7 +2682,7 @@ _SIGN_BRACKETS = (1e-12, 1e-10, 1e-8, 1e-6)
 # nu_sigma_f/sigma_a to 2e-13 of top on a uniform reflecting slab without
 # delayed loss; (nu_sigma_f - D (pi/L)^2)/sigma_a to 2e-13 on a bare
 # zero_flux slab, 1.2e-12 with one reflecting face; the
-# REV-03a4362-01 slab gives 1.1562862479 (decimal 1.1562862524: 3.8e-9 of
+# three-fuel slab of the example above _SCAN_CELL gives 1.1562862479 (decimal 1.1562862524: 3.8e-9 of
 # top). 1 and 6 threads and the Haswell kernel give the same decisions and
 # doubles (f_R itself differs by up to 1.3e-12 of top across kernels). The
 # shipped workflows never reach the check (their 1-group roots are certified
@@ -2776,7 +2780,7 @@ def _ms_negative_lobe(regions, precursors, betas, chis, G: int, loop_time_s,
 
 def _opposite(a: float, b: float) -> bool:
     """a and b have strictly opposite signs. The det sign tests compare
-    signs instead of testing a*b < 0 (REV-df52d9d-03): the product of two
+    signs instead of testing a*b < 0: the product of two
     dets overflows on stiff slabs (a RuntimeWarning to the user; the sign
     survives as +-inf) and underflows to +-0 once |a*b| < ~5e-324, which
     hides a sign change (and makes two values of one sign look like a
@@ -2961,16 +2965,16 @@ def _scan_1g(det_at, classify, regions, beta_t: float, tol: float, sa0: float,
     higher, unresolved, undetermined = (found['negative'], found['unresolved'],
                                         found['undetermined'])
     # the cell of the last pass walked: the cap breaks after the step of the
-    # skipped pass was already refined (REV-df52d9d-01, S1-02)
+    # skipped pass was already refined
     walked = step*_SCAN_REFINE if over_budget else step
     # An unresolved root is taken only as the largest root found: a higher
     # mode above it puts the fundamental higher still, and an undetermined
-    # root above it can be the fundamental itself (REV-df52d9d-01). Roots
+    # root above it can be the fundamental itself. Roots
     # closer together than the final cell are found only when a cell edge of
-    # the final pass falls between them (REV-0b40355-01: 37 of 101, 31 of 117
-    # and 4 of 19 such pairs on r120v, pf2 and pfp); a higher mode below an
+    # the final pass falls between them (37 of 101, 31 of 117
+    # and 4 of 19 such pairs on three test sets); a higher mode below an
     # unfound pair is refused through its class, 'negative' once the
-    # multiple-shooting re-solve resolves its lobes (REV-d0f0f8e-01).
+    # multiple-shooting re-solve resolves its lobes.
     if unresolved and all(max(unresolved) > max(c)
                           for c in (higher, undetermined) if c):
         return _walk_root(max(unresolved), walked/top)
@@ -3198,8 +3202,9 @@ def _fv_perron_scale_1g(medium: dict, precursors: list[dict], length: float,
     _require_fission(reg)
     _absorbing_groups(p, reg)
     if p['u'] <= 0:
-        raise ValueError('flowing reference requires positive velocity; use '
-                         'operators/reference for u=0')
+        raise ValueError('flowing reference requires positive velocity; for u = 0 use '
+                         'msrnoise.uzero, or operators and reference for the one-group '
+                         'stagnant problem')
     sa0 = float(p['sigma_a'][0])
     lead = 'the finite-volume dominance check is not resolved: '
     for x0, x1, q in reg:
@@ -3309,7 +3314,7 @@ def _dominance_refusal(f_r: float, sa0: float, res: dict | None,
 
 
 # ---------------------------------------------------------------------------
-# multiple-shooting steady path (TASK-20261003-01 P4b; opt-in, G >= 2)
+# multiple-shooting steady path (opt-in, G >= 2)
 # ---------------------------------------------------------------------------
 #
 # The default steady path (steady='single_shooting') builds the multigroup
@@ -3322,8 +3327,8 @@ def _dominance_refusal(f_r: float, sa0: float, res: dict | None,
 # two-group MSR media of Jonsson & Pazsit (ANE 38:1238, 2011; zero flux at
 # the extrapolated faces) span e^30 (thorium, 300 cm), e^142 (BWR,
 # 365.76 cm) and e^220 (fast, 300 cm), and the default multigroup scan finds
-# no determined root on any of them (card TASK-20261003-01 P4.0). The
-# opt-in path steady='multiple_shooting' (owner decision OQ-P4-6: a keyword;
+# no determined root on any of them. The
+# opt-in path steady='multiple_shooting' (a keyword;
 # the default path is unchanged bit for bit) takes every steady quantity
 # from the multiple-shooting system of _ms_steady_system, whose blocks grow
 # roundoff by at most exp(_MS_GROWTH) however long or stiff the slab:
@@ -3384,14 +3389,14 @@ def _dominance_refusal(f_r: float, sa0: float, res: dict | None,
 # unknowns) per grid factor walked and per bisection step, two
 # multiple-shooting solves and 802 small expms per judged root.
 #
-# Reach (TASK-20261003-01 P4b-G; owner 2026-10-09, "refuse large u"): at
+# Reach (large u is refused): at
 # large salt speed the multiple-shooting steady system keeps the precursor
 # balance only in its last digits. Its precursor rows C' = (beta nu_sigma_f
 # phi - lambda C)/u enter each segment transition expm(A_r h_r) as small
 # deviations from O(1) entries (1 - E_CC ~ lambda h/u, E_Cphi ~ beta
 # nu_sigma_f h/u), and the loop row C(0) - r exp(-lambda tau_L) C(L) = 0 as
 # 1 - r exp(-lambda tau_L). The smallest singular value of the system then
-# falls like 1/u (planner probes on the Jonsson & Pazsit media: constant
+# falls like 1/u (probes on the Jonsson & Pazsit media: constant
 # sigma_min u/lambda from u = 1e5 cm/s; rescaling only the precursor rows
 # removes it, so it is not segment growth, which stays <= exp(_MS_GROWTH)).
 # The governing quantity is the fraction of a family's precursors lost per
@@ -3405,7 +3410,7 @@ def _dominance_refusal(f_r: float, sa0: float, res: dict | None,
 # governs the errors at the computed root: the root ~ c_f q, the fluxes,
 # and above all the precursor density, which absorbs the root's offset as a
 # uniform level (delta_C/C ~ 1.4-1.8 delta_f T/(beta L), T = u tau_L + L
-# the circuit length). On the planner's 39 recirculating probe circuits
+# the circuit length). On 39 recirculating probe circuits
 # (loop lengths 0, 400 and 4000 cm, u = 1e5-1e10 cm/s) the precursor
 # density was off by at most 2.17e5 q, the fluxes 294 q, the root 38 q and
 # the estimate (fluxes only) 764 q. The estimate (refine 1 vs refine 2 at
@@ -3413,29 +3418,29 @@ def _dominance_refusal(f_r: float, sa0: float, res: dict | None,
 # level it induces, so it cannot flag the loss: beyond the reach the det
 # sign near the root is roundoff, and before this guard the path returned
 # roots off by up to 0.7 relative, some accepted by the static reference
-# with estimates of 1e-5 to 1e-4 (every such case had q >= 5.5e-7; test
-# author's and planner's probes, u = 1e11-1e15 cm/s). Hence every entry point
+# with estimates of 1e-5 to 1e-4 (every such case had q >= 5.5e-7;
+# probes at u = 1e11-1e15 cm/s). Hence every entry point
 # of this path refuses (ValueError, _ms_reach_guard) when q > _MS_REACH_Q
 # = 1e-9, before any det, LU or solve and for a supplied sigma_a too
 # (with or without root_bracket): the target is _NULL_TOL on the precursor
-# density, 1e-3/c_C with c_C = 2.17e5 rounded up to 1e6 (owner OQ-P4b-G1:
-# all probed circuits). At q = 1e-9 the probed set gives precursor
-# densities within 2.2e-4, fluxes 2.9e-7 and roots 3.8e-8. On the S021
+# density, 1e-3/c_C with c_C = 2.17e5 rounded up to 1e6
+# (all probed circuits). At q = 1e-9 the probed set gives precursor
+# densities within 2.2e-4, fluxes 2.9e-7 and roots 3.8e-8. On the Jonsson-Pazsit
 # circuits (tau_L = 400 cm/u, r = 1) the largest accepted speeds are
 # 2.0460e8 (thorium), 2.9176e8 (BWR) and 2.7112e8 cm/s (fast). The decision
 # is a closed form of the inputs (no BLAS), the same on every OpenBLAS
 # kernel and thread count. Limits: the constants are measured on the
-# probed set only; the estimate stays flux-only (owner OQ-P4b-G2); with an
+# probed set only; the estimate stays flux-only; with an
 # open inlet or r < 1 the small in-core precursor density (O(1/u) of the
 # flux) carries the flux's absolute roundoff, so its error relative to
 # its own maximum grows like u while root and fluxes stay at roundoff
-# (not guarded, OQ-P4b-G3); the default path (point_source_response and
+# (not guarded); the default path (point_source_response and
 # green_function included, which follow the same large-u law) is not
-# guarded (OQ-P4b-G5).
+# guarded.
 STEADY_PATHS = ('single_shooting', 'multiple_shooting')
 _MS_REACH_Q = 1e-9
 _MS_REACH_QC = 1e-5
-# Precursor reach (TASK-20261023-01 P1; B112): the precursor density is the
+# Precursor reach: the precursor density is the
 # component above that absorbs the root's offset, and its error carries the
 # extra factor T/(beta_T L):
 #     Q_C = q T/(beta_T L),   beta_T = min over fissile groups h with
@@ -3443,15 +3448,15 @@ _MS_REACH_QC = 1e-5
 # (a group is fissile when nu_sigma_f,h > 0 in some region table;
 # `_precursor_arrays`' betas), Q_C = 0 (not applicable) for an open inlet
 # (loop_time_s None), return_fraction 0, no family, or no fissile group
-# with B_h > 0. So delta_C/C <= k_C Q_C with k_C = 100: the law of
-# record's 68.4 (delta_C/C ~ 1.4-1.8 delta_f T/(beta L) with delta_f
-# <= 38 q) rounded up to the next power of ten, as P4b-G rounded c_C
-# = 2.17e5 to 1e6. The threshold _NULL_TOL/k_C keeps the target P4b-G's,
-# _NULL_TOL on the precursor density; the alternative 1e-4 (OQ-4) accepts
-# the P7 and P8 of the preregistered rows (errors 1.9e-4 and 1.9e-5).
+# with B_h > 0. So delta_C/C <= k_C Q_C with k_C = 100: the measured
+# factor 68.4 (delta_C/C ~ 1.4-1.8 delta_f T/(beta L) with delta_f
+# <= 38 q) rounded up to the next power of ten, as c_C was
+# rounded from 2.17e5 to 1e6. The threshold _NULL_TOL/k_C keeps the target
+# above, _NULL_TOL on the precursor density; the alternative 1e-4 accepts
+# two of the test rows (errors 1.9e-4 and 1.9e-5).
 # Scope: the two references below only (`static_reference_cell_averages`,
-# `propagating_reference_cell_averages`; OQ-2). Not `critical_sigma_a` or
-# `critical_nu_sigma_f`: their root is not at risk (REV-42dc607-01's
+# `propagating_reference_cell_averages`). Not `critical_sigma_a` or
+# `critical_nu_sigma_f`: their root is not at risk (a
 # counterexample, a precursor density wrong by 8.56e-3 inside the reach,
 # had root 1.6e-9 and fluxes 2.5e-9 off). Every call of a reference on
 # this path raises ValueError (`_ms_precursor_reach_guard`) when
@@ -3461,9 +3466,9 @@ _MS_REACH_QC = 1e-5
 # calling reference. Float64 in the order (q, then q T, then
 # /(beta_T L)); no BLAS, so the decision is the same on every OpenBLAS
 # kernel and thread count. Limits: the law's constants are measured on
-# the probed set only; the estimate stays flux-only (OQ-P4b-G2); the
-# small-C regimes of the reach above (open inlet or r < 1,
-# OQ-P4b-G3) and the default path (OQ-P4b-G5) stay documented and
+# the probed set only; the estimate stays flux-only; the
+# small-C regimes of the reach above (open inlet or r < 1)
+# and the default path stay documented and
 # unguarded.
 
 
@@ -3831,7 +3836,7 @@ def _ms_critical_steady(medium: dict, precursors: list[dict], length: float,
                         loop_time_s, return_fraction: float, regions, sigma_a,
                         root_bracket, bc: tuple[str, str], name: str,
                         cells=None, xs=None) -> dict:
-    """The steady gates of the references on the multiple-shooting steady
+    """The steady checks of the references on the multiple-shooting steady
     path (see the comment above STEADY_PATHS), in the default path's order:
     one group refused, fission present, absorbing groups, root_bracket only
     with sigma_a, the reach guard (_ms_reach_guard, named after the calling
@@ -4006,12 +4011,12 @@ def critical_sigma_a(medium: dict, precursors: list[dict], length: float,
     relative), such as the pair of two equally reactive parts of the slab
     decoupled by absorbers, are found only when a cell edge of the final
     pass falls between them (otherwise they show no sign change at any
-    refinement; REV-0b40355-01: 37 of 101, 31 of 117 and 4 of 19 such
-    pairs found on the r120v, pf2 and pfp sets); below an unfound pair a
+    refinement; 37 of 101, 31 of 117 and 4 of 19 such
+    pairs found on three test sets); below an unfound pair a
     lower mode localized in a less reactive part then has negative lobes
     in those parts, far below the single-shooting state's accuracy, and
-    the re-solve classes it a higher mode when it resolves those lobes
-    (REV-d0f0f8e-01). It cannot always: lobes below what the
+    the re-solve classes it a higher mode when it resolves those lobes.
+    It cannot always: lobes below what the
     double-precision multiple-shooting system resolves (with precursors
     about 1e-12 of the maximum) leave such a mode unresolved. So the
     largest root found, when its flux sign is unresolved (never a
@@ -4031,9 +4036,9 @@ def critical_sigma_a(medium: dict, precursors: list[dict], length: float,
     discrete root, or a pencil that is not a Z-matrix, from a negative
     precursor beta or decay constant, which the entry check now refuses
     first). The check never changes a returned
-    value: on agreement the walk's root is returned bit for bit. Until
-    TASK-20261007-04 such a lower mode was returned silently
-    (REV-03a4362-01: with precursors and an open inlet, a less reactive
+    value: on agreement the walk's root is returned bit for bit. Earlier,
+    such a lower mode was returned silently
+    (for example, with precursors and an open inlet, a less reactive
     part at the outlet face beyond an absorber of kappa*d 28, below a pair
     1.7e-6 apart; mode 2 was returned, its lobes -2.85e-14 of the maximum,
     and the default references refused its state as not positive); it now
@@ -4071,7 +4076,7 @@ def critical_sigma_a(medium: dict, precursors: list[dict], length: float,
     roots. The many det sign changes of long looped slabs that are
     roundoff (the multiple-shooting system is not singular there) have a
     garbage single-shooting state and are refused the same way. Measured on the
-    shipped 2-G material (the 0.3.0 medium, f628aa5; open inlet, 8 s loop
+    shipped 2-G material (the 0.3.0 medium; open inlet, 8 s loop
     r = 0.9, 20 s loops r = 1 and 0.9): found to L = 168 cm for every
     inlet, at 169 and 171 cm when that root's own probe states are resolved
     in every group (6 of the 8 inlet/length pairs), refused from 173 cm
@@ -4112,7 +4117,7 @@ def critical_sigma_a(medium: dict, precursors: list[dict], length: float,
     precursors are checked at entry, on both steady paths, by
     operators.check_precursors (finite nonnegative beta, positive lambda,
     sum_i beta_ig < 1 in every group): ValueError with its message
-    (TASK-20261011-01 B93; before, e.g. lambda < 0 at an open inlet could
+    (otherwise, e.g. lambda < 0 at an open inlet could
     return a certified root).
     """
     bc = _expm_bc(left, right)
@@ -4195,7 +4200,7 @@ def critical_sigma_a(medium: dict, precursors: list[dict], length: float,
         with a flux tail below its accuracy, or a higher mode whose negative
         lobe is (e.g. the local fundamental of a decoupled, less reactive
         part of the slab, negative away from that part only below the
-        state's accuracy: REV-df52d9d-02, REV-d0f0f8e-01). Its sign is then
+        state's accuracy). Its sign is then
         judged again on the multiple-shooting state, whose roundoff does not
         grow like exp(rate*L) (_ms_negative_lobe): 'negative' when that
         resolves a negative lobe, else 'unresolved'. On a zero_flux face
@@ -4576,7 +4581,7 @@ def steady_source_cell_averages(medium: dict, precursors: list[dict], length: fl
     the region composite, per-cell ones through the marched transition.
     source_sin: {group: (q0, kappa)} adds q0 sin(kappa x) to that group's
     source. left / right: 'reflecting' (default) or 'zero_flux' faces.
-    source_c (TASK-20261003-01 P3): a precursor volume source in the FV
+    source_c: a precursor volume source in the FV
     solves' layout and convention (solve_coupled's source_c: one entry per
     family, a scalar or one value per cell, on the conservative row
     u C_i' + (lambda_i + i omega) C_i = sum_g beta_ig nu_sigma_f,g phi_g +
@@ -4584,9 +4589,9 @@ def steady_source_cell_averages(medium: dict, precursors: list[dict], length: fl
     C_i' = ... + source_c_i/u (_precursor_source_layout); piecewise constant
     per cell like a per-cell source_n. None (default): no precursor source,
     the computation as before the option existed.
-    source_inlet (TASK-20261025-06 P1): None (default; not entered) or one
+    source_inlet: None (default; not entered) or one
     finite complex value per family, added on the precursor boundary row,
-    mv[2G+i] += q_in,i (the exact reference's source_inlet; D8): the inlet
+    mv[2G+i] += q_in,i (the exact reference's source_inlet): the inlet
     dC_i(0+) = H_i(omega) dC_i(L-) + q_in,i of the conservative velocity
     form's face terms and of a modulated loop transit."""
     check_precursors(precursors)
@@ -4822,7 +4827,7 @@ def harmonic_reference_cell_averages(medium: dict, precursors: list[dict],
 
 
 # ---------------------------------------------------------------------------
-# nu_sigma_f criticality at fixed sigma_a (TASK-20261003-01 P2)
+# nu_sigma_f criticality at fixed sigma_a
 # ---------------------------------------------------------------------------
 
 def _nu_scaled(medium: dict, regions, s: float) -> tuple[dict, list | None]:
@@ -5049,7 +5054,7 @@ def green_function(medium: dict, precursors: list[dict], length: float,
 
 
 # ---------------------------------------------------------------------------
-# exact propagating-perturbation forcing (TASK-20261003-01 P3)
+# exact propagating-perturbation forcing
 # ---------------------------------------------------------------------------
 #
 # A perturbation carried by the fuel, dX(x, omega) = dX exp(-i k x) (k =
@@ -5072,23 +5077,23 @@ def green_function(medium: dict, precursors: list[dict], length: float,
 #   conservative linearization is absent, as in the paper; the loop transit
 #   time is not modulated: the inlet keeps C(0) = H_i(omega) C(L)).
 #
-#   TASK-20261025-06 makes both choices opt-in, with every default here
+#   Two keywords change these choices; the defaults leave everything here
 #   unchanged bit for bit:
 #
 #   velocity_form='conservative' replaces the precursor-row source with
 #   S_C^P = -(du C0)' = S_C^A + i k du exp(-i k x) C0: the ODE block gains
 #   + i k du/u on the C_i' diagonal (the w state's C_i component is
 #   exp(-i k x) C0_i), and the form's face terms enter as an inlet addition
-#   q_in per family (D4: q_in^(P,unmod) = (du/u)[H_i(omega) exp(-i k L)
+#   q_in per family (q_in^(P,unmod) = (du/u)[H_i(omega) exp(-i k L)
 #   C0_i(L) - C0_i(0)], C0_i(0) = H_i(0) C0_i(L)) added on rhs[2G+i] of the
 #   dynamic boundary rows. The returned source_c carries the interior term
 #   automatically (it is computed from the same block); the returned
 #   source_inlet is q_in.
 #
 #   loop_transit='modulated' carries du through the loop, du(t) = du
-#   exp(-i k (L + t)): the loop ODE contributes Lambda_i (D5), and the
+#   exp(-i k (L + t)): the loop ODE contributes Lambda_i, and the
 #   returning pattern exp(-i k (L + ell)) jumping onto the fresh inlet value
-#   adds the D5 inlet term; q_in is then r Lambda_i^A (advective) or
+#   adds an inlet term; q_in is then r Lambda_i^A (advective) or
 #   r Lambda_i^P + (du/u)(exp(-i k (L+ell)) - 1) C0_i(0) (conservative),
 #   again on rhs[2G+i]. loop_time_s=None refuses 'modulated'.
 
@@ -5100,7 +5105,7 @@ LOOP_TRANSITS = ('unmodulated', 'modulated')
 
 def _velocity_options(velocity_form: str, loop_transit: str,
                       loop_time_s) -> tuple[bool, bool]:
-    """Validate the opt-in velocity-form options (TASK-20261025-06): unknown
+    """Validate the opt-in velocity-form options: unknown
     values raise, and 'modulated' requires a loop (loop_time_s not None).
     Returns (cons, mod)."""
     if velocity_form not in VELOCITY_FORMS:
@@ -5118,8 +5123,8 @@ def _velocity_options(velocity_form: str, loop_transit: str,
 
 
 def _loop_e(kappa: float, ell: float) -> complex:
-    """E(kappa) = expm1(i kappa ell)/(i kappa) of the modulated loop transit
-    (D5); exactly ell when kappa*ell == 0."""
+    """E(kappa) = expm1(i kappa ell)/(i kappa) of the modulated loop transit;
+    exactly ell when kappa*ell == 0."""
     z = kappa*ell
     if z == 0.:
         return complex(ell)
@@ -5127,8 +5132,8 @@ def _loop_e(kappa: float, ell: float) -> complex:
 
 
 def _source_inlet_arg(source_inlet, C: int) -> np.ndarray | None:
-    """Validate an inlet addition q_in per precursor family (TASK-20261025-06
-    P1): None (default; the code path not entered) or one finite complex
+    """Validate an inlet addition q_in per precursor family:
+    None (default; the code path not entered) or one finite complex
     value per family, shape (C,)."""
     if source_inlet is None:
         return None
@@ -5182,7 +5187,7 @@ def _propagating_block(p: dict, precursors: list[dict], betas: np.ndarray,
                        extra_c: complex = 0.0) -> np.ndarray:
     """The block B of one region (see the comment above PROPAGATING_FORCING):
     the derivative rows of the dynamic state forced by the modulated steady
-    state w = exp(-i k x) (phi0_g, J0_g, C0_i). extra_c (D8): the
+    state w = exp(-i k x) (phi0_g, J0_g, C0_i). extra_c: the
     conservative velocity form's + i k du/u on the C_i' diagonal (0.0 on the
     advective default)."""
     G, C = p['G'], len(precursors)
@@ -5206,13 +5211,13 @@ def _critical_steady_checks(medium: dict, precursors: list[dict], mesh: Mesh1D,
                             loop_time_s, return_fraction: float, regions, sigma_a,
                             root_bracket, bc: tuple[str, str],
                             steady: str = 'single_shooting') -> dict:
-    """The steady-state gates of harmonic_reference_cell_averages, in the same
+    """The steady-state checks of harmonic_reference_cell_averages, in the same
     order (fission present, absorbing groups, the default critical_sigma_a
     scan or a supplied sigma_a, criticality, the resolved root, the
     single-shooting null state, its determinacy at the check root, then
     positivity): ValueError as there. Returns dict(reg, G, C, betas, chis,
     scale, check_scale, offset, sigma_vec). steady='multiple_shooting': the
-    gates of the multiple-shooting steady path instead (_ms_critical_steady,
+    checks of the multiple-shooting steady path instead (_ms_critical_steady,
     its estimate over the probe points and the _sampled_cells; see the
     comment above STEADY_PATHS)."""
     if steady == 'multiple_shooting':
@@ -5290,7 +5295,7 @@ def _propagating_solve(regions, precursors, betas, chis, G: int, loop_time_s,
     [0, A_0 - i k I]] h_r), under the dynamic boundary rows of
     _boundary_system (faces bc; C_i(0) = H_i(omega) C_i(L)); sparse LU.
     Returns dict(segs, mats, rates, nodes (nodes, 2n): [y, w], source_inlet
-    (C,) complex, the inlet addition q_in of D4-D5) or None when
+    (C,) complex, the inlet addition q_in) or None when
     the layout gives up, the system is singular or the production integral
     is not finite and nonzero."""
     C = len(precursors)
@@ -5355,9 +5360,9 @@ def _propagating_solve(regions, precursors, betas, chis, G: int, loop_time_s,
     for j, (r, _) in enumerate(segs):
         rhs[n*(j+1):n*(j+2)] = e12[r]@w[j]
     if cons or mod:
-        # The inlet addition q_in of the conservative form's face terms (D4)
-        # and of the modulated loop transit (D5), computed from this solve's
-        # own normalized steady nodes (D8): exp(-i k L) C0_i(L) =
+        # The inlet addition q_in of the conservative form's face terms
+        # and of the modulated loop transit, computed from this solve's
+        # own normalized steady nodes: exp(-i k L) C0_i(L) =
         # w_last[2G+i], C0_i(0) = w_0[2G+i].  It enters as rhs[2G+i] of the
         # precursor boundary rows, dC_i(0+) = H_i(omega) dC_i(L-) + q_in,i.
         u = regions[0][2]['u']
@@ -5377,10 +5382,10 @@ def _propagating_solve(regions, precursors, betas, chis, G: int, loop_time_s,
                 if cons:
                     q += (du/u)*(np.exp(-1j*k*(L+ell))-1.)*first_i
             if cons and not mod:
-                # An open inlet keeps the D4 terms with H_i(omega) = 0 and
+                # An open inlet keeps the face terms with H_i(omega) = 0 and
                 # C0_i(0) = 0 (the steady's own inlet condition), so q = 0
-                # exactly (REV-f64318e-02): the solve's own node C0_i(0) is
-                # pinned to 0 only to roundoff, so the D4 terms are evaluated
+                # exactly: the solve's own node C0_i(0) is
+                # pinned to 0 only to roundoff, so the face terms are evaluated
                 # only on a closed loop, where both are nonzero.
                 if loop_time_s is not None:
                     q = (du/u)*(loop_transfer(omega, lam, loop_time_s,
@@ -5428,7 +5433,7 @@ def propagating_reference_cell_averages(medium: dict, precursors: list[dict],
                                         steady: str = 'single_shooting',
                                         velocity_form: str = 'advective',
                                         loop_transit: str = 'unmodulated') -> dict:
-    """Exact response to a propagating perturbation (TASK-20261003-01 P3;
+    """Exact response to a propagating perturbation (
     the forcing of ANE 90 Eqs. (20)-(21), (50)-(51), (55)-(57)): the
     amplitudes ``forcing`` = {'sigma_a': dSigma_a, 'nu_sigma_f':
     dnu_sigma_f, 'u': du} (absolute, any subset; sigma_a and nu_sigma_f a
@@ -5441,27 +5446,27 @@ def propagating_reference_cell_averages(medium: dict, precursors: list[dict],
     and the precursor rows (delayed fission, the velocity term -du dC0/dx),
     in the ODE form b_C/u.
 
-    TASK-20261025-06 options (both keyword-only, default the ANE 90 form,
+    Options (both keyword-only, default the ANE 90 form,
     bit for bit):
     velocity_form: 'advective' (default; S_C = -du C0', the non-conservative
     form of the paper) or 'conservative' (S_C = -(du C0)' = S_C^A + i k du
-    exp(-i k x) C0 in the interior, plus the face terms of D4: an inlet
+    exp(-i k x) C0 in the interior, plus the face terms: an inlet
     addition q_in per family, returned as source_inlet and applied in the
     FV and per-cell-expm solves by the new source_inlet keyword). du must be
     nonzero for a non-default option (ValueError otherwise).
     loop_transit: 'unmodulated' (default; the inlet keeps
     C_i(0) = H_i(omega) C_i(L)) or 'modulated' (du carried through the loop
-    as du exp(-i k (L+t)), D5: the loop ODE term Lambda_i and the D5 inlet
+    as du exp(-i k (L+t)): the loop ODE term Lambda_i and an inlet
     jump, again folded into source_inlet; a loop is required: with
     loop_time_s = None it raises ValueError). Returned source_inlet (C,)
     complex: exactly zero on the default path. The returned source_c +
-    source_inlet drive the FV route exactly (D7: the FV block is unchanged,
-    q_in enters as (u/dx_0) q_in on cell 0 of family i). Derivations in the
-    card .collab/tasks/TASK-20261025-06.md; the conservative form with a
+    source_inlet drive the FV route exactly (the FV block is unchanged,
+    q_in enters as (u/dx_0) q_in on cell 0 of family i; docs/METHODS.md,
+    "A fluctuation of the salt speed"); the conservative form with a
     fluid-carried du rests on a carrier-density change that is not modeled
     (it is a sensitivity option).
 
-    Steady state: the gates of harmonic_reference_cell_averages
+    Steady state: the checks of harmonic_reference_cell_averages
     (_critical_steady_checks: the default critical_sigma_a scan or a
     supplied, critical sigma_a with optional root_bracket; criticality,
     determinacy and positivity, ValueError as there); the state forcing the
@@ -5485,7 +5490,7 @@ def propagating_reference_cell_averages(medium: dict, precursors: list[dict],
     group, and (C, nx); None without x), source_n ((G, n), every G), source_c
     (per family) the exact cell averages of the continuous source,
     and source_inlet ((C,) complex) the exact inlet addition q_in of the
-    D4/D5 face terms (zeros on the default path),
+    face terms (zeros on the default path),
     in the layout and convention of solve_coupled / solve_coupled_arrays
     and steady_source_cell_averages (source_n on the neutron balance,
     source_c on the conservative precursor row, b_C, not divided by u), so
@@ -5493,9 +5498,9 @@ def propagating_reference_cell_averages(medium: dict, precursors: list[dict],
     continuous source; sigma_a (the critical value used), k, error_estimate.
     Faces left / right: 'reflecting' (default) or 'zero_flux'.
 
-    steady: 'single_shooting' (default; the steady gates above) or
+    steady: 'single_shooting' (default; the steady checks above) or
     'multiple_shooting' (multigroup only, opt-in; see the comment above
-    STEADY_PATHS): the steady gates of that path instead, i.e. the default
+    STEADY_PATHS): the steady checks of that path instead, i.e. the default
     sigma_a from critical_sigma_a(..., steady='multiple_shooting'), the
     multiple-shooting criticality test across sigma_a*(1 -+ 1e-5), the
     resolved root as above, and the multiple-shooting steady state's
@@ -5527,8 +5532,9 @@ def propagating_reference_cell_averages(medium: dict, precursors: list[dict],
         raise ValueError('omega must be finite and nonzero: a critical system has no '
                          'harmonic response at omega = 0')
     if float(p['u']) <= 0:
-        raise ValueError('flowing reference requires positive velocity; use '
-                         'operators/reference for u=0')
+        raise ValueError('flowing reference requires positive velocity; for u = 0 use '
+                         'msrnoise.uzero, or operators and reference for the one-group '
+                         'stagnant problem')
     k = omega/float(p['u']) if k is None else float(k)
     if not np.isfinite(k):
         raise ValueError('k must be finite (rad/cm)')
@@ -5548,7 +5554,7 @@ def propagating_reference_cell_averages(medium: dict, precursors: list[dict],
     if regions is not None:
         # every mesh cell inside one region, before any det or solve on
         # either steady path (the multiple-shooting cell integrals take a
-        # cell's region at its midpoint, REV-05b9d3d-01, S1-03)
+        # cell's region at its midpoint)
         _nu_sigma_f_per_cell(_region_tables(regions, mesh.length, G, medium), mesh, G)
     st = _critical_steady_checks(medium, precursors, mesh, loop_time_s,
                                  return_fraction, regions, sigma_a, root_bracket, bc,
@@ -5626,7 +5632,7 @@ def state_at_points(medium: dict, precursors: list[dict], length: float, coeffic
     normalized 'coefficient' of static_reference_cell_averages, with the
     medium's sigma_a set to the returned critical value); omega 0 for a
     steady state. Point values of a returned steady state
-    (TASK-20261003-01 P3, the B3 static figure). Returns {'phi': (G, nx)
+    (for a static figure). Returns {'phi': (G, nx)
     (1-D for one group), 'J': as phi, 'C': (C, nx)}, complex. Single
     shooting from x = 0 amplifies roundoff like exp(rate*x); point values of
     a multiple-shooting steady state (long or stiff multigroup slabs) come

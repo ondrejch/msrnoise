@@ -1,8 +1,8 @@
-"""Card TASK-20261201-01 R4b2-0: anisotropic D in ``msrnoise.fv2d``
+"""Anisotropic D in ``msrnoise.fv2d``
 (``system_2d(..., cells=dict(..., D_z=...))``), checks B2-0-1 to B2-0-7.
 
-References are the test author's, derived from the card and the documented
-FV definitions, never from the implementer's drivers:
+References are derived in the tests from the specification and the documented
+FV definitions, never from the code under test:
 
 * the dense 2-D block (``my_dense_aniso``): per column the dense per-cell FV
   block of ``tests/fv_percell_ref.blocks`` (written from the documented
@@ -14,7 +14,7 @@ FV definitions, never from the implementer's drivers:
   the r-z order term D m^2/c_i^2 with D, and the mixed-inlet rank-1
   coupling;
 * B2-0-2: ``surrogate.lambda_mode(refine=1)`` and ``noise_sim.kernel`` on
-  ``noise_sim.cell_system`` of the 1-D column with D = D_z (R4b1's B1-2
+  ``noise_sim.cell_system`` of the 1-D column with D = D_z (the per-cell media check B1-2's
   route), the 2-D system carrying D = 3 D_z (transverse, idle under
   reflecting x faces and x-uniform media);
 * B2-0-3: exact criticality of the finite cylinder (R = H = 100 cm,
@@ -26,7 +26,7 @@ FV definitions, never from the implementer's drivers:
   shell); (c) two axial layers, the radial mode J0(j01 r/R) separating
   layer by layer (sigma_a -> sigma_a + D (j01/R)^2) and the two-layer slab
   condition D_z1 cos(B1 a) S(B2, H - a) + D_z2 cos(B2 (H - a)) S(B1, a) = 0,
-  S(B, x) = sin(B x)/B (entire in B^2: the card's cot form multiplied by
+  S(B, x) = sin(B x)/B (entire in B^2: the specified cot form multiplied by
   the two sines, no poles), evaluated in mpmath complex arithmetic; the
   fundamental the largest root whose flux is positive at 101 probes per
   region;
@@ -51,9 +51,7 @@ FV definitions, never from the implementer's drivers:
           the summary record, input not aliased).
 * B2-0-6  refusals.
 
-Kill tests (default suite, no 00runs/ data): the implementer's MA1-MA17
-(list in the report). The P7c re-binding of the R4b2-0 blob is checked in
-``tests/test_fv2d_p7c.py::test_records_integrity_and_binding``.
+The tests run in the default suite and read no stored run records.
 """
 from __future__ import annotations
 
@@ -67,18 +65,17 @@ import pytest
 import scipy.sparse as sp
 
 import fv_percell_ref as FR
+from fv2d_cylinder_sets import det_set, material, src_set
 from msrnoise import fv2d, modal
 from msrnoise import noise_sim as ns
 from msrnoise import surrogate as sg
 from test_fv2d_cells import (BAND, FAM2, NX12, NZ12, OM_TIGHT, W12, b12_setup, dense,
                              edges_of, my_metric, my_transverse, relmax, xz_dets, xz_sources)
-from test_fv2d_p7c import det_set, material, src_set
-from test_noise_sim_cells import P3F, mesh_of
+from test_noise_sim_cells import MSRE_FAMILIES, mesh_of
 from test_noise_sim_cells import TAU as TS_TAU
 from test_noise_sim_cells import U as TS_U
 from test_noise_sim_cells import arrays as ts_arrays
 
-CARD = 'TASK-20261201-01'
 
 
 def own_sha256(a) -> str:
@@ -113,7 +110,7 @@ def spec_aniso(geom='xz', inlet='mixed', nx=6, nz=7, faces_z=('zero_flux', 'zero
     and an asymmetric scatter varying in x and z; D_z/D in [0.27, 0.78]
     (fast group) and [1.37, 2.33] (thermal), never 1; a reflector column (nu_sigma_f = 0 in the last
     column); two families with group-dependent beta; zero-flux transverse
-    faces. x-z: W = 55 cm, H = 84 cm; r-z: R = 75 cm, H = 100 cm (the P7c
+    faces. x-z: W = 55 cm, H = 84 cm; r-z: R = 75 cm, H = 100 cm (the recorded
     detector set fits)."""
     t = np.linspace(0.0, 1.0, nx+1)
     if geom == 'xz':
@@ -199,7 +196,7 @@ def test_b201_isotropic_identity(geom, inlet, record_property):
     without D_z: A0, F, block(0.7) (order 2 in r-z), s, k1, eigenvalues,
     phi0, c0, kernel (x-z, adjoint and forward) and rz_kernel (m_max 2,
     checkpoint 0, adjoint) bit for bit; the summary records equal but for
-    the D_z entry; anisotropic True only with D_z (MA7, MA9, MA15)."""
+    the D_z entry; anisotropic True only with D_z."""
     spec = spec_aniso(geom, inlet)
     base = iso_cells(spec['cells'])
     cz = dict(base, D_z=np.array(base['D'], copy=True))
@@ -237,8 +234,8 @@ def test_b201_isotropic_identity(geom, inlet, record_property):
 
 
 def test_b201_isotropic_record_lists_the_base_keys():
-    """The isotropic per-cell record lists exactly the six R4b1 keys, in
-    their order (byte-equal to the base's record; MA7)."""
+    """The isotropic per-cell record lists exactly the six per-cell keys, in
+    their order (byte-equal to the base's record)."""
     _, s2 = built('xz', 'open')
     si = build(spec_aniso('xz', 'open'), iso_cells(spec_aniso('xz', 'open')['cells']))
     assert list(si.describe()['cells']) == ['D', 'v', 'sigma_a', 'nu_sigma_f', 'chi_prompt',
@@ -314,9 +311,8 @@ B204 = [('xz', 'mixed', 6, 7), ('xz', 'channel', 6, 6), ('rz', 'mixed', 6, 7),
 @pytest.mark.parametrize('geom,inlet,nx,nz', B204)
 def test_b204_dense_blocks(geom, inlet, nx, nz, record_property):
     """B2-0-4: removal_block, fission_block and block(1.0) (r-z also
-    order 2) against my_dense_aniso within 1e-14 relative abs-max (MA1,
-    MA2, MA3, MA6: n_x = n_z cases make the axis-order mutant silent in
-    shape)."""
+    order 2) against my_dense_aniso within 1e-14 relative abs-max (with n_x =
+    n_z a swapped axis order does not show in the shape)."""
     spec, s2 = built(geom, inlet, nx, nz)
     s = s2.nu_scale
     assert s2.anisotropic
@@ -353,7 +349,7 @@ def b202(request):
     a = ts_arrays('TS-1-F', NZ12)
     loop = None if inlet == 'open' else TS_TAU
     st = sg.lambda_mode(mesh_of(a['w']), a['D'], a['v'], a['sigma_a'], a['nu_sigma_f'],
-                        [dict(q) for q in P3F], u=TS_U, scatter=a['scatter'],
+                        [dict(q) for q in MSRE_FAMILIES], u=TS_U, scatter=a['scatter'],
                         chi_prompt=a['chi_prompt'], groups=2, left='zero_flux',
                         right='zero_flux', loop_time_s=loop, return_fraction=1.0, refine=1)
     cs = ns.cell_system(st, verified_band_rad_s=BAND, name=f'ts1f-{inlet}')
@@ -363,7 +359,7 @@ def b202(request):
     cells['D_z'] = np.repeat(a['D'][:, None, :], NX12, axis=1)
     cells['D'] = 3.0*cells['D_z']
     cells['scatter'] = np.repeat(a['scatter'][:, :, None, :], NX12, axis=2)
-    s2 = fv2d.system_2d(grid, TS_U, inlet, None, [dict(q) for q in P3F], cells=cells,
+    s2 = fv2d.system_2d(grid, TS_U, inlet, None, [dict(q) for q in MSRE_FAMILIES], cells=cells,
                         loop_time_s=loop, return_fraction=1.0,
                         faces_x=('reflecting', 'reflecting'),
                         faces_z=('zero_flux', 'zero_flux'), verified_band_rad_s=BAND)
@@ -372,7 +368,7 @@ def b202(request):
 
 def test_b202_static(b202, record_property):
     """B2-0-2: k_2D within 1e-12 of the 1-D k (D = D_z); W phi0_2D of every
-    column within 1e-10 relative abs-max of phi0_1D (MA1)."""
+    column within 1e-10 relative abs-max of phi0_1D."""
     s2, st = b202['s2'], b202['st']
     assert s2.anisotropic
     ek = abs(float(np.real(s2.k1))/st.k-1.0)
@@ -406,7 +402,7 @@ def test_b202_kernel_band(b202, record_property):
 def test_b202_column_view_carries_the_axial_d(b202):
     """column_view of the reduction is a CellSystem whose D is D_z (the 1-D
     D) bit for bit, and its kernel equals the 1-D route's within 1e-10 for
-    the open inlet (MA5)."""
+    the open inlet."""
     s2, a = b202['s2'], b202['a']
     for i in range(NX12):
         v = fv2d.column_view(s2, i)
@@ -434,7 +430,7 @@ UNI3 = dict(D=1.3, D_z=0.43, sigma_a=0.011, nu_sigma_f=0.0175)
 MESH3 = {'a': ((20, 20), (40, 40), (80, 80), (160, 160)),
          'b': ((40, 20), (80, 40), (160, 80), (320, 160)),
          'c': ((20, 20), (40, 40), (80, 80), (160, 160))}
-J01_CARD = 2.404825557695773
+J01_PRINTED = 2.404825557695773
 
 
 def _mpf(x):
@@ -443,7 +439,7 @@ def _mpf(x):
 
 def exact_a():
     j01 = mp.besseljzero(0, 1)
-    assert abs(float(j01)-J01_CARD) <= 1e-15
+    assert abs(float(j01)-J01_PRINTED) <= 1e-15
     m = {k: _mpf(v) for k, v in UNI3.items()}
     return m['nu_sigma_f']/(m['sigma_a']+m['D']*(j01/R3)**2+m['D_z']*(mp.pi/H3)**2)
 
@@ -526,7 +522,7 @@ def _real(z):
 
 def f_c(k):
     """D_z1 cos(B1 a) S(B2, H - a) + D_z2 cos(B2 (H - a)) S(B1, a) (the
-    card's cot condition times sin(B1 a) sin(B2 (H - a))/(B1 B2))."""
+    specified cot condition times sin(B1 a) sin(B2 (H - a))/(B1 B2))."""
     k = mp.mpf(k)
     B1, B2 = _c_buckling(k)
     a, b = mp.mpf(A3_Z), mp.mpf(H3-A3_Z)
@@ -603,8 +599,8 @@ def test_b203_order_and_richardson(case, b203_exact, record_property):
     """B2-0-3 (a)-(c): p = log2((k2 - k3)/(k3 - k4)) of the three finest
     meshes in [1.8, 2.2] and the Richardson k4 + (k4 - k3)/(2^p - 1) within
     1e-6 relative of the exact k; p of the three coarsest and the
-    Richardson value at p = 2 reported (MA1, MA2: the exact k depends on
-    D and D_z separately)."""
+    Richardson value at p = 2 reported (the exact k depends on D and D_z
+    separately)."""
     ks = [b203_k(case, nr, nz) for nr, nz in MESH3[case]]
     kx = b203_exact[case]
     p = math.log2((ks[1]-ks[2])/(ks[2]-ks[3]))
@@ -614,7 +610,7 @@ def test_b203_order_and_richardson(case, b203_exact, record_property):
     record_property(f'b203{case}_p', p)
     record_property(f'b203{case}_p_coarse', math.log2((ks[0]-ks[1])/(ks[1]-ks[2])))
     record_property(f'b203{case}_kR_rel', kr/kx-1.0)
-    record_property(f'b203{case}_kR_p2_rel', (ks[3]+(ks[3]-ks[2])/3.0)/kx-1.0)
+    record_property(f'b203{case}_kR_order2_rel', (ks[3]+(ks[3]-ks[2])/3.0)/kx-1.0)
     assert 1.8 <= p <= 2.2, p
     assert abs(kr/kx-1.0) <= 1e-6, kr/kx-1.0
 
@@ -639,7 +635,7 @@ def test_b203_references_distinguish_the_directions(b203_exact):
 def test_b205_patch_rows_and_face_current_use_d():
     """x-z: face_current = 2 D_g,b,k phi0/dx_b bit for bit with the
     transverse D; patch rows w_g (2 D_g,b,k/dx_b) ov_k bit for bit, and
-    equal to the rows of the same system with D_z replaced (MA4 a, b)."""
+    equal to the rows of the same system with D_z replaced."""
     spec, s2 = built('xz', 'mixed')
     e, zw = spec['x_edges'], spec['z_widths']
     D = spec['cells']['D']
@@ -666,7 +662,7 @@ def test_b205_patch_rows_and_face_current_use_d():
 def test_b205_rz_wall_rows_use_d():
     """r-z wall rows (patch and standoff, orders 0 and 2): equal bit for bit
     to the rows of the same system with D_z replaced, and to the rows of the
-    grid at a uniform D = 1 times D_g,b,k of the wall column (MA4 c)."""
+    grid at a uniform D = 1 times D_g,b,k of the wall column."""
     spec, s2 = built('rz', 'mixed')
     D = spec['cells']['D']
     other = build(spec, dict(spec['cells'], D_z=0.5*spec['cells']['D_z']+0.2),
@@ -696,7 +692,7 @@ def test_b205_rz_wall_rows_use_d():
 @pytest.mark.parametrize('geom', ['xz', 'rz'])
 def test_b205_column_view_is_axial(geom):
     """column_view(i) is a CellSystem with D = D_z[:, i, :] bit for bit (not
-    D), the other arrays the column's (MA5, MA6)."""
+    D), the other arrays the column's."""
     spec, s2 = built(geom, 'mixed')
     cl = spec['cells']
     for i in range(s2.nx-1):
@@ -710,8 +706,7 @@ def test_b205_column_view_is_axial(geom):
 
 def test_b205_cell_values_and_record():
     """cell_values('D_z') returns D_z (a copy), D the transverse D; the
-    summary's D_z entry is D_z's shape, own sha256, min and max (D_z != D:
-    MA16)."""
+    summary's D_z entry is D_z's shape, own sha256, min and max (D_z != D)."""
     spec, s2 = built('xz', 'channel')
     cl = spec['cells']
     got = s2.cell_values('D_z')
@@ -728,8 +723,8 @@ def test_b205_cell_values_and_record():
 
 def test_b205_input_not_aliased():
     """The system keeps its own copy of D_z: editing the caller's array
-    afterwards neither raises nor changes the system (MA12); the stored
-    copy is read-only (TA3)."""
+    afterwards neither raises nor changes the system; the stored copy is
+    read-only."""
     spec = spec_aniso('rz', 'open')
     dz_in = np.array(spec['cells']['D_z'], copy=True)
     keep = dz_in.copy()
@@ -767,8 +762,7 @@ def _min_cells(nx=3, nz=4, G=1):
 def test_b206_d_z_input_rules():
     """D_z of a wrong shape (broadcastable, transposed, flat, extra axis),
     non-finite, zero or negative in one cell, boolean or complex, a string
-    array: ValueError naming D_z (MA8, MA13, MA14, MA17); a valid D_z is
-    accepted."""
+    array: ValueError naming D_z; a valid D_z is accepted."""
     grid = fv2d.grid_xz(30.0, 40.0, 3, 4)
     pre = [dict(beta=0.0065, **{'lambda': 0.08})]
     kw = dict(verified_band_rad_s=BAND, nu_scale=1.0)
@@ -799,7 +793,7 @@ def test_b206_d_z_input_rules():
 def test_b206_d_z_square_grid_transposed():
     """On n_x = n_z a transposed D_z cannot be refused by shape; it is read
     as (G, n_x, n_z), so the column view of column i carries D_z[:, i, :]
-    (not D_z[:, :, i]; MA6)."""
+    (not D_z[:, :, i])."""
     spec, s2 = built('xz', 'channel', 6, 6)
     dz = spec['cells']['D_z']
     assert not np.array_equal(dz, dz.transpose(0, 2, 1))
@@ -808,8 +802,8 @@ def test_b206_d_z_square_grid_transposed():
 
 
 def test_b206_medium_with_d_z_refused():
-    """A uniform medium dict holding D_z is refused naming cells= (MA10);
-    the same medium without it is accepted."""
+    """A uniform medium dict holding D_z is refused naming cells=; the same
+    medium without it is accepted."""
     grid = fv2d.grid_xz(30.0, 40.0, 3, 4)
     med, pre = material('msr_1g_flowing')
     fv2d.system_2d(grid, 20.0, 'open', med, pre, verified_band_rad_s=BAND, nu_scale=1.0)
@@ -820,8 +814,8 @@ def test_b206_medium_with_d_z_refused():
 
 
 def test_b206_cell_values_d_z_refusals():
-    """cell_values('D_z') refused on an isotropic per-cell system (MA11)
-    and on a uniform-medium system; anisotropic False on both."""
+    """cell_values('D_z') refused on an isotropic per-cell system and on a
+    uniform-medium system; anisotropic False on both."""
     grid = fv2d.grid_xz(30.0, 40.0, 3, 4)
     med, pre = material('msr_1g_flowing')
     m = fv2d.system_2d(grid, 20.0, 'open', med, pre, verified_band_rad_s=BAND, nu_scale=1.0)
@@ -838,7 +832,7 @@ def test_b206_cell_values_d_z_refusals():
 def test_b206_per_cell_refusals_stand():
     """The 77.2 refusals on an anisotropic system: void_terms, local_white,
     propagating, field_csd, the covariance classes, group_values and
-    rz_propagating_kernel, each naming the card."""
+    rz_propagating_kernel, each naming the documentation."""
     spec, s2 = built('xz', 'channel')
     tr = modal.transverse_window(10.0, 40.0)
     terms = (ns.Term('absorption', ns.uniform(), 0, 'relative', 1.0),)
@@ -856,10 +850,11 @@ def test_b206_per_cell_refusals_stand():
         'group_values': lambda s: s.group_values('D'),
     }
     for name, fn in calls.items():
-        with pytest.raises(ValueError, match=CARD):
+        with pytest.raises(ValueError, match=r'per-cell media have no uniform medium|'
+                                             r'does not support per-cell media'):
             fn(s2)
     _, r2 = built('rz', 'channel')
     shapes = [modal.disk_channel(40.0, 30.0, 3.0)]
-    with pytest.raises(ValueError, match=CARD):
+    with pytest.raises(ValueError, match='rz_propagating_kernel does not support per-cell'):
         fv2d.rz_propagating_kernel(r2, det_set(2)[:2], terms, shapes, (0.5,), m_max=2,
                                    u_p=20.0)

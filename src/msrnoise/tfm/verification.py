@@ -1,12 +1,13 @@
-"""Verification primitives of the TFM-C TRIGA cases (TFM-C P5): the V6
+"""Verification primitives of the cases on OpenMC exports: the
 identity gates and the rules of the reported diagnostics.
 
-V6 identity gates (card TASK-20261002-02, P5; :mod:`msrnoise.workflows.
-run_tfm` evaluates them per replica and operator, exit 1 on failure):
+Identity gates (:mod:`msrnoise.workflows.
+run_tfm` evaluates them per replica and operator, exit 1 on failure; the text ``used_by`` of
+``reporting.wp5`` in its results calls them the V6 gates):
 
-* **Parameters and k against the TFM-B record** (:func:`parameter_identity`):
-  the P3-convention beta_f, beta and Lambda_TFM of an operator
-  (:meth:`~msrnoise.tfm.operator.TFMOperator.p3_parameters`: beta over the
+* **Parameters and k against the gate record** (:func:`parameter_identity`):
+  the moment-row beta_f, beta and Lambda_TFM of an operator
+  (:meth:`~msrnoise.tfm.operator.TFMOperator.moment_row_parameters`: beta over the
   operator's active columns, Lambda from the moment rows summed over all
   births, status-3 included) and its Perron root k and ``k/sum M - 1``,
   against the replica's ``resolved[mesh][grouping]`` entry of a verified
@@ -23,13 +24,13 @@ run_tfm` evaluates them per replica and operator, exit 1 on failure):
   their sum because both factors are 1 at s = 0. Taking the flight part as
   the complex-step total minus the analytic delay part would carry the delay
   factor's truncation ``(h/lambda_f)^2`` (-1.8e-13 of the residue at h =
-  1e-8 rad/s, i.e. -2.6e-10 of the flight part on TRIGA: verifier note O2),
+  1e-8 rad/s, i.e. -2.6e-10 of the flight part on TRIGA),
   so the parts are evaluated separately. The delay part's own truncation is
   recorded, and the analytically corrected value
   (``-Im H_f(i h)/h = lambda_f/(lambda_f^2 + h^2)``) beside it.
 * **Lambda conventions** (:func:`is_eigenvalue_policy`): with
   eigenvalue-moment kernels ``Lambda_c^op = k Lambda_TFM`` up to the
-  status-3 columns and the P3-row/element-moment mismatch
+  status-3 columns and the mismatch of moment rows and element moments
   (``TFMOperator.parameters()['difference']``).
 * **Kernel check** (:func:`fixed_source_moments`,
   :func:`kernel_check_operator`): the ``two_moment`` operator built from the
@@ -40,7 +41,7 @@ run_tfm` evaluates them per replica and operator, exit 1 on failure):
   :func:`additivity`): pointwise ``|K - ref|/|ref|`` (abs denominators;
   the abs-max form recorded beside it) and the regional-mode additivity.
 
-Reported (not gated): the OD-3 claim rule (:func:`claim_band`): a K(omega)
+Reported (not gated): the claim rule (:func:`claim_band`): a K(omega)
 value is claimed only where the spread between two kernels (mesh A
 ``binned_moment`` and R1 ``two_moment``) is below a gain and a phase bound
 for every observable.
@@ -57,7 +58,7 @@ import numpy as np
 
 from .layout import TFMDataError
 
-COMPLEX_STEP_H = 1e-8          # [rad/s] the card's complex step for the V6 residue
+COMPLEX_STEP_H = 1e-8          # [rad/s] the complex step for the residue
 EIGEN_FORMS = ('two_moment', 'gamma', 'exponential')
 GAIN_DEFINITION = 'gain spread | |K_a/K_b| - 1 | (relative magnitude difference)'
 PHASE_DEFINITION = 'phase spread |angle(K_a/K_b)| [rad] (the phase of the ratio)'
@@ -74,12 +75,12 @@ def complex_step_residue(op, h: float = COMPLEX_STEP_H) -> dict:
     psi^T K_H(i h) x0 / h``, their sum ``total_s`` -- the sum of the split
     parts, kept under that name -- and ``assembled_total_s = -Im psi^T
     K_hat(i h) x0 / h`` of the assembled K_hat, :meth:`TFMOperator.K`: the
-    card's complex-step evaluation of the assembled operator; at the card's
+    complex-step evaluation of the assembled operator; at the default
     h the two agree to rounding, at large h they differ by the cross terms of
     the products H_f F_f), the relative differences per part and of both
     totals against ``psi^T K1 x0``, the identity ``psi^T K1 x0 = flight +
     delay`` of the analytic values, the delay part's truncation estimate and
-    its analytically corrected complex-step value, and the O2 diagnostic
+    its analytically corrected complex-step value, and the diagnostics ``o2_*``
     (a total minus the analytic delay part, against the flight part: from the
     sum of the parts, and from the assembled total). The gates use the split
     parts only."""
@@ -130,8 +131,8 @@ def complex_step_residue(op, h: float = COMPLEX_STEP_H) -> dict:
                          'total_s': flight_cs + delay_cs, 'assembled_total_s': assembled,
                          'definition': 'flight: -Im psi^T K_F(i h) x0/h, K_F = (1/k_norm) sum_i '
                                        'G_i o F_i (H = 1); delay: -Im psi^T K_H(i h) x0/h, K_H = '
-                                       '(1/k_norm) sum_f G_f H_f (F = 1); split by part '
-                                       '(verifier note O2); total_s = flight + delay (the sum '
+                                       '(1/k_norm) sum_f G_f H_f (F = 1); split by '
+                                       'part; total_s = flight + delay (the sum '
                                        'of the split parts); assembled_total_s = -Im psi^T '
                                        'K_hat(i h) x0/h of the assembled K_hat (TFMOperator.K, '
                                        'products H_i F_i)'},
@@ -149,7 +150,7 @@ def complex_step_residue(op, h: float = COMPLEX_STEP_H) -> dict:
     }
 
 
-# -------------------------------------------------------- TFM-B gate record
+# -------------------------------------------------------------- gate record
 
 def gate_record_analysis(gate_record) -> dict:
     """The verified gate record's ``analysis/analysis.json``, re-checked
@@ -164,8 +165,8 @@ IDENTITY_ANALYSIS_ROLE = ('identity reference only: no gate is judged from it an
 
 
 def identity_analysis(path, sha256: str) -> dict:
-    """TASK-20261121-03 P5t (owner OQ-54): the pinned ``tools/tfm_b_p3.py analyze``
-    ``analysis.json`` of ``verification.identity.analysis``, hashed again at run time
+    """The pinned ``analysis.json`` (the analysis of a set of eigenvalue exports) of
+    ``verification.identity.analysis``, hashed again at run time
     (TFMDataError when its sha256 is not the pin; its kind, phase and replicas list are
     checked at load, :func:`msrnoise.config.load_tfm_case`)."""
     p = Path(path)
@@ -181,7 +182,7 @@ def identity_analysis(path, sha256: str) -> dict:
 
 
 def check_analysis_replicas(analysis: dict, datasets) -> None:
-    """TASK-20261121-03 P5t: every case replica is in the identity analysis exactly once
+    """Every case replica is in the identity analysis exactly once
     (by its export manifest sha256) and the analysis lists no other replica
     (TFMDataError otherwise)."""
     listed = [r.get('export_manifest_sha256') for r in analysis.get('replicas') or []]
@@ -198,7 +199,7 @@ def check_analysis_replicas(analysis: dict, datasets) -> None:
 
 
 def record_replica(analysis: dict, ds) -> dict:
-    """The replica entry of a TFM-B gate record analysis matching the
+    """The replica entry of a gate record analysis matching the
     dataset by its export manifest sha256 (exactly one)."""
     hit = [r for r in analysis.get('replicas') or []
            if r.get('export_manifest_sha256') == ds.manifest_sha256]
@@ -209,19 +210,19 @@ def record_replica(analysis: dict, ds) -> dict:
 
 
 def parameter_identity(op, resolved: dict) -> dict:
-    """The operator's P3-convention parameters and Perron root against a
-    TFM-B record entry ``resolved[mesh][grouping]`` (keys ``beta_by_family``,
+    """The operator's moment-row parameters and Perron root against a
+    gate record entry ``resolved[mesh][grouping]`` (keys ``beta_by_family``,
     ``beta``, ``lambda_s``, ``k``, ``k_over_sum_production_minus_1``):
     relative differences of beta_f (max over families), beta and
     Lambda_TFM, the relative difference of k, and the absolute difference of
     ``k/sum M - 1``."""
-    p3 = op.p3_parameters()
+    p3 = op.moment_row_parameters()
     bf = np.asarray(p3['beta_by_family'], dtype=float)
     rb = np.asarray(resolved['beta_by_family'], dtype=float)
     if bf.shape != rb.shape:
         raise TFMDataError(f'record has {rb.size} families, the operator {bf.size}')
     if p3['Lambda_TFM_s'] is None:
-        raise TFMDataError('the operator has no P3 moment rows (Lambda_TFM undefined)')
+        raise TFMDataError('the operator has no moment rows (Lambda_TFM undefined)')
     with np.errstate(divide='ignore', invalid='ignore'):
         rel_f = np.abs(np.where(rb != 0, bf / np.where(rb != 0, rb, 1.0) - 1.0,
                                 np.where(bf == 0, 0.0, np.inf)))
@@ -266,7 +267,7 @@ def fixed_source_moments(moments, fixed_source: dict):
         raise TFMDataError(f'fixed-source kernel shape {fa.shape} / {fm.shape} does not match '
                            f'the {n}-bin mesh')
     ok = (fa.sum(axis=2) > 0) & (fm[0] > 0) & (fm[1] > 0)
-    if fixed_source.get('support_mask') is not None:     # TASK-20261121-03: support common
+    if fixed_source.get('support_mask') is not None:     # support 'common'
         ok = ok & np.asarray(fixed_source['support_mask'], dtype=bool)
     prompt = np.where(ok[None], fm, moments.prompt)
     d = moments.delayed
@@ -319,7 +320,7 @@ def kernel_check_operator(ds, mesh: str, binding, *, grouping: str = 'pooled',
     elements (``Binned.info()['clipped_weight']``: histogram elements whose
     mean was not reached), not a wrong first moment.
 
-    born_kernels 'resolved' (TASK-20261121-03 P1c; the fixed source is prompt-born only):
+    born_kernels 'resolved' (the fixed source is prompt-born only):
     the fixed-source moments replace the prompt-born group's slice on the fixed-source
     elements (``MomentSet.born_fixed_source``); the type-level moments and the other
     groups' slices stay the eigenvalue ones, as in the operator checked."""
@@ -416,7 +417,7 @@ def additivity(k, total: int, parts) -> dict:
 
 def claim_band(k_a, k_b, omega, *, gain_max: float, phase_max: float, detectors, modes,
                bands=None) -> dict:
-    """The OD-3 claim rule on two kernels K[omega, detector, mode] (replica
+    """The claim rule on two kernels K[omega, detector, mode] (replica
     means; e.g. mesh A ``binned_moment`` and R1 ``two_moment``): per point
     the gain spread ``| |K_a/K_b| - 1 |`` and the phase spread
     ``|angle(K_a/K_b)|`` [rad]; an omega is claimed when both are strictly

@@ -84,8 +84,8 @@ class SourceSignTests(unittest.TestCase):
 
 # Media for the operator-derivative checks (critical, flowing, closed loop).
 MED_1G = dict(D=1., v=2.2e5, sigma_a=.01, nu_sigma_f=.01, u=20.)
-# chi_prompt: the prompt fission spectrum (required for G >= 2,
-# TASK-20261004-01); both entries nonzero, so the prompt production of
+# chi_prompt: the prompt fission spectrum (required for G >= 2);
+# both entries nonzero, so the prompt production of
 # either group reaches both neutron rows.
 MED_2G = dict(D=[1., 4.], v=[2.2e5, 1.1e4], sigma_a=[.005, .019],
               nu_sigma_f=[.01, .012], u=20., scatter=[[0., .0005], [.004, 0.]],
@@ -228,7 +228,7 @@ class AdvectedWaveTests(unittest.TestCase):
         shape = perturbations.advected_wave_shape(m, k, u, k*u)  # ok
         # A pattern frozen in the salt, cos(k*(x - u*t)) with omega = k*u, has
         # the travelling amplitude exp(-i*k*x) under exp(+i*omega*t); the old
-        # real cos(k*x) was a standing wave (review.g1 M1).
+        # real cos(k*x) was a standing wave.
         np.testing.assert_allclose(shape, np.exp(-1j*k*m.cell_centers),
                                    rtol=0., atol=1e-14)
         with self.assertRaises(ValueError):

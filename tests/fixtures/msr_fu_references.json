@@ -1,6 +1,6 @@
 {
  "meta": {
-  "generator": "make_msr_fu_references.py",
+  "generator": "make_msr_fu_references.py (not part of this release)",
   "mpmath": "1.4.1",
   "dps": 120,
   "segments": 240,

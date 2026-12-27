@@ -219,7 +219,7 @@ def _check_system(system) -> None:
 
 
 # ---------------------------------------------------------------------------
-# emitter transport (M2)
+# emitter transport
 # ---------------------------------------------------------------------------
 
 def _return_fraction(system: noise_sim.NoiseSystem, family: EmitterFamily | None) -> float:
@@ -284,7 +284,7 @@ class _Block:
 
     def solver(self):
         """An object with solve(b, trans='N' | 'T') for the rows op: splu(op)
-        for 'plug', 'upwind' and stagnant rows (bit for bit the P1 round-1
+        for 'plug', 'upwind' and stagnant rows (plain LU
         solves); the cancellation-free cyclic recursion _Cyclic for
         'plug_linear'."""
         return _Cyclic(self) if self.kind == 'plug_linear' else splu(self.op)
@@ -346,12 +346,20 @@ class _Block:
 class _Cyclic:
     """Exact solves of the plug rows e_i - T_i e_{i-1} = f_i, e_{-1} = H
     e_{n-1}, and of their transpose, by recursion with a cancellation-free
-    loop closure (owner decision 2026-10-22, G1.7): e = e^p + P_i e_{-1},
+    loop return: e = e^p + P_i e_{-1},
     e^p the open-inlet recursion, P_i = prod_{j <= i} T_j (the rounded T_i),
     e_{-1} = H e^p_{n-1}/den, den = 1 - r exp(-a (tau_L + sum tau)) = (1 - r) - r
     expm1(-a (tau_L + sum tau)). splu of the cyclic rows forms den from n
     rounded factors T_i (absolute error ~ n eps; 6.5e-13 relative at lambda
-    T = 9.0e-3 on 128 cells, 4.4e-12 on 1024)."""
+    T = 9.0e-3 on 128 cells, 4.4e-12 on 1024).
+
+    The running sum of the tau_i carries a rounding error (none where the
+    tau_i are short binary numbers) that 1/den amplifies near a harmonic of
+    the circuit for a long-lived family. Where |a| |error|/|den| exceeds
+    CLOSURE_RTOL, den takes the correctly rounded sum (math.fsum); elsewhere
+    the running sum stays, so stored results keep their last bits."""
+
+    CLOSURE_RTOL = 1e-9
 
     def __init__(self, blk: '_Block'):
         self.T = blk.T
@@ -368,6 +376,9 @@ class _Cyclic:
         if self.closed:
             self.H = blk.H
             self.den = (1.0-blk.r)-blk.r*np.expm1(-a*(blk.tl+total))
+            exact = math.fsum(tau.tolist())
+            if abs(a)*abs(exact-total) > self.CLOSURE_RTOL*abs(self.den):
+                self.den = (1.0-blk.r)-blk.r*np.expm1(-a*(blk.tl+exact))
 
     def solve(self, b, trans: str = 'N') -> np.ndarray:
         b = np.asarray(b, dtype=complex)
@@ -400,8 +411,8 @@ def emitter_response(system: noise_sim.NoiseSystem, family: EmitterFamily, produ
                      omega: float, *, transport: str = 'plug_linear') -> dict:
     """The emitter field of a prescribed production (n,) (atoms cm^-3 s^-1,
     real or complex, given as cell averages: constant in each cell for
-    'plug', linearly reconstructed for 'plug_linear') at omega >= 0 (card
-    M2): cell_average Nbar (n,), inlet (the inlet value H e_out; None on a
+    'plug', linearly reconstructed for 'plug_linear') at omega >= 0:
+    cell_average Nbar (n,), inlet (the inlet value H e_out; None on a
     stagnant system), outlet (plug kinds: the outlet edge e_{n-1}; 'upwind':
     the last cell average; None stagnant), edges (plug kinds: the outlet-edge
     values e_i; 'upwind': the donor-cell face values = the cell averages;
@@ -409,7 +420,7 @@ def emitter_response(system: noise_sim.NoiseSystem, family: EmitterFamily, produ
     transport.precursor_operator(mesh, u, lambda, omega, tau_L, r) itself)
     and transport. 'upwind' solves with transport.solve_precursor; 'plug'
     with one splu of its rows; 'plug_linear' with the cancellation-free
-    cyclic recursion _Cyclic (G1.7); stagnant Nbar = P/(lambda + i
+    cyclic recursion _Cyclic; stagnant Nbar = P/(lambda + i
     omega)."""
     noise_sim.refuse_cell_system(system, 'gamma_noise.emitter_response')
     _check_system(system)

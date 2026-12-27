@@ -1,4 +1,4 @@
-"""WP1 gate: flowing-fuel case workflow (FV sweep vs expm reference)."""
+"""Check: flowing-fuel case workflow (FV sweep vs expm reference)."""
 import importlib.util
 import json
 from pathlib import Path
@@ -55,7 +55,7 @@ class FlowingWorkflowTests(unittest.TestCase):
     def test_two_group_case_gate_and_artifacts(self):
         c = config.load_case(CASE_2G)
         self.assertEqual(c['material']['config']['groups'], 2)
-        # The physically ordered toy medium (TASK-20261004-01): removal
+        # The physically ordered toy medium: removal
         # 0 -> 1 only (no upscatter), every prompt fission neutron born fast.
         medium = c['material']['config']['medium']
         self.assertEqual(medium['scatter'], [[0., 0.], [8.3e-3, 0.]])
@@ -63,7 +63,7 @@ class FlowingWorkflowTests(unittest.TestCase):
         r = run_case.run(CASE_2G)
         self.assertTrue(run_case.gate_passed(r))
         self.assertEqual(len(r['critical_sigma_a']), 2)
-        # Critical scale (sigma_a = f*[2e-3, 1.73e-2]): the planner pre-check
+        # Critical scale (sigma_a = f*[2e-3, 1.73e-2]): the pre-computed
         # 1.0307997 to 1e-8 (measured 3.3e-9); the decimal transfer-matrix
         # truth 1.0307996965943870 is the arbiter (test_chi_prompt).
         f = r['critical_sigma_a'][0]/medium['sigma_a'][0]
@@ -77,8 +77,8 @@ class FlowingWorkflowTests(unittest.TestCase):
         # operators agree within the upwind band (~5e-3 at this mesh). The
         # old all-group source produced a spurious ~1.2e-2.
         self.assertLess(r['max_rel_err'], 1e-2)
-        # The gate covers every group (TASK-20261002-01 M8; measured on the
-        # TASK-20261004-01 medium 5.63e-3 in both groups, before it on the
+        # The gate covers every group (measured on the
+        # current medium 5.63e-3 in both groups, before it on the
         # in-group medium fast 4.58e-3, thermal 4.59e-3): max_rel_err is the
         # maximum over groups,
         # group 0 is the fast (perturbed-group) transfer function.

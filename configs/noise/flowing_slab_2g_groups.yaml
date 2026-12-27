@@ -1,5 +1,5 @@
-# Noise-output example 3 (card TASK-20261003-02 P2): the shipped 2-G flowing
-# slab (base case t1_flowing_slab_2g: msr_2g_flowing, the TASK-20261004-01
+# Noise-output example 3: the shipped 2-G flowing
+# slab (base case t1_flowing_slab_2g: msr_2g_flowing, the toy
 # medium, prompt and delayed neutrons born fast, u = 20 cm/s, 100 cm, 512
 # cells, 8 s loop) seen by a fast-group and a thermal-group detector (slab
 # volume averages, 'own'; the thermal one with first-order electronics,

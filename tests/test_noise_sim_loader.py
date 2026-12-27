@@ -1,4 +1,4 @@
-"""Noise-sim case schema and loader, P2 (card TASK-20261003-02):
+"""Noise-sim case schema and loader:
 ``schemas/noise_sim.schema.json`` (Draft 2020-12) and
 ``config.load_noise_sim``.
 
@@ -10,10 +10,9 @@ a point at x = L, a band starting exactly at the verified band's lower edge)
 are pinned beside the refusals.
 
 Input densities: the stored convention is one-sided per Hz; a density given
-per rad/s is S_f = 2 pi S_omega, a two-sided one 2 S (owner decision
-2026-10-04, card N7). The expected stored values are computed here from
+per rad/s is S_f = 2 pi S_omega, a two-sided one 2 S (N7). The expected stored values are computed here from
 those two factors, not read from the code under test. Resolved defaults
-(relative amplitude unit, OD-3; the base case's max_backward_error) and the
+(relative amplitude unit; the base case's max_backward_error) and the
 case / physics sha256 coverage are checked by their effect.
 """
 from __future__ import annotations
@@ -90,7 +89,7 @@ def test_schema_is_draft_2020_12_package_data():
     """The schema is a valid Draft 2020-12 schema shipped as package data
     (pyproject's package-data glob covers it and importlib.resources finds
     it in the msrnoise under test), with signed exponents asked for in its
-    description and the top-level keys the card lists."""
+    description and the top-level keys the specification lists."""
     res = importlib.resources.files('msrnoise').joinpath('schemas/noise_sim.schema.json')
     assert res.is_file()
     s = json.loads(res.read_text())
@@ -472,15 +471,15 @@ def test_band_starting_at_the_verified_lower_edge_is_not_below_it(tmp_path):
     assert load(tmp_path, d)['band_variances'][0]['below_band'] == 'flag'
 
 
-# ------------------------------------- zero-forcing explicit shapes (B77)
+# ------------------------------------- zero-forcing explicit shapes
 #
-# Z2 (card TASK-20261025-01 P2, owner decision B77): load_noise_sim refuses
+# Z2: load_noise_sim refuses
 # an explicit shape whose `values` are all 0.0 while `values_imag` is absent
 # or all 0.0, after the existing length checks, with a message starting
 # with the `mode <name> term <k>:` prefix and containing `zero`.
 
 def b77_doc(terms) -> dict:
-    """The card's common R1-R3 / N1-N4 configuration (the r1 verifier's):
+    """The specified common R1-R3 / N1-N4 configuration:
     base t1_flowing_slab_1g; 11 log points in [1e-2, 1e3] rad/s; window
     'own' detectors upstream [0, 25] and downstream [75, 100] in group 0;
     white source 1e-6 per Hz, one-sided; one mode Z of the given terms."""
@@ -538,7 +537,7 @@ def test_zero_explicit_term_is_named_by_its_index(tmp_path):
 
 
 def test_explicit_shape_length_checks_keep_precedence_over_zero(tmp_path):
-    """Z2 runs after the length checks: 511 zeros, and 512 zeros with 511
+    """The zero-shape refusal runs after the length checks: 511 zeros, and 512 zeros with 511
     zero imaginary parts, get the cell-count message (not the zero one)."""
     for values, imag, want in (([0.0]*511, None,
                                 'mode Z term 0: explicit shape has 511 values for 512 cells'),
@@ -609,7 +608,7 @@ def test_r2_r3_and_n1_n2_configurations_load(tmp_path):
 
 def test_defaults_are_resolved(tmp_path):
     """Defaults the loader resolves (and hashes): a cross-section term's
-    amplitude unit is relative (OD-3), a source's n/(cm^3 s); shape uniform;
+    amplitude unit is relative, a source's n/(cm^3 s); shape uniform;
     coefficient 1.0; groups 0 on one group (terms and detectors);
     below_band refuse and rule trapezoid_log_f; detectors not named in the
     detector noise get 0.0; max_backward_error the base case's, with its
@@ -705,7 +704,7 @@ CONVENTIONS = [('Hz', 'one'), ('rad/s', 'one'), ('Hz', 'two'), ('rad/s', 'two')]
 def test_input_densities_are_converted_to_one_sided_per_hz(tmp_path, kind, per, sides):
     """Source CSD (white, low-pass, explicit) and detector noise given in
     each (per, sides) convention: the stored S_q and S_e equal the factor
-    computed here times the given values (1e-15 relative, card N7), on the
+    computed here times the given values (1e-15 relative, N7), on the
     stored f_hz; the manifest records the given unit, the factor and the
     stored convention. Two modes (a correlated level matrix), two
     detectors."""

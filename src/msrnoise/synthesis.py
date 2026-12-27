@@ -1,5 +1,5 @@
 """Time-domain synthesis of stationary noise records from one-sided per-Hz
-CSDs, and the msrnoise-order Welch estimator (card TASK-20261012-03, P3).
+CSDs, and the msrnoise-order Welch estimator.
 
 The grid: N even, f_j = j fs/N (numpy.fft.rfftfreq(N, d=1/fs)), df = fs/N,
 T = N/fs. A band B = {j : band_hz[0] <= f_j <= band_hz[1]} lies inside
@@ -48,14 +48,14 @@ import scipy.signal
 from . import spectra
 
 OUTSIDE = ('refuse', 'flag')
-FACTORS = ('eigh', 'cholesky')   # synthesize_csd's factor of S_j (card TASK-20261012-03, P6d amendment 4)
-COVARIANCE_PSD_RTOL = 1e-12      # = noise_field.COVARIANCE_PSD_RTOL (owner 2026-10-14, G2.4 (a))
+FACTORS = ('eigh', 'cholesky')   # synthesize_csd's factor of S_j
+COVARIANCE_PSD_RTOL = 1e-12      # = noise_field.COVARIANCE_PSD_RTOL
 WINDOW = 'hann'                  # scipy.signal.get_window('hann', M): periodic (fftbins=True)
 BIT_GENERATOR = 'PCG64'
 _CHUNK = 1 << 22                 # complex entries per chunk of the void-train phase matrix
 _CHECK_CHUNK = 1 << 20           # complex entries (16 MiB) per chunk of bins in the input checks
 _DBL_MAX = float(np.finfo(float).max)
-_BOUND_SCALE = 2.0**-1021        # exact; parts up to DBL_MAX scale below 8 (owner 2026-10-16)
+_BOUND_SCALE = 2.0**-1021        # exact; parts up to DBL_MAX scale below 8
 
 DRAW_ORDER = dict(
     generator='numpy.random.Generator(numpy.random.PCG64(seed_sequence))',
@@ -164,6 +164,12 @@ BLAS_KERNEL_NOTE = (
     'numpy and scipy versions and BLAS kernel')
 
 
+def _without_paths(exc) -> str:
+    """The text of an exception with every word that holds a slash as <path>: a
+    stored record names no directory."""
+    return ' '.join('<path>' if '/' in w or '\\' in w else w for w in str(exc).split())
+
+
 def _blas_kernel() -> tuple[str | None, str | None]:
     """numpy's OpenBLAS runtime core name, (kernel, None), or (None, reason)
     where it cannot be read. It is scipy_openblas_get_corename64_() of the
@@ -177,7 +183,7 @@ def _blas_kernel() -> tuple[str | None, str | None]:
     try:
         import ctypes
     except ImportError as exc:
-        return None, f'ctypes cannot be imported ({exc})'
+        return None, f'ctypes cannot be imported ({_without_paths(exc)})'
     symbol = 'scipy_openblas_get_corename64_'
     try:
         class _PhdrInfo(ctypes.Structure):     # the leading fields of struct dl_phdr_info
@@ -205,7 +211,7 @@ def _blas_kernel() -> tuple[str | None, str | None]:
                 # Python >= 3.13 refuses a bytes name before dlopen (it calls
                 # name.endswith('.fwork')); open it by the same bytes as text
                 # (UTF-8, surrogateescape: the bytes return unchanged under the
-                # UTF-8 file system encoding). No os or sys import (test C1).
+                # UTF-8 file system encoding). No os or sys import.
                 lib = ctypes.CDLL(name.decode('utf-8', 'surrogateescape'))
             get = getattr(lib, symbol, None)
             if get is not None:
@@ -215,7 +221,7 @@ def _blas_kernel() -> tuple[str | None, str | None]:
                     None if core is None else core.decode('ascii', 'backslashreplace'))
     except Exception as exc:                   # noqa: BLE001 - provenance only
         return None, ('the loaded libraries could not be searched '
-                      f'({type(exc).__name__}: {exc})')
+                      f'({type(exc).__name__}: {_without_paths(exc)})')
     if not names:
         return None, 'no loaded library has openblas in its name'
     if not cores:
@@ -326,7 +332,7 @@ def _finite_band(s: np.ndarray, name: str) -> np.ndarray:
     b_m (1 + 2^-51) (below), and m b_m <= (1 + 2^-53) DBL_MAX/4, b_m being
     the quotient rounded to nearest (checked exactly with fractions.Fraction
     for m = 1..10^5), so its eigenvalues, factors and Hermitian residuals
-    cannot overflow (owner 2026-10-16).
+    cannot overflow.
 
     The bound is decided without numpy's complex abs or np.hypot, whose
     loops differ with the memory layout and the SIMD dispatch level (numpy
@@ -616,7 +622,7 @@ def synthesize_csd(S_band, fs, N, band_hz, seed, *, verified_band_hz=None,
     a bin below or above the verified band or flagged unverified raises
     ValueError; with outside='flag' the record is made and carries the
     flags. provenance: an optional dict carried verbatim. factor (keyword
-    only; card TASK-20261012-03, P6d amendment 4): 'eigh' (default, the
+    only): 'eigh' (default, the
     factor above, bit for bit as before) or 'cholesky', L_j =
     numpy.linalg.cholesky(S_j) (lower, positive real diagonal), the factor
     unique to S_j and continuous in it, so a seed fixes the record across

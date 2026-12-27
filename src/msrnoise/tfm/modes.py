@@ -1,4 +1,4 @@
-"""Perturbation modes of the TFM frequency-domain solver (TFM-C P2a, P2b).
+"""Perturbation modes of the TFM frequency-domain solver.
 
 A mode is a unit perturbation with a declared unit. For each omega the
 solver returns, per detector,
@@ -14,7 +14,7 @@ direct_term`).
 
 Physical modes:
 
-``source``              :class:`SourceMode` (P2a): an external prompt-born
+``source``              :class:`SourceMode`: an external prompt-born
                         birth source, births/s per unit steady birth rate.
                         No direct term.
 ``production_scaling``  :class:`ProductionScalingMode`, the nu mode: the
@@ -58,7 +58,7 @@ Flagged variants (regression and negative tests only; never defaults and
 not physical modes; ``flagged = True``):
 
 ``births_scaling_tfmb_step``  :class:`BirthsScalingTFMBStep`: ``q = eps x0``,
-                        the TFM-B step model (``tools/tfm_b.py integrate_tfm``
+                        the model of a reactivity step in time (which
                         divides prompt arrivals and delayed emission alike by
                         ``k (1 - rho)``). It differs from the nu mode by
                         ``N(s) = 1 - sum_f beta_f s/(lambda_f + s)`` on births.
@@ -381,7 +381,7 @@ class AbsorptionMode(Mode):
     def __init__(self, closure='B', region=None, shape=None, label=None, one_group=False):
         if closure != 'B':
             raise ValueError(f'absorption closure {closure!r}: only closure B is implemented '
-                             '(closure R is dropped, card OD-2)')
+                             '(closure R is dropped)')
         self.closure = closure
         self.one_group = bool(one_group)
         super().__init__(region, shape, label)
@@ -468,12 +468,13 @@ class AbsorptionMode(Mode):
 
 class BirthsScalingTFMBStep(Mode):
     """Flagged variant ``births_scaling_tfmb_step``: ``q = eps w o x0`` (the
-    TFM-B step model scales births: ``tools/tfm_b.py integrate_tfm`` divides
+    model of a reactivity step in time scales births: it divides
     prompt arrivals and delayed emission alike by ``k (1 - rho)``). For
     regression and negative tests only."""
 
     kind = 'births_scaling_tfmb_step'
-    unit = 'relative births scaling eps (q = eps x0, TFM-B step convention; flagged variant)'
+    unit = ('relative births scaling eps (q = eps x0, convention of a reactivity step in time; '
+            'flagged variant)')
     flagged = True
 
     def vector(self, op, s) -> np.ndarray:

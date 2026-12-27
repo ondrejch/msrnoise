@@ -1,8 +1,8 @@
-"""RT-1 of card TASK-20261027-03 P1: the closed-loop routes of
+"""Route agreement: the closed-loop routes of
 msrnoise.feedback against a 50-digit solve.
 
 Fixtures tS, tN1, tN2 and tZ at 16 cells, nodes 1 and 'cells', r_T in {0,
-0.5}, omega in {1e-4, 1e-2, 1, 1e2} rad/s, the D10 production channels and
+0.5}, omega in {1e-4, 1e-2, 1, 1e2} rad/s, the AP-toy production channels and
 the absorption-only derivative form, every fixture mode (the
 inlet-temperature mode on flowing systems) and detector
 (tests/feedback_exact.py).
@@ -16,7 +16,7 @@ inlet-temperature mode on flowing systems) and detector
   w^T dx_C in 50 digits).
 * Route B, assembled here (feedback_exact.route_b) from
   noise_sim.mode_responses, one explicit-shape column per cell, and a
-  thermal matrix written from D3: ||dx_B - dx_C||_inf <= 10 eps
+  thermal matrix written from the thermal rows: ||dx_B - dx_C||_inf <= 10 eps
   [kappa_1(A) (||X_m||_inf + || |X_T| |theta_C| ||_inf) + kappa_1(S) || |X_T|
   |theta_C| ||_inf], A the open-loop matrix noise_sim factors (the reduced
   operator on a stagnant system, coupled_block on a flowing one), S route
@@ -24,10 +24,10 @@ inlet-temperature mode on flowing systems) and detector
   columns (their relative error, about kappa_1(A) eps <= 4e-9 here, moves
   the bound by as little).
 
-Additions of the test author: relative fission of group 1 alone on the 2-G
+Additions of the test: relative fission of group 1 alone on the 2-G
 system (a group-weighted direct power term); absolute fission (0.5 /cm, every
 group) on every system and advected relative fission on the flowing ones
-(findings loop r1, REV-fea7d53-01: route B's own direct power of an
+(route B's own direct power of an
 unscaled and of a complex-shape fission term); the module's own route 'loop'
 under route B's bound (the module's loop algebra, not route B's assembly;
 kills a sign error in dx = X_m - X_T theta); and the open-inlet fixture tO
@@ -55,7 +55,7 @@ FULL = os.environ.get('MSRNOISE_FB_FULL') == '1'
 EPS = fx.EPS
 C = fx.C_KAPPA
 RT_OMEGA = (1e-4, 1e-2, 1.0, 1e2)
-RT_CHANNELS = {'prod_D10': fx.PROD_D10, 'deriv_abs': fx.DERIV_ABS}
+RT_CHANNELS = {'prod_D10': fx.PROD_APTOY, 'deriv_abs': fx.DERIV_ABS}
 
 
 def _configs():
@@ -85,11 +85,10 @@ def make_feedback(system, channel, r_T, nodes):
 
 def rt_modes(system):
     """The fixture modes; on a 2-G system also relative fission of group 1
-    alone (an addition: a group-weighted direct power term). Findings-loop
-    additions (REV-fea7d53-01): absolute fission, 0.5 /cm in every group (a
-    direct power not scaled by nu_sigma_f, with a coefficient), and on
-    flowing systems advected relative fission (a complex shape exp(-i k
-    x), so a complex direct power)."""
+    alone (an addition: a group-weighted direct power term). Further additions:
+    absolute fission, 0.5 /cm in every group (a direct power not scaled by
+    nu_sigma_f, with a coefficient), and on flowing systems advected relative
+    fission (a complex shape exp(-i k x), so a complex direct power)."""
     modes = list(fx.fixture_modes(system))
     if system.G > 1:
         modes.append(ns.fission_mode('fis_g1', groups=1))
@@ -139,7 +138,7 @@ def _route_b_bound(p, m):
 
 @pytest.mark.parametrize('name, nodes, ckey, r_T', _configs())
 def test_rt1_route_a_against_50_digits(name, nodes, ckey, r_T, record_property):
-    """RT-1 route A: state and kernel forms against route C."""
+    """Route A: state and kernel forms against route C."""
     c = rt_case(name, nodes, ckey, r_T)
     N, worst = c['N'], 0.0
     for k, w in enumerate(RT_OMEGA):
@@ -161,7 +160,7 @@ def test_rt1_route_a_against_50_digits(name, nodes, ckey, r_T, record_property):
 
 @pytest.mark.parametrize('name, nodes, ckey, r_T', _configs())
 def test_rt1_route_b_against_50_digits(name, nodes, ckey, r_T, record_property):
-    """RT-1 route B (assembled here) against route C under the card's
+    """Route B (assembled here) against route C under the specified
     first-order bound."""
     c = rt_case(name, nodes, ckey, r_T)
     N, worst = c['N'], 0.0

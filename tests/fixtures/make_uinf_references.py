@@ -1,6 +1,6 @@
 """Generate tests/fixtures/uinf_references.json: the independent
-extended-precision u = infinity truths of the TASK-20261003-01 P4c-U tests
-(tests/test_uinf.py), written by the P4c-U test author.
+extended-precision u = infinity truths of the tests in
+tests/test_uinf.py, written independently of msrnoise.
 
 Nothing here imports msrnoise or numpy. Needs mpmath (not a dependency of
 the test environment; the suite only reads the JSON). Regenerate with
@@ -9,11 +9,11 @@ the test environment; the suite only reads the JSON). Regenerate with
         tests/fixtures/uinf_references.json
 
 (about 2 minutes, one core; deterministic for a given mpmath version: the
-test MSRNOISE_P4CU_FULL=1 regenerates it with a python that has mpmath and
+test MSRNOISE_UINF_FULL=1 regenerates it with a python that has mpmath and
 compares).
 
 Contents (methods in tests/exact_uinf.py):
-* s021 (Jonsson & Pazsit, ANE 38:1238 (2011), Table 1 p. 1240, the P4b
+* s021 (Jonsson & Pazsit, ANE 38:1238 (2011), Table 1 p. 1240, the
   transcription tests/exact_ms_2g.py; loop 400 cm, return fraction 1,
   zero-flux faces; base nu_sigma_f (0, BASE[name])): the first two det
   roots in the nu_sigma_f factor on [0.25, 4] with their lobes; the
@@ -24,11 +24,11 @@ Contents (methods in tests/exact_uinf.py):
   forcing [0, 1] (k = omega/u_p in double, u_p = H/2 per s) at PROP_OMEGAS
   and one nu_sigma_f forcing [0, 1e-4] at 1 rad/s: phi at the 31 points,
   the 60 cells, C; the open inlet (loop None): its critical factor and the
-  group-1 point source at 1 rad/s; the cross-check against the P4b test
-  author's u = infinity closed form (ms_2g_references.json, uinf/F).
+  group-1 point source at 1 rad/s; the cross-check against the
+  u = infinity closed form of the multiple-shooting tests (ms_2g_references.json, uinf/F).
 * lecture (B2, one group; H = 300, L = 400, D = 0.33, Sigma_a = 0.01,
   beta = 0.0065, lambda = 0.1, v = 100/(beta nu_sigma_f)): critical F
-  (closed and open), against the P1 40-digit root.
+  (closed and open), against the 40-digit root of the literature closed forms.
 * r2: a two-group medium with fission in both groups, upscatter,
   chi_prompt != every family's chi, two families of different beta per
   group and lambda, D != 1, faces zero_flux | reflecting (120 cm, loop
@@ -214,7 +214,7 @@ def main(path: str) -> None:
                          dps=X.DPS, scan_dps=X.SCAN_DPS, base=BASE, loop=LOOP,
                          ps_omegas=list(PS_OMEGAS), prop_omegas=list(PROP_OMEGAS),
                          n_points=N_POINTS, n_cells=N_CELLS))
-    p4b = json.loads((HERE/'ms_2g_references.json').read_text())
+    ms2g_ref = json.loads((HERE/'ms_2g_references.json').read_text())
     systems = {}
     for name in E.SYSTEMS:
         t1 = time.time()
@@ -228,7 +228,7 @@ def main(path: str) -> None:
         F = roots[0]*base
         rec['F'] = s(F)
         rec['F_double'] = float(F)
-        rec['p4b_uinf_F_rel'] = f(abs(F-mp.mpf(p4b['systems'][name]['uinf']['F']))/F)
+        rec['closed_form_F_rel'] = f(abs(F-mp.mpf(ms2g_ref['systems'][name]['uinf']['F']))/F)
         st = sl.state(roots[0])
         rec['static'] = state_record(st, xs, N_CELLS)
         rec['static']['x'] = xs
@@ -285,8 +285,8 @@ def main(path: str) -> None:
     r = sl.roots('0.25', '4', 1400, 1)
     lec['F'] = s(r[0]*LECTURE['base'])
     lec['F_double'] = float(r[0]*LECTURE['base'])
-    p1ref = json.loads((HERE/'literature_p1_references.json').read_text())
-    lec['p1_rel'] = f(abs(r[0]*LECTURE['base']-mp.mpf(p1ref['b2_critical_nu_sigma_f_large']))
+    lecture_ref = json.loads((HERE/'literature_closed_form_references.json').read_text())
+    lec['closed_form_root_rel'] = f(abs(r[0]*LECTURE['base']-mp.mpf(lecture_ref['b2_critical_nu_sigma_f_large']))
                       / (r[0]*LECTURE['base']))
     slo = lecture_slab(None)
     ro = slo.roots('0.25', '4', 1400, 1)

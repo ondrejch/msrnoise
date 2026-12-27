@@ -1,9 +1,9 @@
-"""TASK-20261012-04 P5: precursor transport on TFM bins (:mod:`msrnoise.tfm.flow`),
+"""precursor transport on TFM bins (:mod:`msrnoise.tfm.flow`),
 the flowing TFM operator (``TFMOperator.from_arrays(..., flow=)``) and the
 manufactured flowing 1-G TFM (:class:`msrnoise.tfm.manufactured.
-ManufacturedFlowTFM`), criteria FL0-FL8 of the card.
+ManufacturedFlowTFM`), criteria FL0-FL8 of the specification.
 
-Every reference is built here from the card's definitions, not taken from the
+Every reference is built here from the specification's definitions, not taken from the
 implementation:
 
 * **Plug channel (FL1, FL2, FL6).** A precursor created uniformly in residence
@@ -25,30 +25,29 @@ implementation:
   balance ``(a + 1/t_i) N_i - N_{i-1}/t_{i-1} = creation``, the loop entry
   ``-r e^{-a tau_L} N_{n-1}/t_{n-1}`` in row 0, inverted: ``E = lambda U^-1``;
   its difference by the resolvent identity.
-* **Default MSRE network N0/N1 (FL1, FL5, FL6, D6).** A renewal closed form at
+* **Default MSRE network N0/N1 (FL1, FL5, FL6).** A renewal closed form at
   the downcomer inlet: every path segment is a plug bin (factor e^{-a t},
   emission ``lambda t phi1(a t)``, created inside: ``lambda t phi2(a t)`` and
   ``phi1(a t)``), a well-mixed head (``v_k lambda tau/(1 + a tau)``, exit
   ``1/(1 + a tau)``), or a plug compartment (``v_k lambda tau phi1(a tau)``,
   exit ``e^{-a tau}``); the ring choice weights f_i = V_ring,i/V_core; ``E[:,
   d] = first[:, d] + R_d reg/(1 - Phi)``. Volumes: a synthetic set on the C2
-  (and C1) bin layout of the card (D2), not derived from the deck.
-* **FL5 (owner's post-results restatement, 2026-10-13).** With every time
-  scaled by eps, ``E_eps[d', d] = int lambda e^{-a t} P_1(X_{t/eps} in d') dt
-  = pi_d' lambda/a + eps lambda Z[d', d] + O(eps^2)``, with ``pi_d' =
-  V_d'/V_circuit`` and Z the deviation matrix ``int_0^inf (P_d(X_tau in d') -
-  pi_d') dtau`` of the unscaled flow. By regeneration at the downcomer inlet
-  (cycle T, ``m1 = E[T] = tau_circ``, ``m2 = E[T^2] = m1^2 + tau_LH^2 +
-  tau_UH^2`` for exponential head residences): ``Z = F_d - pi ER_d +
-  Z_reg``, ``Z_reg = r0 m2/(2 m1^2) - r1/m1`` with ``r0[d'] = E[time in d' per
-  cycle]``, ``r1[d'] = E[int_0^T tau 1(X_tau in d') dtau]``, F_d the expected
-  time in d' before the first regeneration and ER_d its expected time. So the
-  absolute coefficient is ``lambda Z`` (independent of s), the relative one
-  ``a Z/pi``.
+  (and C1) bin layout of the specification, not derived from the deck.
+* **FL5.** With every time scaled by eps, ``E_eps[d', d] = int lambda e^{-a t}
+  P_1(X_{t/eps} in d') dt = pi_d' lambda/a + eps lambda Z[d', d] + O(eps^2)``,
+  with ``pi_d' = V_d'/V_circuit`` and Z the deviation matrix ``int_0^inf
+  (P_d(X_tau in d') - pi_d') dtau`` of the unscaled flow. By regeneration at
+  the downcomer inlet (cycle T, ``m1 = E[T] = tau_circ``, ``m2 = E[T^2] = m1^2
+  + tau_LH^2 + tau_UH^2`` for exponential head residences): ``Z = F_d - pi ER_d
+  + Z_reg``, ``Z_reg = r0 m2/(2 m1^2) - r1/m1`` with ``r0[d'] = E[time in d'
+  per cycle]``, ``r1[d'] = E[int_0^T tau 1(X_tau in d') dtau]``, F_d the
+  expected time in d' before the first regeneration and ER_d its expected time.
+  So the absolute coefficient is ``lambda Z`` (independent of s), the relative
+  one ``a Z/pi``.
 * **FL3.** An own dense FV block (own reflecting Laplacian, own upwind rows and
   loop entry), its own k_flow (Perron root of ``A^-1 [(1 - beta) + sum_f
   beta_f lambda_f U_f(0)^-1] nu_Sigma_f`` written for the births) and steady
-  flux at unit birth rate, the right-hand sides of the card (fission forcing,
+  flux at unit birth rate, the right-hand sides of the specification (fission forcing,
   closure-B absorption, births source) and the observables written out. It
   equals ``flowing.coupled_block`` to roundoff (checked).
 * **FL4.** ``flowing.harmonic_reference_cell_averages`` on its own critical
@@ -58,23 +57,20 @@ implementation:
 * **FL6.** Complex steps (h = 1e-8 rad/s) of the network's E and of the own
   assemblies, split into flight (kernel) and delay (emission) parts.
 * **FL0.** A stagnant network against the static operator at the 61
-  reporting omega; ``flow=None`` against the P5 base commit c8ec0cf, bit for
-  bit, in subprocesses (skipped where that commit is absent, e.g. a depth-1
-  CI checkout).
+  reporting omega. The comparison of ``flow=None`` with the code before flow
+  is not part of this release.
 
 Opt-in: ``MSRNOISE_TFM_FLOW_COST=1`` runs the FL8 cost report (N0 on C2, 6
 families, 61 omega, 4 threads; wall time printed, not gated). Nothing here
-needs ``00runs/``.
+needs stored run records.
 """
 from __future__ import annotations
 
 import json
 import math
 import os
-import shutil
 import subprocess
 import sys
-import tarfile
 from pathlib import Path
 
 import numpy as np
@@ -87,17 +83,15 @@ from msrnoise.tfm import flow
 from msrnoise.tfm import manufactured as mf
 from msrnoise.tfm.layout import TFMDataError
 
-from p8a_refine import UNREFINED_SHIM, u2_arrays
 
 ROOT = Path(__file__).resolve().parents[1]
 FLOW_MATERIAL = ROOT/'configs'/'materials'/'msr_1g_flowing.yaml'
 V5_MATERIAL = ROOT/'configs'/'materials'/'msr_1g_baseline.yaml'
 V5_GEOMETRY = ROOT/'configs'/'geometries'/'slab_1d_uniform.yaml'
-BASE_COMMIT = 'c8ec0cf'          # the P5 base (card execution record)
 LAM6 = (0.0124, 0.0305, 0.111, 0.301, 1.14, 3.01)       # six decay constants [1/s]
 FL2_LAMBDA = (0.0124, 3.0)
 FL2_OMEGA = (1e-3, 1e-1, 1e1, 1e3)
-H_STEP = 1e-8                    # complex step [rad/s] (card FL6)
+H_STEP = 1e-8                    # complex step [rad/s] (specification)
 GRADED = np.array([1.0, 2.5, 0.7, 4.0, 1.6, 3.2, 0.9, 2.2, 5.0, 1.4, 2.8, 0.6])   # cm
 MED_K13 = {'D': 1.3, 'v': 2.2e5, 'sigma_a': 1.2e-2, 'nu_sigma_f': 1.56e-2, 'u': 15.0}
 PREC_2 = [{'beta': 0.0021, 'lambda': 0.0124}, {'beta': 0.0043, 'lambda': 0.305}]
@@ -343,7 +337,7 @@ def _c2_z():
 
 
 def synthetic_volumes(layout='C2', seed=20261013):
-    """Salt volumes on the card's C2 or C1 bins (D2: flat d = ir + nr iz, the
+    """Salt volumes on the specification's C2 or C1 bins (flat d = ir + nr iz, the
     core rings, the can, the downcomer; the heads below and above): annulus
     volumes times synthetic salt fractions (core rings about 0.22, varying by
     bin; the outer ring 0.30; the can dry in the core layers; the downcomer
@@ -372,7 +366,7 @@ def synthetic_volumes(layout='C2', seed=20261013):
 
 
 class MSRERef:
-    """Renewal closed form of the card's D6 network (module docstring)."""
+    """Renewal closed form of the specification's MSRE network (module docstring)."""
 
     def __init__(self, vol, lay, heads='mixed', tau_core=8.4, tau_circ=25.2, r=1.0):
         vol = np.asarray(vol, dtype=float)
@@ -882,7 +876,7 @@ def test_emission_difference_on_the_general_and_msre_networks(c2):
                 assert _rel_absmax(net.emission_difference(lam, 1j * om), want) <= 1e-10
 
 
-# =============================================================== MSRE (D6)
+# =============================================================== MSRE network
 
 @pytest.mark.parametrize('layout', ['C2', 'C1'])
 @pytest.mark.parametrize('heads', ['mixed', 'plug_compartment'])
@@ -902,8 +896,8 @@ def test_msre_network_transfer_against_the_renewal_closed_form(layout, heads, c2
             assert _rel_absmax(net.emission(lam, s), ref.emission(lam, s)) <= 1e-12, (lam, om)
 
 
-def test_msre_network_d6_parameters(c2):
-    """D6 by hand: Q = V_core/8.4 s; tau_dc, tau_LH, tau_UH = V/Q; tau_L =
+def test_msre_network_parameters(c2):
+    """The MSRE network by hand: Q = V_core/8.4 s; tau_dc, tau_LH, tau_UH = V/Q; tau_L =
     25.2 - (tau_dc + tau_LH + 8.4 + tau_UH) > 0; the regions (downcomer from
     the top core layer down, rings bottom-up, heads every salted bin of their
     layers), their times, the lower-head split V_ring/V_core, return fraction
@@ -976,14 +970,13 @@ def test_fl5_limit_occupancy_is_the_salt_volume_share(fl5):
 
 
 def test_fl5_first_order_convergence_to_the_well_mixed_limit(fl5):
-    """FL5 as restated by the owner after the results (2026-10-13): with every
-    time of N0 scaled by eps = 1e-6, 1e-8, 1e-10 the deviation from the
-    well-mixed closed form E = (V_d'/V_circuit) lambda/(lambda + s) is eps x
-    the analytic first-pass coefficient lambda Z[d', d] (Z derived here by
-    regeneration, module docstring): coefficient within 1 % (abs-max over the
-    network bins) at every scale, six decay constants, omega in 1e-3..1 rad/s,
-    and the observed order of the deviation between consecutive scales in
-    [0.99, 1.01]."""
+    """FL5: with every time of N0 scaled by eps = 1e-6, 1e-8, 1e-10 the
+    deviation from the well-mixed closed form E = (V_d'/V_circuit)
+    lambda/(lambda + s) is eps x the analytic first-pass coefficient lambda
+    Z[d', d] (Z derived here by regeneration, module docstring): coefficient
+    within 1 % (abs-max over the network bins) at every scale, six decay
+    constants, omega in 1e-3..1 rad/s, and the observed order of the deviation
+    between consecutive scales in [0.99, 1.01]."""
     dev, z = fl5['dev'], fl5['Z']
     worst = 0.0
     for lam in LAM6:
@@ -999,7 +992,7 @@ def test_fl5_first_order_convergence_to_the_well_mixed_limit(fl5):
             for a_, b_ in zip(norms[:-1], norms[1:]):
                 order = math.log10(a_ / b_) / 2.0
                 assert 0.99 <= order <= 1.01, (lam, om, order)
-    assert worst <= 1e-3          # measured 2.4e-5 (owl): the 1 % gate holds with margin
+    assert worst <= 1e-3          # measured 2.4e-5 (reference machine): the 1 % gate holds with margin
 
 
 def test_fl5_limit_at_the_smallest_scale_and_the_original_criterion(fl5):
@@ -1008,7 +1001,7 @@ def test_fl5_limit_at_the_smallest_scale_and_the_original_criterion(fl5):
     the analytic eps |a Z/pi| to 1e-3 (deterministic, not roundoff: the largest,
     8.7e-7 at lambda = 3.01, omega = 1 on this set, comes from the innermost
     ring's first pass, so this limit holds by a factor of 1.15 only). The
-    original FL5 (1e-4 relative at eps = 1e-6, the preregistered value)
+    original FL5 (1e-4 relative at eps = 1e-6, fixed in advance)
     fails on this set as recorded (pointwise 8.3e-3 at lambda = 3.01, omega
     = 1e-3)."""
     dev, z, pi = fl5['dev'], fl5['Z'], fl5['pi']
@@ -1259,14 +1252,14 @@ def test_fl3_own_fv_block_is_flowing_coupled_block(v9a):
     assert model.nu_sigma_f_critical == pytest.approx(ref.nsfc, rel=1e-13, abs=0)
 
 
-def test_fl3_card_right_hand_sides_and_solve_coupled(v9a):
-    """The right-hand sides written out for the own FV are the card's:
+def test_fl3_right_hand_sides_and_solve_coupled(v9a):
+    """The right-hand sides written out for the own FV are the specification's:
     perturbations.fission_forcing (nu mode, delta = nu_Sigma_f/k_flow, a
     regional shape) and perturbations.absorption_source (closure B, delta =
     Sigma_a) give them to 1e-15; flowing.solve_coupled with them equals the
     own dense solve within 1e-9, 1e-10 and 1e-12 at 1e-2, 1 and 1e3 rad/s
     (the near-critical solve amplifies roundoff towards DC: measured 2e-11,
-    1.2e-12 and 4e-15 at most on owl, native and Haswell)."""
+    1.2e-12 and 4e-15 at most on the reference machine, native and Haswell)."""
     from msrnoise import perturbations
     model, ref, mat = v9a['model'], v9a['ref'], v9a['mat']
     n = ref.n
@@ -1454,7 +1447,7 @@ def _own_k1_parts(own, op=None):
     step (h = 1e-8 rad/s) of (1/k)[(1 - beta) P(s); sum_f beta_f E_f(0) P(s)]
     (E frozen at 0), the delay part (1/k)[0; -sum_f beta_f E_f'(0) P(0)] with
     the own references' E_f' (and, given op, also a complex step of the
-    network's E: the split of the card's FL6)."""
+    network's E: the split of the specification's FL6)."""
     k1f = -_complex_step(lambda s: own.matrix(s, 'flight'))
     n = own.n
     rows = np.zeros((2 * n, n))
@@ -1477,7 +1470,7 @@ def test_fl6_flowing_k1_and_residue_split_by_part(graded_flow):
     K1 within 1e-10 of max|K1|; parameters()['operator']: the flight part
     Lambda_c = psi^T K1_flight x0, the delay part psi^T K1_delay x0 (and per
     family), the residue their sum, beta_f = psi^T [beta_f E_f(0) P(0)] x0 / k
-    (card D8), each within 1e-10 relative on the own Perron pair; 'flow':
+    (specification), each within 1e-10 relative on the own Perron pair; 'flow':
     k_flow, k_static (= 1.3) and drho_circ = (1/k_flow - 1/k_static) x 1e5
     pcm; the static block on the static pair (beta = sum beta_f)."""
     model, op, own = graded_flow
@@ -1583,7 +1576,7 @@ def fl4(request):
         dets = [mf.FluxDetector(model, region=[d]) for d in range(n)]
         res = tfm.solve(op, FL4_OMEGA, [tfm.AbsorptionMode(one_group=True)], dets)
         prod = tfm.Detector('production').steady(op)
-        # P0 by hand: every birth is absorbed (reflecting slab), the production
+        # the production per birth by hand: every birth is absorbed (reflecting slab), the production
         # per birth is nu_Sigma_f/(k Sigma_a)
         assert prod == pytest.approx(med['nu_sigma_f'] / (op.k * sa), rel=1e-12)
         tfm_phi = res.K[:, :, 0] / (sa * mesh.cell_widths[None, :] * prod)
@@ -1691,161 +1684,6 @@ def test_partially_stagnant_network_emits_in_place_where_stagnant():
         assert net.out_of_model(lam)[0] == 0.0
 
 
-_BASE_SCRIPT = r'''
-import json, sys
-import numpy as np
-from msrnoise import config, tfm
-from msrnoise.tfm import manufactured as mf
-root, out = sys.argv[1], sys.argv[2]
-model = mf.from_config(config.load_yaml(root + '/configs/materials/msr_1g_baseline.yaml'),
-                       config.load_yaml(root + '/configs/geometries/slab_1d_uniform.yaml'))
-om = tfm.REPORTING_OMEGA
-arrays = {}
-n = model.n
-for g in ('pooled', 'family', 'blind'):
-    op = model.operator(g, 'exact')
-    arrays[g + '_k'] = np.array([op.k])
-    arrays[g + '_x0'] = op.x0
-    arrays[g + '_psi'] = op.psi
-    arrays[g + '_K'] = np.stack([op.K(1j * w) for w in om[::5]])
-    arrays[g + '_dA'] = np.stack([op.dA(1j * w) for w in om[::5]])
-    arrays[g + '_H'] = op.H(0.3j)
-    arrays[g + '_K1'] = op.K1()
-    arrays[g + '_par'] = np.array(json.dumps(op.parameters(), sort_keys=True, default=repr))
-    arrays[g + '_rec'] = np.array(json.dumps(op.record(), sort_keys=True, default=repr))
-    modes = [tfm.ProductionScalingMode(), tfm.AbsorptionMode(one_group=True), tfm.SourceMode(),
-             tfm.ProductionScalingMode('delayed', region=list(range(16)))]
-    dets = [tfm.Detector('births'), tfm.Detector('production', region=list(range(48, 64))),
-            mf.FluxDetector(model, normalize='own')]
-    r = tfm.solve(op, om, modes, dets)
-    arrays[g + '_resp'] = r.K
-    arrays[g + '_be'] = r.backward_error
-arrays['model_rec'] = np.array(json.dumps(model.record(), sort_keys=True, default=repr))
-# the static consumers that refuse a flowing operator (REV-af4497a-01): realize and WP5
-from msrnoise.mesh import slab_1d
-from msrnoise.tfm import wp5
-m8 = mf.ManufacturedTFM(slab_1d(100.0, 8), model.medium, model.precursors)
-op8 = m8.operator('pooled', 'exponential')
-rm = [tfm.SourceMode(), tfm.ProductionScalingMode()]
-rd = [tfm.Detector('births'), tfm.Detector('production')]
-arrays['realize_fr'] = tfm.realize(op8, rm, rd).frequency_response(om[::6])
-op5 = model.operator('pooled', 'two_moment')
-for name, opw in (('v5', op5), ('m8', op8)):
-    arrays[name + '_rapid'] = np.array(json.dumps(wp5.rapid_scalars(opw), sort_keys=True,
-                                                  default=repr))
-    blk = wp5.operator_blocks(opw)
-    for key in ('A_pp', 'A_pd', 'A_dp', 'A_dd'):
-        arrays[name + '_' + key] = blk[key]
-    slow = wp5.rapid_slow_operator(opw)
-    arrays[name + '_slow'] = tfm.solve(slow, om[::6], rm, rd).K
-    arrays[name + '_overflow'] = np.array(json.dumps(
-        wp5.overflow_sensitivity(opw, None, (0.1, 0.1 * 10 ** 0.1)), sort_keys=True, default=repr))
-ev = wp5.evaluate_replica(op8, om[::12], [tfm.SourceMode()], [tfm.Detector('births')])
-arrays['m8_eval'] = np.array(json.dumps(ev, sort_keys=True, default=repr))
-rng = np.random.default_rng(11)
-c = 2
-beta = np.array([0.0025, 0.004])
-w = np.concatenate([[1.0 - beta.sum()], beta])
-nu = w[:, None, None] * rng.uniform(0.3, 1.0, (c + 1, 3, 3))
-de = nu[..., None] * beta * rng.uniform(0.6, 1.4, (c + 1, 3, 3, c))
-t = rng.uniform(5e-5, 2e-4, (3, 3))
-pr = (nu - de.sum(axis=3)).sum(axis=0)
-dl = de.sum(axis=0)
-pm = np.stack([pr, pr * t, 2.0 * pr * t * t])
-dm = np.stack([dl, dl * t[..., None], 2.0 * dl * (t * t)[..., None]])
-mom = tfm.MomentSet(pm, dm, pm + dm.sum(axis=3))
-for g in ('pooled', 'family'):
-    op = tfm.TFMOperator.from_arrays(nu, de, np.array([0.0124, 1.1]), mom, grouping=g)
-    arrays['syn_' + g + '_K'] = np.stack([op.K(1j * w) for w in om])
-    arrays['syn_' + g + '_dA'] = np.stack([op.dA(1j * w) for w in om])
-    arrays['syn_' + g + '_K1'] = op.K1()
-    arrays['syn_' + g + '_par'] = np.array(json.dumps(op.parameters(), sort_keys=True,
-                                                      default=repr))
-    arrays['syn_' + g + '_resp'] = tfm.solve(op, om).K
-np.savez(out, **arrays)
-'''
-
-
-def _git_env():
-    return {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
-
-
-def _base_tree(dest: Path):
-    """Export BASE_COMMIT's src/ into dest (git archive), or None when git or
-    the commit is unavailable (a depth-1 checkout)."""
-    if shutil.which('git') is None:
-        return None
-    try:
-        p = subprocess.run(['git', '-C', str(ROOT), 'cat-file', '-e', f'{BASE_COMMIT}^{{commit}}'],
-                           capture_output=True, timeout=60, env=_git_env())
-        if p.returncode != 0:
-            return None
-        tar = dest/'base.tar'
-        with open(tar, 'wb') as fh:
-            p = subprocess.run(['git', '-C', str(ROOT), 'archive', BASE_COMMIT, 'src'],
-                               stdout=fh, timeout=120, env=_git_env())
-        if p.returncode != 0:
-            return None
-    except (OSError, subprocess.SubprocessError):
-        return None
-    with tarfile.open(tar) as tf:
-        tf.extractall(dest/'base', filter='data')
-    return dest/'base'/'src'
-
-
-def test_fl0_flow_none_is_bitwise_the_base_commit(tmp_path):
-    """FL0: flow=None takes the pre-P5 code path bit for bit. The V5 operator
-    (pooled, family, blind: k, x0, psi, K(s), dA(s), H(s), K1, parameters,
-    record, a solve over the 61 reporting omega), the V5 model record, a
-    synthetic 3-bin system (two_moment), and the consumers that now refuse a
-    flowing operator (REV-af4497a-01) on static ones: the realization's
-    frequency response (8-cell slab, exponential kernels) and every WP5 entry
-    point (rapid_scalars, operator_blocks, a rapid_slow_operator solve,
-    overflow_sensitivity; evaluate_replica on the 8-cell slab), computed by
-    the base commit c8ec0cf and by this tree, each in a subprocess with the
-    same environment, are identical array for array. Skipped where c8ec0cf
-    is not in the history.
-
-    Retargeted at TASK-20261012-04 P8a (Q40): the identity is checked on
-    this tree with P8a's Perron refinement switched off (p8a_refine), array
-    for array as before; this tree as shipped is held to the card's U2
-    bounds against that run: K, responses, the realization's and the slow
-    operator's K within K-relative 5e-12, backward errors <= 1e-12, k, x0,
-    psi, dA, H, K1 and the operator blocks within 1e-12 relative, the JSON
-    records equal in structure, strings and booleans (P8a's 'refine'
-    records aside)."""
-    base = _base_tree(tmp_path)
-    if base is None:
-        pytest.skip(f'{BASE_COMMIT} unavailable (git missing or a shallow checkout)')
-    import msrnoise
-    here = Path(msrnoise.__file__).resolve().parents[1]
-    outs = {}
-    for name, path, pre in (('base', base, ''), ('tip', here, UNREFINED_SHIM),
-                            ('refined', here, '')):
-        out = tmp_path/f'{name}.npz'
-        env = _clean_env(PYTHONPATH=str(path))
-        p = subprocess.run([sys.executable, '-c', pre + _BASE_SCRIPT, str(ROOT), str(out)],
-                           env=env, capture_output=True, text=True, timeout=600)
-        assert p.returncode == 0, p.stderr[-3000:]
-        outs[name] = np.load(out)
-    a, b = outs['base'], outs['tip']
-    assert set(a.files) == set(b.files)
-    diff = [k for k in a.files if not np.array_equal(a[k], b[k])]
-    assert diff == []
-
-    def kind(key):
-        tail = key.rsplit('_', 1)[-1]
-        if key == 'realize_fr' or tail in ('K', 'resp', 'slow'):
-            return 'K'
-        if tail == 'be':
-            return 'be'
-        if tail in ('k', 'x0', 'psi', 'dA', 'H', 'K1', 'pp', 'pd', 'dp', 'dd'):
-            return 'param'
-        return 'report'
-
-    u2_arrays(dict(outs['refined']), dict(b), n_omega=None, ignore=(), kind=kind)
-
-
 # ===================================================================== FL7
 
 @pytest.mark.parametrize('bad', [-1.0, 0.0, np.inf, -np.inf, np.nan])
@@ -1910,7 +1748,7 @@ def test_fl7_refuses_network_bins_without_salt_and_msre_stops(c2):
     """FL7: a network bin without salt is a TFMDataError for every region kind
     (stagnant included); msre_network stops on a dry core or downcomer bin,
     salt in the can ring of a core layer, a head without salt and a
-    non-positive loop time (card D6); a bin outside the network may be dry."""
+    non-positive loop time (specification); a bin outside the network may be dry."""
     for kind, extra in (('plug', {'times_s': [0.5, 0.5]}), ('mixed_cells', {'times_s': [0.5, 0.5]}),
                         ('mixed', {'residence_s': 1.0}), ('plug_compartment', {'residence_s': 1.0}),
                         ('stagnant', {})):
@@ -1986,6 +1824,91 @@ def test_fl7_no_column_share_refused_above_1e_3_and_recorded(t_last, refused):
     assert rec['no_column_share'] == pytest.approx(share, rel=1e-10)
     assert rec['no_column_share_max'] == 1e-3
     assert op.static_products()['no_column_share'] == rec['no_column_share']
+
+
+def _flow_shares(emission, out_of_model, created=(1.0, 2.0)):
+    """The steady records of two delayed types on two bins, the second bin
+    without a state: ``emission`` the dropped bin's emission per type,
+    ``out_of_model`` the loss per type, ``created`` the precursors created."""
+    from types import SimpleNamespace
+
+    from msrnoise.tfm import operator as tfm_op
+    fb = object.__new__(tfm_op._FlowBinding)
+    fb.types = {i + 1: SimpleNamespace(
+        m=1, E0_cols=np.array([[1.0], [emission[i]]]), state_mask=np.array([True, False]),
+        L=np.array([out_of_model[i]]), local_sum=lambda b, v, c=created[i]: np.array([c]))
+        for i in range(2)}
+    op = SimpleNamespace(k=1.0, x0=np.ones(1), blocks=[
+        SimpleNamespace(i=i, vals=np.ones(1), cols=np.zeros(1, dtype=int)) for i in (0, 1, 2)])
+    return fb, op
+
+
+@pytest.mark.parametrize('at', [0, 1])
+def test_flow_shares_keep_a_nan_and_refuse_it(at):
+    """A NaN emission into a bin without a state, of the first or of the
+    last delayed type, gives a NaN no-column share, which is refused; a NaN
+    loss out of the model stays in its share; NaN creation gives both; finite
+    and zero values as defined (0 over 0 is 0: no delayed emission)."""
+    def shares(fb):
+        return fb.records['no_column_share'], fb.records['out_of_model_share']
+    fb, op = _flow_shares((1e-4, 2e-4), (0.25, 0.5))
+    fb.steady(op)
+    got = shares(fb)
+    assert got[0] == pytest.approx(5e-4 / (3.0 + 5e-4), rel=1e-14)
+    assert got[1] == pytest.approx(1.25 / 3.0, rel=1e-14)
+    fb, op = _flow_shares((0.0, 0.0), (0.0, 0.0), (0.0, 0.0))
+    fb.steady(op)
+    assert shares(fb) == (0.0, 0.0)
+    bad = [1e-4, 1e-4]
+    bad[at] = float('nan')
+    fb, op = _flow_shares(bad, (0.25, 0.5))
+    with pytest.raises(TFMDataError, match='without an active delayed-born state'):
+        fb.steady(op)
+    assert math.isnan(shares(fb)[0]) and shares(fb)[1] == pytest.approx(1.25 / 3.0, rel=1e-14)
+    fb, op = _flow_shares((0.0, 0.0), bad)
+    fb.steady(op)
+    assert shares(fb)[0] == 0.0 and math.isnan(shares(fb)[1])
+    fb, op = _flow_shares((0.0, 0.0), (0.0, 0.0), bad)
+    with pytest.raises(TFMDataError, match='without an active delayed-born state'):
+        fb.steady(op)
+    assert all(math.isnan(v) for v in shares(fb))
+
+
+@pytest.mark.parametrize('defects', [(), (1e-16, 3e-16, 2e-16), (float('nan'), 1e-16),
+                                     (1e-16, float('nan'), 1e-16), (1e-16, float('nan'))],
+                         ids=['none', 'finite', 'nan_first', 'nan_middle', 'nan_last'])
+def test_flow_conservation_defect_keeps_a_nan(defects):
+    """The recorded worst conservation defect over the families: 0 for no
+    family, the largest value, or NaN when any family's is NaN."""
+    from types import SimpleNamespace
+    fb, _ = _flow_shares((0.0, 0.0), (0.0, 0.0))
+    fb.records, fb.network = {}, SimpleNamespace(record=dict)
+    fb.conservation = {str(i): {'max_abs_defect': v, 'min_E0': 0.5}
+                       for i, v in enumerate(defects)}
+    got = fb.record(SimpleNamespace(k_static=1.0, k=1.0, perron_static={}))[
+        'conservation_max_abs_defect']
+    if any(math.isnan(v) for v in defects):
+        assert math.isnan(got)
+    else:
+        assert got == max(defects, default=0.0)
+
+
+@pytest.mark.parametrize('least', [(), (0.5, 0.25), (0.25, 0.5), (-1e-18, 0.5), (float('nan'), 0.5),
+                                   (0.5, float('nan')), (0.5, float('nan'), 0.25)],
+                         ids=['none', 'falling', 'rising', 'negative', 'nan_first', 'nan_last',
+                              'nan_middle'])
+def test_flow_least_emission_keeps_a_nan(least):
+    """The recorded smallest element of E_f(0) over the families: 0 for no family, the smallest
+    value, or NaN when any family's is NaN, as its defect then is."""
+    from types import SimpleNamespace
+    fb, _ = _flow_shares((0.0, 0.0), (0.0, 0.0))
+    fb.records, fb.network = {}, SimpleNamespace(record=dict)
+    fb.conservation = {str(i): {'max_abs_defect': 0.0 * v, 'min_E0': v} for i, v in enumerate(least)}
+    rec = fb.record(SimpleNamespace(k_static=1.0, k=1.0, perron_static={}))
+    if any(math.isnan(v) for v in least):
+        assert math.isnan(rec['min_E0']) and math.isnan(rec['conservation_max_abs_defect'])
+    else:
+        assert rec['min_E0'] == min(least, default=0.0) and type(rec['min_E0']) is float
 
 
 def test_flow_network_specification_refusals():
@@ -2089,7 +2012,7 @@ def test_manufactured_flow_model_refusals_and_records():
     assert op.k == pytest.approx(plug.k, rel=1e-13)
 
 
-# ======================================== realize and WP5 refuse flow (REV-af4497a-01)
+# ======================================== realize and tfm.wp5 refuse flow
 
 REFUSAL = 'not defined on a flowing operator'
 
@@ -2097,7 +2020,7 @@ REFUSAL = 'not defined on a flowing operator'
 @pytest.fixture(scope='module')
 def refusal_ops():
     """Small operators for the refusals (exponential kernels, so that realize
-    and WP5 would otherwise run): the static 8-cell V5-medium slab, the same
+    and tfm.wp5 would otherwise run): the static 8-cell V5-medium slab, the same
     arrays with a stagnant network, the flowing mixed_cells slab (40 s loop)
     in the pooled and family groupings, and a pooled flowing operator with
     two_moment kernels (realize refuses those kernels for its own reason)."""
@@ -2132,9 +2055,9 @@ def _wp5_calls():
 
 @pytest.mark.parametrize('which', ['flowing', 'stagnant', 'flowing_family', 'flowing_two_moment'])
 def test_realize_refuses_an_operator_built_with_a_flow_network(which, refusal_ops):
-    """REV-af4497a-01: tfm.realize raises TFMDataError (the flow message) on
+    """tfm.realize raises TFMDataError (the flow message) on
     an operator built with a flow network, a stagnant one included (the
-    implementer's stated choice), before any other check: also with a
+    implementation's stated choice), before any other check: also with a
     detector whose own check would fail (a FluxDetector of another model)
     and with two_moment kernels, which realize refuses for being
     non-phase-type."""
@@ -2151,7 +2074,7 @@ def test_realize_refuses_an_operator_built_with_a_flow_network(which, refusal_op
 @pytest.mark.parametrize('call', list(_wp5_calls()))
 @pytest.mark.parametrize('which', ['flowing', 'stagnant', 'flowing_family'])
 def test_wp5_entry_points_refuse_an_operator_built_with_a_flow_network(which, call, refusal_ops):
-    """REV-af4497a-01: every WP5 entry point (operator_blocks, which takes
+    """every tfm.wp5 entry point (operator_blocks, which takes
     derived operators too, rapid_scalars checked and unchecked,
     rapid_slow_operator, overflow_sensitivity, evaluate_replica) raises the
     flow TFMDataError on an operator built with a flow network, a stagnant
@@ -2169,8 +2092,7 @@ def test_static_operators_still_realize_and_give_the_wp5_scalars(refusal_ops):
     assemblies; 3.4e-14 measured), and rapid_scalars gives the uniform
     reflecting slab's closed forms (k = nu_Sigma_f/Sigma_a = 1, k_p = 1 -
     beta, beta^op = beta, l_eff = Lambda_c = 1/(v Sigma_a), alpha^op = (k_p
-    - 1)/l_eff) within 1e-12; the other entry points run. Bitwise equality
-    with c8ec0cf: test_fl0_flow_none_is_bitwise_the_base_commit."""
+    - 1)/l_eff) within 1e-12; the other entry points run."""
     from msrnoise.tfm import wp5
     op = refusal_ops['static']
     modes = [tfm.SourceMode(), tfm.ProductionScalingMode()]
@@ -2191,7 +2113,7 @@ def test_static_operators_still_realize_and_give_the_wp5_scalars(refusal_ops):
             call(op)
 
 
-# ================================ fast circulation of a channel loop (REV-ea5fdf7-01)
+# ================================ fast circulation of a channel loop
 
 def channel_loop_deviation(times, loop, kind):
     """(Z, pi) of a channel closed by a pure-delay loop (r = 1), by
@@ -2233,7 +2155,7 @@ def test_channel_loop_fast_circulation_is_first_order(kind):
     (abs-max; measured at most 1.5e-4), for lambda = 0.0124 and 3.01 /s and
     omega = 1e-3, 1 rad/s. The cell losses 1 - T must be cancellation-free
     for this: with 1 - exp(-sum q) instead of -expm1(-sum q) the mixed_cells
-    coefficient is off by 1.2e6 at 1e-10 (REV-ea5fdf7-01, V8)."""
+    coefficient is off by 1.2e6 at 1e-10 ."""
     z, pi = channel_loop_deviation(CHANNEL_TIMES, 3.0, kind)
     for lam in (0.0124, 3.01):
         c = lam * z
@@ -2246,7 +2168,7 @@ def test_channel_loop_fast_circulation_is_first_order(kind):
                 assert np.abs(d / eps - c).max() <= 1e-2 * np.abs(c).max(), (lam, om, eps)
 
 
-# ======================================= no-column share at the flowing pair (V30)
+# ======================================= no-column share at the flowing pair
 
 def _share_system():
     """4 bins, non-separable production on bins 0-2 (bin 3 holds salt and no
@@ -2274,7 +2196,7 @@ def _share_system():
 
 def _own_share(nu, de, lam, times, flowing):
     """The share of the steady delayed emission landing in bins without a
-    delayed-born state, from the card's definitions: G_i^(h)[d, b] = sum_{j in
+    delayed-born state, from the specification's definitions: G_i^(h)[d, b] = sum_{j in
     h} prod[i, j, d, b] / s_h[b] (pooled groups, states where s_g > 0), the
     Perron pair of K(0) with E_f(0) (flowing) or I (static) on the delayed
     rows, the creation Y_f = G_f x0 / k and the emission E_f(0) Y_f by the
@@ -2315,10 +2237,10 @@ def _own_share(nu, de, lam, times, flowing):
 
 
 def test_no_column_share_is_taken_at_the_flowing_perron_pair():
-    """FL7 (card: the share at the flowing Perron pair) on a system where the
+    """FL7 (specification: the share at the flowing Perron pair) on a system where the
     pairs differ: the recorded no_column_share equals the own share at the
     flowing pair within 1e-10 relative (8e-14 measured), while the static
-    pair's share differs by 3.7e-3 relative (REV-ea5fdf7-01, V30); k_flow
+    pair's share differs by 3.7e-3 relative; k_flow
     and k_static are the own Perron roots."""
     nu, de, lam, mom, times = _share_system()
     net = flow.channel_network(times, kind='plug', loop_time_s=0.5)

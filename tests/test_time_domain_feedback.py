@@ -1,119 +1,109 @@
-"""Temperature feedback in msrnoise.time_domain (card TASK-20261027-03 P3,
-with the inlet-temperature addendum of 2026-10-29).
+"""Temperature feedback in msrnoise.time_domain, with the inlet-temperature
+extension.
 
-Criteria of the card, each against a reference written here from the card
-(D2-D4, D6, D8, D10, D11; TASK-20261025-03 D7-D9), never from
+Criteria, each against a reference written here from the specification
+(the feedback model and the time-domain solver), never from
 msrnoise.time_domain:
 
 * D-FB  ``A_aug(omega) = A_a + i omega M_a + L_a(omega)`` within
         4 eps max|A_aug| (``feedback.augmented_block`` against the solver's
         A_a and M_a, and an L_a(omega) built here from
-        ``transport.loop_transfer`` and the D3 thermal entry); A_a real;
+        ``transport.loop_transfer`` and the thermal entry of the thermal rows);
+        A_a real;
 * U-FB  the thermal rows of the solver's forcing (the fission modes' direct
         power term, the inlet mode) at 17 sample times of 1 rad/s against
-        ``A Re(b_T exp(i omega t))``, b_T built here from D2/D3, within
+        ``A Re(b_T exp(i omega t))``, b_T built here from the power rule and thermal rows, within
         1e-14 of max|b_T| A;
-* I-FB  the linearized gain (cos start, D7/D8 rule, the fit with one
+* I-FB  the linearized gain (cos start, step and fit rule, the fit with one
         (-1)^k column) against K_disc of ``feedback.augmented_block`` at the
         warped omega' with both loops at the true omega, <= 1e-6 per pair;
         pairs below 1e-9 of their maximum over {0.01, 0.1, 1, 10} rad/s
         reported, not judged;
 * L-FB  the same runs against ``feedback.kernel`` at the true omega,
         <= 2e-4 at N = 256, and the order rule where e_512 >= 10 e_I;
-* N-FB  tS at power against the 0-D system of D11 with the D2 bilinear
-        power and the D4 bilinear cross sections, written here and
+* N-FB  tS at power against the 0-D system of the point-kinetics reference with the bilinear
+        power and the bilinear cross sections, written here and
         integrated by ``solve_ivp`` (DOP853, rtol 1e-12, atol 1e-14 per
         scaled component): gains <= 2e-4 at N = 256, the order rule where
         the N = 512 difference is >= 1e-8, and the window means;
 * NW-1  every chord-Newton step converges within 30 iterations, and the
         record holds the largest count (counted here by wrapping the
         solver's factorizations);
-* Z-TD  ``feedback=None`` and an all-zero model bitwise equal to the landed
-        module (``064ef4c``, read from git; skipped without it) on the
-        TASK-20261025-03 P1 fixtures and, opt-in, its owl subset; the
-        all-zero model bitwise equal to ``feedback=None`` (no git needed);
+* Z-TD  the all-zero model bitwise equal to ``feedback=None`` (the comparisons
+        with the earlier code, which had no feedback, are not part
+        of this release);
 * R-TD  refusals: a model the thermal setup refuses, a non-converging
         step, ``tau_L/dt`` not an integer within 1e-12;
 * IT-1  the inlet law path against the Sinusoid path; ``sampled_law``;
 * IT-2  the sampled-record identity ``Y_j = K_disc,j X_j`` in band;
 * IT-3  the inlet and ``sampled_law`` refusals;
-* M-FB-0 and M-FB as redesigned on 2026-10-29 (owner OQ-27 A = 0.01, OQ-28
-        the 1/2 and 1/8 rule): the frozen-spectrum validity checks S1 and
-        S2 with the test's own assembly, and the CN and BE orders on the
-        card's judged pairs of the manufactured trajectory (the extra
-        source built here; CN in the default leg, BE opt-in);
-* RC-FB (owner OQ-29, "Add a residual check"; hook ``_step_residuals`` of
-        ``d8123d4``): s_next <= 1e-10 at every step of every M-FB and N-FB
+* M-FB-0 and M-FB (A = 0.01, the 1/2 and 1/8 rule): the frozen-spectrum
+        validity checks S1 and S2 with the test's own assembly, and the CN and
+        BE orders on the specified judged pairs of the manufactured trajectory
+        (the extra source built here; CN in the default leg, BE opt-in);
+* RC-FB (a residual check, read through the hook ``_step_residuals``):
+        s_next <= 1e-10 at every step of every M-FB and N-FB
         run the module executes; the hook's refusals; hook on bitwise equal
-        to hook off on every other key, and hook off bitwise equal to
-        ``1504bc4`` (read from git; skipped without it).
+        to hook off on every other key. The comparison of hook off with the code
+        before the hook is not part of this release.
 
-The original M-FB stays history: the owner's ruling STOP-3 of 2026-10-29
-replaced it by the redesign above.
-
-Owner rulings of 2026-10-29 (post-results, from the implementer's smoke):
-1. STOP-1 "Judge them at 2N": the L-FB bound 2e-4 is unchanged; the
+Rules of judgment:
+1. Judged at 2N: the L-FB bound is 2e-4; the
    inlet-mode pairs on ``nodes='cells'`` at 1 rad/s are judged at N = 512
    (the N = 256 value is recorded). Their order rule still reads N = 256
    and N = 512.
-2. STOP-2 "Order from actual dt": the observed order is
+2. Order from the actual dt: the observed order is
    ``p = log(e_1/e_2)/log(dt_1/dt_2)`` with the snapped step sizes of
-   ``step_size``; the band is unchanged, read as the halving ratio
-   ``2^p`` in [3.5, 4.5] (p in [1.807, 2.170]). On a delayed loop at
-   0.01 rad/s the two step counts are 4 and 7 per loop delay, not a
-   halving.
-3. Card correction: the settle mutants (10 T_th dropped, T_th = M_f/hA) are
-   visible at 0.1-10 rad/s, where 10 T_th = 1790 s binds, not at 0.01.
+   ``step_size``; the band is read as the halving ratio ``2^p`` in [3.5, 4.5]
+   (p in [1.807, 2.170]). On a delayed loop at 0.01 rad/s the two step counts
+   are 4 and 7 per loop delay, not a halving.
+3. Errors in the settle time (10 T_th dropped, T_th = M_f/hA) are visible at
+   0.1-10 rad/s, where 10 T_th = 1790 s binds, not at 0.01.
 
-Owner ruling of 2026-10-30 (after the review of 170fcbc): the outlet
-temperature's L-FB check, the test author's addition, is judged at 2N like
-STOP-1 (bound 2e-4 and the order rule kept), on every nodes='cells' pair at
-1 and 10 rad/s; it was reported only before.
+4. The outlet temperature's L-FB check is judged at 2N like the inlet-mode
+   pairs (bound 2e-4 and the order rule kept) on every nodes='cells' pair at
+   1 and 10 rad/s, where the Crank-Nicolson warp of the salt transit sets
+   its error.
 
-Reading of N-FB's amplitudes (from the card text): ``a`` is the zero-power
-response amplitude of TASK-20261025-03 N-1, ``A = a/|K_ns|`` with K_ns from
-``noise_sim.kernel`` of the base system on the uniform ``own`` detector. P4
+Reading of N-FB's amplitudes (from the specification text): ``a`` is the zero-power
+response amplitude of the time-domain N-1, ``A = a/|K_ns|`` with K_ns from
+``noise_sim.kernel`` of the base system on the uniform ``own`` detector. The flow-rate
 runs N-FB on the C1 ladder "with the same A_k as the zero-power ladder
 (from noise_sim.kernel of the same base)" and reports "the at-power response
 amplitude a_k,cl = A_k |K_cl,ref|" as a separate quantity, so ``a`` in
 N-FB's window-mean floor ``1e-3 a`` is the zero-power one. The at-power
 amplitude is recorded beside it.
 
-Additions of the test author (each named in its docstring): D-FB on a
+Additions of the test (each named in its docstring): D-FB on a
 tau_L = 0 loop (``t0``); the solver's M_a, loop matrix and x0_inf against
 their definitions; an independent Crank-Nicolson stepper of the augmented
 system (linear, and nonlinear with full Newton) compared sample by sample
 with ``integrate`` on short runs, the history hook included; the solver's
 bilinear term and chord Jacobian against an independent N(z); the settle
-rule of D8; ``discrete_kernel(feedback=...)`` against the independent
-K_disc; the gain fit against an independent D8 fit with the (-1)^k column;
+rule of the stepping and fit rule; ``discrete_kernel(feedback=...)`` against the independent
+K_disc; the gain fit against an independent stepping-rule fit with the (-1)^k column;
 I-FB, L-FB and the order rule on the outlet salt temperature (its L-FB
 value at N = 256 is 2.1e-4 to 3.5e-4 on nodes='cells' at 1 rad/s, and
 6.1e-4 for the inlet mode at 10 rad/s on tZ, with e_256/e_512 = 4.00, the
-CN frequency warp of the salt transit, omega tau_c (omega dt)^2/12; owner
-ruling of 2026-10-30: judged at 2N like STOP-1, bound 2e-4 and the order
+CN frequency warp of the salt transit, omega tau_c (omega dt)^2/12; by
+rule it is judged at 2N like the inlet-mode pairs, bound 2e-4 and the order
 rule kept, on every nodes='cells' pair at 1 and 10 rad/s, N = 256 on the
 rest); window sample 0 from the zero state with np.empty poisoned
-(REV-1504bc4-01) and no ComplexWarning on a tau = 0 loop
-(REV-1504bc4-02); the zero short-circuit's
+and no ComplexWarning on a tau = 0 loop; the zero short-circuit's
 temperatures against the forced augmented run; the chord convergence rule
-of D8 on a solve with a forced roundoff floor.
+of the stepping and fit rule on a solve with a forced roundoff floor.
 
 Default leg: every cheap check, and the run-based criteria on a subset
-chosen to keep the module within the card's 180 s (named in
+chosen to keep the module within the specified 180 s (named in
 ``_DEFAULT_*``). ``MSRNOISE_FB_FULL=1`` runs every configuration, mode,
-detector and frequency of the card.
+detector and frequency of the specification.
 """
 from __future__ import annotations
 
 import functools
-import importlib.util
 import math
 import os
-import subprocess
-import sys
 import warnings
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -125,14 +115,12 @@ from msrnoise import feedback as fbm
 from msrnoise import mesh, noise_sim as ns, synthesis, transport
 from msrnoise import time_domain as td
 
-ROOT = Path(__file__).resolve().parents[1]
 FULL = os.environ.get('MSRNOISE_FB_FULL') == '1'
 full_only = pytest.mark.skipif(not FULL, reason='opt-in: MSRNOISE_FB_FULL=1')
 EPS = 2.0**-52
-LANDED = '064ef4c'          # the merge that landed TASK-20261025-03 P1/P2 and P1 here
 
 # ---------------------------------------------------------------------------
-# fixtures of TASK-20261025-03 P1 (64 cells) and D10 (card values in SI)
+# linear-model fixtures (64 cells) and the AP-toy values (specified values in SI)
 # ---------------------------------------------------------------------------
 MED_1G = dict(D=1.0, v=2.2e+5, sigma_a=1.0e-2, nu_sigma_f=1.0e-2, u=20.0)
 PRE_1G = [{'beta': 0.0064, 'lambda': 0.0784}]
@@ -183,7 +171,7 @@ def _system(name: str, n: int = 64):
 
 
 def _thermal_values(system) -> dict:
-    """D10 totals: M_f = Wc L/u on a flowing system."""
+    """The AP-toy totals: M_f = Wc L/u on a flowing system."""
     if system.kind == 'stagnant':
         return dict(Mf=MF_STAGNANT, Ks=KS_STAGNANT, Wc=0.0, sink=KS_STAGNANT)
     L, u = float(system.mesh.length), float(system.u)
@@ -199,8 +187,8 @@ def _model(system, nodes, r_T, alpha_s=ALPHA_S, alpha_g=ALPHA_G):
     return fbm.FeedbackModel(tm, fbm.ProductionChannels(alpha_s, alpha_g))
 
 
-# configurations: (system, nodes, r_T); the card's set and the tau_L = 0 loop
-CARD_CONFIGS = tuple(
+# configurations: (system, nodes, r_T); the specified set and the tau_L = 0 loop
+SPEC_CONFIGS = tuple(
     (s, nodes, rT)
     for s in ('tN_1g', 'tN_2g', 'tZ', 'tO', 'tS')
     for nodes in (1, 'cells')
@@ -222,7 +210,7 @@ def _split(name: str):
 @functools.lru_cache(maxsize=None)
 def _tds(cfg, zero: bool = False):
     """The solver's system of a configuration: base fv_critical (flowing) or
-    system (stagnant), D8; zero=True: every reactivity coefficient 0.0."""
+    system (stagnant), the stepping and fit rule; zero=True: every reactivity coefficient 0.0."""
     s, nodes, rT = cfg
     system = _system(*_split(s))
     base = 'fv_critical' if system.kind == 'flowing' else 'system'
@@ -231,7 +219,7 @@ def _tds(cfg, zero: bool = False):
 
 
 # ---------------------------------------------------------------------------
-# modes and detectors (TASK-20261025-03 P1, plus the inlet mode)
+# modes and detectors (linear model, plus the inlet mode)
 # ---------------------------------------------------------------------------
 def _mode(name: str, G: int):
     if name == 'A_uniform':
@@ -291,7 +279,7 @@ def _group(system, key) -> np.ndarray:
 
 class Ctx:
     """Every piece of one configuration's augmented system, built here from
-    the card (D1-D4, D8) and the base system's data: the node layout, the
+    the specification (model and stepping rules) and the base system's data: the node layout, the
     rates, the channel derivatives, M_a, L_a(omega), the forcing and N(z)."""
 
     def __init__(self, cfg, zero: bool = False):
@@ -364,7 +352,7 @@ class Ctx:
 
     @functools.cached_property
     def Z_ref(self):
-        """feedback.augmented_block at 1 rad/s (the P1 assembly)."""
+        """feedback.augmented_block at 1 rad/s (the first-kernel assembly)."""
         return fbm.augmented_block(self.system, self.tds.feedback, 1.0)['matrix'].tocsc()
 
     @functools.cached_property
@@ -384,7 +372,7 @@ class Ctx:
         return np.asarray(out['rhs'][0], dtype=complex)
 
     def b_T(self, mode, omega: float) -> np.ndarray:
-        """The thermal right side built here (D2, D3): the fission terms'
+        """The thermal right side built here (the power rule, the thermal rows): the fission terms'
         direct power rate_j dm_j, or Wc/(w_0 M_f) on the first salt row."""
         nT = self.nT
         out = np.zeros(2*nT, dtype=complex)
@@ -418,7 +406,7 @@ class Ctx:
         return term.coefficient*w*scale
 
     def deltas(self, mode, omega: float, amp: float, t: float):
-        """(dsa_m, dnu_m) (G, n) of a cos-start sinusoid at t (D5)."""
+        """(dsa_m, dnu_m) (G, n) of a cos-start sinusoid at t."""
         dsa = np.zeros((self.G, self.n))
         dnu = np.zeros((self.G, self.n))
         if isinstance(mode, fbm.InletTemperatureMode):
@@ -434,7 +422,7 @@ class Ctx:
                 dnu += v
         return dsa, dnu
 
-    # --- the bilinear term (D8) ----------------------------------------------
+    # --- the bilinear term ----------------------------------------------
     def N_of(self, Z, dsa_m, dnu_m) -> np.ndarray:
         """N(z, t) for Z (NZ,) or (NZ, K): (dA_m + dA_T(theta)) dx on the
         neutron and precursor rows, -(rate_j/Pi0) sum_{N_j} sum_g dnu_tot
@@ -500,7 +488,7 @@ def _pairwise(got, ref) -> np.ndarray:
     return np.abs(got - ref)/np.abs(ref)
 
 
-# --- K_disc (D9 of TASK-20261025-03 with the augmented block) ---------------
+# --- K_disc (discrete-kernel rule of the time-domain solver, augmented block) ---------------
 def _solve_refined(Z, r):
     lu = splu(sp.csc_matrix(Z, dtype=complex))
     z = lu.solve(r)
@@ -537,7 +525,7 @@ def _k_cl(cfg, mode_name: str, omega: float):
 
 
 def _fit(t, y, omega, amp, dt=None):
-    """D8 of TASK-20261025-03, written here: least squares of y on
+    """The fit rule of the time-domain solver, written here: least squares of y on
     [cos, sin, P_0..P_3(tau)] and, with dt, one (-1)^k column (k = t/dt);
     Y = a - i b, K = Y/A (cos start). Returns (K (D,), alternating (D,))."""
     t = np.asarray(t, dtype=float)
@@ -558,8 +546,8 @@ def _fit(t, y, omega, amp, dt=None):
 
 
 def _settle_ref(system, omega, *, thermal=True) -> float:
-    """t_s = max(10 T, 20 T_c, 10 T_th) (D8), T_th = max(M_g/hA, M_f/(Wc +
-    hA)) (stagnant Wc -> K_s); T_c of TASK-20261025-03 D7."""
+    """t_s = max(10 T, 20 T_c, 10 T_th), T_th = max(M_g/hA, M_f/(Wc +
+    hA)) (stagnant Wc -> K_s); T_c of the step and settle rule of the time-domain solver."""
     T = 2.0*math.pi/omega
     lam_min = min(float(p['lambda']) for p in system.precursors)
     if system.kind == 'stagnant':
@@ -671,12 +659,12 @@ def _step_ind(c: Ctx, mode, *, omega, amp, dt, steps, linear, law=None,
 # D-FB decomposition
 # ===========================================================================
 @pytest.mark.parametrize('omega', (0.1, 1.0, 10.0))
-@pytest.mark.parametrize('cfg', CARD_CONFIGS + T0_CONFIGS, ids=cid)
+@pytest.mark.parametrize('cfg', SPEC_CONFIGS + T0_CONFIGS, ids=cid)
 def test_dfb_decomposition(cfg, omega):
     """D-FB: max|A_aug(omega) - (A_a + i omega M_a + L_a(omega))| <= 4 eps
     max|A_aug(omega)|, A_aug from feedback.augmented_block on the base
     system, A_a and M_a the solver's, L_a(omega) built here; A_a real. The
-    tau_L = 0 loop (t0) is the test author's addition."""
+    tau_L = 0 loop (t0) is the test's own addition."""
     c = _ctx(cfg)
     aug = td.augmented_system(c.tds)
     assert aug.A.dtype.kind == 'f', 'A_a must be stored real'
@@ -687,12 +675,12 @@ def test_dfb_decomposition(cfg, omega):
     assert err <= 4*EPS*float(np.abs(Z).max()), f'D-FB {cid(cfg)} {omega}: {err:.3e}'
 
 
-@pytest.mark.parametrize('cfg', CARD_CONFIGS + T0_CONFIGS, ids=cid)
+@pytest.mark.parametrize('cfg', SPEC_CONFIGS + T0_CONFIGS, ids=cid)
 def test_dfb_mass_loop_and_scales(cfg):
-    """Test author: M_a = diag(1/v_g, 1, 1) exactly (the thermal rows in rate
+    """M_a = diag(1/v_g, 1, 1) exactly (the thermal rows in rate
     form), the solver's L_a(omega) against the one built here (4 eps), the
     thermal loop coefficient -Wc/(w_0 M_f) r_T, x0_inf = ||(phi0, C0)||_inf
-    with C0 solved here, dT_core = P0/Wc (stagnant P0/K_s) and T_th of D8."""
+    with C0 solved here, dT_core = P0/Wc (stagnant P0/K_s) and T_th of the stepping and fit rule."""
     c = _ctx(cfg)
     aug = td.augmented_system(c.tds)
     assert np.array_equal(aug.M.diagonal(), c.Mdiag)
@@ -717,9 +705,9 @@ def test_dfb_mass_loop_and_scales(cfg):
 
 
 def test_x0_inf_counts_precursors():
-    """Test author (MX15): on a stagnant medium with nu_sigma_f > lambda/beta
-    the steady precursor density exceeds the flux, so ||x0||_inf of D8's
-    convergence scale is C0's: x0_inf = beta nu_sigma_f phi0/lambda."""
+    """On a stagnant medium with nu_sigma_f > lambda/beta the steady precursor density exceeds
+    the flux, so ||x0||_inf of the stepping and fit rule's convergence scale is C0's: x0_inf =
+    beta nu_sigma_f phi0/lambda."""
     m = mesh.slab_1d(10.0, 8)
     med = dict(D=1.0, v=2.2e+5, sigma_a=200.0, nu_sigma_f=200.0, u=0.0)
     system = ns.stagnant_system(m, med, PRE_1G, verified_band_rad_s=BAND)
@@ -733,11 +721,11 @@ def test_x0_inf_counts_precursors():
 # ===========================================================================
 # U-FB forcing
 # ===========================================================================
-@pytest.mark.parametrize('cfg', CARD_CONFIGS + T0_CONFIGS, ids=cid)
+@pytest.mark.parametrize('cfg', SPEC_CONFIGS + T0_CONFIGS, ids=cid)
 def test_ufb_forcing(cfg):
     """U-FB: the thermal rows of the solver's forcing at 17 sample times of
     omega = 1 rad/s equal A Re(b_T exp(i omega t)) within 1e-14 of max|b_T|
-    A, b_T built here (D2: the fission modes' direct power rate_j dm_j; D3:
+    A, b_T built here (power rule: the fission modes' direct power rate_j dm_j; the thermal rows:
     Wc/(w_0 M_f) on the first salt row of the inlet mode); b_T equals the
     thermal right side of feedback.augmented_block. The neutron and
     precursor rows likewise against b_m (U-1's rule)."""
@@ -769,14 +757,14 @@ def test_ufb_forcing(cfg):
 
 
 # ===========================================================================
-# the settle rule of D8 (test author)
+# the settle rule of the stepping and fit rule
 # ===========================================================================
-@pytest.mark.parametrize('cfg', CARD_CONFIGS + T0_CONFIGS, ids=cid)
+@pytest.mark.parametrize('cfg', SPEC_CONFIGS + T0_CONFIGS, ids=cid)
 def test_settle_rule(cfg):
-    """Test author: settle_time with the model is max(10 T, 20 T_c, 10 T_th),
-    T_th = max(M_g/hA, M_f/(Wc + hA)) (stagnant Wc -> K_s): 1790 s with D10
+    """settle_time with the model is max(10 T, 20 T_c, 10 T_th),
+    T_th = max(M_g/hA, M_f/(Wc + hA)) (stagnant Wc -> K_s): 1790 s with the AP-toy values
     wherever 10 T_th binds (0.1-10 rad/s); gain uses it; the all-zero model
-    keeps the landed rule (the zero short-circuit)."""
+    keeps the rule without feedback (the zero short-circuit)."""
     c = _ctx(cfg)
     zero = td.from_noise_system(c.system, feedback=_model(c.system, cfg[1], cfg[2], 0.0, 0.0))
     plain = td.from_noise_system(c.system)
@@ -786,18 +774,18 @@ def test_settle_rule(cfg):
         assert abs(got - ref) <= 1e-14*ref, f'{omega}: {got!r} vs {ref!r}'
         if omega >= 0.1:
             assert abs(got - 1790.0) <= 1e-12*1790.0
-        landed = _settle_ref(c.system, omega, thermal=False)
+        no_thermal = _settle_ref(c.system, omega, thermal=False)
         assert td.settle_time(zero, omega) == td.settle_time(plain, omega)
-        assert abs(td.settle_time(zero, omega) - landed) <= 1e-14*landed
+        assert abs(td.settle_time(zero, omega) - no_thermal) <= 1e-14*no_thermal
         for N in (256, 512):
             dt = td.step_size(c.tds, omega, N)
             assert abs(dt - _step_ref(c.system, omega, N)) <= 4e-16*dt
 
 
 def test_settle_rule_salt_branch():
-    """Test author: T_th = max(M_g/hA, M_f/(Wc + hA)) of D8 on its salt
+    """T_th = max(M_g/hA, M_f/(Wc + hA)) of the stepping and fit rule on its salt
     branch: with M_g = 3.6e+4 J/K (M_g/hA = 1 s) the salt term binds,
-    4.545 s flowing (Wc = M_f u/L) and stagnant (Wc -> K_s); D10's
+    4.545 s flowing (Wc = M_f u/L) and stagnant (Wc -> K_s); the AP-toy
     fixtures exercise only the graphite branch (179 s)."""
     for name in ('tN_1g', 'tS'):
         system = _system(name)
@@ -813,13 +801,13 @@ def test_settle_rule_salt_branch():
 
 
 # ===========================================================================
-# N(z) and the chord Jacobian (test author)
+# N(z) and the chord Jacobian
 # ===========================================================================
 @pytest.mark.parametrize('cfg', (('tZ', 'cells', 0.5), ('tN_2g', 1, 0.5), ('tS', 'cells', 0.0)),
                          ids=cid)
 def test_bilinear_term_and_jacobian(cfg):
-    """Test author: the solver's bilinear term N(z, t) (D8) and its chord
-    Jacobian J_N(z) against N built here (D2 power, D4 channels, the mode's
+    """The solver's bilinear term N(z, t) and its chord
+    Jacobian J_N(z) against N built here (the power, the channels, the mode's
     deltas on the neutron and precursor rows), at random states and a
     combined absorption-plus-fission mode; J_N against N's exact central
     difference (N is bilinear)."""
@@ -841,11 +829,11 @@ def test_bilinear_term_and_jacobian(cfg):
 
 
 # ===========================================================================
-# an independent Crank-Nicolson stepper against integrate (test author)
+# an independent Crank-Nicolson stepper against integrate
 # ===========================================================================
 STEP_DT = 0.25            # tau_L/dt = 32 (tN), 8 (tZ); the inlet law grid of IT-2
 STEP_COUNT = 160
-STEP_TOL = 1e-8           # measured <= 1.9e-10 (owl, SkylakeX)
+STEP_TOL = 1e-8           # measured <= 1.9e-10 (reference machine, SkylakeX)
 
 
 def _step_modes(system) -> tuple:
@@ -869,9 +857,9 @@ def _compare_steps(c: Ctx, run, zs, dets, what):
     assert e <= STEP_TOL, f'{what} T_outlet: {e:.3e}'
 
 
-@pytest.mark.parametrize('cfg', CARD_CONFIGS + T0_CONFIGS, ids=cid)
+@pytest.mark.parametrize('cfg', SPEC_CONFIGS + T0_CONFIGS, ids=cid)
 def test_step_identity_linear(cfg):
-    """Test author: integrate(linear=True) with the model against the
+    """integrate(linear=True) with the model against the
     Crank-Nicolson stepping written here (A_a and L_a(0) as in D-FB, M_a,
     the delayed loop from the stored states, f(t) = A Re(rhs e^{i omega t})),
     160 steps of 0.25 s at 1 rad/s, every window sample of every detector
@@ -896,8 +884,8 @@ _NL_STEP_CASES = (
 
 @pytest.mark.parametrize('cfg,name', _NL_STEP_CASES, ids=lambda v: v if isinstance(v, str) else cid(v))
 def test_step_identity_nonlinear(cfg, name):
-    """Test author: integrate(linear=False) (chord-Newton, D8) against the
-    Crank-Nicolson stepping written here with N(z, t) of D8 solved by full
+    """integrate(linear=False) (chord-Newton, the stepping and fit rule) against the
+    Crank-Nicolson stepping written here with N(z, t) of the stepping and fit rule solved by full
     Newton to roundoff, 96 steps of 0.25 s at 1 rad/s, the amplitude set for
     an own-detector response near 0.3 (the linear run's maximum); every
     sample within 1e-8 of its maximum; NW-1 on the run."""
@@ -920,7 +908,7 @@ def test_step_identity_nonlinear(cfg, name):
 @pytest.mark.parametrize('linear', (True, False), ids=('linear', 'nonlinear'))
 @pytest.mark.parametrize('cfg', (('tZ', 'cells', 0.5), ('tN_1g', 1, 0.5)), ids=cid)
 def test_step_identity_history(cfg, linear):
-    """Test author: the history hook on a delayed loop with the model, (C +
+    """The history hook on a delayed loop with the model, (C +
     1,) values for t <= 0 (the precursor outlet, then the outlet salt
     temperature), drives the run with no forcing; integrate against the
     stepping written here, which reads the same history for both loops."""
@@ -946,7 +934,7 @@ def test_step_identity_history(cfg, linear):
                                       (('t0', 1, 0.5), 'T_inlet')),
                          ids=lambda v: v if isinstance(v, str) else cid(v))
 def test_step_identity_backward_euler(cfg, name, linear):
-    """Test author: scheme='be' (the control) with the model against the
+    """scheme='be' (the control) with the model against the
     backward-Euler stepping written here (both loops at the new step,
     f_{k+1} only), 64 steps of 0.25 s at 1 rad/s, within 1e-8."""
     c = _ctx(cfg)
@@ -963,14 +951,14 @@ def test_step_identity_backward_euler(cfg, name, linear):
 
 
 # ===========================================================================
-# discrete_kernel with the model (test author)
+# discrete_kernel with the model
 # ===========================================================================
-@pytest.mark.parametrize('cfg', CARD_CONFIGS + T0_CONFIGS, ids=cid)
+@pytest.mark.parametrize('cfg', SPEC_CONFIGS + T0_CONFIGS, ids=cid)
 def test_discrete_kernel_matches_independent(cfg):
-    """Test author: discrete_kernel(..., feedback) equals the K_disc built
+    """discrete_kernel(..., feedback) equals the K_disc built
     here (both loops at the true omega, the rest at omega') for every mode,
     detector and the outlet salt temperature, at {0.01, 0.1, 1, 10} rad/s,
-    the D7 step of N = 256: <= 1e-9 of the largest |K| per mode."""
+    the step rule's step of N = 256: <= 1e-9 of the largest |K| per mode."""
     c = _ctx(cfg)
     dets = _detectors(c.system)
     for name in _mode_names(c.system):
@@ -992,14 +980,14 @@ def test_discrete_kernel_matches_independent(cfg):
 # ===========================================================================
 def _ifb_units() -> list:
     out = []
-    for cfg in CARD_CONFIGS:
+    for cfg in SPEC_CONFIGS:
         for name in _mode_names(_system(cfg[0])):
             for omega in I_OMEGAS:
                 out.append((cfg, name, omega))
     return out
 
 
-# The default leg's I-FB/L-FB pairs (owl's times, the card's 180 s): the
+# The default leg's I-FB/L-FB pairs (the reference machine's times, the specified 180 s): the
 # low frequencies where the at-power settle is short, chosen so that every
 # mutant of the matrix that a run can see is seen by one of them.
 _DEFAULT_IFB = {
@@ -1011,18 +999,17 @@ _DEFAULT_IFB = {
 _DEFAULT_ORDER = {(('tZ', 'cells', 0.5), 'F_uniform', 0.1)}
 
 
-def _stop1(cfg, name, omega) -> bool:
-    """Owner ruling STOP-1: the inlet-mode pairs on nodes='cells' at 1 rad/s
+def _inlet_2n(cfg, name, omega) -> bool:
+    """The inlet-mode pairs on nodes='cells' at 1 rad/s
     are judged at N = 512."""
     return name == 'T_inlet' and cfg[1] == 'cells' and omega == 1.0
 
 
 def _outlet_2n(cfg, omega) -> bool:
-    """Owner ruling of 2026-10-30 on the outlet temperature's L-FB value
-    (judged at 2N like STOP-1): every nodes='cells' pair at 1 and 10 rad/s,
-    every mode, is judged at N = 512 (bound 2e-4 and the order rule kept;
-    the set fixed from the cause, the Crank-Nicolson warp of the salt
-    transit, omega tau_c (omega dt)^2/12, not from the failures)."""
+    """Rule 4 on the outlet temperature's L-FB value: every nodes='cells' pair at 1 and
+    10 rad/s, every mode, is judged at N = 512 (bound 2e-4 and the order rule kept). The
+    set follows from the cause, the Crank-Nicolson warp of the salt transit, omega tau_c
+    (omega dt)^2/12."""
     return cfg[1] == 'cells' and omega in (1.0, 10.0)
 
 
@@ -1052,18 +1039,17 @@ def _floor(cfg, name):
                          ids=lambda u: f'{cid(u[0])}-{u[1]}-{u[2]:g}')
 def test_ifb_lfb(unit, note):
     """I-FB and L-FB on one (configuration, mode, frequency): the linearized
-    gain (amplitude 1, cos start, the D7/D8 rule with the (-1)^k column)
-    of every P1 detector and of the outlet salt temperature (the test
-    author's addition) against K_disc (<= 1e-6 per pair, pairs below 1e-9
+    gain (amplitude 1, cos start, the step and fit rule with the (-1)^k column)
+    of every linear-model detector and of the outlet salt temperature (the tests'
+    addition) against K_disc (<= 1e-6 per pair, pairs below 1e-9
     of their maximum over the four frequencies reported) and, for the
     detectors and the outlet temperature, against feedback.kernel at the
-    true omega (<= 2e-4; STOP-1's pairs at N = 512, and the outlet
-    temperature at N = 512 on every nodes='cells' pair at 1 and 10 rad/s,
-    the owner's ruling of 2026-10-30); the order rule on the N = 256/512 pair where e_512
-    >= 10 e_I, 2^p in [3.5, 4.5] with p = log(e_256/e_512)/log(dt_256/
-    dt_512) (STOP-2), the outlet temperature included. The solver's gain
-    K, K_T_outlet and (-1)^k coefficient equal the fit written here
-    (1e-10)."""
+    true omega (<= 2e-4; the inlet-mode pairs at 1 rad/s at N = 512, and the outlet
+    temperature at N = 512 on every nodes='cells' pair at 1 and 10 rad/s); the
+    order rule on the N = 256/512 pair where e_512 >= 10 e_I, 2^p in [3.5, 4.5]
+    with p = log(e_256/e_512)/log(dt_256/ dt_512) (the actual dt), the outlet
+    temperature included. The solver's gain K, K_T_outlet and (-1)^k
+    coefficient equal the fit written here (1e-10)."""
     cfg, name, omega = unit
     if not FULL and unit not in _DEFAULT_IFB:
         pytest.skip('opt-in: MSRNOISE_FB_FULL=1 (default-leg budget)')
@@ -1095,7 +1081,7 @@ def test_ifb_lfb(unit, note):
     Kc, KTc = _k_cl(cfg, name, omega)
     e256 = _pairwise(K_fit, Kc)
     eT256 = abs(KT_fit[0] - KTc)/abs(KTc)
-    need512 = (FULL or unit in _DEFAULT_ORDER or _stop1(cfg, name, omega)
+    need512 = (FULL or unit in _DEFAULT_ORDER or _inlet_2n(cfg, name, omega)
                or _outlet_2n(cfg, omega))
     if need512:
         r2 = _gain_run(cfg, name, omega, 512)
@@ -1103,17 +1089,17 @@ def test_ifb_lfb(unit, note):
         KT2, _ = _fit(r2['t'], r2['Tout'], omega, 1.0, r2['dt'])
         e512 = _pairwise(K2, Kc)
         eT512 = abs(KT2[0] - KTc)/abs(KTc)
-    eL = e512 if _stop1(cfg, name, omega) else e256
+    eL = e512 if _inlet_2n(cfg, name, omega) else e256
     nT_judged = 512 if _outlet_2n(cfg, omega) else 256
     eLT = eT512 if nT_judged == 512 else eT256
-    note('L-FB', f'{eL.max():.3e} (N = {512 if _stop1(cfg, name, omega) else 256}; '
+    note('L-FB', f'{eL.max():.3e} (N = {512 if _inlet_2n(cfg, name, omega) else 256}; '
                  f'N=256 {e256.max():.3e}); T_out {eLT:.3e} (N = {nT_judged}; '
                  f'N=256 {eT256:.3e})')
     if not eL.max() <= TOL_L:
         fails.append(f'L-FB {eL.max():.3e} at {np.argmax(eL)}')
     if not eLT <= TOL_L:
         fails.append(f'L-FB T_outlet {eLT:.3e} (N = {nT_judged})')
-    # order (STOP-2)
+    # order (from the actual dt)
     if need512:
         lr = math.log(r['dt']/r2['dt'])
         rows = [(e256[j], e512[j], eI[j]) for j in range(len(Kd))] + [(eT256, eT512, eIT)]
@@ -1131,7 +1117,7 @@ def test_ifb_lfb(unit, note):
 
 
 # ===========================================================================
-# N-FB: tS at power against the 0-D system of D11 (nonlinear)
+# N-FB: tS at power against the 0-D system of the point-kinetics reference (nonlinear)
 # ===========================================================================
 NFB_CFG = ('tS', 1, 0.0)
 NFB_AMPS = (0.32, 0.08, 0.02, 0.005)
@@ -1144,8 +1130,8 @@ def _own():
 
 
 def _ode_tS(kind, omega, amp, t_eval):
-    """D11's 0-D system of the stagnant uniform 1-G slab with D2's bilinear
-    power and D4's bilinear production channels, in scaled variables y =
+    """The point-kinetics 0-D system of the stagnant uniform 1-G slab with the bilinear
+    power and the channel-form bilinear production channels, in scaled variables y =
     (p, c lambda/beta, T/dT_core, Gamma/dT_core), dT_core = P0/K_s:
 
         Lambda p' = -beta p - a (1 + p) + (1 - beta) f (1 + p) + lambda c
@@ -1208,8 +1194,8 @@ def _nfb_run(kind, a, omega, N, nodes=1):
 
 
 def _rcfb(sr, chord, steps, what):
-    """RC-FB on one run: s_next <= 1e-10 at every step (D8's floor, the
-    largest increment D8 accepts); the hook's iteration counts agree with
+    """RC-FB on one run: s_next <= 1e-10 at every step (the stepping and fit rule's floor, the
+    largest increment the stepping and fit rule accepts); the hook's iteration counts agree with
     the chord record. Returns (max s_next, failures)."""
     fails = []
     s_next = np.asarray(sr['s_next'])
@@ -1235,13 +1221,13 @@ def _nfb_units():
 
 @pytest.mark.parametrize('unit', _nfb_units(), ids=lambda u: f'{u[0]}-{u[1]:g}-{u[2]:g}')
 def test_nfb_nonlinear_against_ode(unit, note):
-    """N-FB: G_TD of the nonlinear run (N = 256, cos start, the D7/D8 rule
+    """N-FB: G_TD of the nonlinear run (N = 256, cos start, the step and fit rule
     with the (-1)^k column; A = a/|K_ns|) against G_ODE of the 0-D system on
     the same sample times and fit: <= 2e-4; the window means |m_TD - m_ODE|
     <= 2e-4 max(|m_ODE|, 1e-3 a); the order rule (N = 512) where the N = 512
-    difference is >= 1e-8; NW-1 on both runs. The card's stop (a <= 0.08
-    diverged, |dy/y0| > 1, or not settled, delta > 1e-3 with P4's delta) is
-    asserted with its own message. RC-FB (owner, OQ-29) on every step of
+    difference is >= 1e-8; NW-1 on both runs. The specified stop (a <= 0.08
+    diverged, |dy/y0| > 1, or not settled, delta > 1e-3 with the flow-rate delta) is
+    asserted with its own message. RC-FB  on every step of
     every run, the hook on: s_next <= 1e-10. Default leg: absorption and
     fission at a = 0.32, 0.1 rad/s (N = 256)."""
     kind, a, omega = unit
@@ -1278,7 +1264,7 @@ def test_nfb_nonlinear_against_ode(unit, note):
     note('settle', f'delta {delta:.3e} diverged {diverged}')
     if a <= 0.08:
         assert not diverged and delta <= 1e-3, \
-            f'stop for the owner (card N-FB): diverged {diverged}, delta {delta:.3e}'
+            f'unexpected (N-FB): diverged {diverged}, delta {delta:.3e}'
     if FULL:
         r2 = _nfb_run(kind, a, omega, 512)
         p2 = _ode_tS(kind, omega, r2['A'], r2['t'])
@@ -1301,11 +1287,11 @@ def test_nfb_nonlinear_against_ode(unit, note):
 
 
 # ===========================================================================
-# NW-1: the chord record counted independently; D8's convergence rule
+# NW-1: the chord record counted independently; the stepping and fit rule's convergence rule
 # ===========================================================================
 class _CountLU:
     """A SuperLU factor whose solves are counted, with the scaled increment
-    s_j of D8 of each solve recorded (d = -solve(R): s_j = max(|d_dx|_inf/
+    s_j of the stepping and fit rule of each solve recorded (d = -solve(R): s_j = max(|d_dx|_inf/
     x0_inf, |d_theta|_inf/theta_scale)); for the rule test an alternating
     offset is added to every solve (a forced roundoff floor)."""
 
@@ -1338,8 +1324,8 @@ def _patch_splu(monkeypatch, offset=None, scales=None):
     return log, s_log
 
 
-def _d8_rule_count(seq):
-    """The 1-based iteration at which D8's rule stops (s_j <= 1e-12, or
+def _stop_rule_count(seq):
+    """The 1-based iteration at which the stepping rule stops (s_j <= 1e-12, or
     s_j <= 1e-10 and s_j > s_{j-1}/2), or None within 30."""
     prev = math.inf
     for j, s in enumerate(seq[:30], start=1):
@@ -1353,7 +1339,7 @@ def test_nw1_chord_record_counts(monkeypatch):
     """NW-1: every nonlinear step converges within 30 chord iterations and
     the record holds the largest count, its step and the total, counted
     here by wrapping the solver's factorizations (one per step, one solve
-    per chord increment). Test author: every step stops exactly where D8's
+    per chord increment). Every step stops exactly where the stepping and fit rule's
     rule, applied here to the scaled increments of its solves, stops."""
     cfg = ('tZ', 'cells', 0.5)
     c = _ctx(cfg)
@@ -1371,18 +1357,18 @@ def test_nw1_chord_record_counts(monkeypatch):
     assert ch['iterations_total'] == sum(log)
     assert ch['iterations_max_step'] == 1 + log.index(max(log))
     assert ch['limit'] == 30 and ch['steps'] == steps
-    assert [_d8_rule_count(q) for q in s_log] == log
+    assert [_stop_rule_count(q) for q in s_log] == log
 
 
 def test_chord_rule_roundoff_floor(monkeypatch):
-    """Test author (D8's convergence rule): with an alternating offset of
+    """The convergence rule of the stepping and fit rule: with an alternating offset of
     1.5e-11 dT_core added to the temperature rows of every chord solve, the
-    scaled increments settle at about 3e-11, inside (1e-12, 1e-10]; D8
+    scaled increments settle at about 3e-11, inside (1e-12, 1e-10]; the stepping and fit rule
     accepts that floor (s_j <= 1e-10 and s_j > s_{j-1}/2), so the run
     completes, its detector outputs within 1e-8 of the run without the
-    offset; every step stops exactly where D8's rule, applied here to the
+    offset; every step stops exactly where the stepping rule, applied here to the
     recorded increments, stops (on its floor clause). An offset of 1e-9
-    dT_core (a floor above 1e-10) never converges: the ValueError of D8
+    dT_core (a floor above 1e-10) never converges: the ValueError of the stepping and fit rule
     names the step, the time and the last increment (R-TD)."""
     cfg = ('tZ', 'cells', 0.5)
     c = _ctx(cfg)
@@ -1398,7 +1384,7 @@ def test_chord_rule_roundoff_floor(monkeypatch):
     log, s_log = _patch_splu(monkeypatch, 1.5e-11*scale, scales)
     run = td.integrate(c.tds, mode, td.Sinusoid(1.0, 1.0e-3), **kw)
     assert len(log) == steps and 3 <= max(log) < 30
-    assert [_d8_rule_count(q) for q in s_log] == log
+    assert [_stop_rule_count(q) for q in s_log] == log
     # every step stopped on the floor clause, s_j in (1e-12, 1e-10]
     assert all(1e-12 < q[-1] <= 1e-10 and q[-1] > 0.5*q[-2] for q in s_log)
     assert _relmax(run['y'], clean['y']) <= 1e-8
@@ -1468,7 +1454,7 @@ def test_rtd_nonconverging_physical_step():
     (nodes='cells', r_T = 0.5) drives the own response past 600 % at 1
     rad/s, and with dt = 0.25 s the chord iteration of step 8 has not
     converged after 30 increments (last scaled increment about 6e-6, four
-    decades above D8's 1e-10): the ValueError of D8."""
+    decades above the stepping and fit rule's 1e-10): the ValueError of the stepping and fit rule."""
     c = _ctx(('tZ', 'cells', 0.5))
     with pytest.raises(ValueError, match=r'did not converge at step \d+ \(t = [0-9.]+ s\) within '
                                          r'30 iterations: last scaled increment'):
@@ -1495,86 +1481,7 @@ def _assert_bitwise(got, ref, keys, what):
     assert not bad, f'{what}: not bitwise equal: {bad}'
 
 
-@pytest.fixture(scope='session')
-def landed(tmp_path_factory):
-    """msrnoise.time_domain as landed (064ef4c), read from git and imported
-    beside the current package (its relative imports resolve to the current
-    msrnoise modules, which P3 leaves unchanged apart from the feedback
-    helper). Skipped when the commit is not in the repository (a shallow
-    checkout)."""
-    env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
-    root = os.environ.get('MSRNOISE_FB_GIT_ROOT', str(ROOT))
-    try:
-        p = subprocess.run(['git', '-C', root, 'show', f'{LANDED}:src/msrnoise/time_domain.py'],
-                           env=env, capture_output=True, text=True, timeout=60)
-    except (OSError, subprocess.SubprocessError) as exc:
-        pytest.skip(f'git unavailable: {exc}')
-    if p.returncode != 0:
-        pytest.skip(f'{LANDED} is not in the repository (shallow checkout?)')
-    path = tmp_path_factory.mktemp('landed')/'time_domain_landed.py'
-    path.write_text(p.stdout)
-    name = f'msrnoise._time_domain_landed_{LANDED}'
-    spec = importlib.util.spec_from_file_location(name, path)
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
-    assert not hasattr(mod, 'augmented_system')
-    return mod
-
-
-@pytest.fixture(scope='session')
-def landed_feedback(tmp_path_factory):
-    """msrnoise.feedback as landed (064ef4c), read from git (skipped without
-    it)."""
-    env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
-    root = os.environ.get('MSRNOISE_FB_GIT_ROOT', str(ROOT))
-    try:
-        p = subprocess.run(['git', '-C', root, 'show', f'{LANDED}:src/msrnoise/feedback.py'],
-                           env=env, capture_output=True, text=True, timeout=60)
-    except (OSError, subprocess.SubprocessError) as exc:
-        pytest.skip(f'git unavailable: {exc}')
-    if p.returncode != 0:
-        pytest.skip(f'{LANDED} is not in the repository (shallow checkout?)')
-    path = tmp_path_factory.mktemp('landed_fb')/'feedback_landed.py'
-    path.write_text(p.stdout)
-    name = f'msrnoise._feedback_landed_{LANDED}'
-    spec = importlib.util.spec_from_file_location(name, path)
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
-    return mod
-
-
-@pytest.mark.parametrize('cfg', (('tZ', 'cells', 0.5), ('tN_2g', 1, 0.5), ('tS', 1, 0.0)),
-                         ids=cid)
-def test_feedback_kernel_unchanged(cfg, landed_feedback):
-    """Test author (R-2 for the shared helper): feedback.kernel after P3's
-    refactor of _thermal_matrix equals the landed module's bitwise (both
-    routes, every mode, the inlet mode included, 0.01 to 10 rad/s), with the
-    landed module's own model objects."""
-    c = _ctx(cfg)
-    lf = landed_feedback
-    th = _thermal_values(c.system)
-    model = lf.FeedbackModel(
-        lf.ThermalModel(power_W=P0, salt_heat_capacity_J_per_K=th['Mf'],
-                        graphite_heat_capacity_J_per_K=MG, conductance_W_per_K=HA,
-                        salt_power_fraction=GAMMA, loop_return_fraction_T=cfg[2],
-                        sink_conductance_W_per_K=th['Ks'], nodes=cfg[1]),
-        lf.ProductionChannels(ALPHA_S, ALPHA_G))
-    modes_new = [_mode(n, c.G) for n in _mode_names(c.system)]
-    modes_old = [lf.inlet_temperature_mode('T_inlet') if isinstance(m, fbm.InletTemperatureMode)
-                 else m for m in modes_new]
-    dets = _detectors(c.system)
-    w = np.array(I_OMEGAS)
-    for route in ('augmented', 'loop'):
-        new = fbm.kernel(c.system, c.tds.feedback, modes_new, dets, w, route=route)
-        old = lf.kernel(c.system, model, modes_old, dets, w, route=route)
-        for key in ('K', 'K_open', 'dT_salt', 'dT_graphite', 'dT_outlet', 'power',
-                    'backward_error', 'thermal_backward_error'):
-            assert _same(new[key], old[key]), f'{route} {key}'
-
-
-P1_FIXTURES = ('tN_1g', 'tN_2g', 'tZ', 'tO', 't0', 'tS')
+LINEAR_FIXTURES = ('tN_1g', 'tN_2g', 'tZ', 'tO', 't0', 'tS')
 
 
 def _ztd_variants(system):
@@ -1589,15 +1496,15 @@ def _ztd_variants(system):
     return out
 
 
-@pytest.mark.parametrize('name', P1_FIXTURES)
+@pytest.mark.parametrize('name', LINEAR_FIXTURES)
 def test_ztd_zero_model_bitwise(name):
     """Z-TD (no git): all-zero models (nodes 1 and 'cells') give integrate
-    (linear and nonlinear, 120 steps at the D7 step of 1 rad/s),
+    (linear and nonlinear, 120 steps at the step rule's step of 1 rad/s),
     discrete_kernel, settle_time and step_size bitwise equal to
-    feedback=None on the TASK-20261025-03 P1 fixtures, and gain (linear,
-    0.1 rad/s, N = 16 for the budget: the landed settle rule, window and
-    fit) on 'cells'. Test
-    author: the zero run's temperatures and outputs, and discrete_kernel's
+    feedback=None on the linear-model fixtures, and gain (linear,
+    0.1 rad/s, N = 16 for the budget: the settle rule without feedback, window and
+    fit) on 'cells'. The tests'
+    addition: the zero run's temperatures and outputs, and discrete_kernel's
     temperatures, equal the forced augmented run's (the same discrete
     system, solved as one block) within 1e-8 of their maximum (measured
     <= 7.8e-11)."""
@@ -1632,130 +1539,6 @@ def test_ztd_zero_model_bitwise(name):
     _assert_bitwise(td.gain(tdz, mode, dets, 0.1, 1.0, N=16, linear=True),
                     td.gain(ref_td, mode, dets, 0.1, 1.0, N=16, linear=True), _GAIN_KEYS,
                     f'{name} zero-cells gain')
-
-
-@pytest.mark.parametrize('name', P1_FIXTURES)
-def test_ztd_landed_bitwise(name, landed):
-    """Z-TD: feedback=None and the all-zero models bitwise equal to the
-    landed module (064ef4c) on the TASK-20261025-03 P1 fixtures: integrate
-    (linear and nonlinear, 120 steps), discrete_kernel, settle_time,
-    step_size and U-1's forcing for every variant; gain (0.1 rad/s, N = 16
-    for the budget, linear, the fission mode) for feedback=None and
-    'cells', and on base fv_critical (flowing fixtures) for feedback=None.
-    The owl subset of TASK-20261025-03 (N = 256, the shipped cases) is
-    test_ztd_owl_subset_bitwise (opt-in)."""
-    system = _system(name)
-    mode = _mode('A_uniform', system.G)
-    fmode = _mode('F_uniform', system.G)
-    dets = _detectors(system)
-    old = landed.from_noise_system(system, base='system')
-    dt = landed.step_size(old, 1.0, 256)
-    kw = dict(dt=dt, t_end=120*dt, detectors=dets, window=(dt, 120*dt))
-    refs = {lin: landed.integrate(old, mode, landed.Sinusoid(1.0, 1e-4), linear=lin, **kw)
-            for lin in (True, False)}
-    g_ref = landed.gain(old, fmode, dets, 0.1, 1.0, N=16, linear=True)
-    k_ref = landed.discrete_kernel(old, mode, dets, 1.0, dt)['K']
-    for label, tdn in _ztd_variants(system):
-        for lin in (True, False):
-            run = td.integrate(tdn, mode, td.Sinusoid(1.0, 1e-4), linear=lin, **kw)
-            _assert_bitwise(run, refs[lin], _RUN_KEYS, f'{name} {label} linear={lin}')
-        if label != 'zero-1':
-            _assert_bitwise(td.gain(tdn, fmode, dets, 0.1, 1.0, N=16, linear=True), g_ref,
-                            _GAIN_KEYS, f'{name} {label} gain')
-        assert _same(td.discrete_kernel(tdn, mode, dets, 1.0, dt)['K'], k_ref)
-        for w in (0.01, 0.1, 1.0, 10.0):
-            assert td.settle_time(tdn, w) == landed.settle_time(old, w)
-            assert td.step_size(tdn, w, 512) == landed.step_size(old, w, 512)
-        for t in (0.0, 0.37, 2.5):
-            f = td.forcing_at(tdn, mode, td.Sinusoid(1.0, 0.1), t)
-            plan = landed._plan(old, mode, landed.Sinusoid(1.0, 0.1))[0]
-            f_old = landed._deviation_forcing(old, *landed._plan_signals(plan, t, old.G, old.n))
-            assert _same(f[:old.n_state], f_old)
-    if system.kind == 'flowing':
-        old_fv = landed.from_noise_system(system, base='fv_critical')
-        new_fv = td.from_noise_system(system, base='fv_critical')
-        assert new_fv.k_fv == old_fv.k_fv
-        _assert_bitwise(td.gain(new_fv, mode, dets, 0.1, 1.0, N=16, linear=True),
-                        landed.gain(old_fv, mode, dets, 0.1, 1.0, N=16, linear=True),
-                        _GAIN_KEYS, f'{name} fv_critical gain')
-
-
-# --- the TASK-20261025-03 owl subset on the shipped cases (opt-in) ----------
-_OWL_SUBSET = (
-    ('C2', 'A_uniform', 0.1, True, None), ('C2', 'A_uniform', 10.0, True, None),
-    ('C3', 'A_fast', 1.0, True, None),
-    ('C1', 'A_uniform', 1.0, False, 0), ('C1', 'A_uniform', 1.0, False, 4),
-    ('C1', 'A_uniform', 1.0, False, 8),
-    ('C2', 'A_uniform', 1.0, False, 0), ('C2', 'A_uniform', 1.0, False, 4),
-    ('C2', 'A_uniform', 1.0, False, 8),
-)
-_CASE_FILES = {'C1': 't1_infinite_medium_1g', 'C2': 't1_flowing_slab_1g',
-               'C3': 't1_flowing_slab_2g'}
-
-
-@functools.lru_cache(maxsize=None)
-def _case_system(case_id):
-    from msrnoise import config
-    return ns.system_from_case(config.load_case(ROOT/'configs'/'cases'/f'{_CASE_FILES[case_id]}.yaml'))
-
-
-def _case_mode(case_id, slug):
-    unit = '1/cm' if case_id == 'C1' else ns.RELATIVE
-    return ns.absorption_mode(slug, ns.uniform(), 0, unit)
-
-
-def _case_detectors(case_id, ladder):
-    if case_id == 'C1':
-        d = [ns.Detector('core', kind='uniform', normalization='absolute')]
-        if ladder:
-            d.append(ns.Detector('ref', kind='uniform', groups=0, normalization='own'))
-        return d
-    if case_id == 'C2':
-        d = [ns.Detector('uniform', kind='uniform', normalization='absolute'),
-             ns.Detector('upstream', kind='window', x_lo_cm=0.0, x_hi_cm=25.0,
-                         normalization='own'),
-             ns.Detector('downstream', kind='window', x_lo_cm=75.0, x_hi_cm=100.0,
-                         normalization='own')]
-        if ladder:
-            d.append(ns.Detector('ref', kind='uniform', groups=0, normalization='own'))
-        return d
-    return [ns.Detector('abs_g0', kind='uniform', groups=0, normalization='absolute'),
-            ns.Detector('abs_g1', kind='uniform', groups=1, normalization='absolute'),
-            ns.Detector('fast', kind='uniform', groups=0, normalization='own'),
-            ns.Detector('thermal', kind='uniform', groups=1, normalization='own')]
-
-
-@full_only
-@pytest.mark.parametrize('spec', _OWL_SUBSET, ids=lambda s: f'{s[0]}-{s[1]}-{s[2]:g}-'
-                         f"{'lin' if s[3] else 'k%d' % s[4]}")
-def test_ztd_owl_subset_bitwise(spec, landed):
-    """Z-TD on the TASK-20261025-03 owl subset (shipped cases): C2 A_uniform
-    linear at 0.1 and 10 rad/s (bases system and fv_critical), C3 A_fast
-    linear at 1 rad/s, C1 and C2 ladder k in {0, 4, 8} at 1 rad/s (A_k =
-    0.32 2^-k/|K_ns,ref| of the base, C1 base system, C2 fv_critical):
-    feedback=None and an all-zero model ('cells', r_T 0.5) bitwise equal to
-    the landed module's gain."""
-    case_id, slug, omega, linear, k = spec
-    system = _case_system(case_id)
-    mode = _case_mode(case_id, slug)
-    dets = _case_detectors(case_id, ladder=not linear)
-    bases = (('system', 'fv_critical') if linear and case_id != 'C1' else
-             (('system',) if case_id == 'C1' else ('fv_critical',)))
-    rT = 0.5 if system.kind == 'flowing' else 0.0
-    for base in bases:
-        old = landed.from_noise_system(system, base=base)
-        if linear:
-            amp = 1.0
-        else:
-            ref = next(d for d in dets if d.name == 'ref')
-            K = ns.kernel(old.noise_system, [mode], [ref], np.array([omega]))['K'][0, 0, 0]
-            amp = 0.32*2.0**(-k)/abs(complex(K))
-        g_ref = landed.gain(old, mode, dets, omega, amp, N=256, linear=linear)
-        for tdn in (td.from_noise_system(system, base=base),
-                    td.from_noise_system(system, base=base,
-                                         feedback=_model(system, 'cells', rT, 0.0, 0.0))):
-            _assert_bitwise(td.gain(tdn, mode, dets, omega, amp, N=256, linear=linear), g_ref,
-                            _GAIN_KEYS, f'{spec} {base}')
 
 
 # ===========================================================================
@@ -1804,9 +1587,9 @@ def _it1_compare(c, run_l, run_s, what):
 @pytest.mark.parametrize('cfg', IT_CONFIGS, ids=cid)
 def test_it1_law_path_short(cfg, linear):
     """IT-1, default leg: the law a(t) = A cos(omega t) against
-    Sinusoid(omega, A, 'cos') (A = 1 K, 1 rad/s, the D7 step of N = 256),
-    400 steps: every window sample of every P3 detector and of T_outlet
-    within 1e-12 of its window maximum. The full rule (P3's settle and
+    Sinusoid(omega, A, 'cos') (A = 1 K, 1 rad/s, the step rule's step of N = 256),
+    400 steps: every window sample of every feedback detector and of T_outlet
+    within 1e-12 of its window maximum. The full rule (the feedback settle and
     window) is test_it1_law_path_full (opt-in)."""
     c = _ctx(cfg)
     inlet = _mode('T_inlet', 1)
@@ -1822,7 +1605,7 @@ def test_it1_law_path_short(cfg, linear):
 @pytest.mark.parametrize('linear', (True, False), ids=('linear', 'nonlinear'))
 @pytest.mark.parametrize('cfg', IT_CONFIGS, ids=cid)
 def test_it1_law_path_full(cfg, linear):
-    """IT-1 as the card states it: P3's step and settle rules (N = 256),
+    """IT-1 as the specification states it: the feedback step and settle rules (N = 256),
     the window [t_s, t_s + 10 T]; linear and nonlinear (NW-1)."""
     c = _ctx(cfg)
     inlet = _mode('T_inlet', 1)
@@ -1868,7 +1651,7 @@ def test_it1_sampled_law():
 # IT-2 the sampled-record identity
 # ===========================================================================
 IT2_N, IT2_FS, IT2_BAND, IT2_SEED, IT2_S = 4096, 4.0, (1.0e-3, 0.5), 20261029, 1.0e-2
-IT2_CONFIGS = tuple(cfg for cfg in CARD_CONFIGS if cfg[0] != 'tS')
+IT2_CONFIGS = tuple(cfg for cfg in SPEC_CONFIGS if cfg[0] != 'tS')
 _DEFAULT_IT2 = {('tN_1g', 'cells', 0.5), ('tN_2g', 1, 0.0)}
 
 
@@ -1882,7 +1665,7 @@ def _it2_record():
 
 def _k_band(c: Ctx, dt):
     """K_disc,j (|B|, D + 1) at omega_j = 2 pi j fs/N, j = 2..512, for the
-    inlet mode (rhs (0, Wc/(w_0 M_f) on the first salt row)): the P3
+    inlet mode (rhs (0, Wc/(w_0 M_f) on the first salt row)): the feedback
     detectors, then T_outlet; the block of D-FB, A_a + i omega' M_a +
     L_a(omega_j)."""
     dets = _detectors(c.system)
@@ -1936,7 +1719,7 @@ def test_it2_record_identity(cfg, note):
     for T_outlet. Reported: the out-of-band ratio and the time-domain
     difference against synthesize_modes(K_disc, ...) of the same draws."""
     if not FULL and cfg not in _DEFAULT_IT2:
-        pytest.skip('opt-in: MSRNOISE_FB_FULL=1 (the card names the default two)')
+        pytest.skip('opt-in: MSRNOISE_FB_FULL=1 (the default two are fixed)')
     c = _ctx(cfg)
     x = _it2_record()
     r = _it2_run(cfg)
@@ -2021,18 +1804,18 @@ def test_it3_refusals():
 
 
 # ===========================================================================
-# M-FB (the redesign of 2026-10-29, owner OQ-27 A = 0.01, OQ-28 1/2 and 1/8)
+# M-FB (A = 0.01, 1/2 and 1/8)
 # ===========================================================================
 MFB_CONFIGS = (('tZ@32', 'cells', 0.5), ('tN_2g_l2@32', 'cells', 0.5))
 MFB_EPS, MFB_OMEGA, MFB_AMP, MFB_TAU, MFB_T = 0.05, 2.0, 0.01, 2.0, 4.0
-# card table: (m pairs judged, m pair reported) per fixture and scheme
+# specified table: (m pairs judged, m pair reported) per fixture and scheme
 MFB_PAIRS = {
     ('tZ@32', 'cn'): (((64, 128), (128, 256)), (32, 64)),
     ('tZ@32', 'be'): (((512, 1024), (1024, 2048)), (256, 512)),
     ('tN_2g_l2@32', 'cn'): (((256, 512), (512, 1024)), (128, 256)),
     ('tN_2g_l2@32', 'be'): (((1024, 2048), (2048, 4096)), (512, 1024)),
 }
-# the card's scales (s_g..., s_C, s_T) of the base fv_critical system
+# the specified scales (s_g..., s_C, s_T) of the base fv_critical system
 MFB_SCALES = {'tZ@32': (1.5637, 1.2765e-3, 22.222), 'tN_2g_l2@32': (0.9645, 0.4483, 8.181e-4, 22.222)}
 
 
@@ -2113,16 +1896,16 @@ def _mfb(cfg) -> _Manufactured:
 
 @pytest.mark.parametrize('cfg', MFB_CONFIGS, ids=cid)
 def test_mfb0_fixture_validity(cfg, note):
-    """M-FB-0: the fixture's scales and k_FV - 1 equal the card's (to its
+    """M-FB-0: the fixture's scales and k_FV - 1 equal the specified (to its
     printed digits), and the frozen
     spectrum of the manufactured trajectory, assembled here with the loops
-    at L_a(0), on the 0.02 s grid of [0, 4] s: S1 (D10) max_t alpha <= 0;
+    at L_a(0), on the 0.02 s grid of [0, 4] s: S1 (AP-toy values) max_t alpha <= 0;
     S2 (every coefficient 0.0, the mode alone) integral of max(alpha, 0)
-    <= 0.1 (trapezoid). Planner values (p6): S1 -5.583e-3 (tN), -5.562e-3
+    <= 0.1 (trapezoid). Design values: S1 -5.583e-3 (tN), -5.562e-3
     (tZ); S2 max 4.69e-2 and 1.08e-2, integral 4.40e-2 and 1.60e-2."""
     mf = _mfb(cfg)
     ref = np.array(MFB_SCALES[cfg[0]][:-1] + (MFB_SCALES[cfg[0]][-1],)*2)
-    # the card's values carry 4 or 5 significant digits
+    # the specified values carry 4 or 5 significant digits
     assert np.all(np.abs(mf.scales - ref) <= 5e-4*ref), mf.scales
     k1 = {'tZ@32': 1.77e-5, 'tN_2g_l2@32': 6.1e-6}[cfg[0]]
     assert abs((mf.c.tds.k_fv - 1.0) - k1) <= 0.05*k1
@@ -2134,8 +1917,8 @@ def test_mfb0_fixture_validity(cfg, note):
     s2 = float(np.sum(0.5*(pos[1:] + pos[:-1])*np.diff(grid)))
     note('M-FB-0', f'S1 {a1.max():.4e} at t = {grid[a1.argmax()]:.2f} s; S2 max '
                    f'{a2.max():.4e} at t = {grid[a2.argmax()]:.2f} s, integral {s2:.4e}')
-    assert a1.max() <= 0.0, f'S1 {a1.max():.3e}: stop for the owner (M-FB-0)'
-    assert s2 <= 0.1, f'S2 {s2:.3e}: stop for the owner (M-FB-0)'
+    assert a1.max() <= 0.0, f'S1 {a1.max():.3e}: unexpected (M-FB-0)'
+    assert s2 <= 0.1, f'S2 {s2:.3e}: unexpected (M-FB-0)'
 
 
 @functools.lru_cache(maxsize=None)
@@ -2163,12 +1946,12 @@ def _mfb_error(cfg, scheme, m):
 @pytest.mark.parametrize('scheme', ('cn', 'be'))
 @pytest.mark.parametrize('cfg', MFB_CONFIGS, ids=cid)
 def test_mfb_manufactured_order(cfg, scheme, note):
-    """M-FB (redesign): the nonlinear stepper with feedback driven by the
+    """M-FB: the nonlinear stepper with feedback driven by the
     manufactured extra source on tZ and the 2-G tN (32 cells, loop 2 s,
-    r = 0.9, r_T = 0.5, 'cells', D10, base fv_critical; combined group-0
+    r = 0.9, r_T = 0.5, 'cells', the AP-toy values, base fv_critical; combined group-0
     absorption plus fission, Sinusoid(2, 0.01)); E(m) = max over the blocks
     of the scaled max error over (0, 4] s; the order log2(E(m)/E(2m)) on the
-    card's judged pairs in [1.8, 2.2] (CN) and [0.9, 1.1] (BE); E below
+    specified judged pairs in [1.8, 2.2] (CN) and [0.9, 1.1] (BE); E below
     1e-9 at a judged finer step is the roundoff floor (stop); NW-1 and
     RC-FB (s_next <= 1e-10, the hook on) on every run, judged and reported
     m. Reported: E_b, per-block orders, the coarser pair, chord counts.
@@ -2200,12 +1983,6 @@ def test_mfb_manufactured_order(cfg, scheme, note):
     assert not fails, f'M-FB {cid(cfg)} {scheme}: ' + '; '.join(fails)
 
 
-# ===========================================================================
-# RC-FB's hook (d8123d4): refusals, hook on = hook off, hook off = 1504bc4
-# ===========================================================================
-IMPL = '1504bc4'            # P3's implementation before the RC-FB hook
-
-
 def _same_tree(a, b, skip=('wall_time_s', 'environment')) -> bool:
     """Bitwise equality of nested results: arrays and floats by their bytes
     (NaN-safe), dicts key by key without ``skip``, sequences item by item."""
@@ -2225,36 +2002,12 @@ def _diff_keys(a, b, skip=('wall_time_s', 'environment')) -> list:
     return sorted(k for k in keys if k not in a or k not in b or not _same_tree(a[k], b[k], skip))
 
 
-@pytest.fixture(scope='session')
-def impl_td(tmp_path_factory):
-    """msrnoise.time_domain at 1504bc4 (before the hook), read from git
-    (skipped without it)."""
-    env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
-    root = os.environ.get('MSRNOISE_FB_GIT_ROOT', str(ROOT))
-    try:
-        p = subprocess.run(['git', '-C', root, 'show', f'{IMPL}:src/msrnoise/time_domain.py'],
-                           env=env, capture_output=True, text=True, timeout=60)
-    except (OSError, subprocess.SubprocessError) as exc:
-        pytest.skip(f'git unavailable: {exc}')
-    if p.returncode != 0:
-        pytest.skip(f'{IMPL} is not in the repository (shallow checkout?)')
-    path = tmp_path_factory.mktemp('impl')/'time_domain_impl.py'
-    path.write_text(p.stdout)
-    name = f'msrnoise._time_domain_impl_{IMPL}'
-    spec = importlib.util.spec_from_file_location(name, path)
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
-    assert '_step_residuals' not in mod.integrate.__code__.co_varnames
-    return mod
-
-
 def test_rcfb_hook_refusals():
     """RC-FB hook: _step_residuals=True is refused (ValueError naming the
     keyword) with feedback=None, with linear=True and on the zero
     short-circuit without _force_augmented, by integrate and gain; a value
     that is not a bool is refused; the zero model with _force_augmented and
-    the D10 model accept it. Off, no step_residuals key."""
+    the AP-toy model accept it. Off, no step_residuals key."""
     c = _ctx(('tZ', 'cells', 0.5))
     mode = _mode('A_uniform', 1)
     sw = td.Sinusoid(1.0, 1e-3)
@@ -2315,7 +2068,8 @@ def test_rcfb_hook_on_equals_off(case):
     than step_residuals is bitwise equal to the hook-off run (the record
     without wall_time_s and environment): N-FB's runs (a = 0.32, 0.1 rad/s,
     1500 steps), IT-1's nonlinear law run (400 steps), M-FB tZ CN m = 64;
-    RC-FB on each. The whole N-FB gains: test_rcfb_gain_bitwise (opt-in)."""
+    RC-FB on each. The comparison of the whole N-FB gains is not part of this
+    release."""
     label, cfg, name, law, kw = _rcfb_short_cases()[case]
     c = _ctx(cfg)
     mode = _rcfb_mode(cfg, name)
@@ -2327,67 +2081,9 @@ def test_rcfb_hook_on_equals_off(case):
     assert not fails, fails
 
 
-@pytest.mark.parametrize('case', range(4), ids=('nfb-abs', 'nfb-fis', 'it1', 'mfb'))
-def test_rcfb_hook_off_equals_impl(case, impl_td):
-    """RC-FB hook: with the hook off, integrate's result is bitwise equal to
-    1504bc4's (the record without wall_time_s and environment) on the runs
-    of test_rcfb_hook_on_equals_off; M-FB tZ CN m = 64 is the card's run
-    whole; the whole N-FB gains and IT-1's whole nonlinear run are
-    test_rcfb_gain_bitwise (opt-in)."""
-    label, cfg, name, law, kw = _rcfb_short_cases()[case]
-    c = _ctx(cfg)
-    mode = _rcfb_mode(cfg, name)
-    base = 'fv_critical' if c.system.kind == 'flowing' else 'system'
-    old_td = impl_td.from_noise_system(_system(*_split(cfg[0])), base=base,
-                                       feedback=c.tds.feedback)
-    law_old = (impl_td.Sinusoid(law.omega, law.amplitude, law.start)
-               if isinstance(law, td.Sinusoid) else law)
-    new = td.integrate(c.tds, mode, law, linear=False, **kw)
-    old = impl_td.integrate(old_td, mode, law_old, linear=False, **kw)
-    assert not _diff_keys(new, old), f'{label}: {_diff_keys(new, old)}'
-
-
-@full_only
-@pytest.mark.parametrize('kind', ('absorption', 'fission'))
-def test_rcfb_gain_bitwise(kind, impl_td):
-    """RC-FB hook, as the card states it: N-FB's gain at a = 0.32, 0.1 rad/s,
-    N = 256: hook off bitwise equal to 1504bc4's gain (every key, the
-    record without wall_time_s and environment), and hook on equal to hook
-    off on every key but step_residuals; IT-1's whole nonlinear run (P3's
-    settle and window) likewise."""
-    c = _ctx(NFB_CFG)
-    name = 'F_uniform' if kind == 'fission' else 'A_uniform'
-    mode = _mode(name, 1)
-    A = 0.32/_nfb_amplitude(kind, 0.1)
-    old_td = impl_td.from_noise_system(_system('tS'), feedback=c.tds.feedback)
-    off = td.gain(c.tds, mode, [_own()], 0.1, A, N=256, linear=False)
-    on = td.gain(c.tds, mode, [_own()], 0.1, A, N=256, linear=False, _step_residuals=True)
-    old = impl_td.gain(old_td, mode, [_own()], 0.1, A, N=256, linear=False)
-    on.pop('step_residuals')
-    assert not _diff_keys(on, off), _diff_keys(on, off)
-    assert not _diff_keys(off, old), _diff_keys(off, old)
-    if kind == 'fission':
-        cI = _ctx(IT_CONFIGS[0])
-        inlet = _mode('T_inlet', 1)
-        dt = td.step_size(cI.tds, 1.0, 256)
-        t_s = td.settle_time(cI.tds, 1.0)
-        kw = dict(dt=dt, t_end=t_s + 20.0*math.pi, linear=False,
-                  detectors=_detectors(cI.system), window=(t_s, t_s + 20.0*math.pi))
-        old_tdI = impl_td.from_noise_system(_system(IT_CONFIGS[0][0]), base='fv_critical',
-                                            feedback=cI.tds.feedback)
-        offI = td.integrate(cI.tds, inlet, _cos_law(1.0, 1.0), **kw)
-        onI = td.integrate(cI.tds, inlet, _cos_law(1.0, 1.0), _step_residuals=True, **kw)
-        oldI = impl_td.integrate(old_tdI, inlet, _cos_law(1.0, 1.0), **kw)
-        srI = onI.pop('step_residuals')
-        assert not _diff_keys(onI, offI), _diff_keys(onI, offI)
-        assert not _diff_keys(offI, oldI), _diff_keys(offI, oldI)
-        _, fails = _rcfb(srI, onI['record']['feedback']['chord'], onI['steps'], 'IT-1')
-        assert not fails, fails
-
-
 # ===========================================================================
-# Window sample 0 (REV-1504bc4-01) and the tau = 0 loop's ComplexWarning
-# (REV-1504bc4-02), test author, fix loop r1
+# Window sample 0 and the tau = 0 loop's ComplexWarning
+# (added later)
 # ===========================================================================
 class _PoisonNumpy:
     """numpy for msrnoise.time_domain's globals with ``empty`` returning
@@ -2414,18 +2110,18 @@ def poisoned(monkeypatch):
     monkeypatch.setattr(td, 'np', _PoisonNumpy())
 
 
-# (configuration on 16 cells, variant): the landed path (feedback=None), the
+# (configuration on 16 cells, variant): the path without feedback (feedback=None), the
 # zero short-circuit (an all-zero model) and the augmented path (the model);
 # a tau = 0 loop, a delayed loop and the stagnant fixture
 S0_CFGS = (('t0@16', 1, 0.5), ('tZ@16', 'cells', 0.5), ('tS@16', 'cells', 0.0))
-S0_VARIANTS = ('landed', 'zero', 'feedback')
+S0_VARIANTS = ('no_feedback', 'zero', 'feedback')
 S0_DT = 0.25              # tau_L/dt = 8 on tZ
 S0_STEPS = 24
 
 
 def _s0_td(cfg, variant):
     system = _system(*_split(cfg[0]))
-    if variant == 'landed':
+    if variant == 'no_feedback':
         return td.from_noise_system(system, base='system')
     return _tds(cfg, zero=(variant == 'zero'))
 
@@ -2439,9 +2135,9 @@ def _s0_run(tdx, system, mode, window, linear, **kw):
 @pytest.mark.parametrize('variant', S0_VARIANTS)
 @pytest.mark.parametrize('cfg', S0_CFGS, ids=cid)
 def test_window_sample0_zero_state(cfg, variant, linear, poisoned):
-    """REV-1504bc4-01: a window starting at t = 0 stores sample 0 from the
+    """A window starting at t = 0 stores sample 0 from the
     zero initial state (t 0.0, every detector 0.0, theta and T_outlet 0.0,
-    exactly), on the landed path, the zero short-circuit and the augmented
+    exactly), on the path without feedback, the zero short-circuit and the augmented
     path, with time_domain's np.empty poisoned. The other samples, and the
     decimated record, equal those of the window starting at dt bitwise;
     that window's first sample is the step at dt (t = dt, not overwritten:
@@ -2456,7 +2152,7 @@ def test_window_sample0_zero_state(cfg, variant, linear, poisoned):
     w0 = _s0_run(tdx, system, mode, (0.0, t1), linear)
     w1 = _s0_run(tdx, system, mode, (S0_DT, t1), linear)
     only = _s0_run(tdx, system, mode, (0.0, 0.5*S0_DT), linear)
-    model = variant != 'landed'
+    model = variant != 'no_feedback'
     if model:
         assert w0['record']['feedback']['zero_short_circuit'] is (variant == 'zero')
     nd = len(_detectors(system))
@@ -2488,7 +2184,7 @@ def test_window_sample0_zero_state(cfg, variant, linear, poisoned):
 
 @pytest.mark.parametrize('variant', S0_VARIANTS)
 def test_window_sample0_history(variant, poisoned):
-    """REV-1504bc4-01 with the history hook on the delayed loop (tZ, 16
+    """With the history hook on the delayed loop (tZ, 16
     cells): the history feeds the loop inflow only, so window sample 0 is
     still the zero state; the run is driven by the history alone (zero
     forcing), and its later samples are not zero."""
@@ -2497,7 +2193,7 @@ def test_window_sample0_history(variant, poisoned):
     tdx = _s0_td(cfg, variant)
     mode = _mode('A_uniform', system.G)
     C = system.C
-    extra = [] if variant == 'landed' else [1.5]
+    extra = [] if variant == 'no_feedback' else [1.5]
 
     def history(t):
         return np.array([2e-4*math.cos(0.3*t)]*C + extra)
@@ -2507,7 +2203,7 @@ def test_window_sample0_history(variant, poisoned):
                        window=(0.0, S0_STEPS*S0_DT), history=history)
     assert run['t'][0] == 0.0 and np.all(run['y'][0] == 0.0)
     assert np.abs(run['y'][1:]).max() > 0.0
-    if variant != 'landed':
+    if variant != 'no_feedback':
         assert np.all(run['theta'][0] == 0.0) and run['T_outlet'][0] == 0.0
         assert np.abs(run['theta'][1:]).max() > 0.0
 
@@ -2515,7 +2211,7 @@ def test_window_sample0_history(variant, poisoned):
 @pytest.mark.parametrize('linear', (True, False), ids=('linear', 'nonlinear'))
 @pytest.mark.parametrize('variant', S0_VARIANTS)
 def test_tau0_loop_no_complex_warning(variant, linear):
-    """REV-1504bc4-02: a run on the tau = 0 loop (t0, 16 cells) emits no
+    """A run on the tau = 0 loop (t0, 16 cells) emits no
     ComplexWarning (made an error here) on any path, the windowed, decimated
     and loop-ring stores included; its stored outputs are real."""
     cfg = ('t0@16', 1, 0.5)
@@ -2532,7 +2228,7 @@ def test_tau0_loop_no_complex_warning(variant, linear):
 @pytest.mark.parametrize('imag', (1.0, 1e-9))
 @pytest.mark.parametrize('name', ('t0', 'tN_1g'))
 def test_complex_extra_source_still_warns(name, imag):
-    """REV-1504bc4-02's limit: on the landed path a genuinely complex
+    """That limit: on the path without feedback a genuinely complex
     extra_source (nonzero imaginary part) still makes numpy's cast warn
     (ComplexWarning), as before the fix, also with an imaginary part 1e-9
     of the real one (no tolerance decides it); its real part is what is

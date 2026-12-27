@@ -12,7 +12,7 @@
 # traditional systems"). Delayed data (beta per group, lambda) and u equal
 # msr_1g_flowing.yaml's (toy one-family values). A case makes the medium
 # critical by scaling every group's sigma_a by one factor
-# (flowing.critical_sigma_a). Card TASK-20261004-01.
+# (flowing.critical_sigma_a).
 name: msr_2g_flowing
 groups: 2
 units:

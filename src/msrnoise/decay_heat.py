@@ -1,19 +1,19 @@
 """Decay heat in the power-to-temperature path of :mod:`msrnoise.feedback`
-and of the at-power state (card TASK-20261111-01 P4, D5).
+and of the at-power state.
 
 A fraction of the fission energy is deposited with delay by emitter
 families (lumped fission-product decay-heat groups at equilibrium with the
-fission rate, card OQ-6), each fixed in place or carried by the salt
+fission rate), each fixed in place or carried by the salt
 (decaying in the core and in the external loop). Harmonic convention
 exp(+i omega t), s = i omega.
 
-* **Families (D5).** Family k: ``decay_per_s`` lambda_k > 0,
+* **Families.** Family k: ``decay_per_s`` lambda_k > 0,
   ``power_fraction`` f_k >= 0 (the equilibrium decay power over the fission
   power), ``carrier`` ``'fixed'`` or ``'salt'``, ``return_fraction`` r_k
   (salt only; None: the system's), ``salt_power_fraction`` gamma_k (None:
   the thermal model's gamma). f_d = sum_k f_k < 1.
 * **Stored heat.** With pi(x) the fission-power density fraction (per cm;
-  ``feedback`` D2: production with every fission, the feedback's direct
+  as in ``feedback``: production with every fission, the feedback's direct
   term and the mode's direct term included) and h_k the family's stored
   heat per unit P0::
 
@@ -35,12 +35,12 @@ exp(+i omega t), s = i omega.
   loop-released l = sum_k u h_k(L) (1 - exp(-lambda_k tau_L)), discharged
   d = sum_k u h_k(L) exp(-lambda_k tau_L) (1 - r_k) (open inlet: l = 0,
   d = sum_k u h_k(L)); c + l + d = 1. Loop-released heat is recorded and
-  not returned to the core inlet (card OQ-5).
+  not returned to the core inlet.
 * **Solve.** Route ``'augmented'`` (``Omega.solve_augmented``) and the zero
   short-circuit of ``feedback.kernel``: one splu per omega, every right side
   refined by ``REFINE_STEPS`` steps on the same factors with the residual
-  b - Z z computed in double-double arithmetic (``residual_dd``; card
-  P4-fix1, owner 2026-11-17). The paths without decay heat keep their single
+  b - Z z computed in double-double arithmetic (``residual_dd``). The paths
+  without decay heat keep their single
   plain-double step.
 
 A ``DecayHeat`` whose every ``power_fraction`` is exactly 0.0 changes
@@ -65,16 +65,16 @@ from . import noise_sim
 FORMAT = 'msrnoise-decay-heat/1'
 CARRIERS = ('fixed', 'salt')
 TRANSPORT = 'plug_linear'
-DEFINITION = ('D5: salt (s + lambda) h + u dh/dx = f pi, h(0) = r exp(-(lambda + s) tau_L) h(L); '
+DEFINITION = ('salt (s + lambda) h + u dh/dx = f pi, h(0) = r exp(-(lambda + s) tau_L) h(L); '
               'fixed (s + lambda) h = f pi; node deposition q_j = (1 - f_d) pi_j + sum_k lambda_k '
               'int_{N_j} h_k dx, prompt part split by gamma, family k by gamma_k; pi the '
               'fission-power density fraction (every fission, the feedback and mode direct terms '
               'included)')
 LOOP_HEAT = ('loop-released heat u h(L) (1 - exp(-lambda tau_L)) is recorded and not returned '
-             'to the core inlet (card OQ-5); discharged u h(L) exp(-lambda tau_L) (1 - r)')
-EQUILIBRIUM = 'every family at equilibrium with the fission rate (card OQ-6)'
+             'to the core inlet; discharged u h(L) exp(-lambda tau_L) (1 - r)')
+EQUILIBRIUM = 'every family at equilibrium with the fission rate'
 # Decay-heat solves (Omega.solve_augmented, feedback's zero short-circuit): steps of
-# iterative refinement on the same splu factors, residual in double-double (card P4-fix1).
+# iterative refinement on the same splu factors, residual in double-double.
 REFINE_STEPS = 2
 RESIDUAL = ('double-double residual b - Z z (Veltkamp-split TwoProduct, TwoSum accumulation '
             'per sparse row), correction on the same splu factors')
@@ -221,7 +221,7 @@ def _fraction(value, name: str) -> float:
 
 @dataclass(frozen=True, eq=False)
 class HeatFamily:
-    """One decay-heat family (D5): name; decay_per_s lambda (> 0, 1/s);
+    """One decay-heat family: name; decay_per_s lambda (> 0, 1/s);
     power_fraction f (>= 0: equilibrium decay power over fission power);
     carrier 'fixed' (deposited where the fission happened) or 'salt'
     (carried by the salt through core and loop); return_fraction r in
@@ -277,7 +277,7 @@ class HeatFamily:
 
 @dataclass(frozen=True, eq=False)
 class DecayHeat:
-    """A set of decay-heat families (D5): families, a nonempty sequence of
+    """A set of decay-heat families: families, a nonempty sequence of
     HeatFamily with unique names and total fraction f_d = sum f_k < 1;
     source: provenance (from_yaml), or None."""
     families: tuple
@@ -329,7 +329,7 @@ class DecayHeat:
 def from_yaml(path, *, carrier: str, return_fraction=None, salt_power_fraction=None) \
         -> DecayHeat:
     """A DecayHeat from a family file of format msrnoise-decay-heat/1
-    (tools/decay_heat.py lump; configs/feedback/decay_heat_u235.yaml,
+    (configs/feedback/decay_heat_u235.yaml,
     decay_heat_u233.yaml): every family takes the given carrier ('fixed'
     or 'salt'), return_fraction and salt_power_fraction. ValueError on
     another format, a missing or non-numeric value, or a refused family."""
@@ -432,7 +432,7 @@ def _node_sum(node: np.ndarray, nT: int, v: np.ndarray) -> np.ndarray:
 
 def steady(system, decay_heat: DecayHeat, cell_fraction, node_of_cell, n_nodes: int,
            gamma: float) -> dict:
-    """The steady (DC) deposition of a fission-power distribution (D5):
+    """The steady (DC) deposition of a fission-power distribution:
     cell_fraction p_i (n,), the fission-power fraction of each cell (sum
     1); node_of_cell (n,), n_nodes; gamma the thermal model's salt power
     fraction. Returns q (n_T,) the deposited fraction per node, q_salt,
@@ -661,8 +661,8 @@ class Omega:
         z <- z + Z^-1 (r - Z z), the residual in double-double
         (refined_solve, residual_dd). A plain-double residual leaves
         componentwise backward errors of 1e-11 to 1e-9 in the emitter rows
-        of fast salt families at the inlet cells (MSRE, M = 4096), however
-        many steps (card P4-fix1, owner 2026-11-17). The path without decay
+        of fast salt families at the inlet cells of a fine mesh, however
+        many steps. The path without decay
         heat keeps its single plain step."""
         from scipy.sparse.linalg import splu
         Z = self.Z

@@ -121,10 +121,10 @@ def _run_flowing(case: dict) -> dict:
                                                 response[:, g], m)
     rel_by_group = abs(g_num_by_group-g_exact_by_group)/abs(g_exact_by_group)
     phase_by_group = abs(np.angle(g_num_by_group/g_exact_by_group))
-    # The gate covers EVERY group (review.g1 M8): the maximum over groups of
+    # The gate covers EVERY group: the maximum over groups of
     # the per-frequency relative error |G_num,g - G_expm,g|/|G_expm,g| (abs
-    # denominators). Measured on t1_flowing_slab_2g (the 0.3.0 medium,
-    # f628aa5): fast 5.631e-3, thermal 5.631e-3 (the same with max|G_expm,g|
+    # denominators). Measured on t1_flowing_slab_2g (the medium of release
+    # 0.3.0): fast 5.631e-3, thermal 5.631e-3 (the same with max|G_expm,g|
     # over omega as the denominator), both below the case rtol 2e-2. A phi_g
     # vs J_{g-1} extraction error in group g >= 1 now fails the case.
     delta_phi = amplitude*response

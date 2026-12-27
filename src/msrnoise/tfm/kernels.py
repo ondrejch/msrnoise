@@ -1,4 +1,4 @@
-"""Element time kernels of the TFM kinetics operator (TFM-C P2a).
+"""Element time kernels of the TFM kinetics operator.
 
 A kernel gives, for a set of mesh elements ``(dest, born)``, the Laplace
 transform ``F(s) = E[exp(-s tau)]`` of the normalized time distribution

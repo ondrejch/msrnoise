@@ -1,6 +1,6 @@
-"""Named axes, meshes and field layouts of the TFM exports (TFM-C P1).
+"""Named axes, meshes and field layouts of the TFM exports.
 
-Every array of a TFM-A/B export is described by a :class:`FieldSpec`: a
+Every array of an export is described by a :class:`FieldSpec`: a
 canonical name, the mesh it lives on (``'A'``, ``'R1'``, ``'R2'``, or
 ``None`` for global quantities), its named axes, and the producer keys that
 hold it per statistic. Canonical statistics are ``'mean'`` and ``'std'``
@@ -11,19 +11,19 @@ Axes and their explicit coordinates:
 
 * ``family``: delayed family 1..6 at axis positions 0..5 (OpenMC
   ``DelayedGroupFilter`` order, no re-sorting); 1..C for an export with C
-  families (the TFM-C P6 multigroup exports, :func:`family_axis`).
+  families (multigroup exports, :func:`family_axis`).
 * ``born_type``: 0 = prompt-born, 1..6 (1..C) = born from delayed family
   1..6 (1..C); the position equals the coordinate (unlike ``family``).
 * ``moment``: ``LifetimeMoment`` order n = 0..2 (score x tau^n, s^n).
 * ``dest``, ``born``: the flat OpenMC ``RegularMesh`` bin index
   ``d = ix + nx*(iy + ny*iz)`` (x fastest) of the field's mesh, or, on a
-  :class:`CylindricalMesh` (the TFM-MSRE exports), the OpenMC
+  :class:`CylindricalMesh` (the MSRE exports), the OpenMC
   ``CylindricalMesh`` index ``d = ir + nr*(iphi + nphi*iz)`` (r fastest; one
   azimuthal bin: ``d = ir + nr*iz``). Matrices are stored ``(dest, born)``
   exactly as exported and are never re-transposed.
 * ``time`` / ``time_global``: time-bin index of the fixed-source histograms;
   the bin edges [s] are carried on the axis.
-* ``ix``, ``iy``, ``iz``: the 3-D view of the TFM-A inverse velocity
+* ``ix``, ``iy``, ``iz``: the 3-D view of the inverse velocity
   (``[ix, iy, iz] = flat.reshape((nx, ny, nz), order='F')``).
 
 Pure numpy; no OpenMC, h5py or ``tools/`` imports.
@@ -106,7 +106,7 @@ FIXED_AXES = {a.name: a for a in (FAMILY, BORN_TYPE, MOMENT)}
 
 def family_axis(n_families: int = N_FAMILIES) -> Axis:
     """The ``family`` axis of an export with ``n_families`` delayed families
-    (``FAMILY`` for the 6 of TFM-A/B)."""
+    (``FAMILY`` for 6)."""
     if n_families == N_FAMILIES:
         return FAMILY
     return Axis('family', np.arange(1, n_families + 1),
@@ -185,7 +185,7 @@ class Mesh:
 @dataclass(frozen=True)
 class CylindricalMesh:
     """A cylindrical (r, phi, z) mesh of an export (OpenMC ``CylindricalMesh``;
-    the TFM-MSRE meshes C1 and C2). Edges are the exported doubles, strictly
+    the MSRE meshes C1 and C2). Edges are the exported doubles, strictly
     increasing; the flat bin index is :data:`CYL_FLAT_INDEX` (r fastest).
     ``dims`` is (nr, nphi, nz). It has no corners (``lower_left`` and
     ``upper_right`` are None) and no ``ix``/``iy``/``iz`` axes."""

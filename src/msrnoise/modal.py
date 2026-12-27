@@ -1,5 +1,4 @@
-"""Separable 2-D noise responses on an x-z rectangle by transverse modes
-(card TASK-20261012-03 P4a, spec M5).
+"""Separable 2-D noise responses on an x-z rectangle by transverse modes.
 
 Geometry. A rectangle [0, W] x [0, H]: x transverse, z axial (the salt
 flows along +z at the plug speed u of the medium). Zero flux on x = 0 and
@@ -37,8 +36,8 @@ same phi0_z with sigma_a,g + D_g B_p^2.
 Sources (``Source``): a transverse shape f(x) (``Transverse``: point,
 window or uniform) times the axial terms of noise_sim (absorption, fission,
 external source; any axial shape) and noise_field.RemovalTerm, or a point in
-z (``z0_cm``: the FV box of unit strength in the cell containing z0, rule
-K1). Amplitude units as noise_sim; a relative absorption refers to the
+z (``z0_cm``: the FV box of unit strength in the cell containing z0,
+the discrete point source). Amplitude units as noise_sim; a relative absorption refers to the
 PHYSICAL sigma_a of the 2-D medium (not sigma_a + D B_p^2), a relative
 fission to the scaled nu_sigma_f, a relative removal to scatter. Transverse
 weights per term:
@@ -60,7 +59,7 @@ K_p[d, s] = E_d N_d T_p,d sum_t c_p,t r_d^T A_p^{-1} b_t, T_p,d the
 detector's transverse factor, r_d its axial row, b_t the axial forcing of
 term t on phi0_z.
 
-Kummer acceleration (M5). For large B_p the mode response becomes local,
+Kummer acceleration. For large B_p the mode response becomes local,
 delta phi_g,p^(0)(z) = b_n,g,p(z)/(D_g B_p^2) (b_n the NEUTRON forcing;
 the precursor-row forcing is not in the local term), so
 
@@ -89,7 +88,7 @@ in z with sigma_a,g + D_g B_p^2, or by the axial-mode sum of the same
 functions in x with sigma_a,g + D_g (q pi/H)^2. ``fv_green``: the FV route
 of the same Green's function (``noise_field.green_map`` per mode, no
 criticality needed). The channel void (``void_terms``, ``element_kernel``,
-``field_csd``): per mode the 1-D element kernel of P2 with the weight
+``field_csd``): per mode the 1-D element kernel of noise_field with the weight
 int_channel psi_p psi_1 dx; S_y = K_T Sigma_p K_T^H with the noise_field
 covariances built on the fundamental axial system.
 
@@ -97,7 +96,7 @@ Conventions as noise_sim and spectra: exp(+i omega t), kernels K[f,
 detector, source] at omega_rad_s = 2 pi f_hz, densities one-sided per Hz,
 S_ij = E[Y_i conj(Y_j)].
 
-The 3-D cylinder (card P4b; the "disk" functions below). A cylinder of
+The 3-D cylinder (the "disk" functions below). A cylinder of
 radius R and height H: the transverse section is the disk r <= R (zero
 flux on r = R in every group), z axial as above (the salt flows along +z,
 plug flow, a channel-preserving loop or an open inlet). Disk modes, for
@@ -113,7 +112,7 @@ orthonormal on the disk. A pair (m, n) is one axial problem (sigma_a,g +
 D_g B_mn^2; the cos and sin functions of m >= 1 share it); the modes are
 taken in ascending j_mn, so n_modes pairs are all pairs below a cut.
 Critical state phi0 = psi_01 phi0_z (B_01 = j_01/R). Angles are in
-degrees in every argument (theta = 0 is the array's East, the memo's
+degrees in every argument (theta = 0 is the array's East, the
 down-comer side) and reduced to [-180, 180] before any trigonometric
 call, so that mirror-image readings use the same arithmetic. Shapes
 (DiskShape): a point (r, theta) or a channel section (a disk of radius a
@@ -125,7 +124,7 @@ mirror-symmetric polar rule on the section. Detectors
 R (azimuth theta_a, width w, z in [z_lo, z_hi]), integrated over the
 patch, y = sum_g w_g int int (-D_g d_r delta phi_g) R dtheta dz, with
 -d_r psi_mn,cos(R) R integrated over the arc = N_mn j_mn J_{m+1}(j_mn)
-int cos(m theta) dtheta. memo_array builds the 8 x 6 array of the memo.
+int cos(m theta) dtheta. memo_array builds an array of 8 azimuths x 6 axial windows.
 Kummer local term as above with the disk's Dirichlet Green's function,
 the image formula G(z, z0) = (1/2 pi) ln(|R^2 - z conj(z0)|/(R |z -
 z0|)) (complex z = x + i y): for a patch S = int g(r') omega_arc(r') dA',
@@ -138,9 +137,9 @@ disk_static_fuel_green (closed forms by both routes) and the disk forms
 disk_laplace_green, disk_laplace_series, disk_helmholtz_centred,
 disk_helmholtz_series and disk_helmholtz_green.
 
-The tomography forward model (card P6a). Ring arrays (ring_array:
-patches at 360 a/N degrees, N_ax windows; ring_array(H, 8, 6) is the memo
-array but for the names) and their azimuthal harmonics (ring_harmonics,
+The tomography forward model. Ring arrays (ring_array:
+patches at 360 a/N degrees, N_ax windows; ring_array(H, 8, 6) is
+memo_array's array but for the names) and their azimuthal harmonics (ring_harmonics,
 U = F kron I, F[l, a] = N^(-1/2) exp(-2 pi i a l/N): harmonic l holds
 only the pairs of order m = +-l mod N). In-core detectors on the cylinder
 (DiskInCoreDetector: the window mean of the flux at a point or over a
@@ -154,12 +153,13 @@ disk_shape_kernels contracts them with any shapes' transverse weights
 kernels A_z = sum_q w_q sum_k K_q[:, k] K_q[:, k]^H/dz_k
 (disk_zone_kernels; default quadrature graded toward r = R and split at
 the patch arc edges, Gauss-Legendre per panel), and the map CSD S_y =
-sum_z s_z A_z + S_e (disk_map_csd). The default zone rule is D3 (8 nodes
-per panel, radial panels capped at 7.5 cm; owner 2026-10-23, a setting
-chosen after the results).
+sum_z s_z A_z + S_e (disk_map_csd). The default zone rule (8 nodes
+per panel, radial panels capped at 7.5 cm) trades cost for quadrature
+accuracy: more nodes and narrower panels resolve the zone integrals
+better and take more time.
 
-The standoff point detector (card P6a addendum, OQ-30 (b);
-DiskStandoffDetector, standoff_array): the scalar flux at a point P a
+The standoff point detector (DiskStandoffDetector, standoff_array):
+the scalar flux at a point P a
 standoff h outside r = R from the wall's outward current leaving as a
 Lambertian partial current into vacuum, y = sum_g w_g int_vis n.(P -
 x)/(pi |P - x|^3) J_g dA over the visible wall |alpha| < Delta =
@@ -631,8 +631,8 @@ class Source:
     """A 2-D noise source per unit amplitude: transverse shape f(x) times
     its terms (noise_sim.Term with any axial shape, noise_field.RemovalTerm
     (uniform in z); one amplitude unit), or, with z0_cm, a point in z: the
-    FV box of unit strength (density 1/dz) in the cell containing z0 (rule
-    K1; every Term then needs the uniform axial shape, which the box
+    FV box of unit strength (density 1/dz) in the cell containing z0;
+    every Term then needs the uniform axial shape, which the box
     replaces)."""
     name: str
     transverse: Transverse
@@ -697,7 +697,7 @@ def external_source(name: str, transverse: Transverse, *, groups=0, shape=None,
 
 def void_terms(msys: ModalSystem, *, c_a: float = 1.0, c_f: float = 1.0,
                c_r: float = 1.0) -> tuple:
-    """The void element per unit void-fraction fluctuation (card M2, OQ-6)
+    """The void element per unit void-fraction fluctuation
     on the 2-D medium: relative absorption -c_a on every group with
     PHYSICAL sigma_a > 0, relative fission -c_f on every group with
     nu_sigma_f > 0, RemovalTerm(g, h, 'relative', -c_r) for every
@@ -1097,12 +1097,12 @@ def _source_matrix(n_terms: int, flat, S: int) -> np.ndarray:
 
 def _point_in_z_own_cell(msys: ModalSystem, rows: np.ndarray, sources) -> np.ndarray:
     """(D, S) bool: True where source s is a point in z (z0_cm, the FV box
-    of rule K1) and detector d reads that box's own axial cell only: its
+    of unit strength) and detector d reads that box's own axial cell only: its
     axial row r_d (any group) is nonzero in the box cell and zero in every
     other cell (an in-core point detector in the cell, or a window or
-    patch inside it). Outside the Kummer term's domain (M5): there the
-    local term and the remainder cancel (docs, SPACE_TIME_NOISE section
-    22, item 1). Flagged only; no value changes."""
+    patch inside it). Outside the Kummer term's domain: there the
+    local term and the remainder cancel (docs/METHODS.md,
+    "Modal sums on a rectangle and a cylinder"). Flagged only; no value changes."""
     n = msys.n
     support = (rows.reshape(rows.shape[0], msys.G, n) != 0).any(axis=1)      # (D, n)
     out = np.zeros((rows.shape[0], len(sources)), dtype=bool)
@@ -1137,7 +1137,7 @@ def kernel(msys: ModalSystem, sources, detectors, omega_rad_s, *, n_modes,
     flags, advected_above_omega_res (F, S) with advected_omega_res (as
     noise_sim.kernel), point_in_z_own_cell (D, S) (True where a point-in-z
     source is read in its own axial cell only: outside the Kummer term's
-    domain (M5), where the local term and the remainder cancel; flagged,
+    domain, where the local term and the remainder cancel; flagged,
     not refused, whatever kummer), orientation, units and the
     descriptions."""
     if method not in METHODS:
@@ -1289,7 +1289,7 @@ def exact_kernel(msys: ModalSystem, sources, detectors, omega_rad_s, *, n_modes,
     with z0_cm and 'source' terms only): per transverse mode p the exact
     1-D response of flowing.point_source_response (medium of mode p, the
     system's loop, return fraction and faces; multiple shooting, any
-    criticality) to a point source at the centre of the box cell (rule K1)
+    criticality) to a point source at the centre of the box cell
     of strength c_p coefficient w_h in each group h; each detector's axial
     interval (window, patch, the FV cell of a point, [0, H]) integrated by
     Gauss-Legendre (n_quad nodes per panel, split at the source), the
@@ -1483,7 +1483,7 @@ def fv_green(width_cm: float, mesh: Mesh1D, medium: dict, precursors: list[dict]
     psi_p(x0) M_p[g, k_i, h, k0], M_p the noise_field.green_map of mode p
     (the medium with sigma_a,g + D_g B_p^2, as given: no criticality
     search; u > 0) for the unit-strength box in the cell k0 containing z0
-    (rule K1: the 3-point point source at that cell's centre), read in the
+    (the box is the 3-point point source at that cell's centre), read in the
     cells k_i containing z_i (flowing.cell_index). Returns response (npts,
     G, G), z_cells_cm (the cell centres of k_i), z0_cell_cm (the box cell
     centre), cells, source_cell."""
@@ -1600,8 +1600,8 @@ def field_csd(msys: ModalSystem, detectors, terms, transverse: Transverse, covar
     rule of noise_field on the axial mesh), backward_error (F,), the
     definitions) and n_modes, kummer, transverse. Not returned:
     exact_route_checked (noise_field: (F,) bool, True where an exact-route
-    gate covers the call) and its record exact_route_verification
-    (exact_route_record, card P2b); no exact-route row covers a modal
+    check covers the call) and its record exact_route_verification
+    (exact_route_record); no exact-route row covers a modal
     system."""
     f_hz, omega = spectra.frequency_axes(omega_rad_s)
     detectors = _check_detectors(detectors)
@@ -1660,7 +1660,7 @@ def field_csd(msys: ModalSystem, detectors, terms, transverse: Transverse, covar
 
 
 # ---------------------------------------------------------------------------
-# P4b: the 3-D cylinder (disk transverse section)
+# the 3-D cylinder (disk transverse section)
 # ---------------------------------------------------------------------------
 
 DISK_ZERO_JN_MAX = 1000           # zeros from scipy.special.jn_zeros; beyond: McMahon + Newton
@@ -2031,7 +2031,7 @@ class DiskPatchDetector:
 
 @dataclass(frozen=True, eq=False)
 class DiskInCoreDetector:
-    """In-core detector on the cylinder (card P6a): the mean of the flux
+    """In-core detector on the cylinder: the mean of the flux
     over the axial window [z_lo_cm, z_hi_cm] at the transverse point (r_cm,
     theta_deg), or over the section of radius section_radius_cm about it,
     y = sum_g w_g mean_window mean_section delta phi_g (no D). Transverse
@@ -2138,7 +2138,7 @@ class DiskInCoreDetector:
 
 @dataclass(frozen=True, eq=False)
 class DiskStandoffDetector:
-    """Ex-core point detector at a standoff (card P6a addendum, OQ-30 (b)):
+    """Ex-core point detector at a standoff:
     the scalar flux at P = ((R + h) cos theta_d, (R + h) sin theta_d, z_d) in
     vacuum from the outward current of the zero-flux wall leaving as a
     Lambertian partial current (angular flux J/pi; no return current, no
@@ -2237,7 +2237,7 @@ DISK_DETECTOR_TYPES = (DiskPatchDetector, DiskInCoreDetector, DiskStandoffDetect
 def memo_array(height_cm: float, *, groups=None, normalization: str = 'absolute',
                electronics: dict | None = None, width_deg: float = 15.0,
                window_cm: float = 5.0, prefix: str = '') -> tuple:
-    """The memo's ex-core array (card P4b): 8 azimuths theta_a = 45 a
+    """An ex-core array of 48 patches: 8 azimuths theta_a = 45 a
     degrees, a = 0..7 (labels E, NE, N, NW, W, SW, S, SE; theta = 0 East,
     the down-comer side, increasing counterclockwise), patches width_deg
     wide, and 6 axial windows window_cm long centred at z_k = H(2k - 1)/12,
@@ -2260,7 +2260,7 @@ def ring_array(height_cm: float, n_azimuth: int, n_axial: int, *, theta0_deg: fl
                width_deg: float = 15.0, window_cm: float = 5.0, groups=None,
                normalization: str = 'absolute', electronics: dict | None = None,
                prefix: str = '') -> tuple:
-    """The ring array RA(n_azimuth, n_axial) (card P6a): patches at theta_a
+    """The ring array RA(n_azimuth, n_axial): patches at theta_a
     = theta0_deg + 360 a/n_azimuth degrees (a = 0..n_azimuth - 1; theta = 0
     East), width_deg wide, and n_axial axial windows window_cm long centred
     at z_k = H(2k - 1)/(2 n_axial), k = 1..n_axial: DiskPatchDetector named
@@ -2295,7 +2295,7 @@ def ring_array(height_cm: float, n_azimuth: int, n_axial: int, *, theta0_deg: fl
 def standoff_array(height_cm: float, n_azimuth: int, n_axial: int, standoff_cm: float, *,
                    theta0_deg: float = 0.0, groups=None, normalization: str = 'absolute',
                    electronics: dict | None = None, prefix: str = '') -> tuple:
-    """The standoff array SA(n_azimuth, n_axial, h) (card P6a addendum):
+    """The standoff array SA(n_azimuth, n_axial, h):
     point detectors at theta_a = theta0_deg + 360 a/n_azimuth degrees and
     z_k = H(2k - 1)/(2 n_axial), at the standoff h = standoff_cm outside r =
     R: DiskStandoffDetector named f'{prefix}a{a}_z{k}', ordered by azimuth,
@@ -2319,7 +2319,7 @@ def ring_harmonic_matrix(n_azimuth: int, n_axial: int) -> np.ndarray:
     """U = F kron I_{n_axial} (D x D, D = n_azimuth n_axial, unitary): the
     azimuthal DFT of a ring array in ring_array's order (azimuth a, then k),
     F[l, a] = n_azimuth^(-1/2) exp(-2 pi i a l/n_azimuth), so that the
-    harmonic Y_(l,k) = sum_a F[l, a] Y_(a,k) (card C3); rows in the order
+    harmonic Y_(l,k) = sum_a F[l, a] Y_(a,k); rows in the order
     (l, k), l = 0..n_azimuth - 1. Angles 360 (a l mod N)/N degrees through
     the reduced cosine and sine."""
     na = _count(n_azimuth, 'n_azimuth')
@@ -2332,7 +2332,7 @@ def ring_harmonic_matrix(n_azimuth: int, n_axial: int) -> np.ndarray:
 
 
 def ring_harmonics(values, n_azimuth: int, n_axial: int, *, axis, inverse: bool = False):
-    """The azimuthal harmonics of ring-array data (card C3), detectors in
+    """The azimuthal harmonics of ring-array data, detectors in
     ring_array's order: axis an int, U applied along that axis of a kernel
     (Y_h = sum_d U[h, d] Y_d, e.g. K[f, detector, source] with axis=1);
     axis a pair (i, j), U S U^H on those two axes of a CSD (e.g. S[f, i,
@@ -2524,7 +2524,7 @@ def disk_local_factor(radius_cm: float, detector: DiskPatchDetector, shape: Disk
     first n_modes pairs (a check of the closed form). Patch: int g(r')
     omega_arc(r') dA', g = f psi_01 or f, the harmonic measure of the
     patch's arc (a point: g(r0) omega_arc(r0); a channel: the section
-    rule). In-core detector (card P6a): the detector's mean of int G(x,
+    rule). In-core detector: the detector's mean of int G(x,
     x') g(x') dA', G the image formula, the mean of -ln|x - x'| over a
     detector section by the mean-value formula (_mlog; the image term at
     the detector point), _disk_local_factor_incore; a point detector
@@ -2715,7 +2715,7 @@ class DiskSource:
     """A 3-D noise source per unit amplitude: a disk shape (point or channel
     section) times its terms (noise_sim.Term with any axial shape,
     noise_field.RemovalTerm; one amplitude unit), or, with z0_cm, a point
-    in z (the FV box of unit strength in the cell containing z0, rule K1;
+    in z (the FV box of unit strength in the cell containing z0;
     every Term then needs the uniform axial shape)."""
     name: str
     shape: DiskShape
@@ -3071,7 +3071,7 @@ def disk_exact_kernel(dsys: DiskSystem, sources, detectors, omega_rad_s, *, n_mo
     (DiskSource with z0_cm and 'source' terms only): per pair the exact
     1-D response of flowing.point_source_response (the pair's medium, the
     system's loop, return fraction and faces; multiple shooting) to a point
-    source at the centre of the box cell (rule K1) of strength c coefficient
+    source at the centre of the box cell of strength c coefficient
     w_h in each group h; each patch's axial interval integrated by
     Gauss-Legendre (n_quad nodes per panel, split at the source), D_g
     weighted (an in-core detector: its window mean, no D); a plain sum over
@@ -3378,21 +3378,19 @@ def disk_field_csd(dsys: DiskSystem, detectors, terms, shape: DiskShape, covaria
 
 
 # ---------------------------------------------------------------------------
-# P6a: many-shape element kernels, zone kernels and the map CSD
+# many-shape element kernels, zone kernels and the map CSD
 # ---------------------------------------------------------------------------
 
 DISK_SHAPE_CHUNK = 512            # pairs per contraction block (memory only)
 DISK_NODE_BLOCK = 2048            # transverse nodes per zone-kernel block (memory only)
-DISK_ZONE_NODES = 8               # default Gauss-Legendre nodes per panel and direction (D3)
+DISK_ZONE_NODES = 8               # default Gauss-Legendre nodes per panel and direction
 DISK_ZONE_GRADE_MIN_CM = 1.0      # wall grading: halve the distance to r = R down to this
 DISK_ZONE_FOOT_GRADING = 1.0      # standoff foot-point grading of wall zones (None: off; g_f:
                                   # cuts at theta_d and theta_d -+ g_f w_d 2^i < Delta, w_d =
                                   # h/sqrt(R (R + h)) rad, the kernel's half-width at the wall);
-                                  # 1.0 (owner 2026-10-23, variant FP) is a setting chosen after
-                                  # the results (card P6a, third stop)
-DISK_ZONE_PANEL_MAX_CM = 7.5      # radial panels wider than this are split equally (D3;
-                                  # None: no cap); D3 (owner 2026-10-23) is a setting chosen
-                                  # after the results (card P6a addendum, SB.6)
+                                  # smaller g_f: finer panels at the foot point, more nodes
+DISK_ZONE_PANEL_MAX_CM = 7.5      # radial panels wider than this are split equally
+                                  # (None: no cap); a smaller cap: more accurate, more nodes
 _ZONE_TOL = 1e-12                 # zone edges and nodes (relative to R, H, or 360 degrees)
 
 
@@ -3457,8 +3455,8 @@ def _axial_responses_std(dsys: DiskSystem, detectors, terms, w: float, pr: dict,
 
 def disk_axial_responses(dsys: DiskSystem, detectors, terms, omega: float, *,
                          n_modes) -> dict:
-    """The per-pair axial responses on the cylinder at one omega (card P6a,
-    item 3), kept for contraction with any transverse shapes
+    """The per-pair axial responses on the cylinder at one omega,
+    kept for contraction with any transverse shapes
     (disk_shape_kernels): e[p, t, u, k] = r_u^T A_p^{-1} b_t,k for the first
     n_modes pairs p (ascending j_mn), each term t (noise_sim.Term with the
     uniform shape, noise_field.RemovalTerm; one unit) forcing axial cell k
@@ -3629,8 +3627,8 @@ def disk_shape_kernels(responses: dict, shapes, *, kummer: bool = True,
                        checkpoints=None) -> np.ndarray:
     """Element kernels K_T (S, D, n) of any disk shapes (points, channel
     sections) by contraction of the stored per-pair axial responses
-    (disk_axial_responses) with the shapes' transverse weights (card P6a,
-    item 3): K_T[s, d, k] = E N sum_t sum_pairs (T_cos c_cos + T_sin
+    (disk_axial_responses) with the shapes' transverse weights:
+    K_T[s, d, k] = E N sum_t sum_pairs (T_cos c_cos + T_sin
     c_sin) (e - local/B^2) + S(d, s) local (the Kummer local term,
     kummer=True; plain sum: kummer=False), no new solve; equal to
     disk_element_kernels. With checkpoints (pair counts <= n_modes,
@@ -3651,8 +3649,8 @@ def disk_shape_kernels(responses: dict, shapes, *, kummer: bool = True,
 
 def disk_element_kernels(dsys: DiskSystem, detectors, terms, shapes, omega: float, *,
                          n_modes, kummer: bool = True, checkpoints=None) -> np.ndarray:
-    """K_T (S, D, n) complex at omega for many disk shapes (card P6a, item
-    2): disk_element_kernel of each shape, with one adjoint per pair and
+    """K_T (S, D, n) complex at omega for many disk shapes:
+    disk_element_kernel of each shape, with one adjoint per pair and
     omega shared by every shape (disk_axial_responses, then
     disk_shape_kernels: the pairs in blocks, products by real GEMM). With
     checkpoints (pair counts), (C, S, D, n) at the sorted checkpoints."""
@@ -3776,7 +3774,7 @@ def _unique_sorted(v: list, tol: float) -> list:
 
 
 def _zone_rule(zone: DiskZone, radius_cm: float, detectors, g: int) -> dict:
-    """The default transverse rule of a zone (card P6a, B.2): radial panels
+    """The default transverse rule of a zone: radial panels
     graded toward r = R when the zone reaches the wall (each edge halves
     the distance to R, down to DISK_ZONE_GRADE_MIN_CM, then R), azimuthal
     panels split at every patch arc edge inside the zone, both also split
@@ -3910,8 +3908,8 @@ def _zone_rules(zones, radius_cm: float, detectors, quadrature) -> list:
 
 def disk_zone_kernels(dsys: DiskSystem, detectors, terms, zones, omega_rad_s, *, n_modes,
                       quadrature=None, kummer: bool = True, checkpoints=None) -> dict:
-    """Zone kernels of the local-white map on the cylinder (card P6a, item
-    4; design C2): A_z(omega) = int_zone k k^H dV, discretized as
+    """Zone kernels of the local-white map on the cylinder:
+    A_z(omega) = int_zone k k^H dV, discretized as
 
         A_z = sum_q w_q sum_{k in zone} K_q[:, k] K_q[:, k]^H/dz_k,
 
@@ -4011,7 +4009,7 @@ def disk_zone_kernels(dsys: DiskSystem, detectors, terms, zones, omega_rad_s, *,
 def disk_map_csd(dsys: DiskSystem, detectors, terms, zones, s, omega_rad_s, *, n_modes,
                  quadrature=None, noise_csd=None) -> dict:
     """The detector CSD of a local-white map piecewise constant on the
-    zones (card P6a, item 4): S_y = sum_z s_z A_z + S_e (one-sided per Hz,
+    zones: S_y = sum_z s_z A_z + S_e (one-sided per Hz,
     S_ij = E[Y_i conj(Y_j)]), A_z of disk_zone_kernels (Kummer, the given
     quadrature), s (Z,) finite and >= 0, noise_csd an optional (F, D, D)
     S_e; the result passes spectra.check_csd. Returns f_hz, omega_rad_s,
@@ -4048,7 +4046,7 @@ def disk_map_csd(dsys: DiskSystem, detectors, terms, zones, s, omega_rad_s, *, n
 
 
 # ---------------------------------------------------------------------------
-# P6a addendum: the standoff point detector (OQ-30 (b))
+# the standoff point detector
 # ---------------------------------------------------------------------------
 
 DISK_STANDOFF_NODES = 16          # Gauss-Legendre nodes per alpha panel
@@ -4191,7 +4189,7 @@ def standoff_moments(radius_cm: float, mesh: Mesh1D, standoff_cm: float, z_cm: f
     standoff point at (R + h, z_d) per axial cell of mesh, C_m,k =
     int_(-Delta)^Delta W_k(alpha) cos(m alpha) dalpha, Delta = arccos(R/(R +
     h)) (the arithmetic of disk_standoff_moments, which calls the same
-    code; card TASK-20261012-03 P7c, used by fv2d's r-z geometry). R > 0,
+    code; used by fv2d's r-z geometry). R > 0,
     h > 0, 0 <= z_d <= H, m nonnegative integers in any order."""
     R = _positive(radius_cm, 'radius_cm')
     if not isinstance(mesh, Mesh1D):

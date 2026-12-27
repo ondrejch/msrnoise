@@ -1,5 +1,5 @@
-"""Per-cell systems of ``msrnoise.time_domain`` (card TASK-20261025-03 P3a,
-D-P3.1 to D-P3.4; checks C-D1, C-I1, C-L1, C-L1s, C-E1, C-N1, C-R1).
+"""Per-cell systems of ``msrnoise.time_domain`` (checks C-D1, C-I1, C-L1, C-E1,
+C-N1, C-R1).
 
 Every reference is built here, independently of ``time_domain``: the
 blocks come from ``flowing.coupled_block_arrays`` on the fixture's own
@@ -8,29 +8,24 @@ the block difference times x0 = (phi0, C0) plus the source, the
 frequency-domain kernel ``K_fd`` is one direct solve at the true omega and
 the discrete kernel ``K_disc`` one at Crank-Nicolson's warped core
 frequency ``omega' = (2/dt) tan(omega dt/2)`` with the loop at the true
-omega. Time-domain gains are refitted with the ``(-1)^k`` column (owner
-2026-10-27).
+omega. Time-domain gains are refitted with the ``(-1)^k`` column.
 
-Fixtures (card "Fixtures"): ``tP`` (3 regions x 8 cells, widths 6, 10, 6
+Fixtures: ``tP`` (3 regions x 8 cells, widths 6, 10, 6
 cm, G = 2, two families, u = surrogate.STAGNANT_U, open inlet, reflecting
 faces), ``tPf`` (u = 20 cm/s, loop 2.0 s, return fraction 0.9, left
-zero_flux), ``tP1`` (region 0's data in all three regions; owner ruling
-2026-11-19) and ``tP1f`` (its flowing form). Added by the test author:
-``tPv`` (tP with v and chi_prompt varying by region; the per-cell v and chi
-mutants), ``tPs`` (tP's data at u = 2 cm/s with tPf's loop: L/u + tau =
-13 s exceeds 1/lambda_min, so the D7 settle rule is visible), ``tPg``
-(u = STAGNANT_U with a loop: the stagnant rule must NOT apply) and ``tPo``
-(u = 2 cm/s, open inlet: L/u = 11 s).
+zero_flux), ``tP1`` (region 0's data in all three regions) and ``tP1f`` (its flowing form). Added by the test:
+``tPv`` (tP with v and chi_prompt varying by region), ``tPs`` (tP's data at u =
+2 cm/s with tPf's loop: L/u + tau = 13 s exceeds 1/lambda_min, so the step and
+settle rule is visible), ``tPg`` (u = STAGNANT_U with a loop: the stagnant rule
+must NOT apply) and ``tPo`` (u = 2 cm/s, open inlet: L/u = 11 s).
 
-Default leg (about 85 s at six threads on owl): C-D1, C-I1/C-L1 at 1 rad/s
+Default leg (about 85 s at six threads on the reference machine): C-D1, C-I1/C-L1 at 1 rad/s
 (N = 256 and 512) and at 10 rad/s (N = 256, plus N = 512 for one mode per
 fixture), C-E1 at 1 rad/s, C-N1 on tP and the tP1 nonlinear trajectory
-equivalence at 10 rad/s, the refusals and the records; with the gitignored
-P8 record present, C-L1s's discrete-kernel node (skipped when absent).
+equivalence at 10 rad/s, the refusals and the records.
 MSRNOISE_TD_FULL=1 adds the other 10 rad/s N = 512 order nodes, C-E1 at
-10 rad/s, the tP1 nonlinear gain equivalence and C-L1s's time-domain run
-(about 4 min on owl; the P8 variant read from
-``00runs/femffusion/2026-10-25/p8-f1/variant/``).
+10 rad/s and the tP1 nonlinear gain equivalence (about 4 min on the
+reference machine).
 """
 from __future__ import annotations
 
@@ -38,7 +33,6 @@ import dataclasses
 import functools
 import math
 import os
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -57,7 +51,7 @@ def _full() -> bool:
 
 
 full_only = pytest.mark.skipif(not _full(), reason='set MSRNOISE_TD_FULL=1 '
-                               '(slow node; the verifier runs it)')
+                               '(slow node)')
 
 EPS = float(np.finfo(float).eps)
 G = 2
@@ -66,14 +60,14 @@ WIDTHS = (6.0, 10.0, 6.0)      # cm
 N_CELLS = 3*CELLS
 R = [np.arange(r*CELLS, (r + 1)*CELLS) for r in range(3)]   # region cells
 
-# per-region data (card "Fixtures")
+# per-region data
 D_REG = ((1.4, 0.4), (1.2, 0.35), (1.4, 0.4))
 V_REG = ((2e6, 2.2e5),)*3
 SA_REG = ((0.010, 0.10), (0.008, 0.08), (0.010, 0.10))
 SCAT_REG = (0.020, 0.025, 0.020)                       # down-scatter 0 -> 1
 NU_REG = ((0.006, 0.14), (0.0, 0.0), (0.005, 0.15))
 CHI_REG = ((1.0, 0.0),)*3
-# the test author's per-cell variant tPv (MI7, MI8): v and chi_prompt by region
+# the test's own per-cell variant tPv: v and chi_prompt by region
 V_VAR = ((2e6, 2.2e5), (1.5e6, 1.6e5), (2.6e6, 2.9e5))
 CHI_VAR = ((1.0, 0.0), (1.0, 0.0), (0.93, 0.07))
 PRECURSORS = (dict(lambda_=0.3, beta=(0.004, 0.004)),
@@ -185,7 +179,7 @@ def _block(f: Fixture, omega: float, *, loop: bool, dsa=None, dnu=None) -> sp.cs
 
 
 # ---------------------------------------------------------------------------
-# modes and detectors of the card, built from the fixture's arrays
+# modes and detectors of the specification, built from the fixture's arrays
 # ---------------------------------------------------------------------------
 
 def _mode_values(f: Fixture, kind: str) -> np.ndarray:
@@ -194,7 +188,7 @@ def _mode_values(f: Fixture, kind: str) -> np.ndarray:
         v[1, R[2]] = f.arr['sa'][1, R[2]]
     elif kind == 'fission':           # nu_sigma_f/k in region 0
         v[:, R[0]] = f.nu_crit[:, R[0]]
-    elif kind == 'fission_all':       # test author: nu_sigma_f/k in every cell
+    elif kind == 'fission_all':       # test: nu_sigma_f/k in every cell
         v[:] = f.nu_crit
     else:                             # source, group 0, uniform
         v[0, :] = 1.0
@@ -203,7 +197,7 @@ def _mode_values(f: Fixture, kind: str) -> np.ndarray:
 
 def _mode(f: Fixture, kind: str) -> td.CellMode:
     return td.CellMode('fission' if kind == 'fission_all' else kind,
-                       _mode_values(f, kind), name=f'{kind} card')
+                       _mode_values(f, kind), name=f'{kind} spec')
 
 
 def _det_weights(f: Fixture) -> list:
@@ -256,8 +250,8 @@ def _K_disc(f: Fixture, kind: str, omega: float, dt: float) -> np.ndarray:
 
 
 def _settle_guard(tds, omega: float) -> float:
-    """The settle time, refused above 1e4 s before any run (card MC5: a
-    dropped stagnant rule would otherwise run for L/u = 2.2e9 s)."""
+    """The settle time, refused above 1e4 s before any run (a dropped stagnant
+    rule would otherwise run for L/u = 2.2e9 s)."""
     t_s = td.settle_time(tds, omega)
     assert t_s <= 1e4, f'settle time {t_s!r} s > 1e4 s'
     return t_s
@@ -291,7 +285,7 @@ def _run_fit(tds, mode, dets, omega, amplitude, N, *, linear, t_s):
 
 
 # ---------------------------------------------------------------------------
-# D-P3.1: construction, C-D1
+# Construction, C-D1
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize('name', ['tP', 'tPf', 'tPv', 'tP1', 'tP1f'])
@@ -299,7 +293,7 @@ def test_cd1_A0_bitwise_and_block_at_omega(name):
     """C-D1: A0 is real and bit for bit the omega = 0 open-inlet block with
     nu_sigma_f/k; M = 1/v per group and cell (1 on the precursor rows); A0
     + i omega M + L(omega) equals the block with the state's loop at omega
-    within 4 eps max|A(omega)| (MC1, MC2, MC6, MI7)."""
+    within 4 eps max|A(omega)|."""
     f = fx(name)
     t = f.tds
     ref0 = _block(f, 0.0, loop=False).toarray()
@@ -319,8 +313,8 @@ def test_cd1_A0_bitwise_and_block_at_omega(name):
 
 @pytest.mark.parametrize('name', ['tP', 'tPf', 'tPv'])
 def test_cd1_attributes(name):
-    """D-P3.1: base 'fv_critical', k_fv the state's k, phi0 and C0 the
-    state's bit for bit, the loop data of the problem (MI12, MI14)."""
+    """Base 'fv_critical', k_fv the state's k, phi0 and C0 the
+    state's bit for bit, the loop data of the problem."""
     f = fx(name)
     t = f.tds
     assert t.base == 'fv_critical'
@@ -346,7 +340,7 @@ def test_cd1_attributes(name):
 def test_perturb_matrix_is_the_block_difference(name):
     """dA of a per-cell system (absorption and fission in both places the
     block carries nu_sigma_f) equals A(X + delta) - A(X) of the reference
-    blocks, per cell (MC3 on the nonlinear path, MI8)."""
+    blocks, per cell."""
     f = fx(name)
     rng = np.random.default_rng(20261119)
     dsa = rng.uniform(0.0, 0.01, (G, N_CELLS))
@@ -362,8 +356,8 @@ def test_perturb_matrix_is_the_block_difference(name):
 @pytest.mark.parametrize('kind', ['absorption', 'fission', 'source', 'fission_all'])
 def test_forcing_at_sinusoid_and_law(name, kind):
     """f(t) of a CellMode: A cos(omega t) B for a cosine start, a(t) B for a
-    law, B the reference forcing (MC3, MC7, MI8, MI9; 'fission_all' covers
-    region 2, whose chi_prompt differs on tPv)."""
+    law, B the reference forcing ('fission_all' covers region 2, whose
+    chi_prompt differs on tPv)."""
     f = fx(name)
     mode = _mode(f, kind)
     b = _b_ref(f, kind)
@@ -400,7 +394,7 @@ def _check_I1_L1(name, kind, omega, N):
     assert np.any(keep)
     e_I1 = _rel(K, Kd)[keep]
     e_L1 = _rel(K, Kf)[keep]
-    # discrete_kernel is the same K_disc (MI11)
+    # discrete_kernel is the same K_disc
     dk = td.discrete_kernel(f.tds, _mode(f, kind), _dets(f), omega, dt)
     assert np.all(_rel(dk['K'][keep], Kd[keep]) <= 1e-10)
     return e_I1, e_L1, keep, g
@@ -410,8 +404,7 @@ def _check_I1_L1(name, kind, omega, N):
 @pytest.mark.parametrize('kind', ['absorption', 'fission', 'source'])
 def test_ci1_cl1_1rad(name, kind):
     """C-I1 (<= 1e-6 to K_disc) and C-L1 (<= 2e-4 to K_fd, order ratio
-    e_256/e_512 in [3.5, 4.5] where e_512 >= 10 e_I1) at 1 rad/s (MC4,
-    MC7, MI5 and the fission mode's MC3)."""
+    e_256/e_512 in [3.5, 4.5] where e_512 >= 10 e_I1) at 1 rad/s."""
     _ci1_cl1(name, kind, 1.0)
 
 
@@ -443,7 +436,7 @@ def _ci1_cl1(name, kind, omega, order=True):
     assert np.all(e_I1 <= 1e-6), (e_I1, name, kind, omega)
     assert np.all(e_L1 <= 2e-4), (e_L1, name, kind, omega)
     # the run is the per-cell system's: the record names the rule and has
-    # no advected flag (D-P3.3, D-P3.4)
+    # no advected flag
     rec = g['record']
     assert rec['flags']['verified_band_rad_s'] is None
     assert 'advected_above_omega_res' not in rec['flags']
@@ -458,12 +451,12 @@ def _ci1_cl1(name, kind, omega, order=True):
 
 
 # ---------------------------------------------------------------------------
-# D-P3.3, D-P3.4: settle rule and records
+# Settle rule and records
 # ---------------------------------------------------------------------------
 
 def test_settle_rule_stagnant_limit():
     """tP (u == STAGNANT_U exactly, open inlet): T_c = 1/lambda_min, so t_s
-    = max(10 T, 20/0.3) and not 20 L/u = 4.4e10 s (MC5)."""
+    = max(10 T, 20/0.3) and not 20 L/u = 4.4e10 s."""
     t = fx('tP').tds
     assert td.settle_time(t, 1.0) == max(10.0*(2.0*math.pi/1.0), 20.0*(1.0/0.3))
     assert td.settle_time(t, 1.0) == 20.0*(1.0/0.3)
@@ -474,10 +467,10 @@ def test_settle_rule_stagnant_limit():
 
 
 def test_settle_rule_flowing_and_loop():
-    """D7 with the state's L/u and loop: tPs (u = 2 cm/s, tau = 2 s) gives
-    T_c = 22/2 + 2 = 13 s > 1/0.3, tPo (u = 2 cm/s, open inlet) T_c = 11 s
-    (MI1); tPg (u = STAGNANT_U with a loop)
-    takes D7 too, T_c = 22/1e-8 + 2 (MI2); tPf's T_c is 1/lambda_min."""
+    """The step and settle rule with the state's L/u and loop: tPs (u = 2 cm/s, tau = 2 s) gives
+    T_c = 22/2 + 2 = 13 s > 1/0.3, tPo (u = 2 cm/s, open inlet) T_c = 11 s; tPg (u =
+    STAGNANT_U with a loop) takes the step and settle rule too, T_c = 22/1e-8 + 2; tPf's T_c
+    is 1/lambda_min."""
     t = fx('tPs').tds
     assert t.cells.stagnant_limit is False
     assert td.settle_time(t, 1.0) == 20.0*13.0
@@ -487,16 +480,15 @@ def test_settle_rule_flowing_and_loop():
     t = fx('tPg').tds
     assert t.cells.stagnant_limit is False
     assert td.settle_time(t, 1.0) == 20.0*(22.0/sg.STAGNANT_U + 2.0)
-    assert 'D7' in t.cells.settle_rule
+    assert 'L/u (open inlet)' in t.cells.settle_rule
     t = fx('tPf').tds
     assert td.settle_time(t, 1.0) == 20.0*(1.0/0.3)
 
 
 def test_records_name_the_rule_and_carry_no_band():
     """integrate's record names the settle rule; flags carry
-    verified_band_rad_s None and no advected flag; discrete_kernel too
-    (MI10)."""
-    for name, word in (('tP', 'stagnant'), ('tPf', 'D7')):
+    verified_band_rad_s None and no advected flag; discrete_kernel too."""
+    for name, word in (('tP', 'stagnant'), ('tPf', 'L/u (open inlet)')):
         f = fx(name)
         mode = _mode(f, 'source')
         run = td.integrate(f.tds, mode, td.Sinusoid(1.0, 1.0), dt=0.05, t_end=0.5,
@@ -515,8 +507,8 @@ def test_records_name_the_rule_and_carry_no_band():
 
 
 def test_detector_is_absolute():
-    """y = sum w dphi, never divided by the steady reading (MI5): a source
-    step's first-step output equals the reference functional of dx."""
+    """y = sum w dphi, never divided by the steady reading: a source step's
+    first-step output equals the reference functional of dx."""
     f = fx('tP')
     run = td.integrate(f.tds, _mode(f, 'source'), lambda s: np.ones_like(np.asarray(s, dtype=float)),
                        dt=1e-3, t_end=2e-3, linear=True, detectors=_dets(f))
@@ -615,8 +607,7 @@ def _ce1_gains(name, omega):
 @pytest.mark.parametrize('name', ['tP1', 'tP1f'])
 def test_ce1_linear_gains_1rad(name):
     """C-E1: linear gains of the absorption and source modes equal within
-    1e-10 relative, via integrate at the per-cell settle time (owner ruling
-    2026-11-19), 1 rad/s."""
+    1e-10 relative, via integrate at the per-cell settle time, 1 rad/s."""
     _ce1_gains(name, 1.0)
 
 
@@ -630,14 +621,14 @@ def test_ce1_linear_gains_10rad(name):
 # C-N1: the nonlinear (bilinear) path
 # ---------------------------------------------------------------------------
 
-C_N1_LEVELS = (0.08, 0.04, 0.02)     # owner ruling 2026-11-19
+C_N1_LEVELS = (0.08, 0.04, 0.02)     # pinned levels
 
 
 def test_cn1_second_order_on_tP():
-    """C-N1 on tP, absorption mode, the card's first detector, 10 rad/s:
+    """C-N1 on tP, absorption mode, the specified first detector, 10 rad/s:
     |G(a) - G_lin|/|G_lin| falls by a factor in [3.5, 4.5] per halving of
     the response amplitude a (a fraction of the detector's steady value)
-    where it exceeds 1e-8 relative (MC8)."""
+    where it exceeds 1e-8 relative."""
     f = fx('tP')
     omega = 10.0
     mode = _mode(f, 'absorption')
@@ -663,7 +654,7 @@ def test_cn1_nonlinear_trajectory_equals_noise_system_path_on_tP1():
     mode (amplitude 1e-3, a response of 5.2 % of the steady readings;
     10 rad/s, the first 3 periods) of the per-cell and from_noise_system
     systems agree within 1e-9 of their largest value (about 2e-16 measured),
-    and differ from the linearized run by more than 1e-3 of it (MC8)."""
+    and differ from the linearized run by more than 1e-3 of it."""
     A = 1e-3
     f = fx('tP1')
     omega = 10.0
@@ -689,8 +680,8 @@ def test_cn1_nonlinear_trajectory_equals_noise_system_path_on_tP1():
 @full_only
 def test_cn1_nonlinear_equals_noise_system_path_on_tP1():
     """C-N1 on tP1: the nonlinear gain of the absorption mode at a = 0.08
-    equals the from_noise_system path's within 1e-9 relative (MC8;
-    MSRNOISE_TD_FULL, two bilinear runs of 30k steps)."""
+    equals the from_noise_system path's within 1e-9 relative (MSRNOISE_TD_FULL,
+    two bilinear runs of 30k steps)."""
     f = fx('tP1')
     omega = 10.0
     t_s = _settle_guard(f.tds, omega)
@@ -734,7 +725,7 @@ def test_cr1_phi0_not_positive():
 def test_cr1_not_critical(name):
     """||(A0 + L(0)) x0|| > 1e-9 ||F x0||: k off by 1e-6 relative, or C0 of
     one family off by 1e-6 relative, both far between the 1e-9 rule and a
-    1e-3 one (MI3, MI4, MI14)."""
+    1e-3 one."""
     st = fx(name).state
     with pytest.raises(ValueError, match='not critical'):
         td.from_static_state(dataclasses.replace(st, k=st.k*(1.0 + 1e-6)))
@@ -748,7 +739,7 @@ def test_cr1_not_critical(name):
 
 def test_cr1_loop_is_part_of_the_check():
     """tPf's state (with its loop) is critical only with L(0): the open-inlet
-    block alone leaves a residual far above 1e-9 (MI4)."""
+    block alone leaves a residual far above 1e-9."""
     f = fx('tPf')
     A_open = _block(f, 0.0, loop=False)
     A_loop = _block(f, 0.0, loop=True)
@@ -762,7 +753,7 @@ def test_cr1_loop_is_part_of_the_check():
 
 
 def test_cr1_feedback_refused():
-    """No feedback: the constructor and every call refuse it (MI13)."""
+    """No feedback: the constructor and every call refuse it."""
     f = fx('tP')
     fb = object()
     with pytest.raises(ValueError, match='feedback'):
@@ -835,7 +826,7 @@ def test_cr1_fission_mode_without_fission():
 
 def test_cr1_kinds_do_not_mix():
     """CellMode/CellDetector only on a per-cell system; noise_sim.Mode and
-    Detector only on a from_noise_system system (MI6)."""
+    Detector only on a from_noise_system system."""
     f = fx('tP1')
     t_ns = _ns_td('tP1')
     cmode = _mode(f, 'source')
@@ -857,100 +848,3 @@ def test_cr1_kinds_do_not_mix():
     with pytest.raises(ValueError, match='CellDetector'):
         td.integrate(f.tds, cmode, td.Sinusoid(1.0, 1.0), dt=0.05, t_end=0.1,
                      detectors=ndets)
-
-
-# ---------------------------------------------------------------------------
-# C-L1s: the P8 variant against surrogate.noise_kernel (FULL only)
-# ---------------------------------------------------------------------------
-
-_REPO = Path(__file__).resolve().parents[1]
-
-
-def _variant_dir() -> Path | None:
-    """The P8 variant record: this tree's 00runs, else that of a tree above
-    it (a linked worktree under the main checkout's 00runs/tmp/)."""
-    rel = Path('00runs/femffusion/2026-10-25/p8-f1/variant')
-    for root in [_REPO] + list(_REPO.parents):
-        p = root/rel
-        if (p/'variant.json').is_file() and (p/'surrogate').is_dir():
-            return p
-    return None
-
-
-@functools.lru_cache(maxsize=None)
-def _p8():
-    """F1.4's model on the P8 variant (m = 8, reflecting faces, open inlet,
-    u = STAGNANT_U): the per-cell system, F1.4's CellMode (delta sigma_a =
-    sigma_a,1 on the three regions of layer 6, z in [-10, -4] cm) and
-    CellDetector (the layer's critical production rate), and K_ms = sum_r
-    sigma_a,1(r) K[R6, absorption(1, region r)] of surrogate.noise_kernel
-    at 10 rad/s."""
-    vdir = _variant_dir()
-    if vdir is None:
-        pytest.skip('00runs/femffusion/2026-10-25/p8-f1/variant/ is absent '
-                    '(gitignored P8 record)')
-    import json
-    pin = json.loads((vdir/'variant.json').read_text())['variant_sha256']
-    var = sg.read(vdir/'surrogate')
-    assert var.sha256 == pin
-    m = 8
-    ca = var.cell_arrays(m, sg.STAGNANT_U)
-    state = sg.lambda_mode(ca['mesh'], ca['D'], ca['v'], ca['sigma_a'], ca['nu_sigma_f'],
-                           var.precursors(), u=ca['u'], scatter=ca['scatter'],
-                           chi_prompt=ca['chi_prompt'], groups=ca['groups'],
-                           left='reflecting', right='reflecting', loop_time_s=None)
-    tds = td.from_static_state(state)
-    z = np.asarray(var.z_edges_cm, dtype=float)
-    win = (-10.0, -4.0)
-    regions = [r for r in range(z.size - 1)
-               if z[r] >= win[0] - 1e-9 and z[r + 1] <= win[1] + 1e-9]
-    assert len(regions) == 3
-    mesh = ca['mesh']
-    n = mesh.n_cells
-    Gv = int(ca['groups'])
-    low = 1
-    vals = np.zeros((Gv, n))
-    for r in regions:
-        vals[low, r*m:(r + 1)*m] = ca['sigma_a'][low, r*m:(r + 1)*m]
-    dx = np.asarray(mesh.cell_widths)
-    cells = np.flatnonzero(np.abs(vals).sum(axis=0) > 0)
-    assert cells.size == 3*m
-    w = np.zeros((Gv, n))
-    nu_c = np.asarray(ca['nu_sigma_f'])/state.k
-    w[:, cells] = nu_c[:, cells]*dx[cells][None, :]
-    omega = 10.0
-    modes = [sg.absorption_mode(low, (float(z[r]), float(z[r + 1])), name=f'abs r{r}')
-             for r in regions]
-    ker = sg.noise_kernel(var, state, modes, [sg.fission_rate_detector(win, name='R6')],
-                          [omega])
-    sig = [float(ca['sigma_a'][low, r*m]) for r in regions]
-    K_ms = complex(sum(s*ker.K[0, 0, j] for j, s in enumerate(sig)))
-    return tds, td.CellMode('absorption', vals), (td.CellDetector(w),), omega, K_ms
-
-
-def test_cl1s_p8_variant_discrete_kernel():
-    """C-L1s, default leg (needs the gitignored P8 record): the discrete
-    kernel at dt = T/256 of F1.4's mode and detector against K_ms, <= 2e-4
-    (the warping alone), and K_ms the planner's F-7 value at 10 rad/s to its
-    printed digits (-5.7222 + 1.3366i)."""
-    tds, mode, dets, omega, K_ms = _p8()
-    assert abs(K_ms - (-5.7222 + 1.3366j)) <= 1e-4
-    dt = td.step_size(tds, omega, 256)
-    K = td.discrete_kernel(tds, mode, dets, omega, dt)['K'][0]
-    e = abs(K - K_ms)/abs(K_ms)
-    print('C-L1s discrete kernel', K, K_ms, e)
-    assert e <= 2e-4
-
-
-@full_only
-def test_cl1s_p8_variant_10rad():
-    """C-L1s: F1.4's mode and detector on the P8 variant at 10 rad/s, N =
-    256 (a 613k-step run, about 4 min on owl): |K_TD - K_ms|/|K_ms| <=
-    2e-4."""
-    tds, mode, dets, omega, K_ms = _p8()
-    _settle_guard(tds, omega)
-    g = td.gain(tds, mode, dets, omega, 1.0, N=256, linear=True)
-    K_td = td.fit_gain(g['t'], g['y'], omega, 1.0, 'cos', step=g['dt'])['K'][0]
-    e = abs(K_td - K_ms)/abs(K_ms)
-    print('C-L1s', K_td, K_ms, e)
-    assert e <= 2e-4

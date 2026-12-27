@@ -1,10 +1,10 @@
-"""TASK-20261003-01 P4b: the opt-in multiple-shooting steady path
+"""the opt-in multiple-shooting steady path
 (steady='multiple_shooting', G >= 2) of flowing.critical_sigma_a,
 critical_nu_sigma_f, static_reference_cell_averages (with point values x=)
 and the steady checks of propagating_reference_cell_averages; the harmonic
-reference refuses the keyword. Written by the P4b test author from the
-card, Jonsson & Pazsit, ANE 38:1238 (2011) (S021) and the committed
-implementation (5e114bb); the references are the test author's own.
+reference refuses the keyword. Written independently from the
+specification, Jonsson & Pazsit, ANE 38:1238 (2011) (S021) and the committed
+implementation; the references are the test's own.
 
 References (no msrnoise code):
 * tests/fixtures/ms_2g_references.json, from tests/exact_ms_2g.py (mpmath,
@@ -14,20 +14,18 @@ References (no msrnoise code):
   states; the u = infinity closed form of S021 Eqs. (12)-(18) re-derived;
   generator tests/fixtures/make_ms_2g_references.py) and, for the shipped
   2-G medium of B2, the 60-digit decimal transfer matrix of
-  tests/exact_flowing.py (TASK-20261004-01 test author);
+  tests/exact_flowing.py;
 * tests/propagating_exact.py (double-precision eigen-modes; extended here
   to the S021 media with a well-conditioned anchored-mode criticality
   root, critical_anchored) for the propagating perturbation (B5);
 * closed forms: the bare-slab critical nu_sigma_f without precursors,
   (D1 B^2 + Sigma_1)(D2 B^2 + Sigma_2)/Sigma_R, and the flat (infinite
-  medium) energy-mode construction of tests/test_review_g1_fixes.py.
+  medium) energy-mode construction.
 
-Gates, as the owner decided them (card execution record 2026-10-09; the
-original wordings are kept there as history):
+Gates:
 * B1 default unchanged: the default path's outputs bitwise equal to the
-  phase base 431bc91 (subprocess on a git archive; skips without git or
-  the commit);
-* B2 "root-aware + decimal": the new root against the default path's
+  base commit (that comparison is not part of this release);
+* B2, root-aware and decimal: the new root against the default path's
   root-aware root (its multiple-shooting bracket) <= 1e-11 and against the
   decimal truth <= 1e-11; states per group <= 1e-8 (101 points);
 * B3: S021 thorium, BWR, fast at u in {0.1, 1, 50} cm/s against the
@@ -38,33 +36,29 @@ original wordings are kept there as history):
 * B4: the returned root is the largest det root with a positive state
   (truth), the next root below has a negative lobe (truth) and is refused
   when supplied; the energy-mode construction is refused or ranked;
-* B5 "shared root + truth": both paths at the shared root-aware root are
+* B5, shared root and truth: both paths at the shared root-aware root are
   bitwise equal; the new path against the eigen-mode truth <= 1e-9
   (shipped medium) and <= 1e-8, estimate <= 1e-6 (S021, u = 50);
 * B6: point sources at the multiple-shooting root against the decimal
   truth per component (31 points) <= 1e-8, <= 1e-7 at 1e-3 rad/s;
-* B7 "split gate": FV order >= 0.9 with the precursor family, >= 1.8
+* B7, split gate: FV order >= 0.9 with the precursor family, >= 1.8
   without it (600/1200/2400 cells, every group, omega in {1, 10, 100});
-* the reach (owner 2026-10-09, first "record limit, decide in P4c", then
-  "Refuse large u in P4b", card P4b-G): steady precision degrades at large
+* the reach: steady precision degrades at large
   u; up to u = 2e7 cm/s the states and roots are resolved (asserted
   against the finite-u truths); beyond the reach the path refuses
-  (da710ce): q = eps/min_i loss_i > 1e-9, loss_i = 1 - r exp(-lambda_i
+  (the reach guard): q = eps/min_i loss_i > 1e-9, loss_i = 1 - r exp(-lambda_i
   (loop_time_s + L/u)) every family, before any det, on every entry point
-  (G1-G4, G6, G7: the bound against the test author's decimal closed
+  (G1-G4, G6, G7: the bound against the test's decimal closed
   form, the refusal set with spies, the acceptance set, the threshold
-  edge, the message, the precedence of the earlier checks; before the
-  guard the path returned wrong roots there: test_reach_beyond_the_limit_
-  refuses, history in its docstring).
+  edge, the message, the precedence of the other checks; without the guard the
+  path returns wrong roots there: test_reach_beyond_the_limit_refuses).
 
-The default suite runs the CI-sized variants; MSRNOISE_P4B_FULL=1 adds the
+The default suite runs the CI-sized variants; MSRNOISE_MS_STEADY_FULL=1 adds the
 critical_nu_sigma_f outer root on every B3 configuration, the full B7 set,
 the live recomputation of the B2 decimal truths, and the regeneration of
-the JSON fixture (when mpmath is importable). Mutants (implementer's list
-M1-M25 and the test author's T1-T6) and the tests that kill them: the
-report of this phase; the white-box tests of the scan rules monkeypatch
-flowing._ms_det_sign / flowing._ms_steady_pair (the selection logic of the
-specification, on synthetic determinant signs and states).
+the JSON fixture (when mpmath is importable). The white-box tests of the scan
+rules monkeypatch flowing._ms_det_sign / flowing._ms_steady_pair (the selection
+logic of the specification, on synthetic determinant signs and states).
 """
 from __future__ import annotations
 
@@ -72,7 +66,6 @@ import functools
 import json
 import math
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -89,8 +82,8 @@ import propagating_exact as pe
 REPO_ROOT = Path(__file__).parents[1]
 FIXTURE = Path(__file__).parent/'fixtures'/'ms_2g_references.json'
 TRUTH = json.loads(FIXTURE.read_text())
-FULL = os.environ.get('MSRNOISE_P4B_FULL') == '1'
-full_only = pytest.mark.skipif(not FULL, reason='opt-in: MSRNOISE_P4B_FULL=1')
+FULL = os.environ.get('MSRNOISE_MS_STEADY_FULL') == '1'
+full_only = pytest.mark.skipif(not FULL, reason='opt-in: MSRNOISE_MS_STEADY_FULL=1')
 
 MS = 'multiple_shooting'
 ZF = dict(left='zero_flux', right='zero_flux')
@@ -118,7 +111,7 @@ def _H(name: str) -> float:
 
 
 def _rel(a, t) -> float:
-    """max|a - t| / max|t| (abs-max denominator, AGENTS.md)."""
+    """max|a - t| / max|t| (abs-max denominator)."""
     a, t = np.asarray(a), np.asarray(t)
     return float(np.abs(a-t).max()/np.abs(t).max())
 
@@ -273,12 +266,12 @@ def test_fixture_cross_checks():
             B2 = (math.pi/t['H'])**2
             F0 = (t['D1']*B2+t['S1'])*(t['D2']*B2+t['S2'])/t['SR']
             assert F0 < rec['F_double'] < F0/(1-t['beta']), (name, uk)
-        # the u = infinity root is the card's (planner's) derived Eq. (19)
-        # root, P4.0 (4.4190477483e-3, 8.9648614493e-2, 5.8422182784e-1 /cm)
+        # the u = infinity root is the specification's derived Eq. (19)
+        # root, first measured (4.4190477483e-3, 8.9648614493e-2, 5.8422182784e-1 /cm)
         ui = sysr['uinf']
         assert ui['eq19_derived_rel'] < 1e-40
-        card = {'thorium': 4.4190477483e-3, 'bwr': 8.9648614493e-2, 'fast': 5.8422182784e-1}
-        assert abs(ui['F_double']/card[name]-1.) < 2e-11
+        quoted = {'thorium': 4.4190477483e-3, 'bwr': 8.9648614493e-2, 'fast': 5.8422182784e-1}
+        assert abs(ui['F_double']/quoted[name]-1.) < 2e-11
         assert abs(ui['production']-1.) < 1e-14
         # F(u) increases toward the u = infinity value (delayed neutrons lost)
         Fs = [sysr['finite'][_uk(u)]['F_double'] for u in (0.1, 1., 50., 1e6, 2e6, 1e7, 2e7)]
@@ -322,8 +315,8 @@ def test_b3_root_against_decimal_truth(name, u):
     (measured 3.6e-14 at u = 50). The single-shooting default path refuses
     the BWR and the fast system (test_default_path_refuses_the_s021_systems)
     but returns a root for thorium at these speeds, off in f by -6.7e-7,
-    +8.9e-8 and +2.0e-7 at u = 0.1, 1 and 50 (owl, SkylakeX; not asserted;
-    card P4.0 reported all three systems refused)."""
+    +8.9e-8 and +2.0e-7 at u = 0.1, 1 and 50 (reference machine, SkylakeX; not asserted;
+    the first measurement reported all three systems refused)."""
     rec = _finite(name, u)
     st = _static(name, u)
     assert abs(_factor(st, name, u, rec['F_double'])-1.) <= 1e-10
@@ -346,7 +339,7 @@ def _crit_nsf(name: str, u: float) -> float:
 def test_b3_critical_nu_sigma_f_against_decimal_truth(name, u):
     """critical_nu_sigma_f(..., steady='multiple_shooting') (passed through
     to every critical_sigma_a call) within 1e-10 of the decimal F (CI pair;
-    every configuration with MSRNOISE_P4B_FULL=1)."""
+    every configuration with MSRNOISE_MS_STEADY_FULL=1)."""
     F = float(_finite(name, u)['F'])
     assert abs(_crit_nsf(name, u)/F-1.) <= 1e-10
 
@@ -391,7 +384,7 @@ def test_b3_shapes_against_decimal_truth(name, u):
 # itself the critical F converges like 1/u^2 (8e-12 at 1e5) and R's flux
 # shapes are off by <= 3.4e-11 (the precursor density by 5e-9..8e-9, the
 # O(1/u^2) truncation); msrnoise's states there are good to <= 5.4e-11
-# (fluxes). At the card's u_R = 1e7 the fast system FAILS the gate (owl,
+# (fluxes). At the specification's u_R = 1e7 the fast system FAILS the gate (reference machine,
 # SkylakeX: root R off by 3.0e-9 > 1e-9, flux shapes 2.3e-8 > 1e-8; thorium
 # and BWR pass with 2.6-3x margin): the large-u precision law (reach), not
 # the truncation. The precursor density at u = infinity (uniform, C =
@@ -405,7 +398,7 @@ U_R = 1e5
 def test_b3_uinf_root_by_richardson(name):
     """At nu_sigma_f = the u = infinity critical value the u = infinity
     critical factor is 1: R = 2 f(2 u_R) - f(u_R) of the scan roots within
-    1e-9 of it (measured <= 1.5e-11). With MSRNOISE_P4B_FULL=1 the same for
+    1e-9 of it (measured <= 1.5e-11). With MSRNOISE_MS_STEADY_FULL=1 the same for
     critical_nu_sigma_f itself."""
     Fi = TRUTH['systems'][name]['uinf']['F_double']
     fa = _factor(_static(name, U_R, 'uinf'), name, U_R, Fi)
@@ -496,7 +489,7 @@ def test_b4_next_root_supplied_is_refused_as_not_positive(name, u):
                                                steady=MS)
 
 
-# The energy-mode construction of tests/test_review_g1_fixes.py (M4 there):
+# The energy-mode construction:
 # delayed neutrons born thermal (beta only in the thermal group, chi =
 # (0, 1)), so the flat balance (sa f - a1)(sa f - a2) = (1 - B) nsf2 S10,
 # a1 = nsf1 - S10, a2 = B nsf2, has two positive roots; the larger f+ has
@@ -623,34 +616,34 @@ def test_b6_point_sources_against_decimal_truth(name, u):
     at 31 points (faces included), per component, within 1e-8 of the
     decimal truth at its exact root (1e-7 at 1e-3 rad/s, near-critical
     sensitivity to the root), msrnoise at its multiple-shooting root.
-    Measured (owl, SkylakeX): <= 4.4e-9 at 1e-3 rad/s, <= 4.9e-11 above."""
+    Measured (reference machine, SkylakeX): <= 4.4e-9 at 1e-3 rad/s, <= 4.9e-11 above."""
     for w, e in _b6_errors(name, u).items():
         assert e <= (1e-7 if w == 1e-3 else 1e-8), (w, e)
 
 
 def test_b6_point_sources_at_1e7_known_limit():
-    """u = 1e7 cm/s, the third B6 speed: the card's tolerances FAIL there
-    (owl, SkylakeX: 1.6e-5 to 9.3e-5 at 1e-3 rad/s, 3.6e-8 to 7.6e-6 at
+    """u = 1e7 cm/s, the third B6 speed: the specification's tolerances FAIL there
+    (reference machine, SkylakeX: 1.6e-5 to 9.3e-5 at 1e-3 rad/s, 3.6e-8 to 7.6e-6 at
     1, 1e2, 1e4 rad/s), and not because of the steady path: at the
     truth's own root (sigma_a exact to ~1e-16) point_source_response is
     off by 1.5e-6 to 1.1e-4 and 1.5e-7 to 6.9e-6 (its dynamic multiple-
-    shooting solve, older than P4b, has the same large-u precision law).
+    shooting solve, older than this path, has the same large-u precision law).
     Pinned: the measured level, with >= 10x margin."""
     for name in SYSTEMS:
         for w, e in _b6_errors(name, 1e7).items():
             assert e <= (1e-3 if w == 1e-3 else 1e-4), (name, w, e)
 
 
-@pytest.mark.xfail(strict=True, reason='B6 at u = 1e7 cm/s exceeds the card tolerance '
-                   '(point_source_response precision at large u; reported)')
-def test_b6_point_sources_at_1e7_card_tolerance():
+@pytest.mark.xfail(strict=True, reason='B6 at u = 1e7 cm/s exceeds the specification tolerance '
+                   '(point_source_response precision at large u)')
+def test_b6_point_sources_at_1e7_cm_per_s_tight_tolerance():
     for name in SYSTEMS:
         for w, e in _b6_errors(name, 1e7).items():
             assert e <= (1e-7 if w == 1e-3 else 1e-8), (name, w, e)
 
 
 # ==========================================================================
-# B7: FV convergence at the new root (owner 2026-10-09: split gate)
+# B7: FV convergence at the new root (split gate)
 # ==========================================================================
 
 def _bare_nsf_no_precursors(name: str) -> float:
@@ -701,7 +694,7 @@ def test_b7_fv_convergence_split_gate(name, precursors):
     observed order on both mesh pairs, every group, >= 0.9 with the
     precursor family (FV's first-order upwind precursor balance; measured
     min 0.998) and >= 1.8 without it (the diffusion part second order;
-    measured min 1.989); full set of systems with MSRNOISE_P4B_FULL=1."""
+    measured min 1.989); full set of systems with MSRNOISE_MS_STEADY_FULL=1."""
     res = _fv_orders(name, precursors, (1., 10., 100.))
     gate = 0.9 if precursors else 1.8
     for w, r in res.items():
@@ -729,8 +722,8 @@ def test_b5_shipped_medium_shared_root_bitwise_and_against_eigenmodes():
     reference's sigma_a and root bracket) both steady paths give the same
     response bit for bit (the response solve is common); the new path's
     response (also with its own scan, sigma_a omitted) within 1e-9 of the
-    eigen-mode truth at that sigma_a (owner 2026-10-09, "shared root +
-    truth")."""
+    eigen-mode truth at that sigma_a (shared root and
+    truth)."""
     L, tau = 100., 8.
     m = mesh.slab_1d(L, 40)
     st = flowing.static_reference_cell_averages(FUEL, PRE, L, tau, 1., m, steady=MS)
@@ -768,7 +761,7 @@ def test_b5_s021_propagating_against_eigenmodes(name):
     (k = omega/u_p): the multiple-shooting path (its own scan) within 1e-8
     of the eigen-mode truth at the eigen-modes' own critical point
     (critical_anchored), estimate <= 1e-6 (measured <= 1.8e-10 and <= 2.7e-10
-    on owl, SkylakeX and Haswell)."""
+    on the reference machine, SkylakeX and Haswell)."""
     u, H = 50., _H(name)
     rec = _finite(name, u)
     med = ms2g.s021_medium(name, u, rec['F_double'])
@@ -798,8 +791,7 @@ def test_b5_s021_propagating_against_eigenmodes(name):
 
 
 # ==========================================================================
-# B2: agreement where both paths are determined (owner 2026-10-09:
-# "root-aware + decimal")
+# B2: agreement where both paths are determined (root-aware and decimal)
 # ==========================================================================
 
 B2_KEYS = ['reflecting-None', 'reflecting-8.0', 'zero_flux-None', 'zero_flux-8.0', 'thorium']
@@ -861,12 +853,12 @@ def test_b2_root_against_root_aware_root_and_decimal_truth(key):
 def test_b2_states_per_group(key):
     """Flux per group at 101 points, abs-max per group, at unit fission
     production: the new path within 1e-8 of the default path's state, each
-    at its own root (the original B2 state criterion, kept by the owner;
+    at its own root (the original B2 state criterion;
     measured <= 7.4e-9 on SkylakeX, the default state's root bias of
     -5.3e-11 / +2.3e-11 on the reflecting slabs), and within 1e-8 of the
     decimal truth (measured <= 5.5e-14; precursors too, <= 2.3e-11). The
     precursor density of the default path at its biased root is off by up
-    to 3.5e-8 (not a state-per-group item; reported)."""
+    to 3.5e-8 (not a state-per-group item)."""
     rec = _b2_setup(key)[-1]
     r = _b2_runs(key)
     ms, de = r['ms'], r['default_points']
@@ -878,9 +870,9 @@ def test_b2_states_per_group(key):
 
 @pytest.mark.parametrize('key', B2_KEYS)
 def test_b2_states_at_the_shared_root(key):
-    """The blanket reading (owner 2026-10-09): both paths at the shared
+    """The blanket reading: both paths at the shared
     root-aware root, i.e. the default path given the new path's sigma_a and
-    root bracket: fluxes within 1e-8 (measured <= 3.0e-9 on owl: the
+    root bracket: fluxes within 1e-8 (measured <= 3.0e-9 on the reference machine: the
     single-shooting state's own roundoff on 100 cm, e^16.6; the default
     path's root bias, which dominates at its own root, is gone); the
     precursor density within 1e-6 (measured <= 4.8e-8: the single-shooting
@@ -897,7 +889,7 @@ def test_b2_states_at_the_shared_root(key):
 # The scan's selection rules on synthetic determinant signs and states
 # (white box: flowing._ms_det_sign and flowing._ms_steady_pair replaced;
 # the walk, bisection, judgment and selection code of the multiple-shooting
-# scan runs unchanged). Specification (card P4b): walk the multigroup grid
+# scan runs unchanged). Specification: walk the multigroup grid
 # DOWN from its top on the sign; a strict sign change is bisected to
 # _MS_ROOT_RTOL, an exact zero on a grid factor is a root, a NaN sign is a
 # refusal; the first determined, positive root met is returned; a
@@ -1172,7 +1164,7 @@ def test_estimate_is_1p25_times_the_refine_1_vs_refine_2_per_group_discrepancy(n
 @pytest.mark.parametrize('reference', ['static', 'propagating'])
 @pytest.mark.parametrize('supplied', [False, True])
 def test_references_refuse_an_undetermined_state(reference, supplied, monkeypatch):
-    """REV-bc56cb1-01: the references' own determinacy refusal on the
+    """the references' own determinacy refusal on the
     multiple-shooting path (_ms_critical_steady: estimate > _NULL_TOL ->
     "numerically undetermined"), the only one when sigma_a is supplied
     (no scan runs). White box: _ms_steady_pair's estimate is replaced by
@@ -1252,12 +1244,12 @@ def test_supplied_sigma_a_must_be_critical_on_the_multiple_shooting_det():
 @pytest.mark.filterwarnings('ignore:overflow encountered in det:RuntimeWarning',
                             'ignore:invalid value encountered in det:RuntimeWarning')
 def test_default_path_refuses_the_s021_systems():
-    """The reason for the keyword (card P4.0): the default multigroup scan
+    """The reason for the keyword (specification.0): the default multigroup scan
     finds no determined root on the BWR and the fast system (the
     single-shooting det overflows: hundreds of undetermined roots). At the
     critical nu_sigma_f the thorium system (e^30) returns a root on the
     default path at u = 50 (not asserted here). CI: the fast system; both
-    with MSRNOISE_P4B_FULL=1."""
+    with MSRNOISE_MS_STEADY_FULL=1."""
     for name in (('bwr', 'fast') if FULL else ('fast',)):
         rec = _finite(name, 50.)
         with pytest.raises(ValueError, match=r'no positive-fundamental criticality root in '
@@ -1270,7 +1262,7 @@ def test_default_path_refuses_the_s021_systems():
 
 def test_shipped_medium_beyond_the_default_reach():
     """The shipped 2-G medium on 200 cm (loop 8 s, reflecting; the default
-    path resolves it to 168 cm, AGENTS.md): the default propagating
+    path resolves it to 168 cm): the default propagating
     reference refuses, the multiple-shooting path returns, its root within
     1e-11 of the 60-digit decimal truth (tests/exact_flowing.py, live)."""
     L, tau = 200., 8.
@@ -1287,149 +1279,28 @@ def test_shipped_medium_beyond_the_default_reach():
     assert abs(f/float(truth)-1.) <= 1e-11
 
 
-# ==========================================================================
-# B1: the default path bitwise equal to the phase base
-# ==========================================================================
-
-_BASE = '431bc91'          # the parent of 5e114bb (P4b's base)
-
-_DUMP = r'''
-import sys
-from pathlib import Path
-import numpy as np
-from msrnoise import flowing, mesh
-dest = Path(sys.argv[1])
-fuel = dict(D=[1.45, .85], v=[1.8e7, 4e5], sigma_a=[2e-3, 1.73e-2],
-            nu_sigma_f=[1e-3, 2.02e-2], u=20., scatter=[[0., 0.], [8.3e-3, 0.]],
-            chi_prompt=[1., 0.])
-pre = [dict(beta=[6.4e-3, 6.4e-3], chi=[1., 0.], **{'lambda': .0784})]
-one = dict(D=1.3, v=2.2e5, sigma_a=.01, nu_sigma_f=.0102, u=20.)
-pre1 = [{'beta': .0064, 'lambda': .0784}]
-out = {}
-def put(tag, d):
-    if isinstance(d, dict):
-        for k, v in d.items():
-            if v is not None:
-                out[tag+'/'+k] = np.asarray(v, dtype=complex)
-    elif isinstance(d, tuple):
-        for i, v in enumerate(d):
-            out[tag+'/%d' % i] = np.asarray(v, dtype=complex)
-    else:
-        out[tag] = np.asarray(d, dtype=complex)
-for L, tau, bc in ((100., 8., 'reflecting'), (100., None, 'zero_flux'), (60., 8., 'zero_flux')):
-    tag = '2g-%g-%s-%s' % (L, tau, bc)
-    kw = dict(left=bc, right=bc)
-    m = mesh.slab_1d(L, 40)
-    put(tag+'/crit', flowing.critical_sigma_a(fuel, pre, L, tau, 1., **kw))
-    st = flowing.static_reference_cell_averages(fuel, pre, L, tau, 1., m, **kw)
-    put(tag+'/static', st)
-    sig, br = st['sigma_a'], st['root_bracket']
-    for w in (1., 100.):
-        put(tag+'/harm/%g' % w, flowing.harmonic_reference_cell_averages(
-            fuel, pre, m, w, tau, 1., 1e-3, **kw))
-        put(tag+'/harm-sup/%g' % w, flowing.harmonic_reference_cell_averages(
-            fuel, pre, m, w, tau, 1., 1e-3, sigma_a=sig, root_bracket=br, **kw))
-        r = flowing.propagating_reference_cell_averages(
-            fuel, pre, m, w, tau, 1., {'sigma_a': [0., 1e-3]}, x=[3., 50.], **kw)
-        put(tag+'/prop/%g' % w, {k: v for k, v in r.items() if k not in ('k', 'source_inlet')})
-    medd = dict(fuel, sigma_a=list(np.real(sig)))
-    put(tag+'/points', flowing.state_at_points(medd, pre, L, st['coefficient'], [0., 7., L]))
-    put(tag+'/psr', flowing.point_source_response(fuel, pre, L, tau, 1., [1., 30.], L/3, 2.,
-                                                  group=1, **kw))
-put('2g-nsf', flowing.critical_nu_sigma_f(fuel, pre, 80., 8., 1., left='zero_flux',
-                                          right='zero_flux'))
-m = mesh.slab_1d(300., 30)
-put('1g/crit', flowing.critical_sigma_a(one, pre1, 300., 8., 1.))
-put('1g/nsf', flowing.critical_nu_sigma_f(one, pre1, 300., 8., 1., left='zero_flux',
-                                          right='zero_flux'))
-put('1g/static', flowing.static_reference_cell_averages(one, pre1, 300., 8., 1., m))
-put('1g/harm', flowing.harmonic_reference_cell_averages(one, pre1, m, 3., 8., 1., 1e-3))
-put('1g/prop', {k: v for k, v in flowing.propagating_reference_cell_averages(
-    one, pre1, m, 3., 8., 1., {'sigma_a': 1e-3}).items() if k not in ('k', 'source_inlet')})
-np.savez(dest/'dump.npz', **out)
-print(hasattr(flowing, 'STEADY_PATHS'))
-print(flowing.__file__)
-'''
-
-
 def _git_env() -> dict:
     """os.environ without any GIT_* key (an inherited GIT_DIR must not make
     git read another repository)."""
     return {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
 
 
-def _base_archive() -> bytes | None:
-    if shutil.which('git') is None:
-        return None
-    try:
-        top = subprocess.run(['git', '-C', str(REPO_ROOT), 'rev-parse', '--show-toplevel'],
-                             capture_output=True, check=True, text=True, timeout=60,
-                             env=_git_env()).stdout.strip()
-        subprocess.run(['git', '-C', top, 'cat-file', '-e', f'{_BASE}^{{commit}}'],
-                       capture_output=True, check=True, timeout=60, env=_git_env())
-        return subprocess.run(['git', '-C', top, 'archive', _BASE, 'src'],
-                              capture_output=True, check=True, timeout=300,
-                              env=_git_env()).stdout
-    except (OSError, subprocess.SubprocessError):
-        return None
-
-
-@pytest.mark.skipif(shutil.which('git') is None, reason='git not available')
-def test_b1_default_path_bitwise_equal_to_the_phase_base(tmp_path):
-    """Every default-path output of the edited functions (critical_sigma_a,
-    critical_nu_sigma_f, static / harmonic / propagating references,
-    state_at_points, point_source_response; one and two groups, reflecting
-    and zero_flux faces, open inlet and loop) bitwise equal between the
-    base export and the code under test, one BLAS thread in both."""
-    arch = _base_archive()
-    if arch is None:
-        pytest.skip(f'base commit {_BASE} not available (no git work tree, shallow '
-                    'checkout, or a git failure)')
-    base = tmp_path/'base'
-    base.mkdir()
-    subprocess.run(['tar', '-x', '-C', str(base)], input=arch, check=True)
-    src_now = Path(flowing.__file__).parents[1]
-    procs = {}
-    for tag, src in (('base', base/'src'), ('now', src_now)):
-        dest = tmp_path/f'out-{tag}'
-        dest.mkdir()
-        env = dict(_git_env(), PYTHONPATH=str(src), TMPDIR=str(tmp_path),
-                   OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1')
-        procs[tag] = subprocess.Popen([sys.executable, '-c', _DUMP, str(dest)], env=env,
-                                      cwd=str(tmp_path), stdout=subprocess.PIPE,
-                                      stderr=subprocess.PIPE)
-    lines = {}
-    for tag, p in procs.items():
-        out, err = p.communicate(timeout=900)
-        assert p.returncode == 0, (tag, err.decode()[-3000:])
-        lines[tag] = out.decode().split()
-    assert Path(lines['base'][-1]).resolve().is_relative_to((base/'src').resolve())
-    assert Path(lines['now'][-1]).resolve().is_relative_to(src_now.resolve())
-    assert lines['base'][-2] == 'False' and lines['now'][-2] == 'True'   # control
-    with np.load(tmp_path/'out-base'/'dump.npz') as zb, \
-            np.load(tmp_path/'out-now'/'dump.npz') as zn:
-        assert sorted(zb.files) == sorted(zn.files) and len(zb.files) > 80
-        for k in zb.files:
-            assert zb[k].shape == zn[k].shape and zb[k].tobytes() == zn[k].tobytes(), k
-
-
 # ==========================================================================
-# the reach (owner 2026-10-09: first "record limit, decide in P4c", then
-# "Refuse large u in P4b": the P4b-G reach guard)
+# the reach (large u is refused: the reach guard)
 # ==========================================================================
 #
 # The steady path loses precision at large fuel speed. Within u = 2e7 cm/s
 # (S021 circuits) the roots and fluxes are resolved to <= 6e-10 and 5e-9,
 # the precursor densities only to <= 6.5e-7 (test_reach_resolved_*; the
-# estimate covers the fluxes only). History (bc56cb1, before the guard;
-# owl, SkylakeX, 5e114bb): far beyond, at u >= 1e12, the scan returned
+# estimate covers the fluxes only). History (before the guard;
+# reference machine, SkylakeX): far beyond, at u >= 1e12, the scan returned
 # roots off by up to 0.7 relative and the static reference accepted some of
 # them with estimates of 1e-5 to 1e-4 (the refine-2 check compares two
 # solves at one sigma_a and cannot see the root's error); the one refusal
-# the implementer had recorded (the fast system's static reference at
+# the implementation had recorded (the fast system's static reference at
 # 1.6e11) depended on the configuration: at nu_sigma_f = the u = infinity
 # critical value it was accepted (estimate 1.1e-4, root 1.6e-7 off). The
-# guard (da710ce, card P4b-G) refuses every such call before any det: q =
+# guard refuses every such call before any det: q =
 # eps/min_i loss_i > _MS_REACH_Q = 1e-9, loss_i = 1 - r exp(-lambda_i
 # (loop_time_s + L/u)), every family (beta = 0 included), 1 for an open
 # inlet or r = 0; the eps u/(lambda L) hypothesis with the loop length
@@ -1439,7 +1310,7 @@ REACH_U = (1e6, 2e6, 1e7, 2e7)
 
 
 def _reach_check(name: str, u: float) -> None:
-    """Measured on owl (SkylakeX), u = 1e6..2e7, worst of the three systems:
+    """Measured on the reference machine (SkylakeX), u = 1e6..2e7, worst of the three systems:
     root 6.1e-10, fluxes 4.7e-9 (cell averages and points), currents
     2.1e-8, precursors 6.5e-7 (the fast system at 1e7), estimate 2.8e-8
     (fluxes only: the precursor rows are not in it). Bounds >= 10x above."""
@@ -1470,11 +1341,11 @@ def test_reach_resolved_full(name, u):
 
 
 # --------------------------------------------------------------------------
-# P4b-G: the reach guard (gates G1-G8 of the card; the test author's own
-# closed form and spies; the implementer's drivers are not used)
+# The reach guard (gates G1-G8; own
+# closed form and spies)
 # --------------------------------------------------------------------------
 
-REACH_Q = 1e-9                        # owner OQ-P4b-G1, "1e-9, all loops"
+REACH_Q = 1e-9                        # 1e-9 for all loops
 EPS = 2.0**-52                        # np.finfo(float).eps, exactly
 REACH_MSG = 'beyond the reach of the multiple-shooting steady path'
 
@@ -1514,7 +1385,7 @@ _ZERO_BETA = {'beta': [0., 0.], 'chi': [1., 0.], 'lambda': 0.01}
 
 def test_g1_bound_against_the_decimal_closed_form():
     """_ms_reach_bound against the decimal closed form within 1e-12, and
-    the card's G1 table (its printed digits)."""
+    the specification's G1 table (its printed digits)."""
     t = ms2g.doubles('thorium')
     lam, H = [t['lam']], t['H']
     um = _u_max('thorium')
@@ -1535,12 +1406,12 @@ def test_g1_bound_against_the_decimal_closed_form():
             ((1e9, lam, H, 0., 1.), 1.14e-8),            # L_loop = 0 (R2)
             ((1e10, lam, H, 4000./1e10, 1.), 7.96e-9),   # L_loop = 4000 cm (R2)
             ((1e9, lam, H, 4000./1e9, 1.), 7.96e-10)]    # (A3)
-    for (u, lams, L, tau, r), card in rows:
+    for (u, lams, L, tau, r), quoted in rows:
         got = flowing._ms_reach_bound(u, lams, L, tau, r)
         mine = _q_decimal(u, lams, L, tau, r)
         assert abs(got/mine-1.) <= 1e-12, (u, lams, tau, r, got, mine)
-        digits = len(repr(card).split('e')[0].replace('.', '').lstrip('0'))
-        assert abs(mine/card-1.) <= 0.6*10.**(1-digits), (u, lams, tau, r, mine, card)
+        digits = len(repr(quoted).split('e')[0].replace('.', '').lstrip('0'))
+        assert abs(mine/quoted-1.) <= 0.6*10.**(1-digits), (u, lams, tau, r, mine, quoted)
     assert flowing._MS_REACH_Q == REACH_Q
 
 
@@ -1579,7 +1450,7 @@ def _spies(monkeypatch, exc) -> None:
 
 def _entry_calls(name: str, u: float, *, tau='loop', r: float = 1., pre=None,
                  regions=None, nsf=None) -> dict:
-    """The six multiple-shooting entry calls of card G2 on S021 system
+    """The six multiple-shooting entry calls of the reach check on S021 system
     `name` (zero flux, nu_sigma_f = the u = infinity critical value unless
     given), keyed by the name the refusal must carry."""
     H = _H(name)
@@ -1675,10 +1546,10 @@ def test_g2_refusal_set_r2_before_any_det(monkeypatch):
 
 
 def test_reach_beyond_the_limit_refuses():
-    """R3 (the bc56cb1 strict xfail, converted): at u = 1e12 to 1e15 every
+    """R3: at u = 1e12 to 1e15 every
     S021 static reference (nu_sigma_f = the u = infinity critical value)
     refuses with the reach message. History, what the path did before the
-    guard (5e114bb, owl SkylakeX; f - 1 of the returned root, estimate):
+    guard (reference machine SkylakeX; f - 1 of the returned root, estimate):
     thorium 1e12 -6.4e-6 accepted (2.3e-5), 1e13 refused (no det sign
     change across 1 -+ 1e-5), 1e14 +6.2e-5 accepted (8.7e-6), 1e15 +3.25e-2
     accepted (2.5e-5); BWR 1e12 -1.8e-6 (4.9e-5), 1e13 -7.9e-5 (3.7e-5),
@@ -1780,9 +1651,10 @@ def test_g6_threshold_edge_full_calls(monkeypatch):
 
 def test_g4_default_path_never_refuses_for_the_reach():
     """The default path is not guarded: the 1-G default scan at u = 1e12
-    returns (card G4: 0.0101432...); the 2-G default scan on S021 thorium
-    at 1e12 refuses with its own message, not the reach one (the bitwise
-    default path: test_b1_default_path_bitwise_equal_to_the_phase_base)."""
+    returns (0.0101432...); the 2-G default scan on S021 thorium
+    at 1e12 refuses with its own message, not the reach one. The bitwise
+    comparison of the default path with the earlier code is not part of this
+    release."""
     sa = flowing.critical_sigma_a(dict(ONE_G, u=1e12), ONE_G_PRE, 60., 400./1e12, 1.)
     assert isinstance(sa, float) and abs(sa/0.0101432-1.) < 1e-5
     nsf = TRUTH['systems']['thorium']['uinf']['F_double']
@@ -1794,17 +1666,16 @@ def test_g4_default_path_never_refuses_for_the_reach():
 
 
 def test_reach_precedence_earlier_errors_win(monkeypatch):
-    """Errors of the earlier checks are unchanged (card G.3): with a loop,
+    """Errors of the earlier checks are unchanged: with a loop,
     lambda <= 0 is refused by operators.check_precursors at every entry,
     and a negative loop time or a return fraction above 1 by
     loop_transfer's own ValueError (neither is the reach one, which a
     non-positive loss would give); one group under the keyword at u = 1e12
     gets the multigroup message; root_bracket without sigma_a gets its
-    own. Retargeted for TASK-20261011-01 B93 (owner 2026-10-11, "Retarget
-    the test", R-H1a): critical_sigma_a, critical_nu_sigma_f and the static
+    own. Note: critical_sigma_a, critical_nu_sigma_f and the static
     reference now run check_precursors at entry, so their lambda <= 0 rows
     expect its message, as the propagating reference's always did (until
-    a43e49f they got loop_transfer's)."""
+    then they got loop_transfer's)."""
     _spies(monkeypatch, AssertionError)
     u = 1e12
     lt = 'finite omega, positive decay, nonnegative time, and return_fraction in'
@@ -1844,134 +1715,6 @@ def test_reach_precedence_earlier_errors_win(monkeypatch):
                      root_bracket=(1., 1.), **ZF, steady=MS)):
         with pytest.raises(ValueError, match='root_bracket goes with a supplied sigma_a'):
             call()
-
-
-_A_BASE = 'cc7b080'        # the parent of da710ce (P4b-G's base)
-
-_DUMP_A = r"""
-import json, sys
-from pathlib import Path
-import numpy as np
-tests, dest, which = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
-sys.path.insert(0, str(tests))
-import exact_ms_2g as ms2g
-from msrnoise import flowing, mesh
-T = json.loads((tests/'fixtures'/'ms_2g_references.json').read_text())
-ZF = dict(left='zero_flux', right='zero_flux', steady='multiple_shooting')
-out, msgs = {}, {}
-def put(tag, fn):
-    try:
-        d = fn()
-    except ValueError as e:
-        msgs[tag] = str(e)
-        return
-    if isinstance(d, tuple):
-        d = dict(enumerate(d))
-    for k, v in d.items():
-        if v is not None and k != 'source_inlet':
-            out['%s/%s' % (tag, k)] = np.asarray(v, dtype=complex)
-def static(name, u, tau='loop', r=1.):
-    H = ms2g.doubles(name)['H']
-    nsf = T['systems'][name]['uinf']['F_double']
-    tau = ms2g.loop_time(name, u) if tau == 'loop' else tau
-    return lambda: flowing.static_reference_cell_averages(
-        ms2g.s021_medium(name, u, nsf), ms2g.s021_precursors(name), H, tau, r,
-        mesh.slab_1d(H, 60), x=ms2g.points(name), **ZF)
-full = which == 'full'
-for name in ms2g.SYSTEMS:
-    H = ms2g.doubles(name)['H']
-    for u in ((50., 1e5, 1e7, 2e7, 1e8, 2e8) if full else (50., 1e7, 2e8)):
-        put('%s/static/%g' % (name, u), static(name, u))
-    nsf = T['systems'][name]['uinf']['F_double']
-    if full or name == 'thorium':
-        put('%s/prop/50' % name, lambda: flowing.propagating_reference_cell_averages(
-            ms2g.s021_medium(name, 50., nsf), ms2g.s021_precursors(name), mesh.slab_1d(H, 30),
-            1., ms2g.loop_time(name, 50.), 1., {'sigma_a': [0., 1.]}, k=1./(H/2),
-            x=ms2g.points(name), **ZF))
-    if full:
-        for u in (50., 1e7):
-            put('%s/nsf/%g' % (name, u), lambda: flowing.critical_nu_sigma_f(
-                ms2g.s021_medium(name, u, nsf), ms2g.s021_precursors(name), H,
-                ms2g.loop_time(name, u), 1., **ZF))
-a3 = [(1e9, 'loop', .9), (1e15, 'loop', .9), (1e12, None, 1.), (1e9, 4000./1e9, 1.)]
-if full:
-    a3 += [(1e12, 'loop', .9), (1e9, None, 1.), (1e15, None, 1.)]
-for u, tau, r in a3:
-    put('thorium/a3/%g/%s/%g' % (u, tau, r), static('thorium', u, tau, r))
-craft = dict(D=[1., 1.], v=[2.2e5, 1.1e4], sigma_a=[.02, .02], nu_sigma_f=[.06, .021],
-             u=20., scatter=[[0., 0.], [.01, 0.]], chi_prompt=[1., 0.])
-cpre = [{'beta': [0., .95], 'chi': [0., 1.], 'lambda': .0784}]
-for L in ((100., 30.) if full else (100.,)):
-    put('craft/%g' % L, lambda: flowing.critical_sigma_a(craft, cpre, L, 0., 1.,
-                                                          steady='multiple_shooting'))
-np.savez(dest/'dump.npz', **out)
-(dest/'msgs.json').write_text(json.dumps(msgs, sort_keys=True))
-print(hasattr(flowing, '_MS_REACH_Q'))
-print(flowing.__file__)
-"""
-
-
-def _archive(commit: str) -> bytes | None:
-    if shutil.which('git') is None:
-        return None
-    try:
-        top = subprocess.run(['git', '-C', str(REPO_ROOT), 'rev-parse', '--show-toplevel'],
-                             capture_output=True, check=True, text=True, timeout=60,
-                             env=_git_env()).stdout.strip()
-        subprocess.run(['git', '-C', top, 'cat-file', '-e', f'{commit}^{{commit}}'],
-                       capture_output=True, check=True, timeout=60, env=_git_env())
-        return subprocess.run(['git', '-C', top, 'archive', commit, 'src'],
-                              capture_output=True, check=True, timeout=300,
-                              env=_git_env()).stdout
-    except (OSError, subprocess.SubprocessError):
-        return None
-
-
-@pytest.mark.skipif(shutil.which('git') is None, reason='git not available')
-def test_g3_accepted_results_bitwise_equal_to_the_guard_base(tmp_path):
-    """G3 A2/A3: the guard is a pure pre-check. Every returned array of the
-    accepted calls (S021 static references at u = 50, 1e7 and 2e8, the
-    thorium propagating reference at 50; thorium with r = 0.9 at 1e9 and
-    1e15, an open inlet at 1e12, a 4000 cm loop at 1e9; the crafted
-    tau_L = 0 medium) bitwise equal between cc7b080 and the code under test,
-    and no refusal message differs (one BLAS thread in both). The full A2
-    set (u = 50 to 2e8, critical_nu_sigma_f at 50 and 1e7, every system's
-    propagating reference) and A3 set with MSRNOISE_P4B_FULL=1."""
-    arch = _archive(_A_BASE)
-    if arch is None:
-        pytest.skip(f'base commit {_A_BASE} not available (no git work tree, shallow '
-                    'checkout, or a git failure)')
-    base = tmp_path/'base'
-    base.mkdir()
-    subprocess.run(['tar', '-x', '-C', str(base)], input=arch, check=True)
-    src_now = Path(flowing.__file__).parents[1]
-    procs = {}
-    for tag, src in (('base', base/'src'), ('now', src_now)):
-        dest = tmp_path/f'out-{tag}'
-        dest.mkdir()
-        env = dict(_git_env(), PYTHONPATH=str(src), TMPDIR=str(tmp_path),
-                   OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1')
-        procs[tag] = subprocess.Popen(
-            [sys.executable, '-c', _DUMP_A, str(Path(__file__).parent), str(dest),
-             'full' if FULL else 'ci'], env=env, cwd=str(tmp_path),
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    lines = {}
-    for tag, p in procs.items():
-        out, err = p.communicate(timeout=1800)
-        assert p.returncode == 0, (tag, err.decode()[-3000:])
-        lines[tag] = out.decode().split()
-    assert Path(lines['base'][-1]).resolve().is_relative_to((base/'src').resolve())
-    assert Path(lines['now'][-1]).resolve().is_relative_to(src_now.resolve())
-    assert lines['base'][-2] == 'False' and lines['now'][-2] == 'True'   # control
-    mb = json.loads((tmp_path/'out-base'/'msgs.json').read_text())
-    mn = json.loads((tmp_path/'out-now'/'msgs.json').read_text())
-    assert mb == mn
-    assert not any(REACH_MSG in v for v in mn.values())
-    with np.load(tmp_path/'out-base'/'dump.npz') as zb, \
-            np.load(tmp_path/'out-now'/'dump.npz') as zn:
-        assert sorted(zb.files) == sorted(zn.files) and len(zb.files) > 60
-        for k in zb.files:
-            assert zb[k].shape == zn[k].shape and zb[k].tobytes() == zn[k].tobytes(), k
 
 
 # ==========================================================================

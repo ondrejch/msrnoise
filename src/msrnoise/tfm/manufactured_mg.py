@@ -1,5 +1,4 @@
-"""Exact multigroup manufactured TFM of a stagnant G-group FV slab (card
-TASK-20261207-02 E2).
+"""Exact multigroup manufactured TFM of a stagnant G-group FV slab.
 
 The G-group finite-volume problem at u = 0 (the neutron rows of
 :func:`msrnoise.flowing._neutron_block`, the local precursor rows of
@@ -18,7 +17,7 @@ Definitions (convention ``exp(+i omega t)``, ``s = i omega``; flux index
 * Production of type ``t`` in cell ``d`` per unit flux:
   ``P_t[d, (h, d)] = vol_d nu_sigma_f[h, d] f_t[h]``, ``f_0[h] = 1 -
   sum_f beta_fh`` (prompt) and ``f_f[h] = beta_fh`` (family f): the
-  delayed fraction of the FISSIONING group h (NRH 2). A type-t birth in
+  delayed fraction of the FISSIONING group h. A type-t birth in
   bin d is born with ``chi_t(. | d)``: ``chi_prompt[:, d]`` for t = 0
   and the family's ``chi`` for t = f.
 * Injection columns (not divided by k): ``J_t[d, j](s) = (P_t R(s))[d,
@@ -39,7 +38,7 @@ Definitions (convention ``exp(+i omega t)``, ``s = i omega``; flux index
   (``L^T phi+ = F^T phi+ / k``).
 
 The born-type operator (``grouping='family'`` by default) receives the
-born-type production arrays in the joint normalization of the TFM-B
+born-type production arrays in the joint normalization of the OpenMC
 exports (``nu_bt[u, d, b] = sum_t G_t^(u)[d, b](0) x_u[b]``, ``de_bt``
 the delayed types), the moment set, the exact kernels per production type
 (``kernel_policy='exact'``), and the born-type absorption moments
@@ -117,7 +116,7 @@ class ManufacturedMG:
 
     mesh: :class:`msrnoise.mesh.Mesh1D`. D, v, sigma_a, nu_sigma_f: scalar,
     per group, per cell or ``(G, n)`` (the per-cell rules of
-    ``flowing.coupled_block_arrays``, NRH 8; pass ``groups=`` where known).
+    ``flowing.coupled_block_arrays``; pass ``groups=`` where known).
     precursors: at least one family (``beta`` scalar or per fissioning
     group, ``chi`` per birth group, ``lambda``). scatter: None, ``(G, G)``
     or ``(G, G, n)``, ``scatter[to, from(, cell)]``. chi_prompt: ``(G,)``

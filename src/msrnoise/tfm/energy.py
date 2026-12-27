@@ -1,5 +1,5 @@
-"""Energy-resolved continuation (continuation E) of the born-type TFM (card
-TASK-20261207-02 E2; ``docs/TFM_ENERGY_RESOLVED.md`` sections 2-3).
+"""Energy-resolved continuation (continuation E) of the born-type TFM
+(``docs/METHODS.md``, "Transient fission matrix").
 
 A perturbation that changes a removal in bin p and energy group g acts, to
 first order, as a signed source of neutrons injected at the site
@@ -46,16 +46,16 @@ apply to the direct terms as to the row. Under
 ``'kinetics'`` production detector's direct term) take ``F = 1``, as the
 operator's K(s) does. In one group ``P[:, :, (p, 0)]`` is the born-type
 column of bin p and continuation E equals closure B; in G-group FV
-(no flow) it is exact (``docs/TFM_ENERGY_RESOLVED.md`` 3.3). At ``s = 0``,
+(no flow) it is exact. At ``s = 0``,
 ``psi^T q_E(0)`` is first-order perturbation theory with the
-energy-resolved adjoint (3.4): :func:`injection_importance`.
+energy-resolved adjoint: :func:`injection_importance`.
 
 Energy groups: ``edges_eV`` holds G + 1 strictly increasing, finite,
 nonnegative edges (OpenMC order); group g = 0 is the highest energy
-(msrnoise convention, ``docs/CONVENTIONS.md``), so group g spans
+(``docs/METHODS.md``, "Scope and conventions"), so group g spans
 ``[edges_eV[G - 1 - g], edges_eV[G - g]]``.
 
-Refusals (TFMDataError unless stated): a flowing operator (D4, deferred);
+Refusals (TFMDataError unless stated): a flowing operator (not implemented);
 columns on another number of bins or production types than the operator;
 a site bin outside the operator's bins; production of a type in a bin
 without a state of that type's birth group (for any site with a nonzero
@@ -81,8 +81,8 @@ from .layout import TFMDataError
 from .modes import Mode, bin_mask
 
 KERNEL_FORMS = ('two_moment', 'gamma', 'exponential', 'exact')
-# InjectionMode(missing_states=): 'refuse' (default) or the opt-in 'drop' (owner 2026-12-10,
-# TASK-20261207-02 E4b: production into bins with no birth state left out of q_E, its share
+# InjectionMode(missing_states=): 'refuse' (default) or the opt-in 'drop'
+# (production into bins with no birth state left out of q_E, its share
 # recorded, refused above DROPPED_SHARE_MAX of the production)
 MISSING_STATES = ('refuse', 'drop')
 DROPPED_SHARE_MAX = 1e-3
@@ -400,8 +400,8 @@ class InjectionMode(Mode):
     carry an exact absorption kernel, else the operator's
     ``absorption_kernel``. missing_states (keyword): ``'refuse'`` (default)
     refuses columns whose production of a type lands in a bin without a
-    state of that type's birth group; ``'drop'`` (opt-in, owner 2026-12-10,
-    TASK-20261207-02 E4b) leaves that production out of the source q_E (the
+    state of that type's birth group; ``'drop'`` (opt-in)
+    leaves that production out of the source q_E (the
     next generation), records its share of the production in
     ``dropped_share`` (after :meth:`check`; also in :meth:`describe`) and
     refuses above :data:`DROPPED_SHARE_MAX`. The share is
@@ -426,7 +426,7 @@ class InjectionMode(Mode):
         super().__init__(None, None, label)
         self.columns = columns
         # strengths and absorbed are read-only copies (site_array copies), bound once: _used and
-        # the value cache of _type_values follow them (REV-445015c-01)
+        # the value cache of _type_values follow them
         self._strengths = _frozen(columns.site_array(strengths, 'strengths'))
         self._absorbed = (None if absorbed is None
                           else _frozen(columns.site_array(absorbed, 'absorbed')))
@@ -480,7 +480,7 @@ class InjectionMode(Mode):
         col = self.columns
         if getattr(op, 'flow', None) is not None:
             raise TFMDataError('injection mode: flowing operators are refused (precursor flow '
-                               'with energy-resolved columns is deferred, card D4)')
+                               'with energy-resolved columns is not implemented)')
         if col.n_bins != op.n_bins:
             raise TFMDataError(f'injection columns on {col.n_bins} bins; the operator has '
                                f'{op.n_bins}')
@@ -542,7 +542,7 @@ class InjectionMode(Mode):
             flight = True                  # the kinetics and flight kernels are the same
         form = self.kernel_form(op)
         # the operator's kernel policy (through the form) and delayed kernel may change in place
-        # on the same operator: both are in the key (REV-445015c-01)
+        # on the same operator: both are in the key
         key = (s, bool(flight), form, op.delayed_kernel)
         ref = self._vals[2]
         if self._vals[0] == key and ref is not None and ref() is op:
@@ -569,7 +569,7 @@ class InjectionMode(Mode):
     def vector(self, op, s) -> np.ndarray:
         """q_E(s) on the operator's states."""
         if getattr(op, 'flow', None) is not None:
-            raise TFMDataError('injection mode: flowing operators are refused (card D4)')
+            raise TFMDataError('injection mode: flowing operators are refused')
         vals = self._type_values(op, s, flight=False)
         h = op.H(s)
         pos = _state_positions(op)

@@ -55,8 +55,8 @@ def _check_bounded(s: np.ndarray, name: str) -> None:
     between the rounding of r decides, and an entry exactly b_m on an axis
     (r = beta) is accepted. With every entry within the bound the spectral
     norm is at most m b_m <= DBL_MAX/4, so abs, the Hermitian tolerance and
-    the eigenvalues below cannot overflow (owner 2026-10-16, the rule of
-    synthesis._finite_band, docs/SPACE_TIME_NOISE.md 16.4). s is read only,
+    the eigenvalues below cannot overflow (the rule of
+    synthesis._finite_band). s is read only,
     never written; it must already have passed a finiteness test (a NaN part
     decides nothing here)."""
     m = s.shape[1]
@@ -114,11 +114,11 @@ def propagate_csd(kernel, source_csd, noise_csd=None):
 
 
 # ---------------------------------------------------------------------------
-# Noise-output spectral layer (card TASK-20261003-02, P1). Plain arrays only:
-# any kernel K[omega, detector, mode] fits (msrnoise.noise_sim, a TFM-C
+# Noise-output spectral layer. Plain arrays only:
+# any kernel K[omega, detector, mode] fits (msrnoise.noise_sim, a fission-matrix
 # kernel, an identity kernel); this module imports no solver.
 #
-# Stored convention (owner decision 2026-10-04): every density is ONE-SIDED
+# Stored convention: every density is ONE-SIDED
 # PER HZ, variance = integral_0^inf S(f) df, S_ij = E[Y_i conj(Y_j)]; the
 # frequency axis is carried twice, f_hz and omega_rad_s = 2 pi f_hz, and the
 # kernel is evaluated at omega_rad_s (harmonic convention exp(+i omega t)).
@@ -151,6 +151,13 @@ def conventions() -> dict:
         phase='arg S_ij in rad, [-pi, pi] (np.angle: a value on the negative '
               'real axis can come back as +pi or -pi); arg S_12 = omega (t2 - t1) for '
               'detector 2 a pure delay t2 - t1 behind detector 1')
+
+
+def _refuse_bool(values, name: str) -> None:
+    """ValueError when a level or density holds a bool, also inside a list or
+    an object array (a cast would read it as 0 or 1)."""
+    if _holds_bool(values):
+        raise ValueError(f'{name} must hold numbers, not bool values')
 
 
 def _positive_axis(values, name: str) -> np.ndarray:
@@ -190,11 +197,12 @@ def to_one_sided_per_hz(values, per: str = 'Hz', sides: str = 'one') -> np.ndarr
     * sides='two' (a density over -inf..inf of a real process, S(-f) =
       conj S(f)): the one-sided density is 2 S(f) for f > 0.
 
-    per='Hz', sides='one' returns the values unchanged."""
+    per='Hz', sides='one' returns the values unchanged. Bools are refused."""
     if per not in DENSITY_PER:
         raise ValueError(f'density per must be one of {DENSITY_PER}, not {per!r}')
     if sides not in DENSITY_SIDES:
         raise ValueError(f'density sides must be one of {DENSITY_SIDES}, not {sides!r}')
+    _refuse_bool(values, 'density')
     a = np.array(values, dtype=complex if np.iscomplexobj(values) else float)
     factor = (TWO_PI if per == 'rad/s' else 1.0)*(2.0 if sides == 'two' else 1.0)
     return a if factor == 1.0 else a*factor
@@ -204,7 +212,9 @@ def check_csd(csd, name: str = 'CSD') -> np.ndarray:
     """A finite, nonempty (F, N, N) array whose every entry is of modulus at
     most b_N (1 + 2^-51), Hermitian and positive semidefinite at every
     frequency to the propagate_csd tolerance (rtol 1e-12, atol 1e-12 x max|S|
-    of that frequency); returns it as complex, never writing into it."""
+    of that frequency); returns it as complex, never writing into it. Bools
+    are refused."""
+    _refuse_bool(csd, name)
     s = np.asarray(csd, dtype=complex)
     if s.ndim != 3 or s.shape[1] != s.shape[2] or not all(s.shape):
         raise ValueError(f'{name} must be a nonempty (F, N, N) array')
@@ -228,7 +238,8 @@ def _level_matrix(level, name: str, per: str, sides: str) -> np.ndarray:
     independent modes, diagonal) or a Hermitian positive semidefinite (M, M)
     matrix (correlated modes), converted from (per, sides) by
     to_one_sided_per_hz first and then checked by check_csd (explicit_csd's
-    order), so the bound applies to the stored matrix."""
+    order), so the bound applies to the stored matrix. Bools are refused."""
+    _refuse_bool(level, name)
     a = np.asarray(level)
     if a.ndim <= 1:
         if np.iscomplexobj(a):
@@ -276,8 +287,9 @@ def explicit_csd(f_hz, values, per: str = 'Hz', sides: str = 'one') -> np.ndarra
     frequency of f_hz (or one value per frequency for one mode, (F,)),
     converted to the stored one-sided per-Hz convention and checked finite,
     bounded (every entry of modulus at most b_M (1 + 2^-51)), Hermitian
-    and PSD by check_csd."""
+    and PSD by check_csd. Bools are refused."""
     f = _positive_axis(f_hz, 'f_hz')
+    _refuse_bool(values, 'explicit CSD')
     a = np.asarray(values)
     if a.ndim == 1:
         a = a[:, None, None]
@@ -290,7 +302,8 @@ def white_detector_noise(f_hz, levels, per: str = 'Hz',
                          sides: str = 'one') -> np.ndarray:
     """Independent white additive detector noise S_e[f, det, det] (diagonal),
     one nonnegative level per detector (a scalar for one detector), stored
-    one-sided per Hz."""
+    one-sided per Hz. Bools are refused."""
+    _refuse_bool(levels, 'detector noise levels')
     lv = np.asarray(levels)
     if lv.ndim > 1:
         raise ValueError('detector noise levels: a scalar or one value per detector')
@@ -318,7 +331,7 @@ def coherence(csd) -> np.ndarray:
     |S_ij|^2 to 0/0, no overflow to inf/inf). It equals the direct
     |S_ij|^2/(S_ii S_jj) bit for bit wherever S_ii S_jj is a normal double,
     |S_ij|^2 is zero or a normal double and gamma^2 is zero or not below the
-    smallest normal double (TASK-20261020-01, REV-2ee6378-03)."""
+    smallest normal double."""
     s = np.asarray(csd, dtype=complex)
     p = apsd(s)
     m, e = np.frexp(p)

@@ -1,6 +1,6 @@
 """Generate tests/fixtures/ms_2g_references.json: the independent
-extended-precision truths of the TASK-20261003-01 P4b tests
-(tests/test_ms_steady.py), written by the P4b test author.
+extended-precision truths of the multiple-shooting tests
+(tests/test_ms_steady.py).
 
 Nothing here imports msrnoise or numpy. Needs mpmath (not a dependency of
 the test environment; the suite only reads the JSON). Regenerate with
@@ -9,7 +9,7 @@ the test environment; the suite only reads the JSON). Regenerate with
         tests/fixtures/ms_2g_references.json
 
 (about 15 minutes, one core; the output is deterministic for a given
-mpmath version: the test MSRNOISE_P4B_FULL=1 regenerates it when mpmath is
+mpmath version: the test MSRNOISE_MS_STEADY_FULL=1 regenerates it when mpmath is
 importable and compares).
 
 Contents (methods in tests/exact_ms_2g.py; S021 = Jonsson & Pazsit, ANE
@@ -20,7 +20,7 @@ Contents (methods in tests/exact_ms_2g.py; S021 = Jonsson & Pazsit, ANE
   phi2, J2, C) and its exact cell averages on 60 uniform cells (phi1,
   phi2, C), positivity, the null-vector residual;
 * u = infinity: the critical F of S021 Eqs. (12)-(18) (re-derived), the
-  same state outputs, and the card's derived Eq. (19) at that root;
+  same state outputs, and the specified derived Eq. (19) at that root;
 * the det roots in the common sigma_a factor f in [0.25, 4] at F = the
   double nearest the finite-u critical F, u in U_ROOTS, with the lobes of
   the two largest roots' states (B4);
@@ -32,7 +32,7 @@ Contents (methods in tests/exact_ms_2g.py; S021 = Jonsson & Pazsit, ANE
   inlet and loop 8 s (r = 1), and the S021 thorium medium on H = 100 cm
   (zero flux, u = 50, its loop), each at the given nu_sigma_f: the
   largest det root in f (60-digit decimal transfer matrix of
-  tests/exact_flowing.py, the TASK-20261004-01 test author's code) and the
+  tests/exact_flowing.py, the test code) and the
   state at unit production at 101 points k L/100 (phi1, phi2, C);
   thorium also from the mpmath model (cross-check).
 """
@@ -63,7 +63,7 @@ N_CELLS, N_POINTS = 60, 31
 ROOT_GRID = 750
 COMPS = ('phi1', 'J1', 'phi2', 'J2', 'C')
 
-# configs/materials/msr_2g_flowing.yaml (TASK-20261004-01), restated
+# configs/materials/msr_2g_flowing.yaml, restated
 SHIPPED = dict(D=[1.45, 0.85], v=[1.8e7, 4.0e5], sigma_a=[2.0e-3, 1.73e-2],
                nu_sigma_f=[1.0e-3, 2.02e-2], u=20.0, scatter=[[0.0, 0.0], [8.3e-3, 0.0]],
                chi_prompt=[1.0, 0.0])

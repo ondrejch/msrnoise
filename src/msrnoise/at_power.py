@@ -1,9 +1,9 @@
-"""The self-consistent at-power steady state of a flowing 1-D slab (card
-TASK-20261111-01 P1): flux, precursors, node salt and graphite
+"""The self-consistent at-power steady state of a flowing 1-D slab:
+flux, precursors, node salt and graphite
 temperatures and temperature-dependent cross sections solved together,
 with the criticality control stated.
 
-Model (card D1-D4; temperatures in K are differences from the reference
+Model (temperatures in K are differences from the reference
 temperature at which the given isothermal, critical, uniform
 ``noise_sim`` system is defined):
 
@@ -51,8 +51,8 @@ temperature at which the given isothermal, critical, uniform
   are computed from that p_j (they differ from the temperatures at which
   the cross sections were evaluated by at most the last change).
 
-The noise kernel linearized about the state (card P2, D4; ``kernel``,
-``augmented_block``): the closed loop of ``feedback`` (D6 there) with
+The noise kernel linearized about the state (``kernel``,
+``augmented_block``): the closed loop of ``feedback`` with
 every piece taken from the state instead of the uniform reference system:
 
 * the open-loop block A(omega) is ``flowing.coupled_block_arrays`` with
@@ -77,12 +77,12 @@ every piece taken from the state instead of the uniform reference system:
 
 Routes 'augmented' (one splu of the augmented block per omega, every mode
 refined once on the same factors; with decay heat refined by
-decay_heat.refined_solve, double-double residual, card P4-fix1) and 'loop' (X_m = A^-1 b_m, X_T =
+decay_heat.refined_solve, double-double residual) and 'loop' (X_m = A^-1 b_m, X_T =
 A^-1 B_T, dense S = T + P X_T) as ``feedback.kernel``; K_open is solved on
 the state's own open-loop block. There is no zero short-circuit: with
 every coefficient 0.0, B_T = 0 and the chosen route runs.
 
-Decay heat (card P4, D5; ``feedback.FeedbackModel.decay_heat``, a
+Decay heat (``feedback.FeedbackModel.decay_heat``, a
 ``msrnoise.decay_heat.DecayHeat``): the steady thermal field of D3 takes
 the deposited node power, q_j = (1 - f_d) p_j + sum_k lambda_k int_{N_j}
 h_k dx (the families' steady stored heat h_k of the state's fission-power
@@ -90,31 +90,31 @@ distribution, at every Picard pass), split by gamma and each family's
 gamma_k: T_j = T_{j-1} + P0 q_j / Wc, Gamma_j = T_j + P0 q^g_j/(w_j hA),
 so the salt carries out c P0 (c = sum_j q_j, the core-deposited
 fraction); the loop-released and discharged heat are recorded, not
-returned (card OQ-5). hA = 0 needs gamma = 1 and every gamma_k = 1. The
+returned. hA = 0 needs gamma = 1 and every gamma_k = 1. The
 kernel about the state carries the families in its block (the family
 production from the state's nu_crit and phi0, the direct terms
 included); ``power`` stays the fission power, ``deposited_power`` is new.
 A DecayHeat with every power_fraction exactly 0.0 takes the paths without
 decay heat, bit for bit.
 
-Density and void feedback (card TASK-20261211-02 DV4): a model holding
+Density and void feedback: a model holding
 density_void.SaltExpansion or VoidChannels (alone or in a ChannelSet)
 whose D or scatter law is nonzero (dD, dS = density_void.
-expansion_derivatives(channels, system), the D2 law on the reference
+expansion_derivatives(channels, system), the expansion law on the reference
 values) extends D1 per cell: D_g,i = D_ref,g + dD_s,g T_j + dD_g,g
 Gamma_j and scatter[:, :, i] = scatter_ref + dS_s T_j + dS_g Gamma_j
 (the graphite rows are zero), sigma_a and nu_sigma_f as above; every
 Picard pass solves surrogate.lambda_mode with the per-cell D and (G, G,
-n) scatter and refine=1 (NRH 54); a non-positive D or a negative scatter
+n) scatter and refine=1 (one Newton step on the eigenpair); a non-positive D or a negative scatter
 raises ValueError. The isothermal base k_iso and the zero-power,
 zero-offset short-circuit are the unchanged calls. The state holds the
 per-cell D and scatter (None otherwise: the reference values in every
 cell). The kernel about the state takes the open block with that D and
 scatter, and B_T gains on the neutron rows the leakage part -L'(D_i)
 [dD_g 1_{N_j}] phi0_g (density_void.leakage_columns at the state's
-per-cell D: the series-resistance form at every face, NRH 5) and the
+per-cell D: the series-resistance form at every face) and the
 removal part +dS[g, h] phi0_h on row h, -dS[g, h] phi0_h on row g; dD and
-dS are not divided by k_hot (only the nu_sigma_f derivative is, NRH 52).
+dS are not divided by k_hot (only the nu_sigma_f derivative is).
 A density_void.PressureMode is accepted by kernel and augmented_block:
 per unit dP/P0 its forcing is minus the one-node B_T column of
 SaltExpansion(c_P/(1 - alpha0), shares) built the same way about the
@@ -145,10 +145,10 @@ from . import flowing, noise_sim, perturbations, spectra
 from .surrogate import lambda_mode as _lambda_mode
 
 CONTROLS = ('k', 'power')
-POWER_RTOL = 1e-13          # D2: brentq relative tolerance of control='power'
-DEFAULT_TOL_K = 1e-10       # D4
-DEFAULT_MAX_ITER = 200      # D4
-RECORD_KIND = 'msrnoise at-power steady state (card TASK-20261111-01 P1)'
+POWER_RTOL = 1e-13          # brentq relative tolerance of control='power'
+DEFAULT_TOL_K = 1e-10       # largest temperature change of the last pass
+DEFAULT_MAX_ITER = 200      # Picard passes
+RECORD_KIND = 'msrnoise at-power steady state'
 
 
 # ---------------------------------------------------------------------------
@@ -177,17 +177,16 @@ class AtPowerState:
     core-deposited fraction, because the salt carries out c P0; the salt
     balance with decay heat is
     decay_heat.salt_heat_out_over_deposited_minus_1).
-    decay_heat_steady (card P4): with decay heat,
+    decay_heat_steady: with decay heat,
     decay_heat.steady of the stored state (deposited node
     fractions q, q_salt, q_graphite, core c, loop l, discharged d); None
-    without. D (G, n), scatter (G, G, n) [to, from, cell] (card
-    TASK-20261211-02 DV4; read-only properties from the init-only
-    laws_cells, not dataclass fields): the per-cell diffusion coefficient
-    and scatter of a model with a nonzero D or scatter law, solved by
-    Picard; None otherwise (the reference medium's values in every cell).
-    dataclasses.replace drops them (at_power.kernel then refuses a state
-    with D or scatter laws and nonzero temperatures) unless they are passed
-    on: dataclasses.replace(state, ..., laws_cells=(state.D,
+    without. D (G, n), scatter (G, G, n) [to, from, cell] (read-only properties
+    from the init-only laws_cells, not dataclass fields): the per-cell
+    diffusion coefficient and scatter of a model with a nonzero D or scatter
+    law, solved by Picard; None otherwise (the reference medium's values in
+    every cell). dataclasses.replace drops them (at_power.kernel then refuses a
+    state with D or scatter laws and nonzero temperatures) unless they are
+    passed on: dataclasses.replace(state, ..., laws_cells=(state.D,
     state.scatter))."""
 
     system: noise_sim.NoiseSystem
@@ -213,8 +212,8 @@ class AtPowerState:
     partition: dict
     record: dict
     decay_heat_steady: dict | None = None
-    # card TASK-20261211-02 DV4: (D, scatter) of the Picard state, an init-only
-    # value (not a dataclass field, so the field set stays the one before DV4)
+    # (D, scatter) of the Picard state, an init-only
+    # value (not a dataclass field, so the field set does not change)
     laws_cells: InitVar[tuple | None] = None
 
     def __post_init__(self, laws_cells):
@@ -222,8 +221,8 @@ class AtPowerState:
 
     @property
     def D(self) -> np.ndarray | None:
-        """(G, n) per-cell D of a state with a nonzero D or scatter law (card
-        TASK-20261211-02 DV4); None otherwise, and None on a state copied
+        """(G, n) per-cell D of a state with a nonzero D or scatter law;
+        None otherwise, and None on a state copied
         by dataclasses.replace(state, ...), unless it is passed on as
         dataclasses.replace(state, ..., laws_cells=(state.D, state.scatter))."""
         lc = self.__dict__.get('_laws_cells')
@@ -232,7 +231,7 @@ class AtPowerState:
     @property
     def scatter(self) -> np.ndarray | None:
         """(G, G, n) per-cell scatter[to, from, cell] of a state with a
-        nonzero D or scatter law (card TASK-20261211-02 DV4); None
+        nonzero D or scatter law; None
         otherwise, and None on a state copied by dataclasses.replace(state,
         ...), unless it is passed on as dataclasses.replace(state, ...,
         laws_cells=(state.D, state.scatter))."""
@@ -288,7 +287,7 @@ def _bracket(value) -> tuple[float, float]:
 def _per_cell_groups(value, G: int, n: int):
     """A per-group coefficient as (G, n) when the group count equals the
     cell count (G = n >= 2): a 1-D length-n array is then ambiguous to
-    surrogate.lambda_mode's per-cell layout and raises NRH 8's ValueError,
+    surrogate.lambda_mode's per-cell layout and raises a ValueError,
     so it is repeated over the cells here. Otherwise (G != n, 2-D, scalar)
     the value is passed as given, which leaves those calls bit for bit
     unchanged."""
@@ -304,9 +303,9 @@ def _eigen(system, p: dict, sigma_a, nu_sigma_f, *, D=None, scatter=None, refine
     argument exactly as time_domain's fv_critical base. The medium's D, v
     and both coefficients are passed per cell ({G, n}) when G = n >= 2
     (``_per_cell_groups``), the layout lambda_mode reads unambiguously.
-    Card TASK-20261211-02 DV4: D (G, n) and scatter (G, G, n) per cell
+    D (G, n) and scatter (G, G, n) per cell
     replace the medium's when given (scatter all zero: none), and refine is
-    lambda_mode's (NRH 54); without them the call is the one above."""
+    lambda_mode's; without them the call is the one above."""
     n = system.n
     G = int(p['G'])
     if D is None and scatter is None and refine == 0:
@@ -338,18 +337,18 @@ def _eigen(system, p: dict, sigma_a, nu_sigma_f, *, D=None, scatter=None, refine
                         refine=refine)
 
 
-LAWS_REFINE = 1             # card TASK-20261211-02 DV4: lambda_mode refine (NRH 54)
+LAWS_REFINE = 1             # lambda_mode refine: one Newton step on the eigenpair
 LAWS_DEFINITION = (
-    'card TASK-20261211-02 DV4: D_g,i = D_ref,g + dD_s,g T_j + dD_g,g Gamma_j, scatter[:, :, i] = '
+    'D_g,i = D_ref,g + dD_s,g T_j + dD_g,g Gamma_j, scatter[:, :, i] = '
     'scatter_ref + dS_s T_j + dS_g Gamma_j (dD, dS = density_void.expansion_derivatives on the '
     'reference values; graphite rows zero); every Picard pass is surrogate.lambda_mode with the '
-    'per-cell D and scatter and refine=1 (NRH 54); k_iso and the zero-power short-circuit '
+    'per-cell D and scatter and refine=1; k_iso and the zero-power short-circuit '
     'unchanged')
 
 
 def _laws(channels, system):
-    """(dD (2, G), dS (2, G, G)) of the model's D and scatter laws (card
-    TASK-20261211-02 DV4; density_void.expansion_derivatives), or None
+    """(dD (2, G), dS (2, G, G)) of the model's D and scatter laws
+    (density_void.expansion_derivatives), or None
     when the model has none or both are exactly zero (the unchanged
     paths)."""
     exp = _dv.expansion_derivatives(channels, system)
@@ -364,7 +363,7 @@ def _laws(channels, system):
 
 def _scatter_cells(ref: np.ndarray, d: np.ndarray, T: np.ndarray, Gm: np.ndarray,
                    node: np.ndarray) -> np.ndarray:
-    """DV4: (G, G, n) per-cell scatter[to, from, cell], scatter_ref + dS_s T_j
+    """(G, G, n) per-cell scatter[to, from, cell], scatter_ref + dS_s T_j
     + dS_g Gamma_j."""
     per_node = (ref[:, :, None]+d[0][:, :, None]*T[None, None, :]
                 + d[1][:, :, None]*Gm[None, None, :])
@@ -374,20 +373,20 @@ def _scatter_cells(ref: np.ndarray, d: np.ndarray, T: np.ndarray, Gm: np.ndarray
 def _check_laws(D: np.ndarray, S: np.ndarray, node: np.ndarray, T: np.ndarray,
                 Gm: np.ndarray) -> None:
     if not (np.all(np.isfinite(D)) and np.all(np.isfinite(S))):
-        raise ValueError('at_power: the D and scatter laws (card TASK-20261211-02 DV4) are not '
+        raise ValueError('at_power: the D and scatter laws are not '
                          'finite at the node temperatures')
     if np.any(D <= 0):
         g, i = np.argwhere(D <= 0)[0]
         j = int(node[i])
         raise ValueError(f'at_power: non-positive D = {D[g, i]!r} in group {g}, node {j} '
-                         f'(T = {T[j]!r} K, Gamma = {Gm[j]!r} K): the D law (card '
-                         'TASK-20261211-02 DV4) leaves its range')
+                         f'(T = {T[j]!r} K, Gamma = {Gm[j]!r} K): the D law '
+                         'leaves its range')
     if np.any(S < 0):
         g, h, i = np.argwhere(S < 0)[0]
         j = int(node[i])
         raise ValueError(f'at_power: negative scatter[{g}, {h}] = {S[g, h, i]!r} in node {j} '
-                         f'(T = {T[j]!r} K, Gamma = {Gm[j]!r} K): the scatter law (card '
-                         'TASK-20261211-02 DV4) leaves its range')
+                         f'(T = {T[j]!r} K, Gamma = {Gm[j]!r} K): the scatter law '
+                         'leaves its range')
 
 
 def _cross_sections(ref: np.ndarray, d: np.ndarray, T: np.ndarray, Gm: np.ndarray,
@@ -443,7 +442,7 @@ def _thermal_field(P0: float, p: np.ndarray, *, rho: float, offset: float, Wc: f
 
 def _thermal_field_dh(P0: float, q: np.ndarray, qg: np.ndarray, *, rho: float, offset: float,
                       Wc: float, w: np.ndarray, hA: float):
-    """D3 with decay heat (card P4): (T_in, T, Gamma) for the deposited node
+    """D3 with decay heat: (T_in, T, Gamma) for the deposited node
     fractions q (total) and qg (graphite part)."""
     t_in = (rho*P0*float(q.sum())/Wc+offset)/(1.0-rho)
     T = t_in+np.cumsum(P0*q/Wc)
@@ -476,7 +475,7 @@ def _picard(system, p: dict, st: dict, d_sa, d_nf, P0: float, offset: float, rho
         if laws is None:
             Dc = Sc = None
             eig = _eigen(system, p, sa, nf)
-        else:                           # card TASK-20261211-02 DV4: D and scatter laws
+        else:                           # D and scatter laws
             Dc = _cross_sections(p['D'], laws[0], T, Gm, node)
             Sc = _scatter_cells(p['scatter'], laws[1], T, Gm, node)
             _check_laws(Dc, Sc, node, T, Gm)
@@ -528,7 +527,7 @@ def solve(system, feedback, *, control: str = 'k', k_target=None, power_bracket_
     ValueError (each naming its cause): a system that is not a flowing
     noise_sim system; a model that is not a FeedbackModel; a thermal model
     with a separate heat transport (heat_speed_cm_s, heat_loop_time_s;
-    card TASK-20261027-03 P7, D13; at_power.kernel refuses it too); an
+    at_power.kernel refuses it too); an
     unknown control; control 'power' without k_target or power_bracket_W, or
     either given with control 'k'; non-finite inputs; tol_K <= 0; max_iter
     not an integer >= 1; a steady loop return rho >= 1 at power (or with a
@@ -598,7 +597,7 @@ def solve(system, feedback, *, control: str = 'k', k_target=None, power_bracket_
     d_sa, d_nf = feedback.channels.derivatives(system)
     d_sa = np.asarray(d_sa, dtype=float)
     d_nf = np.asarray(d_nf, dtype=float)
-    laws = _laws(feedback.channels, system)     # card TASK-20261211-02 DV4; None: unchanged
+    laws = _laws(feedback.channels, system)     # None: D and scatter do not depend on temperature
     iso = _eigen(system, p, p['sigma_a'], p['nu_sigma_f'])
     k_iso = float(iso.k)
     part = st['partition']
@@ -660,7 +659,7 @@ def solve(system, feedback, *, control: str = 'k', k_target=None, power_bracket_
         sol[key] = np.array(sol[key], dtype=float, copy=True)
         sol[key].setflags(write=False)
     laws_state = {}
-    if 'D' in sol:                      # card TASK-20261211-02 DV4: the Picard D and scatter
+    if 'D' in sol:                      # the Picard D and scatter
         pair = []
         for key in ('D', 'scatter'):
             a = np.array(sol[key], dtype=float, copy=True)
@@ -762,7 +761,7 @@ def _record(system, feedback, control, sol, k_iso, phi_iso, P0, kt, offset, rho,
                             scipy=scipy.__version__, machine=platform.machine(),
                             threads={k: os.environ.get(k) for k in _fbm.THREAD_VARS}),
     }
-    if 'D' in sol:                      # card TASK-20261211-02 DV4; no key otherwise
+    if 'D' in sol:                      # no key otherwise
         out['definitions']['D_scatter'] = LAWS_DEFINITION
         Dc, Sc = np.asarray(sol['D']), np.asarray(sol['scatter'])
         out['D_scatter'] = dict(refine=LAWS_REFINE, D_min_cm=Dc.min(axis=1).tolist(),
@@ -787,13 +786,13 @@ def _record(system, feedback, control, sol, k_iso, phi_iso, P0, kt, offset, rho,
 
 
 # ---------------------------------------------------------------------------
-# the noise kernel linearized about the state (card P2, D4)
+# the noise kernel linearized about the state
 # ---------------------------------------------------------------------------
 
 ROUTES = _fbm.ROUTES
 KERNEL_KIND = 'msrnoise.at_power.kernel'
 BLOCK_KIND = 'msrnoise.at_power.augmented_block'
-LINEARIZATION = ('D4: the closed loop of feedback (D6) about the at-power state: A(omega) = '
+LINEARIZATION = ('the closed loop of feedback about the at-power state: A(omega) = '
                  'flowing.coupled_block_arrays with the per-cell sigma_a,i and nu_crit,i; B_T '
                  'and the direct power term e from the state phi0 and the channel derivatives '
                  'd_X (the nu_sigma_f derivative divided by k_hot, the control factor held); '
@@ -812,19 +811,18 @@ def _check_state(state) -> None:
 
 
 def _refuse_heat_transport(feedback) -> None:
-    """Card TASK-20261027-03 P7, D13: a thermal model with a separate heat
-    transport (heat_speed_cm_s, heat_loop_time_s) is refused. (Card
-    TASK-20261211-02 DV1-DV3 refused salt expansion and void feedback here
-    until DV4, which builds their at-power state.)"""
+    """A thermal model with a separate heat transport (heat_speed_cm_s,
+    heat_loop_time_s) is refused: the state and its kernel take the salt
+    temperature at the system's speed and loop."""
     if feedback.thermal.separate_heat_transport:
         raise ValueError('at_power refuses a feedback model with a separate heat transport '
                          '(ThermalModel heat_speed_cm_s, heat_loop_time_s): the at-power state '
                          'and its kernel take the salt temperature at the system speed and '
-                         'loop (card TASK-20261027-03 P7, D13)')
+                         'loop')
 
 
 def _kernel_setup(state: AtPowerState) -> dict:
-    """The omega-independent parts of the closed loop about the state (D4):
+    """The omega-independent parts of the closed loop about the state:
     feedback._setup's partition, rates, loop and plant for the thermal
     model at the state's power, with the power map, the direct term e, B_T
     and the coupling rows rebuilt from the state."""
@@ -850,7 +848,7 @@ def _kernel_setup(state: AtPowerState) -> dict:
         raise ValueError(f'at_power: the state production Pi0 = {Pi0!r} is not positive')
     dsa, dnf = model.channels.derivatives(system)
     dsa = np.asarray(dsa, dtype=float)
-    dnf = np.asarray(dnf, dtype=float)/k_hot                        # D4: control factor held
+    dnf = np.asarray(dnf, dtype=float)/k_hot                        # control factor held
     # node power map (n_T x N): dP_j/P0 per unit dx (phi entries only)
     rows = np.tile(node, G)
     cols = np.arange(G*n)
@@ -886,14 +884,14 @@ def _kernel_setup(state: AtPowerState) -> dict:
                 bt_c.append(col)
                 bt_v.append(prec[k])
     p = flowing._group_arrays(system.medium)
-    laws = _laws(model.channels, system)        # card TASK-20261211-02 DV4; None: unchanged
+    laws = _laws(model.channels, system)        # None: D and scatter do not depend on temperature
     D_cells = scatter_cells = None
     if laws is not None:
         if state.D is None and (np.any(np.asarray(state.salt_K) != 0)
                                 or np.any(np.asarray(state.graphite_K) != 0)):
             raise ValueError('at_power: the state has nonzero temperatures but no per-cell D and '
-                             'scatter for the model\'s D and scatter laws (card TASK-20261211-02 '
-                             'DV4; dataclasses.replace drops them): solve the state again')
+                             'scatter for the model\'s D and scatter laws '
+                             '(dataclasses.replace drops them): solve the state again')
         D_cells = (np.repeat(np.asarray(p['D'], dtype=float)[:, None], n, axis=1)
                    if state.D is None else np.asarray(state.D, dtype=float))
         scatter_cells = (np.repeat(np.asarray(p['scatter'], dtype=float)[:, :, None], n, axis=2)
@@ -908,7 +906,7 @@ def _kernel_setup(state: AtPowerState) -> dict:
                          format='csc')
     cells = {k: np.repeat(np.asarray(p[k])[:, None], n, axis=1)
              for k in ('D', 'v', 'chi_prompt')}
-    if laws is not None:                # DV4: the state's per-cell D and scatter in A
+    if laws is not None:                # the state's per-cell D and scatter in A
         cells['D'] = D_cells
         cells['scatter'] = scatter_cells
     st.update(system=sysk, reference_system=system, feedback=model, state=state, Pi0=Pi0,
@@ -916,7 +914,7 @@ def _kernel_setup(state: AtPowerState) -> dict:
               coupling=coupling, medium_arrays=p, cells=cells, k_hot=k_hot,
               D_cells=(cells['D'] if D_cells is None else D_cells))
     ds = None
-    if model.decay_heat_active:         # card P4: the families in the block
+    if model.decay_heat_active:         # the families in the block
         ds = _dh.kernel_setup(sysk, model.decay_heat, nu=nu_crit, phi0=phi0, dnf=dnf, Pi0=Pi0,
                               partition=part, thermal=th)
         ds['steady'] = state.decay_heat_steady
@@ -927,7 +925,7 @@ def _kernel_setup(state: AtPowerState) -> dict:
 def _open_block_state(st: dict, w: float) -> sp.csc_matrix:
     """A(omega) of the state: coupled_block_arrays on the per-cell sigma_a
     and nu_crit, every other argument as flowing.coupled_block passes it;
-    with D and scatter laws (card TASK-20261211-02 DV4) the state's
+    with D and scatter laws the state's
     per-cell D (G, n) and scatter (G, G, n)."""
     system, state, p, cells = st['system'], st['state'], st['medium_arrays'], st['cells']
     return sp.csc_matrix(flowing.coupled_block_arrays(
@@ -941,13 +939,13 @@ def _open_block_state(st: dict, w: float) -> sp.csc_matrix:
 
 def _law_columns(bt_r: list, bt_c: list, bt_v: list, system, dD: np.ndarray, dS: np.ndarray,
                  D_cells: np.ndarray, phi0: np.ndarray, node: np.ndarray, nT: int) -> None:
-    """Card TASK-20261211-02 DV4 (D3 about the state): append to the B_T
+    """Append to the B_T
     entry lists the leakage part -L'(D_i)[dD[c, g] 1_{N_j}] phi0_g
     (density_void.leakage_columns at the state's per-cell D_g,i: the
-    series-resistance form at every face, NRH 5) and the removal part
+    series-resistance form at every face) and the removal part
     +dS[c, g, h] phi0_h on row h, -dS[c, g, h] phi0_h on row g, in the
-    column of channel c (0 salt, 1 graphite: zero for the D2 law) and node
-    j; neutron rows only, dD and dS not divided by k_hot (NRH 52)."""
+    column of channel c (0 salt, 1 graphite: zero for salt expansion) and node
+    j; neutron rows only, dD and dS not divided by k_hot."""
     G, n = system.G, system.n
     cell = np.arange(n)
     for c in range(2):
@@ -968,7 +966,7 @@ def _law_columns(bt_r: list, bt_c: list, bt_v: list, system, dD: np.ndarray, dS:
 
 def _pressure_parts_state(st: dict, mode):
     """(b_n (G, n), b_C (C, n) or None, dm (n,)) of a density_void.
-    PressureMode about the state (card TASK-20261211-02 DV4), per unit
+    PressureMode about the state, per unit
     dP/P0: minus the one-node B_T column of SaltExpansion(c_P/(1 - alpha0),
     shares) built as the channels' (reference-value derivatives; the
     nu_sigma_f part divided by k_hot through perturbations.fission_forcing
@@ -1056,7 +1054,7 @@ def _term_forcing(st: dict, t, w: float):
 
 
 def _mode_forcing(st: dict, mode, w: float):
-    if isinstance(mode, _dv.PressureMode):      # card TASK-20261211-02 DV4
+    if isinstance(mode, _dv.PressureMode):
         b_n, b_c, _ = _pressure_parts_state(st, mode)
         return b_n, b_c
     b_n, b_c = None, None
@@ -1078,7 +1076,7 @@ def _direct_power_state(st: dict, mode, w: float) -> np.ndarray:
     out = np.zeros(nT, dtype=complex)
     if isinstance(mode, _fbm.InletTemperatureMode):
         return out
-    if isinstance(mode, _dv.PressureMode):      # card TASK-20261211-02 DV4
+    if isinstance(mode, _dv.PressureMode):
         return out+_fbm._node_sum(st['partition']['node_of_cell'], nT,
                                   _pressure_parts_state(st, mode)[2])
     G = sysk.G
@@ -1098,12 +1096,12 @@ def _direct_power_state(st: dict, mode, w: float) -> np.ndarray:
 
 
 def _direct_power_cells_state(st: dict, mode, w: float) -> np.ndarray:
-    """dm_i (n,): the per-cell form of _direct_power_state (card P4)."""
+    """dm_i (n,): the per-cell form of _direct_power_state."""
     sysk = st['system']
     out = np.zeros(sysk.n, dtype=complex)
     if isinstance(mode, _fbm.InletTemperatureMode):
         return out
-    if isinstance(mode, _dv.PressureMode):      # card TASK-20261211-02 DV4
+    if isinstance(mode, _dv.PressureMode):
         return out+_pressure_parts_state(st, mode)[2]
     G = sysk.G
     dx = np.asarray(sysk.mesh.cell_widths, dtype=float)
@@ -1164,13 +1162,13 @@ def _state_summary(state: AtPowerState) -> dict:
 
 
 def augmented_block(state, omega, modes=None) -> dict:
-    """The closed-loop block about the state at omega (D4): matrix (csc,
+    """The closed-loop block about the state at omega: matrix (csc,
     (N + 2 n_T) square; unknowns z = (dx, theta), dx the noise_sim state
     (phi_1..phi_G, C_1..C_C per cell), theta = (T, Gamma) in K), with its
     parts A (the state's open-loop block), B_T, coupling (the -P rows,
     2 n_T x N), T (thermal rows) and power_map (n_T x N: dP_j/P0 per unit
     dx); with modes (noise_sim.Mode / feedback.InletTemperatureMode /
-    density_void.PressureMode, card TASK-20261211-02 DV4) also rhs (M, N +
+    density_void.PressureMode) also rhs (M, N +
     2 n_T), the right sides (b_m, b_T,m), and mode_names.
     record: inputs (the model at the state's power), scaling, the state
     summary, environment."""
@@ -1178,7 +1176,7 @@ def augmented_block(state, omega, modes=None) -> dict:
     w = _fbm._check_omega(omega)
     st = _kernel_setup(state)
     ds = st['decay']
-    if ds is not None:                  # card P4: z = (dx, theta, e_1..e_K)
+    if ds is not None:                  # z = (dx, theta, e_1..e_K)
         om = _dh.Omega(ds, w, _open_block_state(st, w), st['B_T'], _fbm._bare_thermal(st, w))
         out = dict(matrix=om.Z, A=om.A, B_T=st['B_T'].copy(), coupling=om.coupling.copy(),
                    T=om.T, power_map=st['Pmat'].copy(), deposition_map=om.Dep0.copy(),
@@ -1199,7 +1197,7 @@ def augmented_block(state, omega, modes=None) -> dict:
             modes, acc = _fbm._resolve_modes(modes, st['system'], st['feedback'].channels)
             out['rhs'] = np.array([om.rhs(*_rhs_parts_state(st, m, w)) for m in modes])
             out['mode_names'] = [m.name for m in modes]
-        if acc is not None:             # card TASK-20261211-02 DV2, D7
+        if acc is not None:
             out['record']['accounting'] = acc
         return out
     Z, A, T = _augmented_state(st, w)
@@ -1223,7 +1221,7 @@ def augmented_block(state, omega, modes=None) -> dict:
             rhs.append(np.concatenate([b, bT]))
         out['rhs'] = np.array(rhs)
         out['mode_names'] = [m.name for m in modes]
-    if acc is not None:                 # card TASK-20261211-02 DV2, D7
+    if acc is not None:
         out['record']['accounting'] = acc
     return out
 
@@ -1246,17 +1244,17 @@ def _check_detectors(detectors, system) -> tuple:
 def kernel(state, modes, detectors, omega_rad_s, *, route: str = 'augmented',
            return_states: bool = False) -> dict:
     """Closed-loop K[omega, detector, mode] per unit mode amplitude,
-    linearized about the at-power state (D4).
+    linearized about the at-power state.
 
     state: an AtPowerState (at_power.solve). modes: noise_sim.Mode,
-    feedback.InletTemperatureMode and (card TASK-20261211-02 DV4)
+    feedback.InletTemperatureMode and
     density_void.PressureMode (its column about the state: module
     docstring), unique names (a
     density_void.AttributedMode solves as its wrapped mode; the accounting
-    rules of card TASK-20261211-02 DV2 apply, and record['accounting'] is
+    rules of density_void apply, and record['accounting'] is
     added as in feedback.kernel); detectors:
     noise_sim.Detector, unique names (their y0 is the state's phi0
-    functional). route: 'augmented' (of record: one splu of the augmented
+    functional). route: 'augmented' (the default: one splu of the augmented
     block per omega, every mode solved and refined once on the same
     factors) or 'loop' (one splu of the state's open-loop block, X_T =
     A^-1 B_T, dense S = T + P X_T).
@@ -1274,12 +1272,12 @@ def kernel(state, modes, detectors, omega_rad_s, *, route: str = 'augmented',
     delta_phi_open (F, M, G, n) (the open-loop flux response on the
     state's block; 0 for an inlet mode).
 
-    Decay heat (card P4): as feedback.kernel with decay heat, the family
+    Decay heat: as feedback.kernel with decay heat, the family
     production from the state's nu_crit and phi0: the emitter unknowns
     in the block and states, deposited_power (F, M), record['decay_heat']
     (with the state's steady deposition); route 'augmented' refines every
     mode on the same factors with a double-double residual
-    (decay_heat.refined_solve, REFINE_STEPS steps; card P4-fix1).
+    (decay_heat.refined_solve, REFINE_STEPS steps).
 
     ValueError: a state that is not an AtPowerState; omega <= 0 (or not a
     nonempty 1-D real array); an unknown route; duplicate mode or detector
@@ -1293,8 +1291,8 @@ def kernel(state, modes, detectors, omega_rad_s, *, route: str = 'augmented',
     st = _kernel_setup(state)
     sysk = st['system']
     model = st['feedback']
-    # card TASK-20261211-02 DV2: attributed modes unwrapped, rules A-F applied
-    # card TASK-20261211-02 DV4: a density_void.PressureMode is accepted
+    # attributed modes unwrapped, rules A-F applied
+    # a density_void.PressureMode is accepted
     modes, acc = _fbm._resolve_modes(modes, sysk, model.channels)
     detectors, y0 = _check_detectors(detectors, sysk)
     M, D, F = len(modes), len(detectors), omega.size
@@ -1313,7 +1311,7 @@ def kernel(state, modes, detectors, omega_rad_s, *, route: str = 'augmented',
     states = np.empty((F, M, N+2*nT+nE), dtype=complex) if return_states else None
     dphi_open = np.empty((F, M, G, n), dtype=complex) if return_states else None
     for k, w in enumerate(omega):
-        if ds is not None:              # card P4: the decay-heat block
+        if ds is not None:              # the decay-heat block
             A = _open_block_state(st, w)
             om = _dh.Omega(ds, w, A, st['B_T'], _fbm._bare_thermal(st, w))
             Z = om.Z
@@ -1398,8 +1396,7 @@ def kernel(state, modes, detectors, omega_rad_s, *, route: str = 'augmented',
                **({} if states is None else dict(states=states, delta_phi_open=dphi_open)),
                **({} if deposited is None else dict(deposited_power=deposited)),
                response=('first-order linear response about the self-consistent at-power '
-                         'steady state with temperature reactivity feedback (closed loop, '
-                         'card TASK-20261111-01 D4)'),
+                         'steady state with temperature reactivity feedback (closed loop)'),
                record=dict(kind=KERNEL_KIND, route=route, used=route,
                            solve=(_fbm._solve_text(ds) if route == 'augmented' else
                                   'one splu of the open-loop block per omega; X_m, X_T = '

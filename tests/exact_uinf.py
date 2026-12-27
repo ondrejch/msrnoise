@@ -1,16 +1,15 @@
 """Independent extended-precision truths of the infinite-fuel-speed
-(u = infinity) flowing slab, for the TASK-20261003-01 P4c-U tests
-(tests/test_uinf.py; the module under test is msrnoise.uinf). Test helper,
-not a test module; written by the P4c-U test author from the card (addendum
-"P4c addendum - the u = infinity method after P4b", U.0.5 and U.4) and the
+(u = infinity) flowing slab, for the tests of
+tests/test_uinf.py (the module under test is msrnoise.uinf). Test helper,
+not a test module; written independently from the method statement
+of the u = infinity path and the
 documented msrnoise equations. No msrnoise or numpy code is imported or
-reproduced, and none of the planner's or implementer's scripts.
+reproduced.
 
 The truths need mpmath. The suite does not import this module: it reads the
 values computed here from tests/fixtures/uinf_references.json, written by
 tests/fixtures/make_uinf_references.py (run it with any python that has
-mpmath, e.g. the test environment, which has it since mpmath joined the
-``test`` extra on 2026-10-31; the P1/P4b precedent).
+mpmath, e.g. the test environment, which has it through the ``test`` extra).
 
 Model (msrnoise notation; x in [0, L]; exp(+i omega t), s = i omega;
 J = +D phi'; G groups, families i = 1..C):

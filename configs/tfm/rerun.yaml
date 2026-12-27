@@ -1,0 +1,384 @@
+# The OpenMC calculations of the paper on transient fission matrices, read by tools/tfm_rerun.py.
+#
+# A group is a set of runs that belong together; its name is the one used in paper_numbers.json. A group with more than
+# one set of inputs has `sets`. The runs are written to WORK/<group>/seedNNN or WORK/<group>/<set>/seedNNN.
+#
+#   deck       directory with geometry.xml, materials.xml, and settings.xml of the model
+#   tallies    file in reactors/tfm_inputs/tallies/ (without .xml)
+#   seeds      [first, last], or a list where the seeds are not consecutive
+#   particles  histories per batch; --scale multiplies this number only
+#   options    elements of settings.xml that follow those of the deck, in this order; `seed` is the seed of the run, and
+#              `sources` stands for the sources that the step `source` writes. A name with @ is an attribute.
+#   source     where the source of a fixed-source run comes from (step `source`)
+#   export     model name and meshes for tools/tfm_openmc.py; without `meshes`, one export holds all meshes;
+#              false: the numbers are read from the statepoint itself, which is kept
+#   commit     the commit of the OpenMC fork that made our runs, for the record. One build is enough, of the
+#              commit under `openmc` below: on one machine it and the older 93628b560 gave the same source sites for
+#              the TRIGA
+#   measured   hours of all runs of the set, one after another, on `threads` threads of `processor`; memory of one run
+#              and disk space of one run in GB, `statepoint_gb` until --delete-statepoint, `kept_gb` afterwards.
+#              `estimated` names the values that were not measured
+#
+# Exponents are written with a sign (1.0e+3): YAML reads 1.0e3 as text.
+
+format: tfm-rerun/1
+
+openmc:
+  repository: https://github.com/ondrejch/openmc
+  commit: 407ddfefc            # one build of it runs every group
+  # https://openmc.org/data offers ENDF/B-VII.1 twice. Ours is the one under "Official Data Libraries", processed with
+  # NJOY 2016.68: the archive endfb71.tar.xz (1.7 GB), which unpacks to endfb-vii.1-hdf5 with the subdirectories
+  # neutron, photon, and wmp. The one under "LANL-Based Data Libraries" (mcnp_endfb71.tar.xz) unpacks to mcnp_endfb71
+  # with the files of the nuclides directly in it. The one-speed runs need no nuclear data.
+  nuclear_data: ENDF/B-VII.1 in the HDF5 format of OpenMC, directory endfb-vii.1-hdf5
+  cross_sections_sha256: 2789cb61537a56a14b555ca97f439ed14896bd6db9bfe6460e066db3c96843db    # of its cross_sections.xml
+
+# The sample basket of the MSRE is one mixed material. This share of its volume is fuel salt.
+msre_basket_salt_fraction: 0.1292957219416082
+
+# The one-speed medium: diffusion coefficient [cm], absorption and production cross section [1/cm], speed [cm/s],
+# delayed fraction, decay constant [1/s]. The scattering is isotropic, and the medium is critical without leakage.
+one_speed_medium: {name: msr_1g_baseline, D: 1.0, sigma_a: 0.01, nu_sigma_f: 0.01, v: 2.2e+5, beta: 0.0064,
+                   lambda: 0.0784, temperature_K: 294, group_edges_eV: [1.0e-5, 2.0e+7]}
+
+groups:
+  triga:
+    text: TRIGA, sixty seeds of 1e7 active histories on the meshes A and R1
+    deck: reactors/TRIGA-OpenMC_v0
+    tallies: triga
+    export: {model: triga}
+    seeds: [1, 60]
+    particles: 100000
+    batches: 150
+    inactive: 50
+    options:
+      - {ifp_n_generation: 10}
+      - seed
+      - {source_point: {batches: 60 70 80 90 100 110 120 130 140 150, separate: true}}
+      - {output: {tallies: false}}
+      - {secondary_birth_inheritance: true}
+    commit: 407ddfefc
+    measured: {hours: 125.1, threads: 12, processor: AMD EPYC 7543P,
+               memory_gb: 4.5, statepoint_gb: 2.05, kept_gb: 0.15}
+
+  msre:
+    text: MSRE with static fuel, sixty seeds of 1e7 active histories on the meshes C2 and C1
+    deck: reactors/MSRE-OpenMC_c3
+    tallies: msre
+    export: {model: msre}
+    seeds: [1, 60]
+    particles: 100000
+    batches: 150
+    inactive: 50
+    options: &msre_eigenvalue
+      - {ifp_n_generation: 10}
+      - seed
+      - {output: {tallies: false}}
+      - {mesh: {'@id': 100, dimension: 16 16 22, lower_left: -73.66 -73.66 -25.0, upper_right: 73.66 73.66 195.0}}
+      - {entropy_mesh: 100}
+      - {secondary_birth_inheritance: true}
+    commit: 407ddfefc
+    measured: {hours: 57.3, threads: 12, processor: AMD EPYC 7543P,
+               memory_gb: 1.9, statepoint_gb: 0.54, kept_gb: 0.16}
+
+  triga-fixed-source:
+    text: TRIGA, four fixed-source runs of 2e7 histories with time bins, from the prompt-born sites of the seeds 1 to 20
+    deck: reactors/TRIGA-OpenMC_v0
+    tallies: triga_fixed_source
+    export: {model: triga, meshes: [A, R1]}
+    seeds: [801, 804]
+    particles: 100000
+    batches: 200
+    options: &fixed_source
+      - seed
+      - {create_fission_neutrons: false}
+      - {output: {tallies: false}}
+      - {secondary_birth_inheritance: true}
+    source:
+      kind: sites
+      from: triga
+      born: prompt
+      runs:
+        801: {seeds: [1, 2, 3, 4, 5], batch: 150}
+        802: {seeds: [6, 7, 8, 9, 10], batch: 150}
+        803: {seeds: [11, 12, 13, 14, 15], batch: 150}
+        804: {seeds: [16, 17, 18, 19, 20], batch: 150}
+    commit: 407ddfefc
+    measured: {hours: 1.31, threads: 12, processor: AMD EPYC 7543P,
+               memory_gb: 3.1, statepoint_gb: 1.27, kept_gb: 0.21}
+
+  triga-random-sites:
+    text: TRIGA, eight fixed-source runs of 1e7 histories, each from 10000 random sites of five seeds
+    deck: reactors/TRIGA-OpenMC_v0
+    tallies: triga_fixed_source
+    export: {model: triga, meshes: [A, R1]}
+    seeds: [831, 838]
+    particles: 100000
+    batches: 100
+    options: *fixed_source
+    source:
+      kind: sites
+      from: triga
+      born: any
+      sites_per_seed: 10000
+      runs:
+        831: {seeds: [1, 2, 3, 4, 5], batch: 150, draw: 901}
+        832: {seeds: [1, 2, 3, 4, 5], batch: 130, draw: 902}
+        833: {seeds: [6, 7, 8, 9, 10], batch: 150, draw: 903}
+        834: {seeds: [6, 7, 8, 9, 10], batch: 130, draw: 904}
+        835: {seeds: [11, 12, 13, 14, 15], batch: 150, draw: 905}
+        836: {seeds: [11, 12, 13, 14, 15], batch: 130, draw: 906}
+        837: {seeds: [16, 17, 18, 19, 20], batch: 150, draw: 907}
+        838: {seeds: [16, 17, 18, 19, 20], batch: 130, draw: 908}
+    commit: 407ddfefc
+    measured: {hours: 1.45, threads: 12, processor: AMD EPYC 7543P,
+               memory_gb: 3.1, statepoint_gb: 1.27, kept_gb: 0.17}
+
+  triga-mesh-series:
+    text: TRIGA, five seeds of 1e6 active histories, run twice with the same histories and other tallies
+    sets:
+      mesh-r2:
+        text: meshes A, R1, and R2
+        deck: reactors/TRIGA-OpenMC_v0
+        tallies: triga_mesh_series_r2
+        export: {model: triga}
+        seeds: [1, 5]
+        particles: 10000
+        batches: 150
+        inactive: 50
+        options: &mesh_series
+          - {ifp_n_generation: 10}
+          - seed
+          - {output: {tallies: false}}
+        commit: 93628b560
+        measured: {hours: 0.80, threads: 36, processor: Intel i9-10980XE,
+                   memory_gb: 2.9, statepoint_gb: 0.34, kept_gb: 0.06, estimated: [memory_gb]}
+      birth-types:
+        text: meshes A and R1 with the absorption by birth type
+        deck: reactors/TRIGA-OpenMC_v0
+        tallies: triga_mesh_series_birth_types
+        export: {model: triga}
+        seeds: [1, 5]
+        particles: 10000
+        batches: 150
+        inactive: 50
+        options: *mesh_series
+        commit: 93628b560
+        measured: {hours: 0.78, threads: 36, processor: Intel i9-10980XE,
+                   memory_gb: 2.9, statepoint_gb: 1.20, kept_gb: 0.05}
+
+  triga-five-generations:
+    text: TRIGA, seeds 21 to 32 with the iterated fission probability over 5 generations, no mesh
+    deck: reactors/TRIGA-OpenMC_v0
+    tallies: triga_five_generations
+    export: {model: triga}
+    seeds: [21, 32]
+    particles: 100000
+    batches: 150
+    inactive: 50
+    options:
+      - {ifp_n_generation: 5}
+      - seed
+      - {source_point: {batches: 60 70 80 90 100 110 120 130 140 150, separate: true}}
+      - {output: {tallies: false}}
+      - {secondary_birth_inheritance: true}
+    commit: 407ddfefc
+    measured: {hours: 2.32, threads: 12, processor: AMD EPYC 7543P,
+               memory_gb: 2.0, statepoint_gb: 0.09, kept_gb: 0.01, estimated: [memory_gb]}
+
+  msre-second-salt:
+    text: MSRE with the second fuel salt, five seeds of 1e7 active histories
+    deck: reactors/MSRE-OpenMC_c2
+    tallies: msre_second_salt
+    export: {model: msre}
+    seeds: [1, 5]
+    particles: 100000
+    batches: 150
+    inactive: 50
+    options: *msre_eigenvalue
+    commit: 407ddfefc
+    measured: {hours: 5.66, threads: 12, processor: AMD EPYC 7543P,
+               memory_gb: 1.4, statepoint_gb: 0.21, kept_gb: 0.07}
+
+  msre-columns-and-time-bins:
+    text: MSRE, fixed-source runs of 1e7 histories - matrix columns for delayed neutrons, and kernels in time bins
+    sets:
+      columns:
+        text: a source of delayed-neutron energies, uniform in the salt of each bin of mesh C2
+        deck: reactors/MSRE-OpenMC_c3
+        tallies: msre_columns
+        export: {model: msre}
+        seeds: [801, 802]
+        particles: 100000
+        batches: 100
+        options: &columns
+          - seed
+          - {create_fission_neutrons: false}
+          - {source_rejection_fraction: '1e-05'}
+          - {output: {tallies: false}}
+          - sources
+          - {secondary_birth_inheritance: true}
+        source: {kind: columns, from: msre, seeds: [1, 2, 3, 4, 5], batch: 150, salt_material: 11, basket_material: 32}
+        commit: 407ddfefc
+        measured: {hours: 0.47, threads: 12, processor: AMD EPYC 7543P,
+                   memory_gb: 1.0, statepoint_gb: 0.08, kept_gb: 0.10}
+      columns-second-salt:
+        text: the same with the second fuel salt
+        deck: reactors/MSRE-OpenMC_c2
+        tallies: msre_columns
+        export: {model: msre}
+        seeds: [801, 802]
+        particles: 100000
+        batches: 100
+        options: *columns
+        source: {kind: columns, from: msre-second-salt, seeds: [1, 2, 3, 4, 5], batch: 150, salt_material: 11,
+                 basket_material: 32}
+        commit: 407ddfefc
+        measured: {hours: 0.48, threads: 12, processor: AMD EPYC 7543P,
+                   memory_gb: 1.0, statepoint_gb: 0.08, kept_gb: 0.10}
+      time-bins:
+        text: production against the time since birth with the second fuel salt
+        deck: reactors/MSRE-OpenMC_c2
+        tallies: msre_time_bins
+        export: {model: msre, meshes: [C2, C1]}
+        seeds: [901, 902]
+        particles: 100000
+        batches: 100
+        options: *fixed_source
+        source:
+          kind: sites
+          from: msre-second-salt
+          born: any
+          runs:
+            901: {seeds: [1, 2, 3, 4, 5], batch: 150}
+            902: {seeds: [1, 2, 3, 4, 5], batch: 150}
+        commit: 407ddfefc
+        measured: {hours: 0.36, threads: 12, processor: AMD EPYC 7543P,
+                   memory_gb: 1.2, statepoint_gb: 0.15, kept_gb: 0.09}
+
+  one-speed:
+    text: one-speed medium with one delayed family, ten seeds each; needs no nuclear data
+    sets:
+      box:
+        text: reflective box, 1e7 active histories
+        deck: reactors/tfm_inputs/one_speed_box
+        tallies: one_speed_box
+        export: {model: one-speed-box}
+        seeds: [1, 10]
+        particles: 100000
+        batches: 120
+        inactive: 20
+        commit: 93628b560
+        measured: {hours: 0.48, threads: 12, processor: Intel i7-8700K,
+                   memory_gb: 0.2, statepoint_gb: 0.01, kept_gb: 0.01}
+      slab:
+        text: reflective slab of 100 cm, 3e7 active histories
+        deck: reactors/tfm_inputs/one_speed_slab
+        tallies: one_speed_slab
+        export: {model: one-speed-slab}
+        seeds: [1, 10]
+        particles: 100000
+        batches: 400
+        inactive: 100
+        commit: 93628b560
+        measured: {hours: 1.26, threads: 12, processor: Intel i7-8700K,
+                   memory_gb: 0.2, statepoint_gb: 0.01, kept_gb: 0.01}
+
+  diffusion-cross-sections:
+    text: TRIGA, five seeds of 5e6 active histories with the reaction rates for two-group cross sections
+    deck: reactors/TRIGA-OpenMC_v0
+    tallies: triga_diffusion
+    export: false
+    seeds: [2101, 2105]
+    particles: 50000
+    batches: 150
+    inactive: 50
+    options:
+      - seed
+      - {mesh: {'@id': 15, dimension: 8 8 4, lower_left: -90.0 -90.0 -40.0, upper_right: 90.0 90.0 40.0}}
+      - {entropy_mesh: 15}
+      - {secondary_birth_inheritance: false}
+      - {output: {tallies: false}}
+    commit: 407ddfefc
+    measured: {hours: 4.92, threads: 12, processor: AMD EPYC 7543P,
+               memory_gb: 1.3, statepoint_gb: 0.02, kept_gb: 0.02}
+
+  triga-single-replica:
+    text: TRIGA, one run of 1e6 active histories on the meshes A', R1, and R3
+    deck: reactors/TRIGA-OpenMC_v0
+    tallies: triga_single_replica
+    export: {model: triga}
+    seeds: [1, 1]
+    particles: 10000
+    batches: 150
+    inactive: 50
+    options: *mesh_series
+    commit: 93628b560
+    measured: {hours: 0.16, threads: 36, processor: Intel i9-10980XE,
+               memory_gb: 4.5, statepoint_gb: 1.53, kept_gb: 0.12, estimated: [memory_gb]}
+
+  triga-earlier-fixed-source:
+    text: TRIGA, two fixed-source runs of 4.36e7 histories with time bins, from all sites of the mesh series
+    deck: reactors/TRIGA-OpenMC_v0
+    tallies: triga_fixed_source
+    export: {model: triga, meshes: [A, R1]}
+    seeds: [701, 702]
+    particles: 200000
+    batches: 218
+    options: *fixed_source
+    source:
+      kind: sites
+      from: triga-mesh-series/birth-types
+      born: any
+      runs:
+        701: {seeds: [1, 2, 3, 4, 5], batch: 150}
+        702: {seeds: [1, 2, 3, 4, 5], batch: 150}
+    commit: 407ddfefc
+    measured: {hours: 2.97, threads: 12, processor: Intel i7-8700K,
+               memory_gb: 3.1, statepoint_gb: 1.27, kept_gb: 0.17}
+
+# Kernels K(omega) of the paper: the settings in configs/tfm/<template>, the exports of the step `export`
+cases:
+  triga_A: {template: rerun_triga_A.yaml, from: triga, kernels: triga-fixed-source}
+  triga_R1: {template: rerun_triga_R1.yaml, from: triga, kernels: triga-fixed-source}
+  msre_C1: {template: rerun_msre_C1.yaml, from: msre}
+  msre_C2: {template: rerun_msre_C2.yaml, from: msre}
+
+# A small set that uses every step in minutes. The box is compared with the exact values of the one-speed medium; the
+# limits are 4 to 6 standard deviations of the mean of three seeds of 1e6 histories, estimated from our ten seeds of
+# 1e7. The hours are measured, with the export of the three seeds and without the kernels K(omega): 73 s for the box,
+# 274 s for the TRIGA.
+example:
+  groups:
+    example-box:
+      text: one-speed box, three seeds of 1e6 active histories; needs no nuclear data
+      deck: reactors/tfm_inputs/one_speed_box
+      tallies: one_speed_box
+      export: {model: one-speed-box}
+      seeds: [1, 3]
+      particles: 10000
+      batches: 120
+      inactive: 20
+      commit: 407ddfefc
+      measured: {hours: 0.020, threads: 12, processor: AMD EPYC 7543P,
+                 memory_gb: 0.2, statepoint_gb: 0.01, kept_gb: 0.01}
+    example-triga:
+      text: TRIGA, three seeds of 1e5 active histories on the mesh A
+      deck: reactors/TRIGA-OpenMC_v0
+      tallies: example_triga
+      export: {model: triga}
+      seeds: [1, 3]
+      particles: 5000
+      batches: 30
+      inactive: 10
+      options:
+        - {ifp_n_generation: 10}
+        - seed
+        - {output: {tallies: false}}
+        - {secondary_birth_inheritance: true}
+      commit: 407ddfefc
+      measured: {hours: 0.076, threads: 12, processor: AMD EPYC 7543P,
+                 memory_gb: 1.5, statepoint_gb: 0.29, kept_gb: 0.03}
+  cases:
+    example_triga_A: {template: rerun_triga_A.yaml, from: example-triga}
+  box_limits: {production: 2.5e-3, mean_time: 2.5e-3, second_moment: 7.0e-3, delayed_born_share: 3.5e-2}

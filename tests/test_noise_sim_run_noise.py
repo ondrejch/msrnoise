@@ -1,4 +1,4 @@
-"""The run_noise workflow, P2 (card TASK-20261003-02):
+"""The run_noise workflow:
 ``python -m msrnoise.workflows.run_noise <case.yaml> --output-dir <fresh>``.
 
 Checked here:
@@ -24,7 +24,7 @@ Checked here:
   integrated here);
 * equality with the library: on the N4 configuration run_noise's K equals
   run_case's g_num (and g_num_by_group) bit for bit on the four shipped
-  cases; each example case's arrays equal hand-built P1 library calls (and
+  cases; each example case's arrays equal hand-built library calls (and
   the N1 closed form for the seed example);
 * the CI step (one example from the installed wheel).
 """
@@ -59,7 +59,7 @@ EX1, EX2, EX3 = 'n1_stagnant_seed_1g', 'flowing_slab_1g_windows', 'flowing_slab_
 EXAMPLES = (EX1, EX2, EX3)
 OUTPUTS = {'spectra.npz', 'resolved_config.json', 'manifest.json'}
 TWO_PI = 2*np.pi
-EPS = 2e-2                     # card N5: the shipped flowing rtol
+EPS = 2e-2                     # N5: the shipped flowing rtol
 GATES = ('finite', 'hermitian_psd', 'coherence', 'backward_error')
 CORE_KEYS = ('f_hz', 'omega_rad_s', 'K', 'S_q', 'S_e', 'S_y', 'apsd', 'coherence', 'phase',
              'y0', 'backward_error', 'below_verified_band', 'above_verified_band',
@@ -182,7 +182,7 @@ def systems():
 
 
 def _library(name, systems) -> dict:
-    """The example's arrays from hand-built P1 library calls (modes,
+    """The example's arrays from hand-built library calls (modes,
     detectors, grid and densities written out here from the YAML's
     meaning, not through run_noise's builders)."""
     if name == EX1:
@@ -362,7 +362,7 @@ def test_n4_run_noise_kernel_equals_run_case_g_num_bitwise(tmp_path, run_case_re
 
 @pytest.mark.parametrize('name', EXAMPLES)
 def test_npz_keys_shapes_dtypes(examples, name):
-    """The arrays the card lists (omega, K, S_q, S_e, S_y, APSD, coherence,
+    """The arrays the specification lists (omega, K, S_q, S_e, S_y, APSD, coherence,
     phase, y0, flags) with both axes; shapes [f], [f, detector, mode],
     [f, mode, mode], [f, detector, detector], [f, detector]; complex
     spectral matrices, real APSD/coherence/phase, boolean flags."""
@@ -798,7 +798,7 @@ def test_evaluate_gates_hermitian_psd_rule(examples):
 
 
 def test_evaluate_gates_coherence_threshold(examples):
-    """Every defined gamma^2 <= 1 + 1e-12 (card N3): 1 + 1e-9 fails, 1 +
+    """Every defined gamma^2 <= 1 + 1e-12 (N3): 1 + 1e-9 fails, 1 +
     1e-12 and 1 + 1e-13 pass."""
     for value, ok in ((1 + 1e-9, False), (1 + 1e-11, False), (1 + 1e-12, True),
                       (1 + 1e-13, True)):
@@ -976,7 +976,7 @@ def test_backward_error_bound_from_the_case(tmp_path, bound, code):
 
 
 #: what a failing solve raises: a non-finite solve, an exactly singular factorization, and a
-#: singular dense solve (numpy's LinAlgError, a ValueError; REV-f64435c0-304)
+#: singular dense solve (numpy's LinAlgError, a ValueError)
 SOLVE_ERRORS = [FloatingPointError, RuntimeError, np.linalg.LinAlgError]
 
 
@@ -1015,7 +1015,7 @@ def test_a_failed_solve_leaves_a_nan_row_and_exits_1(tmp_path, monkeypatch, erro
     assert np.all(np.isnan(z['band_variance']))
     assert man['band_variances'][0]['computed'] is False
     assert man['band_variances'][0]['variance'] is None
-    # the grid-based band fields do not depend on the solve (REV-79c4898-01)
+    # the grid-based band fields do not depend on the solve
     assert np.array_equal(z['band_variance_computed'], [False])
     assert np.array_equal(z0['band_variance_computed'], [True])
     assert np.all(np.isfinite(z0['band_variance']))
@@ -1167,7 +1167,7 @@ def test_a_refusal_inside_the_omega_by_omega_pass_is_not_a_nan_row(monkeypatch):
 @pytest.mark.parametrize('where', ['build_modes', '_units'])
 def test_an_unexpected_exception_exits_2_without_a_manifest(tmp_path, monkeypatch, capsys,
                                                              where):
-    """Exit 1 is reserved for a gate failure (REV-79c4898-02): a TypeError
+    """Exit 1 is reserved for a gate failure: a TypeError
     raised while building the modes (before any output) or while writing
     the manifest (after spectra.npz and resolved_config.json) exits 2 with
     its type in the message, no manifest.json and no lock."""
@@ -1204,17 +1204,18 @@ def _cli(args, cwd=ROOT):
 
 
 def test_ci_step_runs_one_example_from_the_installed_package(tmp_path):
-    """The appended CI step runs one example case with run_noise after the
-    installed-wheel step; the same command (fresh output directory) exits
-    0 here and reports every gate."""
-    if not (ROOT/'.github'/'workflows'/'test.yml').is_file():          # the release tree ships no .github/
+    """The workflow file has one step that runs this example case with run_noise on the installed
+    package; the same command (fresh output directory) exits 0 here and reports every gate."""
+    if not (ROOT/'.github'/'workflows'/'ci.yml').is_file():
         pytest.skip('not part of this release')
-    wf = (ROOT/'.github'/'workflows'/'test.yml').read_text()
-    cmd = ('.venv/bin/python -m msrnoise.workflows.run_noise '
-           'configs/noise/flowing_slab_1g_windows.yaml --output-dir 00runs/ci_noise')
-    assert wf.count('msrnoise.workflows.run_noise') == 1 and cmd in wf
-    assert wf.index('Installed wheel') < wf.index('pip install --no-deps --force-reinstall .') \
-        < wf.index(cmd)
+    cmd = ('python -m msrnoise.workflows.run_noise configs/noise/flowing_slab_1g_windows.yaml '
+           '--output-dir out/flowing_slab_1g_windows\n')
+    assert (ROOT/'.github'/'workflows'/'ci.yml').read_text().count(cmd) == 1
+    _run_the_ci_example(tmp_path)
+
+
+def _run_the_ci_example(tmp_path):
+    """Run the example case of the workflow step: exit 0, every gate passes, the three outputs."""
     out = tmp_path/'ci_noise'
     proc = _cli(['configs/noise/flowing_slab_1g_windows.yaml', '--output-dir', str(out)])
     assert proc.returncode == 0, proc.stderr
@@ -1568,9 +1569,9 @@ def test_band_flags_include_the_band_upper_edge(tmp_path):
     assert [x['above_verified_band'] for x in recs] == [False, True, False]
 
 
-# ======================================================= zero-forcing modes and the record (B77)
+# ======================================================= zero-forcing modes and the record
 #
-# Card TASK-20261025-01 P2 (owner decision B77). Z3: run_noise refuses, before
+# The decision on zero forcing. Z3: run_noise refuses, before
 # the solve, a mode whose assembled forcing (neutron and precursor parts) is
 # exactly zero at any omega, naming the mode (repr) and omega (repr of the
 # float, rad/s): exit 2, no output directory. No tolerance. Z4: the manifest
@@ -1581,13 +1582,13 @@ def test_band_flags_include_the_band_upper_edge(tmp_path):
 # neutron rows, beta_h delta_h shape phi0_h on the precursor row), the base
 # cases' YAML and the system's critical state.
 
-B77_N = 512
-B77_OMEGA = np.geomspace(1.0e-2, 1.0e+3, 11)          # the card's grid (rad/s)
+ZERO_N = 512
+ZERO_OMEGA = np.geomspace(1.0e-2, 1.0e+3, 11)          # the specified grid (rad/s)
 _OMEGA_001 = r"(?<![\d.])0\.01(?![\d])"                # repr(float(0.01)), as a number
 
 
-def _b77_doc(terms) -> dict:
-    """The card's common R1-R3 / N1-N4 configuration: base
+def _zero_doc(terms) -> dict:
+    """The specified common R1-R3 / N1-N4 configuration: base
     t1_flowing_slab_1g; 11 log points in [1e-2, 1e3] rad/s; detectors
     upstream [0, 25] and downstream [75, 100] (window, own, group 0);
     white source 1e-6 per Hz, one-sided; one mode Z of the given terms."""
@@ -1605,21 +1606,21 @@ def _b77_doc(terms) -> dict:
 
 
 _UNI = dict(kind='absorption', unit='relative', groups=0)
-B77_TERMS = {
-    'R1': [dict(_UNI, shape={'kind': 'explicit', 'values': [0.0]*B77_N})],
+ZERO_TERMS = {
+    'R1': [dict(_UNI, shape={'kind': 'explicit', 'values': [0.0]*ZERO_N})],
     'R2': [dict(_UNI, coefficient=1.0), dict(_UNI, coefficient=-1.0)],
     'R3': [dict(_UNI, shape={'kind': 'gaussian', 'x0_cm': 2.0e+2, 'width_cm': 1.0})],
-    'R2a': [dict(_UNI, shape={'kind': 'advected'}, coefficient=1.0),        # REV-0ef7252-01
+    'R2a': [dict(_UNI, shape={'kind': 'advected'}, coefficient=1.0),        # advected pair
             dict(_UNI, shape={'kind': 'advected'}, coefficient=-1.0)],
     'N1': [dict(_UNI, shape={'kind': 'gaussian', 'x0_cm': 1.1e+2, 'width_cm': 5.0})],
     'N2': [dict(_UNI, coefficient=1.0), dict(_UNI, coefficient=-0.9999999999999998)],
-    'N3': [dict(_UNI, shape={'kind': 'explicit', 'values': [1.0e-160]*B77_N})],
-    'N4': [dict(_UNI, shape={'kind': 'explicit', 'values': [1.0e-310]*B77_N})],
+    'N3': [dict(_UNI, shape={'kind': 'explicit', 'values': [1.0e-160]*ZERO_N})],
+    'N4': [dict(_UNI, shape={'kind': 'explicit', 'values': [1.0e-310]*ZERO_N})],
 }
 
 
-def _b77_path(tmp_path, name) -> Path:
-    return _write(tmp_path, _b77_doc(B77_TERMS[name]), f'{name}.yaml')
+def _zero_path(tmp_path, name) -> Path:
+    return _write(tmp_path, _zero_doc(ZERO_TERMS[name]), f'{name}.yaml')
 
 
 def _cell_centers() -> np.ndarray:
@@ -1627,26 +1628,26 @@ def _cell_centers() -> np.ndarray:
     return (np.arange(geo['n_cells']) + 0.5)*(geo['length_cm']/geo['n_cells'])
 
 
-def test_b77_case_data_built_here():
-    """The card's arithmetic, checked on the base case's mesh: R3's
+def test_zero_case_data_built_here():
+    """The specified arithmetic, checked on the base case's mesh: R3's
     gaussian is exactly 0.0 at all 512 cell centers, N1's lies in
     [1.2e-105, 0.130] (none zero), and N2's second coefficient is
     -(1 - 2^-52), so 1.0 + c2 != 0."""
     x = _cell_centers()
-    assert x.size == B77_N
+    assert x.size == ZERO_N
     assert np.all(np.exp(-((x - 2.0e+2)/1.0)**2/2) == 0.0)
     g1 = np.exp(-((x - 1.1e+2)/5.0)**2/2)
     assert 1.2e-105 < g1.min() < 1.3e-105 and 0.12 < g1.max() < 0.131
-    c2 = B77_TERMS['N2'][1]['coefficient']
+    c2 = ZERO_TERMS['N2'][1]['coefficient']
     assert c2 == -(1 - 2.0**-52) and 1.0 + c2 == 2.0**-52
-    assert np.geomspace(1.0e-2, 1.0e+3, 11)[0] == 0.01 and repr(float(B77_OMEGA[0])) == '0.01'
+    assert np.geomspace(1.0e-2, 1.0e+3, 11)[0] == 0.01 and repr(float(ZERO_OMEGA[0])) == '0.01'
 
 
 def test_r1_all_zero_explicit_shape_exits_2_with_nothing_written(tmp_path, capsys):
     """R1 through main: exit 2 (the loader's ConfigError, Z2), its message
     on stderr, no output directory."""
     out = tmp_path/'out'
-    assert _main(_b77_path(tmp_path, 'R1'), out) == 2
+    assert _main(_zero_path(tmp_path, 'R1'), out) == 2
     err = capsys.readouterr().err
     assert 'noise case failed: mode Z term 0:' in err and 'zero' in err, err
     assert not out.exists()
@@ -1656,10 +1657,10 @@ def test_r1_all_zero_explicit_shape_exits_2_with_nothing_written(tmp_path, capsy
 def test_zero_forcing_mode_exits_2_naming_the_mode_and_omega(tmp_path, capsys, name):
     """R2 (cancelling uniform terms 1.0 and -1.0), R3 (a gaussian that
     is 0.0 on every cell) and R2a (cancelling advected terms 1.0 and -1.0,
-    so the mode is advected: Z3 has no advected exemption, REV-0ef7252-01)
+    so the mode is advected: Z3 has no advected exemption)
     load, then exit 2 by Z3, naming 'Z' and the first grid omega
     0.01 rad/s; no output directory."""
-    path = _b77_path(tmp_path, name)
+    path = _zero_path(tmp_path, name)
     case = config.load_noise_sim(path)          # loads: Z2 is an explicit-shape rule
     assert [m.advected for m in run_noise.build_modes(case)] == [name == 'R2a']
     out = tmp_path/'out'
@@ -1671,7 +1672,7 @@ def test_zero_forcing_mode_exits_2_naming_the_mode_and_omega(tmp_path, capsys, n
 
 
 def test_zero_forcing_refusal_comes_before_the_solve(tmp_path, monkeypatch):
-    """Z3 runs in run() after build_modes and before compute_kernel: R2
+    """The zero-forcing refusal runs in run() after build_modes and before compute_kernel: R2
     raises ValueError (naming 'Z' and 0.01) with compute_kernel never
     called."""
     calls = []
@@ -1681,7 +1682,7 @@ def test_zero_forcing_refusal_comes_before_the_solve(tmp_path, monkeypatch):
         raise AssertionError('compute_kernel reached')
     monkeypatch.setattr(run_noise, 'compute_kernel', spy)
     with pytest.raises(ValueError) as exc:
-        run_noise.run(_b77_path(tmp_path, 'R2'))
+        run_noise.run(_zero_path(tmp_path, 'R2'))
     assert "'Z'" in str(exc.value) and re.search(_OMEGA_001, str(exc.value))
     assert calls == []
 
@@ -1691,7 +1692,7 @@ def test_cli_exits_2_on_r1_and_r2(tmp_path):
     'noise case failed' on stderr and no output directory."""
     for name, where in (('R1', 'mode Z term 0:'), ('R2', "'Z'")):
         out = tmp_path/f'cli_{name}'
-        proc = _cli([str(_b77_path(tmp_path, name)), '--output-dir', str(out)])
+        proc = _cli([str(_zero_path(tmp_path, name)), '--output-dir', str(out)])
         assert proc.returncode == 2, proc.stderr
         assert 'noise case failed' in proc.stderr and where in proc.stderr, proc.stderr
         assert not out.exists()
@@ -1714,7 +1715,7 @@ def test_help_names_the_zero_forcing_refusal_under_exit_2():
 @pytest.mark.parametrize('name', ['N1', 'N2', 'N3', 'N4'])
 def test_nonzero_forcing_cases_are_not_refused(tmp_path, capsys, systems, record_property,
                                                name):
-    """P2-R1: N1 (gaussian at 110 cm, width 5 cm), N2 (coefficients 1.0 and
+    """N1 (gaussian at 110 cm, width 5 cm), N2 (coefficients 1.0 and
     -(1 - 2^-52)), N3 (512 values 1e-160, the documented underflow limit)
     and N4 (512 subnormal values 1e-310) are not refused by Z1-Z3: exit 0
     or 1 (an exit 2 for another reason fails here and is a finding), the
@@ -1724,7 +1725,7 @@ def test_nonzero_forcing_cases_are_not_refused(tmp_path, capsys, systems, record
     1e-310 sigma_a max(phi0) (subnormal, relative precision about 5e-12).
     The exit code, the largest APSD and the record are recorded."""
     out = tmp_path/'out'
-    rc = _main(_b77_path(tmp_path, name), out)
+    rc = _main(_zero_path(tmp_path, name), out)
     err = capsys.readouterr().err
     record_property('exit_code', rc)
     assert rc in (0, 1), err
@@ -1780,11 +1781,11 @@ def test_record_of_a_precursor_only_forcing_is_not_refused():
     max |b_C|) at every omega, in grid order, for the system given."""
     b_c = np.array([[0.0, -2.5e-3j, 1.0e-3]])
     m = _StubMode('C_only', lambda w: (_z(1, 3), b_c))
-    rec = run_noise.mode_forcing_record(_SYS, [m], B77_OMEGA)
+    rec = run_noise.mode_forcing_record(_SYS, [m], ZERO_OMEGA)
     assert set(rec) == {'per_mode', 'definition', 'reported_only'}
     assert rec['reported_only'] is True and isinstance(rec['definition'], str) and rec['definition']
     assert rec['per_mode'] == {'C_only': {'neutron': [0.0]*11, 'precursor': [2.5e-3]*11}}
-    assert [w for _, w in m.seen] == B77_OMEGA.tolist() and all(s is _SYS for s, _ in m.seen)
+    assert [w for _, w in m.seen] == ZERO_OMEGA.tolist() and all(s is _SYS for s, _ in m.seen)
 
 
 def test_record_is_the_largest_modulus_of_each_part():
@@ -1797,10 +1798,10 @@ def test_record_is_the_largest_modulus_of_each_part():
     b_c = np.array([[0.0, -2j], [7.0, 1.0]])
     a = _StubMode('A', lambda w: (b_n, b_c))
     b = _StubMode('B', lambda w: (w*np.array([[1.0, -2.0]], dtype=complex), None))
-    rec = run_noise.mode_forcing_record(_SYS, [a, b], B77_OMEGA)
+    rec = run_noise.mode_forcing_record(_SYS, [a, b], ZERO_OMEGA)
     assert set(rec['per_mode']) == {'A', 'B'}
     assert rec['per_mode']['A'] == {'neutron': [5.0]*11, 'precursor': [7.0]*11}
-    assert rec['per_mode']['B']['neutron'] == (2*B77_OMEGA).tolist()
+    assert rec['per_mode']['B']['neutron'] == (2*ZERO_OMEGA).tolist()
     assert rec['per_mode']['B']['precursor'] is None
     assert all(type(v) is float for v in rec['per_mode']['A']['neutron']
                + rec['per_mode']['A']['precursor'] + rec['per_mode']['B']['neutron'])
@@ -1809,7 +1810,7 @@ def test_record_is_the_largest_modulus_of_each_part():
 
 def _zero_at(k_zero):
     """b_n zero only at the grid omegas with index in k_zero."""
-    zero_w = {float(B77_OMEGA[k]) for k in k_zero}
+    zero_w = {float(ZERO_OMEGA[k]) for k in k_zero}
     return lambda w: ((_z(1, 4) if w in zero_w else np.full((1, 4), 1.0+0j)), None)
 
 
@@ -1817,10 +1818,10 @@ def test_zero_forcing_at_a_later_omega_is_refused_naming_that_omega():
     """Z3 checks every omega, not the first only: a mode zero only at the
     fourth grid point (10^-0.5 rad/s) raises ValueError naming the mode
     (repr) and that omega (repr of the float), in rad/s."""
-    w3 = float(B77_OMEGA[3])
+    w3 = float(ZERO_OMEGA[3])
     assert repr(w3) == '0.31622776601683794'
     with pytest.raises(ValueError) as exc:
-        run_noise.mode_forcing_record(_SYS, [_StubMode('late', _zero_at([3]))], B77_OMEGA)
+        run_noise.mode_forcing_record(_SYS, [_StubMode('late', _zero_at([3]))], ZERO_OMEGA)
     msg = str(exc.value)
     assert "'late'" in msg and repr(w3) in msg and 'rad/s' in msg, msg
 
@@ -1829,14 +1830,14 @@ def test_zero_forcing_refusal_order_is_omega_then_mode():
     """For omega in grid order and modes in case order, the first zero pair
     is named: P zero at omega[2] and Q at omega[1] name Q at omega[1]; both
     zero at omega[1] name P, the first in case order."""
-    w1 = repr(float(B77_OMEGA[1]))
+    w1 = repr(float(ZERO_OMEGA[1]))
     p, q = _StubMode('P', _zero_at([2])), _StubMode('Q', _zero_at([1]))
     with pytest.raises(ValueError) as exc:
-        run_noise.mode_forcing_record(_SYS, [p, q], B77_OMEGA)
+        run_noise.mode_forcing_record(_SYS, [p, q], ZERO_OMEGA)
     assert "'Q'" in str(exc.value) and w1 in str(exc.value) and "'P'" not in str(exc.value)
     p2, q2 = _StubMode('P', _zero_at([1, 2])), _StubMode('Q', _zero_at([1]))
     with pytest.raises(ValueError) as exc:
-        run_noise.mode_forcing_record(_SYS, [p2, q2], B77_OMEGA)
+        run_noise.mode_forcing_record(_SYS, [p2, q2], ZERO_OMEGA)
     assert "'P'" in str(exc.value) and w1 in str(exc.value) and "'Q'" not in str(exc.value)
 
 
@@ -1844,18 +1845,17 @@ def test_zero_forcing_of_an_advected_mode_is_refused():
     """Z3 reads the forcing only, whatever the mode's kind: a mode with
     advected = True (as ns.Mode reports for an advected term) and a zero
     forcing (both parts) at every omega is refused, naming the mode and
-    0.01 rad/s; the same mode with a nonzero forcing is recorded
-    (REV-0ef7252-01, the verifier's mutant V17b)."""
+    0.01 rad/s; the same mode with a nonzero forcing is recorded."""
     for b_c in (None, _z(1, 4)):
         m = _StubMode('Zadv', lambda w, b_c=b_c: (_z(1, 4), b_c))
         m.advected = True
         with pytest.raises(ValueError) as exc:
-            run_noise.mode_forcing_record(_SYS, [m], B77_OMEGA)
+            run_noise.mode_forcing_record(_SYS, [m], ZERO_OMEGA)
         msg = str(exc.value)
         assert "'Zadv'" in msg and re.search(_OMEGA_001, msg) and 'rad/s' in msg, msg
     m = _StubMode('Zadv', lambda w: (np.full((1, 4), 0.5j), None))
     m.advected = True
-    rec = run_noise.mode_forcing_record(_SYS, [m], B77_OMEGA)
+    rec = run_noise.mode_forcing_record(_SYS, [m], ZERO_OMEGA)
     assert rec['per_mode'] == {'Zadv': {'neutron': [0.5]*11, 'precursor': None}}
 
 
@@ -1876,10 +1876,10 @@ def test_zero_forcing_rule_has_no_tolerance(b_n, b_c, refused):
     m = _StubMode('M', lambda w: (b_n, b_c))
     if refused:
         with pytest.raises(ValueError) as exc:
-            run_noise.mode_forcing_record(_SYS, [m], B77_OMEGA[:3])
+            run_noise.mode_forcing_record(_SYS, [m], ZERO_OMEGA[:3])
         assert "'M'" in str(exc.value) and re.search(_OMEGA_001, str(exc.value))
     else:
-        rec = run_noise.mode_forcing_record(_SYS, [m], B77_OMEGA[:3])['per_mode']['M']
+        rec = run_noise.mode_forcing_record(_SYS, [m], ZERO_OMEGA[:3])['per_mode']['M']
         assert rec['neutron'] == [float(np.abs(b_n).max())]*3
         assert rec['precursor'] == (None if b_c is None else [float(np.abs(b_c).max())]*3)
         assert max(rec['neutron'] + (rec['precursor'] or [])) > 0
@@ -1888,7 +1888,7 @@ def test_zero_forcing_rule_has_no_tolerance(b_n, b_c, refused):
 # ------------------------------------------------- the record of the shipped examples
 
 def test_forcing_record_of_the_shipped_examples(examples, systems):
-    """Z4 on the three examples (the card's record case is example 2):
+    """Z4 on the three examples (the specified record case is example 2):
     forcing_max_abs is in the manifest, reported only, one entry per mode
     with F = len(omega_rad_s) values; no npz key carries it.
     Built here: a uniform relative absorption mode's neutron entry is

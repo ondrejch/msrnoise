@@ -1,14 +1,15 @@
-# TFM-MSRE V9 (TASK-20261012-04 P6): the manufactured deterministic TFM of the
+# Verification case V9: the manufactured deterministic TFM of the
 # flowing 1-G FV slab (msr_1g_flowing on slab_1d_uniform: L = 100 cm, 64
 # cells, reflecting; salt speed u = 20 cm/s, the outlet returning through a
 # 40 s loop with return fraction 1) against flowing.coupled_block with the
 # stacked right-hand sides of perturbations.fission_forcing (nu modes) and
-# perturbations.absorption_source (closure B, exact in 1-G FV). The precursors
+# perturbations.absorption_source (closure B: an absorbed neutron
+# counts as a negative birth at its place, exact in 1-G FV). The precursors
 # ride the mixed_cells network, the upwind scheme of the FV block, so the
-# exact-kernel TFM and the FV block are one discrete system (the P5 FL3
-# identity, V9a). Code verification only (applicability
+# exact-kernel TFM and the FV block are one discrete system and must
+# give the same response. Code verification only (applicability
 # manufactured_code_verification); no MSR claim. The open inlet is covered by
-# tests/test_tfm_flow.py (FL3). YAML exponents are signed.
+# tests/test_tfm_flow.py. YAML exponents are signed.
 name: v9_fv_manufactured_flow_1g
 description: >-
   Exact-kernel TFM of the flowing 1-G FV reflecting slab (40 s loop) against

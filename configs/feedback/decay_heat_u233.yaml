@@ -1,7 +1,9 @@
-# Decay-heat families of one thermal (0.0253 eV) fission of U233
-# (card TASK-20261111-01 P3), written by tools/decay_heat.py lump; do not edit:
-# regenerate with tools/decay_heat.py exact and lump. Numbers computed from
-# the ENDF/B-VII.1 depletion chain and neutron data pinned below.
+# Decay-heat families of one thermal (0.0253 eV) fission of U233. The decay
+# power after a fission pulse was computed from the ENDF/B-VII.1 depletion
+# chain and the neutron data pinned below (file and sha256) by the exact
+# solution of the decay chains; families on a fixed grid of half-lives (six
+# per decade) were then fitted to it with nonnegative amplitudes that keep the
+# decay energy per fission. Do not edit the numbers.
 # energy_amplitude_ev_per_s: decay power per fission at t = 0 (eV/s);
 # power_fraction: (amplitude/decay_per_s)/recoverable_energy_ev.
 format: msrnoise-decay-heat/1

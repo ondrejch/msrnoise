@@ -2,17 +2,16 @@
 key: williams-1974-book
 citation: M. M. R. Williams, Random Processes in Nuclear Reactors, Pergamon Press, Oxford (1974), first edition, xiii + 243 pp., ISBN 0-08-017920-7
 kind: book
-file: lit:noise/Random Processes in Nuclear Reactors.pdf
 pages: 248
 relevance: medium
 topics: [zero-power-noise, power-reactor-noise, green-function, point-kinetics, transfer-function, spectra, detectors, subcriticality, feynman-rossi, delayed-neutrons, experiments, numerics]
-msrnoise: [spectra, noise_sim, analytical, literature, perturbations, CONVENTIONS, NOISE_OUTPUT]
+msrnoise: [spectra, noise_sim, analytical, literature, perturbations]
 ---
 ## Scope
 
 A monograph in nine chapters and one appendix. It grew out of a 1973
 lecture course in Sao Paulo (preface, p. xiii). Chapters 1-4 treat
-zero-power noise by probability balance: master equations, generating
+zero-power noise by probability balance: Chapman-Kolmogorov equations, generating
 functions, the Feynman (variance-to-mean) and Rossi-alpha methods, and
 weak-source start-up. Chapter 5 introduces the Langevin and Fokker-Planck
 methods. Chapters 6-8 treat power-reactor noise: point-model feedback
@@ -25,8 +24,6 @@ The appendix explains noise-equivalent sources and the Schottky formula.
 - Locators are printed page numbers. PDF page = printed page + 6 for
   pp. 1-239; the preface (pp. xi-xiii) is PDF pp. 4-6; the index
   (pp. 241-243) is PDF pp. 246-248.
-- BENCHMARKS does not record this source (sections 2 and 5).
-  `docs/BLUEPRINT.md` section 7 lists it as an added reference.
 
 ## Model and assumptions
 
@@ -52,7 +49,7 @@ The appendix explains noise-equivalent sources and the Schottky formula.
 
 ## Notation used below
 
-Restated in msrnoise notation where one exists (`docs/CONVENTIONS.md`):
+Restated in msrnoise notation where one exists ([METHODS](../../METHODS.md), "Scope and conventions"):
 
 ```
 lam_f = v sigma_f, lam_c = v sigma_c, lam_a = lam_f + lam_c
@@ -96,7 +93,7 @@ Conventions: none specific.
 
 ### Chapter 2. Introductory mathematical treatment (pp. 15-25)
 
-Scope: probability-balance (master) equations for the Poisson process,
+Scope: probability-balance equations for the Poisson process,
 a birth-death process and the point neutron population, with generating
 functions and moment equations.
 
@@ -186,7 +183,7 @@ integrated over the gate:  Var(t) = 1 + (eps nu2 lam_f^2/alpha^2) f(alpha t)  (3
 
 `B` restates the printed `eps nu2/(2 alpha tau_f^2)` with
 `tau_f = 1/lam_f`. (3.58a) equals (3.18), since
-`Y_1 = eps nu2 lam_f^2/alpha^2` when `Lambda = 1/(nu1 lam_f)` (writer's
+`Y_1 = eps nu2 lam_f^2/alpha^2` when `Lambda = 1/(nu1 lam_f)` (our
 check). The method needs `k_eff,p < 1` (p. 37). The multichannel analyser
 and the plot `log(p_c - A) = const - alpha tau` are (3.59), p. 40.
 
@@ -317,7 +314,7 @@ Fokker-Planck (pp. 70-81):
   ```
 
   The diffusion coefficient is `lam_f <(nu - 1)^2> n + lam_c n + S`
-  (writer's check).
+  (our check).
 
 Artificial noise (pp. 82-85): pseudo-random pulse trains with a
 triangular correlation (5.155)-(5.157). The Smith-Williams (1972)
@@ -634,7 +631,7 @@ Langevin model, and how to size it.
 
   (A.9) prints `+rho`; the Schottky sum gives
   `(lam_a - nu1 lam_f)/(nu1 lam_f)` there, the positive-subcritical
-  `rho_W` of Chapter 2 (writer's check). Delayed
+  `rho_W` of Chapter 2 (our check). Delayed
   neutrons change `A` only at order `beta` (Sheff and Albrecht 1966,
   p. 238). Saito (1974) treats noise-equivalent sources in general
   (p. 239).
@@ -681,7 +678,7 @@ Values as printed (units as printed):
 | p. 171 | Void fraction example | slip `S` = 1, 1000 psia, quality 2% gives `alpha` = 30% |
 | p. 179 | Akcasu sink example | `U0` = 260 cm/s, `L` = 62 cm, `L0` = 36 cm gives `f0` ~ 10 Hz |
 | p. 183 | MSRE (Robinson and Fry 1970) | agreement 0.025-0.125 Hz |
-| p. 204 | Reavis (1969) rod | 0.422 in diameter, 20 in long, `p1/2 pi` = 41 Hz, 1% of critical damping, hydraulic diameter 0.534 in, water 193 in/s at 575 F: r.m.s. deflection 0.00026 in (about 0.006 mm) |
+| p. 204 | Reavis (1969) rod | 0.422 in diameter, 20 in long, `p_1/2 pi` = 41 Hz, 1% of critical damping, hydraulic diameter 0.534 in, water 193 in/s at 575 F: r.m.s. deflection 0.00026 in (about 0.006 mm) |
 
 ## Results
 
@@ -691,35 +688,29 @@ Figures and tables, with what msrnoise would need to reproduce them:
   between `alpha_2` and `alpha_1`, a roll-off above `alpha_1` and a
   delayed-neutron region below `alpha_2`. The shape of (3.46). Its
   correlated part is a point-kinetics kernel squared times a white
-  branching source. `noise_sim` works about a critical state
-  (`noise_sim.py` lines 12-13), so only the critical limit
+  branching source. `noise_sim` works about a critical state, so only the critical limit
   (`alpha_{J+1} = 0`, the `1/omega` pole) is available there.
 - **Fig. 3.5** (p. 36): measured PSD of the Bulk Shielding Reactor
   (Ricker et al. 1965), two BF3 pressures, 2-1000 Hz. Experimental; not
   reproducible without the reactor data.
 - **Figs. 3.1, 3.3, 3.9, 3.11-3.12, 7.2-7.3** (pp. 29-43, 132-133):
   measured Feynman, correlation, Rossi-alpha and polarity curves.
-  msrnoise has no counting statistics (`docs/NOISE_OUTPUT.md`
-  section 8.5), so none is reproducible.
+  msrnoise has no counting statistics, so none is reproducible.
 - **Table 4.1, Fig. 4.2** (pp. 52, 58): start-up statistics; outside
   msrnoise's scope (no probability distributions).
 - **Figs. 6.3-6.5, Table 6.1** (pp. 96-97): Greef's noise and
-  oscillator transfer functions of a gas-cooled reactor. Needs a thermal
-  feedback model; msrnoise has none (`noise_sim.py` lines 12-13;
-  `docs/NOISE_OUTPUT.md` section 8.5).
+  oscillator transfer functions of a gas-cooled reactor. Needs a thermal feedback model of that reactor.
 - **Figs. 6.6-6.7, Table 6.2** (pp. 100-102): ORR spectra at three flows
   and the vibration fit. Same limitation.
 - **Fig. 7.1** (p. 128): measured and modal PSDs of a small water
   reactor. Needs slowing-down (age) kernels; not reproducible.
 - **Fig. 7.4** (p. 137): zero-lag correlation of the plane-source
   problem against the Smith-Williams simulation. The frequency-domain
-  form (7.128) is a closed form that msrnoise could gate against: a
-  stagnant non-multiplying medium, a one-cell box source (the FV point
-  source, AGENTS "Numerics rules"), point responses, and a slab long
-  enough to stand for the infinite medium. `noise_sim` linearizes about
-  a critical steady state (`noise_sim.py` lines 12-13, 249-261), so such
-  a gate would go through the FV Green's-function path
-  (`flowing.fv_green_function`, `docs/BENCHMARKS.md` section 10).
+  form (7.128) is a closed form that msrnoise could be checked against: a
+  stagnant non-multiplying medium, a one-cell box source (the FV point source), point responses, and a slab long
+  enough to stand for the infinite medium. `noise_sim` linearizes about a critical steady state, so such
+  a check would go through the FV Green's-function path
+  (`flowing.fv_green_function`).
   Whether that path accepts a non-multiplying stagnant medium was not
   checked. The zero-lag value (7.132) needs an inverse transform that
   msrnoise does not provide.
@@ -781,8 +772,7 @@ Auto-spectra and moduli are unaffected. Re-derive every phase in the
 msrnoise convention rather than copying a printed sign. For the plane
 source (7.128), with `x2 > x1 >= 0` the printed phase is
 `-beta_w (x2 - x1)`; in msrnoise `arg S_12 = +beta_w (x2 - x1)`. This
-is the writer's derivation from the Laplace transform of (7.122), not
-of record:
+is our derivation from the Laplace transform of (7.122):
 
 ```
 G(x, i omega) = exp(-|x| (kappa^2 + i omega/D0)^(1/2)) / (2 D0 (kappa^2 + i omega/D0)^(1/2))
@@ -801,7 +791,7 @@ per `lam` (Fig. 4.2). The sign changes between sections:
 | (5.97)-(5.125), pp. 74-77 | in `(rho - beta)/Lambda` | standard |
 | (5.154), p. 81 | `(k_inf - 1)/k_inf` | standard |
 | (6.53), (6.60), (7.83), (7.94) | standard | standard |
-| (A.9), p. 238 | positive subcritical (writer's check) | `rho_W = -rho` |
+| (A.9), p. 238 | positive subcritical (our check) | `rho_W = -rho` |
 
 **Green's functions.** The book's Green's functions are impulse
 responses of the time-dependent density equation with a positive
@@ -810,16 +800,14 @@ delta(t)` ((7.53) as corrected, (7.116)), with `N` a density and
 `D0 = v D`. msrnoise's neutron row is `(s/v + sigma_a - div D grad -
 ...) phi = q`. With `N = phi/v` the book's operator is `v` times
 msrnoise's, so the flux response to a unit source density is
-`x_msr = v G_W(i omega)`, and `G_D = -v G_W` in the forms of
-`docs/BENCHMARKS.md` section 3 (writer's mapping; no phase offset
+`x_msr = v G_W(i omega)`, and `G_D = -v G_W` in the forms of [METHODS](../../METHODS.md), "Two normalizations of the Green's function" (our mapping; no phase offset
 against the msrnoise response, `pi` against `G_D`). Neither the `grad2`
 nor the `D` form is used.
 
 **Point-kinetics transfer function.** (6.64) at criticality and
 msrnoise's `analytical.g_uniform_1g` (the critical uniform stagnant
 absorption derivative) agree: `g_uniform_1g = -phi0 G0(i omega)/
-nu_sigma_f` with `Lambda = 1/(v nu_sigma_f)` (writer's derivation
-against the code at `cb88993`). The `-1/nu_sigma_f` is
+nu_sigma_f` with `Lambda = 1/(v nu_sigma_f)` (our derivation against the code). The `-1/nu_sigma_f` is
 `d rho/d sigma_a`. Note that (6.53) has a different normalization
 (`Lambda G`).
 
@@ -837,30 +825,24 @@ and 6; low for Chapters 1, 4, 8 (apart from the items below) and 9.
 
 - **Spectral conventions.** The conversion `S(f) = 2 Phi_W(2 pi f)` and
   the orientation table above are what any comparison of msrnoise
-  spectra (`spectra`, `noise_sim`, `run_noise`; `docs/CONVENTIONS.md`,
-  "Harmonic and spectral conventions") with this book needs.
+  spectra (`spectra`, `noise_sim`, `run_noise`; [METHODS](../../METHODS.md), "Scope and conventions") with this book needs.
 - **Propagation form.** (5.40), (6.49), (6.69), (7.44) and (9.20) are
   `S_y = K S_q K^H` in two-sided form, the form of `noise_sim`
-  (`docs/NOISE_OUTPUT.md` section 3.5). The book's uncorrelated
+  ([METHODS](../../METHODS.md), "Noise sources, detectors, and spectra"). The book's uncorrelated
   detection term `eps lam_f N` is a white detector noise, the role of
-  `S_e`; msrnoise has no counting statistics that would generate it
-  (`docs/NOISE_OUTPUT.md` section 8.5).
+  `S_e`; msrnoise has no counting statistics that would generate it.
 - **Branching noise as a source.** The Schottky formula (A.7)-(A.11)
   and (6.73) give a white `S_q` for an external-source mode that
   represents zero-power fission noise: in the point model
-  `2 (N/Lambda) nu2/nu1` one-sided per Hz (writer's conversion, not of
-  record).
+  `2 (N/Lambda) nu2/nu1` one-sided per Hz (our conversion).
 - **The critical pole.** The divergence at criticality (`Y_7`, p. 28;
-  Dragt (3.36)-(3.40); section 3.13) is the critical `1/omega` pole of
-  `docs/NOISE_OUTPUT.md` section 8.1. The book's remedies (subcritical
-  systems, finite records with the mean removed) are among those listed
-  there.
+  Dragt (3.36)-(3.40); section 3.13) is the critical `1/omega` pole ([METHODS](../../METHODS.md), "Low frequencies and the critical offset"). The book's remedies are subcritical systems and finite records with the mean removed.
 - **Transit-time sinks.** Kosaly and Mesko (p. 103) and Akcasu's void
   sinks (8.130)-(8.131), (8.149)-(8.150) show the structure that a
   disturbance advected at speed `U` and integrated over a length `l`
   produces: `(1 - cos omega T)/omega^2`, zeros at `f_n = n/T`,
   `T = l/U`. This is the structure of msrnoise's advected modes
-  (`exp(-i omega x/u)`) seen through a window detector (writer's
+  (`exp(-i omega x/u)`) seen through a window detector (our
   observation; no msrnoise test uses it).
 - **MSR mentions.** Molten-fuel non-uniformity as a noise source
   (p. 86), the MSRE gas-bubble and pump-bowl-pressure experiments
@@ -870,28 +852,15 @@ and 6; low for Chapters 1, 4, 8 (apart from the items below) and 9.
   (8.228) versus (8.229)-(8.230) separates the `absorption` modes of
   `noise_sim` (a variable strength with a fixed shape) from a vibrating
   absorber, whose linearized source is a gradient (dipole) term that
-  `noise_sim` has no term kind for (`docs/NOISE_OUTPUT.md` section 8.5;
-  an `explicit` shape might carry it, not checked).
+  `noise_sim` has no term kind for (an `explicit` shape might carry it, not checked).
 - **Second-order effects.** Parametric noise shifts the mean
-  ((5.52)-(5.56), (5.125), (8.14), (8.216)); msrnoise is first order (the
-  `derivative` case type of `docs/CONVENTIONS.md`) and neglects this.
-- **Time-domain synthesis.** msrnoise synthesizes no time series
-  (`docs/NOISE_OUTPUT.md` section 8.1). The Smith-Williams generator
-  (5.158)-(5.163) is a one-sided per-Hz spectral synthesis method,
-  should one ever be wanted.
-- **Possible closed-form gate.** The plane-source cross-PSD
+  ((5.52)-(5.56), (5.125), (8.14), (8.216)); msrnoise is first order and neglects this.
+- **Time-domain synthesis.** The Smith-Williams generator (5.158)-(5.163) is a one-sided per-Hz spectral synthesis method; msrnoise's `synthesis` module also works from a one-sided per-Hz spectrum.
+- **Possible closed-form check.** The plane-source cross-PSD
   (7.126)-(7.130) (see Results).
 
 ## Cautions
 
-- **OCR.** The scan's text layer garbles nearly every equation, Greek
-  letter, subscript and exponent, and some numbers in prose (e.g.
-  (1.9)-(1.10), p. 7; (2.1), p. 15). The page images are legible on all
-  248 PDF pages; every equation and number in this card was read from
-  the images. The scan has no contents pages and no p. 240 (PDF p. 245
-  is p. 239, PDF p. 246 is the index, p. 241). The superscript of the
-  Fig. 7.4 ordinate scale is unreadable (p. 137). The fraction in
-  `B_r = B0 (1 - <eps^2>/8)` (p. 146) is small in the scan.
 - **Reactivity sign** changes between sections (Conventions table).
   (5.29) also prints `rho - beta` where (5.24) has `rho + beta`, and
   `+<S>` against the `-S(t)` of (5.24), p. 66; (5.52) enters `Delta`
@@ -910,7 +879,7 @@ and 6; low for Chapters 1, 4, 8 (apart from the items below) and 9.
   form; (3.64) is the polarity formula, and (3.46) or (3.49) is meant.
 - **(5.142), p. 80.** The transform of (5.141) under (3.42) is
   `sigma^2 b/(omega^2 + b^2)`; the printed `sigma^2/(omega^2 + b^2)`
-  lacks the factor `b` (writer's check).
+  lacks the factor `b` (our check).
 - **(6.49) versus (6.50), p. 94: a sign slip of `B`.** (6.37),
   p. 93, is `(I d/dt + B) dA = dF`, so its transfer function is
   `H = (B + i omega I)^(-1)` and, under (6.45)-(6.48), its output CSD is
@@ -924,9 +893,7 @@ and 6; low for Chapters 1, 4, 8 (apart from the items below) and 9.
   `(B - i omega I)^(-1) Phi ((B + i omega I)^(-1))^+` with `+` read as
   the transpose, and the text's transfer function `(B - s I)^(-1)`. For
   real `Phi` (6.50) is the complex conjugate of (6.49). Use (6.49), the
-  form consistent with (6.37). (Writer's derivation, matching fidelity
-  review A, REV-0d769e3-A-08; not of record. The first version of this
-  card wrongly said that (6.44)-(6.48) give `H Phi H^H`.)
+  form consistent with (6.37). (Our derivation.)
   **(6.65) with (6.68), p. 98**, also disagree in orientation.
 - **(7.53), p. 122** prints `-v sigma_a` on the left; **(7.62),
   p. 123** prints `-s`. (7.64) fixes both signs (`+v sigma_a`, `+s`).
@@ -942,7 +909,7 @@ and 6; low for Chapters 1, 4, 8 (apart from the items below) and 9.
   18,500), Figs. 6.6-6.7 l/min (20,000, 40,000, 82,500). In U.S.
   gallons the table gives about 17,000, 34,000 and 70,000 l/min; in
   imperial gallons about 20,500, 40,900 and 84,100 l/min, close to the
-  figures (writer's arithmetic, not of record). The unit label is
+  figures (our arithmetic). The unit label is
   doubtful.
 - **(9.73), p. 211.** The zero-crossing rate is printed as
   `2 [int omega^2 Phi d omega/int Phi d omega]^(1/2)`, integrals over

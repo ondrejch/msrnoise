@@ -3,16 +3,15 @@ key: pazsit-demaziere-2010-handbook
 citation: Imre Pázsit and Christophe Demazière, Noise Techniques in Nuclear Systems, Chapter 14 in Dan Gabriel Cacuci (ed.), Handbook of Nuclear Engineering, Springer Science+Business Media LLC (2010), pp. 1629-1737
 doi: 10.1007/978-0-387-98149-9_14
 kind: chapter
-file: lit:pazsit/10.1007_978-0-387-98149-9_14.pdf
 pages: 110
 relevance: high
 topics: [zero-power-noise, power-reactor-noise, green-function, two-group, transfer-function, point-kinetics, spectra, detectors, subcriticality, feynman-rossi, delayed-neutrons, experiments]
-msrnoise: [literature, analytical, spectra, noise_sim, tfm.compare, tfm.frequency, perturbations, mpact, B1, B5, CONVENTIONS]
+msrnoise: [literature, analytical, spectra, noise_sim, tfm.compare, tfm.frequency, perturbations, mpact]
 ---
 ## Scope
 
 A review chapter in two parts. Section 2 (pp. 1632-1664) covers
-zero-power noise: master equations, the Feynman-, Rossi-, Bennett,
+zero-power noise: probability-balance equations, the Feynman-, Rossi-, Bennett,
 Mogilner and Cf-252 methods, accelerator-driven systems (ADS) and
 safeguards multiplicity counting. Sections 3-5 (pp. 1664-1731) cover
 power-reactor noise in linear one- and two-group diffusion theory. They
@@ -27,8 +26,6 @@ lists open issues.
   PDF's 110th page has no text layer.
 - The acknowledgments say the first part follows the Pázsit-Pál
   monograph (p. 1733).
-- BENCHMARKS does not record this source (sections 2 and 5).
-  `docs/BLUEPRINT.md` section 7 lists it as an added reference.
 
 ## Model and assumptions
 
@@ -49,7 +46,7 @@ lists open issues.
 - **Geometry and data.** One or two diffusion groups and one delayed
   family. The static reference state is critical, and the example
   system is a bare homogeneous slab, zero flux at the extrapolated faces
-  `x = +-a` (pp. 1671-1672). Noise analysis takes `P0 = 1`, so
+  `x = +-a` (pp. 1671-1672). Noise analysis takes `P_0 = 1`, so
   `psi(t = 0) = phi0` (p. 1675).
 - **Two groups** (pp. 1673, 1686). All fission neutrons, prompt and
   delayed, are born fast. There is no upscatter; `Sigma_R` is the
@@ -71,7 +68,7 @@ Conventions has the mapping of signs and normalizations.
 
 ```
 P(N, C, Z, t): N neutrons, C precursors at t, Z counts in [0, t]       (1), p. 1634
-first moments of the forward master equation (2), (10):
+first moments of the forward probability-balance equation (2), (10):
   dN/dt = ((rho - beta)/Lambda) N + lam C + S                          (15)
   dC/dt = (beta/Lambda) N - lam C                                      (16)
   dZ/dt = l_d N = eps l_f N                                            (17), p. 1636
@@ -144,12 +141,12 @@ S = {dsigma_a - [1 - i omega beta/(i omega + lam)] dnu_sigma_f} phi0   (185)
 lap dphi + B^2(omega) dphi = S/D,  B^2 = B0^2 [1 - 1/(rho_inf G0(omega))]   (181)-(182), p. 1679
 G0(omega) = 1/(i omega (Lambda + beta/(i omega + lam)))                (183)
 rho_inf = 1 - 1/k_inf = 1 - sigma_a/nu_sigma_f                         (184)
-dphi = phi0 dP/P0 + P0 dpsi  (point-reactor + space-dependent term),
+dphi = phi0 dP/P_0 + P_0 dpsi  (point-reactor + space-dependent term),
   int phi0 dpsi dr = 0                                                 (191)-(192), p. 1680
-dP(omega) = P0 G0(omega) drho(omega),  Lambda = 1/(v nu_sigma_f)       (195)-(196)
+dP(omega) = P_0 G0(omega) drho(omega),  Lambda = 1/(v nu_sigma_f)       (195)-(196)
 |G0| ~ 1/beta, phase ~ 0, for lam << omega << beta/Lambda (plateau)    (197)-(198)
 drho = int (dnu_sigma_f - dsigma_a) phi0^2 dr / int nu_sigma_f phi0^2 dr   (199), p. 1681 (Cautions)
-dphi = phi0 G0 drho + P0 dpsi                                          (203), p. 1682
+dphi = phi0 G0 drho + P_0 dpsi                                          (203), p. 1682
 div(D grad G) + {...} G = delta(r - r'),  dphi = int G S dr'           (204)-(205), p. 1683
 slab: G'' + B^2(omega) G = delta(x - x')/D                             (206)
 G(x, x', omega) = -sin B(a + x<) sin B(a - x>) / (D B sin 2Ba)         (209)
@@ -189,7 +186,7 @@ S1 = [dsigma_r + dsigma_a1 - r(omega) dnu_sigma_f1] phi1 - r(omega) dnu_sigma_f2
 S2 = -dsigma_r phi1 + dsigma_a2 phi2
 ```
 
-This is the writer's derivation; the printed (218)-(219) differ (see
+This is our derivation; the printed (218)-(219) differ (see
 Cautions). For a thermal-group source only (223), the column
 `(G_{2->1}, G_{2->2})` of the slab is built from the two roots of the
 characteristic equation (p. 1688):
@@ -236,7 +233,7 @@ local + global in phase: CPSD and coherence maxima at omega tau = 2 n pi,
   minima at (2n + 1) pi                                                (273)-(274), p. 1701
 IMP21(t) = F^-1{CPSD21(omega)/APSD1(omega)}                            (275), p. 1704
 DR = exp(-2 pi xi/sqrt(1 - xi^2)),  DR = A_{i+1}/A_i  (2nd-order oscillator)   (276)-(279), pp. 1713-1714
-dP/P0 = int dphi phi0 dr / int phi0^2 dr  (in-phase part)              (289), p. 1722
+dP/P_0 = int dphi phi0 dr / int phi0^2 dr  (in-phase part)              (289), p. 1722
 MTC = d rho/d T_m^ave;  MTC = CPSD_{rho,T}/APSD_T                      (292), (304), pp. 1723-1725
 drho ~ (1/G0) dphi/phi0,  G0 ~ 1/beta on 0.1-1 Hz                      (310), (312), p. 1727
 H1~ = (1/G0) CPSD_{dphi/phi0, T_ave}/APSD_{T_ave},  T_ave weighted by w2 = phi0^2   (315)-(316), p. 1729
@@ -305,19 +302,17 @@ printed. The printed values are:
 | 12-18, 22-24, 27, 29-39 | plant measurements and noise-simulator maps | no |
 | 28, p. 1714 | ACF and IRF of a second-order system | parameters not printed |
 
-- The writer ran scratch checks (writer's scratch check, not of
-  record; not distributed):
+- Our own checks (not distributed):
   - Eq. (209) equals `literature.b1_green(form='D')` to 7e-16, and
     (182) equals `literature.b1_buckling2` at the critical `nu_sigma_f`
-    to 1e-14 (`check_1g.py`).
+    to 1e-14.
   - `G0` of (183), and of (51) with six families at `rho = 0`, equals
     `tfm.compare.pk_transfer('source', 'production')` to 2e-16.
     `analytical.g_uniform_1g` equals `-phi0 G0/nu_sigma_f` to 2e-16,
-    which is (196) with (199) for a uniform `dsigma_a` (`check_g0.py`).
+    which is (196) with (199) for a uniform `dsigma_a`.
   - The thermal-source column of (214), built from (226) and (229) with
     amplitudes from the continuity and jump conditions, equals
-    `literature.b5_green_matrix(form='D')` to 2e-15 (`check_2g.py`,
-    made-up LWR-like data).
+    `literature.b5_green_matrix(form='D')` to 2e-15  (made-up LWR-like data).
 - Text findings:
   - At low frequency or in small systems the response to a local
     perturbation is point-kinetic. At plateau frequencies in power
@@ -336,8 +331,7 @@ printed. The printed values are:
 
 - **Fourier/time sign.** The transform is `dX(omega) = int exp(-i omega
   t) dX dt` (180). That is msrnoise's harmonic `exp(+i omega t)`
-  (`s = i omega`; `docs/CONVENTIONS.md`, "Harmonic and spectral
-  conventions"). A delay `tau` is the factor `exp(-i omega tau)` (266).
+  (`s = i omega`; [METHODS](../../METHODS.md), "Scope and conventions"). A delay `tau` is the factor `exp(-i omega tau)` (266).
   Fig. 7's `G0` phase runs from -90 to 0 to -90 deg (a lag is
   negative), which fits this sign. The `omega_n` of (282)-(283) is a
   real growth rate (`a_n ∝ exp(omega_n t)`), not the Fourier variable.
@@ -373,8 +367,7 @@ printed. The printed values are:
   equation with a bare Laplacian and `S/D`, but `G` keeps the
   `delta/D` source, so `G_source = G_D`. In one group
   `G_grad2 = D G_source`; in two groups `G_grad2[i, j] = G_D[i, j] D_j`
-  (AGENTS.md, "Literature Green's functions";
-  [BENCHMARKS section 3](../../BENCHMARKS.md#3-conventions-and-the-mapping-to-msrnoise)).
+  ([METHODS](../../METHODS.md), "Two normalizations of the Green's function").
   The msrnoise response to a unit point source is `-G_source`. The
   physical noise has the same sign in both codes: msrnoise's absorption
   source is `q = -dsigma_a phi0 = -S`, and the two signs cancel
@@ -395,7 +388,7 @@ printed. The printed values are:
   `beta G0`. msrnoise stores no reactivity. `tfm.compare.pk_transfer`
   works per unit absolute worth, with the same `G0`.
 - **Adjoint.** (230) prints no complex conjugate, and (231) is the plain
-  transpose at the same omega. msrnoise's TFM-C solver
+  transpose at the same omega. msrnoise's TFM solver
   (`tfm/frequency.py`) solves the Hermitian adjoint
   `(I - K)^H y = R^H` and forms `K = y^H Q`. Its `y` is the complex
   conjugate of a bilinear adjoint of that system, and `y^H Q` has the
@@ -405,27 +398,23 @@ printed. The printed values are:
 
 ## Relevance to msrnoise
 
-- The chapter states the Pázsit-group conventions that BENCHMARKS maps
-  for the lecture, ANE 90 and SSM 2013:04 sources: the `exp(+i omega
+- The chapter states the conventions of the Pázsit group that msrnoise maps: the `exp(+i omega
   t)` sign, the D-form Green's function and fast-born fission in two
   groups.
 - (209) is benchmark B1 in the D form (`literature.b1_green`), and
   (214)-(221) is the B5 operator (`literature.b5_green_matrix`). The
-  card [pazsit-dykin-2018-tmsr-lecture8](pazsit-dykin-2018-tmsr-lecture8.md)
-  records the lecture's copy of (179)-(209) as (8.52)-(8.63).
+  Pázsit and Dykin's TMSR lecture 8 prints (179)-(209) as (8.52)-(8.63).
 - (183) and (196) are the point-kinetic references of
   `tfm.compare.pk_transfer` and `analytical.g_uniform_1g`. (139) is the
   spectral propagation of `spectra`/`noise_sim`.
 - (240)-(241) per unit `gamma` match the sign of
   `mpact.noise_kernel` (the response to a unit absorption increase in
   one cell), with `G` integrated over the cell.
-- msrnoise has no counterpart for the following, which are candidates
-  for later NoiseDT work (AGENTS.md: no inverse module, no time-domain
-  synthesis):
-  - the inverse methods: localization (242)-(246), the vibrating-rod
-    root (252)-(258), the transit-time and impulse-response estimators
-    (264)-(275), and the decay-ratio and MTC estimators (276)-(316);
-  - the zero-power counting methods of section 2.
+- The inverse methods of the chapter (localization (242)-(246), the
+  vibrating-rod root (252)-(258), the transit-time and impulse-response
+  estimators (264)-(275), and the decay-ratio and MTC estimators
+  (276)-(316)) and its zero-power counting methods (section 2) are not in
+  msrnoise.
 - Section 6 (p. 1733) says cores with circulating liquid fuel need new
   theory even to define the kinetic approximations and the use of
   adjoints. That is the MSR gap msrnoise addresses.
@@ -434,7 +423,7 @@ printed. The printed values are:
 
 - **Text layer.** The PDF stores its digits as private-use glyphs.
   `pdftotext` drops them, which removes every equation number, page
-  number and value. This card was read with a glyph map, checked
+  number and value. The chapter was read with a glyph map, checked
   against the printed DOI, years and page headers, and with page images
   for the equations.
 - **Mismatched cross-spectrum orders** (pp. 1668-1669 vs p. 1700). See
@@ -464,9 +453,7 @@ printed. The printed values are:
   where `mu^2` is meant (the text compares `|nu^2|` with
   `|mu^2(omega)|`). "L_g = D_g/Sigma_ag" should read `L_g^2`.
 - **(227)-(228), p. 1688.** (228) has `sinh` factors over `sin(2 nu a)`;
-  the derivative jump of the `sinh` product needs `sinh(2 nu a)`. In a
-  scratch check (not of record; `check_2g.py`, made-up data,
-  omega = 0.1-100 rad/s), the printed prefactors with `sinh` give the
+  the derivative jump of the `sinh` product needs `sinh(2 nu a)`. In our check (made-up data, omega = 0.1-100 rad/s), the printed prefactors with `sinh` give the
   right shape but not the right amplitude. Both terms are off by one
   common complex factor, `D1 nu^2/(sigma_r (c_mu - c_nu))`, about 5.4
   for those data. No constant normalization accounts for it, `D2`

@@ -6,7 +6,7 @@ file: "https://media.githubusercontent.com/media/openmsr/msr-archive/master/docs
 pages: 32
 relevance: medium
 topics: [msr-noise, msr-kinetics, spectra, detectors, experiments]
-msrnoise: [card TASK-20261025-07 (void and bubble generators, regimes V1-V5), noise_sim, spectra, BLUEPRINT, TOPICS section 11]
+msrnoise: [void_noise, noise_sim, spectra]
 ---
 ## Scope
 
@@ -27,10 +27,7 @@ minimum void fraction is nearer zero than the earlier 0.1 vol %
 The PDF page equals the printed page. The contents page (p. 3) lists
 page numbers that do not match the body from Sec. 2.2 on (see
 Cautions); the locators below are the printed page of the body. "cps"
-in the report is cycles per second, i.e., Hz. This is a public report
-read from a public archive copy, so README rule 5 and the folder aliases
-do not apply (rule 6, published sources only, is met; the card cites the
-report and the URL).
+in the report is cycles per second, i.e., Hz. This is a public report read from a public archive copy; this summary cites the report and the URL.
 
 ## Model and assumptions
 
@@ -73,7 +70,7 @@ report and the URL).
 
 ## Key equations
 
-Notation as in `docs/CONVENTIONS.md`; `omega = 2 pi f`.
+Notation as in [METHODS](../../METHODS.md); `omega = 2 pi f`.
 
 - Linear system (Eq. (1), p. 9): `S_out(omega) = |G(i omega)|^2
   S_in(omega)`, with `G` the frequency response function. The text
@@ -127,7 +124,7 @@ velocity, slip-ratio value, or salt property appears in the report.
 1. Typical spectrum (Fig. 2, p. 11; 7.3 MW, `KNET = -0.070 % dk/k`,
    fuel tank level 56 %, 1210 F, 5 psig): `NPSD/IDC^2` falls from about
    2e-8 at the lowest bin to a shoulder near 1 cps of about 5e-9
-   (reading off the plot, not of record), then a smaller hump at 4-5 cps
+   (reading off the plot), then a smaller hump at 4-5 cps
    and a flat tail of about 5e-11 to 15 cps. The report calls this the
    "1-cps peak" (p. 16).
 2. Driving functions (Sec. 3.3, p. 15): the salt temperature at the core
@@ -178,11 +175,9 @@ velocity, slip-ratio value, or salt property appears in the report.
    already" in a preliminary version, is the subject of ORNL-TM-2318
    (see [robinson-fry-1969-ornltm2318](robinson-fry-1969-ornltm2318.md)).
 
-None of these curves can be reproduced by msrnoise yet. A reproduction
+None of these curves is reproduced by msrnoise. A reproduction
 would need the six-region hydraulic matrix `A(z, s)`, which the report
-does not print, the slip ratio, and the MSRE geometry. An msrnoise
-estimate with stated stand-ins for these (not a reproduction) is in
-[VOID_NOISE.md](../../VOID_NOISE.md), "Level c (phase RC)".
+does not print, the slip ratio, and the MSRE geometry.
 
 ## Conventions
 
@@ -210,21 +205,18 @@ estimate with stated stand-ins for these (not a reproduction) is in
 
 ## Relevance to msrnoise
 
-Card TASK-20261025-07 (void and bubble generators) lists these reports
-among the sources for V1 and V4, and OQ-2 let P1's documents quote their
-void fractions with locators. The card's assumptions, checked against
-this report:
+Assumptions of a model of bubble noise, checked against this report:
 
-| The planner's card assumes | This report |
+| Assumption | This report |
 | --- | --- |
-| A discrete Poisson stream of bubbles, with a rate and size classes (V1, V3) | Not modeled. The void is a continuum fraction in a slug-flow model (p. 10). No bubble size, count, or rate is given anywhere. |
-| Gas injection fluctuating as a source of noise (V4) | Considered as a driving function ("mass flow rate of gas entering the salt at the pump bowl") and eliminated by spectral shape within the authors' model (p. 15). Not measured. |
-| A stripping efficiency `eta` per pass, with a recirculating bubble (V4) | Only "bubble stripping efficiency ... between 50 and 100 %", quoted from Engel and Prince (p. 4); its definition (per pass, of gas or of xenon) is not given here. The report finds the earlier view that gas strips xenon is not supported (p. 24). |
-| Peaks at `n/T_c` from recirculation (V4) | Not tested here. The loop time is about 25 s (p. 12), a line spacing of 0.04 Hz (our arithmetic), finer than the 0.117 cps analysis bins (p. 8), so such lines could not be resolved in Fig. 2 (p. 11). The sister report finds that its one-dimensional plug-flow model has humps (near 0.04 cps at zero power, 0.05 cps and above in the pressure response) that the data do not (ORNL-TM-2318, pp. 17, 39). |
+| A discrete Poisson stream of bubbles, with a rate and size classes | Not modeled. The void is a continuum fraction in a slug-flow model (p. 10). No bubble size, count, or rate is given anywhere. |
+| Gas injection fluctuating as a source of noise | Considered as a driving function ("mass flow rate of gas entering the salt at the pump bowl") and eliminated by spectral shape within the authors' model (p. 15). Not measured. |
+| A stripping efficiency `eta` per pass, with a recirculating bubble | Only "bubble stripping efficiency ... between 50 and 100 %", quoted from Engel and Prince (p. 4); its definition (per pass, of gas or of xenon) is not given here. The report finds the earlier view that gas strips xenon is not supported (p. 24). |
+| Peaks at `n/T_c` from recirculation | Not tested here. The loop time is about 25 s (p. 12), a line spacing of 0.04 Hz (our arithmetic), finer than the 0.117 cps analysis bins (p. 8), so such lines could not be resolved in Fig. 2 (p. 11). The sister report finds that its one-dimensional plug-flow model has humps (near 0.04 cps at zero power, 0.05 cps and above in the pressure response) that the data do not (ORNL-TM-2318, pp. 17, 39). |
 | Noise PSD from a Poisson shot process grows with the void fraction `alpha` | NPSD in 0.5-2 cps varies as `V^2` (p. 26), as for a pressure-driven volume change. A Poisson stream of bubbles of volume `v_b` at rate `nu` has a PSD proportional to `nu v_b^2`, i.e., to `alpha v_b`: proportional to `alpha` at a fixed bubble size, but to `alpha^2` if the void grows through the bubble volume at a fixed rate (inference, our arithmetic, labeled). The `V^2` law therefore does not by itself rule out a bubble stream. The report does not say how the void changed between conditions (p. 26) and does not discuss a shot-noise reading; what it does rule out, within its model, is a white fluctuation of the gas injection rate, by spectral shape (p. 15). |
-| A slip law between salt and gas (V2) | The gas velocity is proportional to the fluid velocity "through a known 'slip ratio' relationship" (p. 10); no value. |
+| A slip law between salt and gas | The gas velocity is proportional to the fluid velocity "through a known 'slip ratio' relationship" (p. 10); no value. |
 
-What the report does support for regime V1-V4 work: the magnitude of
+What the report does support for models of void noise: the magnitude of
 the circulating void (0.02 to 0.3 vol %, with "2 to 3 %" at an earlier
 test quoted in ORNL-TM-2318, p. 21),
 the sign and size of the void reactivity coefficient, the 25 s loop, the
@@ -257,7 +249,7 @@ it could be compared (inference).
   Fig. 10 is at about 0.176 vol %
   and an abscissa of 0.045, i.e., `NPSDbar` of about 0.045 x 3.7e-6 =
   1.7e-7, and `4.34e-6 x (0.176)^2` is 1.3e-7 (reading off the plot;
-  writer's check, not of record).
+  our check).
 - The report says its measurements are "of a preliminary nature" and
   "subject to revision" (cover notice).
 - The earlier 0.1-0.15 vol % and 50-100 % estimates are the sources'

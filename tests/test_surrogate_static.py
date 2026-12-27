@@ -1,13 +1,13 @@
-"""TASK-20261015-01 P4a: the FV lambda-mode, static_state and
+"""The FV lambda-mode, static_state and
 static_comparison of msrnoise.surrogate (criteria S3-S6).
 
-References are the test author's (``tests/fv_percell_ref.py``): the dense
+References are the test's own (``tests/fv_percell_ref.py``): the dense
 FV block and its fission part B transcribed from the documented
 discretization, dense eigenpairs of -A0^-1 B (numpy) or a power iteration
-on the test author's sparse assembly, the discrete closed form of the
+on the test's own sparse assembly, the discrete closed form of the
 bare slab, a double-precision multiple-shooting criticality of the
 precursor-free TS-1 slab (and the same in mpmath when importable), and
-transcriptions of S4's quantities from the card's text.
+transcriptions of S4's quantities from the specified text.
 
 * lambda_mode against the dense reference (both eigen paths: ARPACK above
   16 unknowns, dense eig at or below): k_FV, the three leading
@@ -20,9 +20,9 @@ transcriptions of S4's quantities from the card's text.
   delayed fractions and chi_d != chi_p, so the prompt term's
   (1 - beta_h) by FISSIONING group and the scaled precursor production
   are both visible. The transposed solve is pinned in the source
-  (AGENTS.md: ``trans='T'``, never ``'H'``); numerically trans='H' is
+  (``trans='T'``, never ``'H'``); numerically trans='H' is
   equivalent here (lambda_mode builds the real steady block and refuses
-  an imaginary part, so 'H' = 'T' bit for bit; P4b's omega > 0 is where it
+  an imaginary part, so 'H' = 'T' bit for bit; the kernel's omega > 0 is where it
   becomes live).
 * Refusals: a non-positive forward or adjoint flux in any group or cell
   (a zero of either sign included: a group without a source), an adjoint
@@ -40,27 +40,20 @@ transcriptions of S4's quantities from the card's text.
   0.08 /s) against the precursor-free exact s with chi_tot = (1 - beta)
   chi_p + beta chi_d: |1/k_FV - s| <= 2e-5 at dz = 0.25 cm, Richardson
   (0.5, 0.25) within 1e-6 of s, order >= 1.8. Opt-in
-  (``MSRNOISE_WP2_P4A_FULL=1``): s from the card's reference
+  (``MSRNOISE_SURROGATE_STATIC_FULL=1``): s from the specified reference
   ``flowing.critical_nu_sigma_f(regions, steady='multiple_shooting')``.
-* S3 (c): D8's positivity and face-current signs hold; the second
+* S3 (c): the sign and normalization rules' positivity and face-current signs hold; the second
   eigenvalue's ratio is recorded and equals the dense reference's.
 * static_state on a synthetic 'z' set (unequal slices, an upscatter, a
   reflector region): zero_flux faces, open inlet, m and u honoured, the
-  D13 labels, STATIC_NOTE (S5) and the sha256 in the record.
-* static_comparison on that set: every S4 quantity against the test
-  author's transcription (Delta rho = 1e5 (1/k_CE - 1/k_FV), F per slice
+  specified labels, STATIC_NOTE (S5) and the sha256 in the record.
+* static_comparison on that set: every S4 quantity against the test's
+  transcription (Delta rho = 1e5 (1/k_CE - 1/k_FV), F per slice
   at unit totals with the cell widths, e_F / e_phi / e_J with abs-max
   denominators, Fick's current with the harmonic face D and flux / dz, the
   per-slice balance over the removal rate, Richardson on 1/k with the two
   finest meshes), and its refusals.
-* The runs of record (``00runs/``, skipped when absent or unreadable):
-  the P4a run of record bound by its sha256 list; S4 pinned as recorded,
-  the stop included (Delta rho +2726.2 pcm, CASMO-2, m = 8, past the
-  2000 pcm band: "STOP for owner", not a pass); S4 re-derived from the P3
-  record surrogates (static_state + static_comparison against the record;
-  k_FV of all three structures by the test author's own assembly and power
-  iteration; e_J, the balance and e_F by the test author's own code); S6
-  re-derived from the five single-replica CASMO-2 sets (se 13.886 pcm).
+* The checks on stored run records are not part of this release.
 """
 from __future__ import annotations
 
@@ -70,8 +63,6 @@ import inspect
 import json
 import math
 import os
-import subprocess
-from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -81,14 +72,12 @@ import fv_percell_ref as R
 from msrnoise import flowing, literature
 from msrnoise import surrogate as sg
 from msrnoise.mesh import Mesh1D
-from path_probe import readable_dir, readable_file
 
-ROOT = Path(__file__).resolve().parents[1]
-FULL = os.environ.get('MSRNOISE_WP2_P4A_FULL') == '1'
-full_only = pytest.mark.skipif(not FULL, reason='opt-in: MSRNOISE_WP2_P4A_FULL=1')
+FULL = os.environ.get('MSRNOISE_SURROGATE_STATIC_FULL') == '1'
+full_only = pytest.mark.skipif(not FULL, reason='opt-in: MSRNOISE_SURROGATE_STATIC_FULL=1')
 try:
     import mpmath
-except ImportError:                     # a venv without the test extra (mpmath since 2026-10-31)
+except ImportError:                     # a venv without the test extra
     mpmath = None
 
 
@@ -172,7 +161,7 @@ def test_lambda_mode_k_and_eigenvalues(small):
 
 def test_lambda_mode_state_normalization(small):
     """phi0 and C0 equal the dense eigenvector at unit production of the
-    critical system, sum_g int (nu_sigma_f/k) phi0 dx = 1 (D8), with the
+    critical system, sum_g int (nu_sigma_f/k) phi0 dx = 1, with the
     unscaled production equal to k."""
     st, (w, D, v, sa, ns, chi, S, prec), n, nG = (small['st'], small['data'], small['n'],
                                                    small['nG'])
@@ -188,7 +177,7 @@ def test_lambda_mode_state_normalization(small):
     assert st.record['production_critical'] == pytest.approx(1.0, abs=1e-13)
     assert st.record['production_unscaled'] == pytest.approx(k, rel=1e-13)
     np.testing.assert_array_equal(st.nu_sigma_f_critical(), ns/k)
-    # the critical system's balance, with the test author's matrices
+    # the critical system's balance, with the test's own matrices
     xs = np.concatenate([st.phi0.ravel(), st.C0.ravel()])
     res = small['A0']@xs + (small['B']@xs)/k
     assert np.abs(res).max() <= 1e-11*np.abs(small['A0']@xs).max()
@@ -235,7 +224,7 @@ def test_lambda_mode_adjoint_is_the_transposed_left_vector(small):
 def _check_face_currents(pos, faces, J0, JL):
     """The record's face currents: on a zero-flux face the list of the
     per-group J (per unit production), on a reflecting face None (its FV
-    face current is 0; since 08ffe0b, REV-5c61027-03), never 0 or NaN;
+    face current is 0; since a fix), never 0 or NaN;
     JSON-safe either way."""
     for side, face, ref in (('left', faces[0], J0), ('right', faces[1], JL)):
         rec = pos[f'face_current_{side}']
@@ -252,12 +241,12 @@ def _check_face_currents(pos, faces, J0, JL):
 
 
 def test_lambda_mode_positivity_record(small):
-    """D8: phi0 > 0 in every group and cell; the record's per-group
+    """The sign and normalization rules: phi0 > 0 in every group and cell; the record's per-group
     min/max ratios and the face currents: on a zero-flux face J(0) =
     2 D phi_0/dx_0 > 0, J(L) = -2 D phi_n/dx_n < 0 (per unit production),
     on a reflecting face None (the mixed fixtures n20 reflecting | zero_flux
-    and n4 zero_flux | reflecting; retargeted at 08ffe0b, which pinned the
-    half-cell value on every face before)."""
+    and n4 zero_flux | reflecting; before a fix the
+    half-cell value was pinned on every face)."""
     st, (w, D, *_) = small['st'], small['data']
     pos = st.record['positivity']
     assert pos['holds'] is True and np.all(st.phi0 > 0)
@@ -280,7 +269,7 @@ def test_face_currents_use_their_own_boundary_cell(n, left, right):
     """Each face's current takes D, phi and dx of its own boundary cell: in
     small_system the two reflectors have the same D, so here D is graded
     and the cell widths, D and phi0 differ at the two ends (guards); phi0
-    is the test author's dense eigenvector at unit production (both
+    is the test's own dense eigenvector at unit production (both
     reflecting: both entries None)."""
     w, D, v, sa, ns, chi, S, prec = small_system(n, seed=11)
     D = D*np.linspace(0.6, 1.5, n)[None, :]
@@ -348,17 +337,17 @@ def _lm(n=24, **kw):
 def test_refuses_a_non_positive_forward_flux(monkeypatch, n, where):
     """A flux entry of the wrong sign in any group and cell is refused (the
     entry flipped is small, so the scaling by the largest entry stays); so
-    is a ZERO entry, of either sign (REV-5258261-02: a test phi >= 0
+    is a ZERO entry, of either sign (a test phi >= 0
     accepts both). Tampered: +0.0 and -0.0 are set, since the scaling by
     the largest entry can change the zero's sign (measured: n = 24 refuses
     -0.0 and +0.0, n = 4 +0.0 twice). 'unsourced-group' is untampered:
     small_system with chi_prompt (1, 0), no scatter and no precursors, so
     group 1 has no source and its flux is exactly zero in every cell
-    (guard: the test author's dense reference; -0.0 at n = 24 and 4, the
-    review's case); both eigen paths keep it exact (n = 4: dense eig,
-    whose balancing isolates the zero rows of -A0^-1 B; n = 24: ARPACK,
-    whose start vector is taken into the range of the operator, whose
-    group-1 rows are zero). Refused on group 1, cell 0."""
+    (guard: the test's own dense reference; -0.0 at n = 24 and 4); both eigen
+    paths keep it exact (n = 4: dense eig, whose balancing isolates the zero
+    rows of -A0^-1 B; n = 24: ARPACK, whose start vector is taken into the
+    range of the operator, whose group-1 rows are zero). Refused on group 1,
+    cell 0."""
     if where == 'unsourced-group':
         w, D, v, sa, ns, chi, S, prec = small_system(n)
         chi1 = np.vstack([np.ones(n), np.zeros(n)])
@@ -458,10 +447,10 @@ def test_lambda_mode_refuses_no_fission():
 
 
 def test_adjoint_solve_is_the_transpose_in_source():
-    """AGENTS.md: the importance is the TRANSPOSED solve (trans='T'),
+    """The importance is the TRANSPOSED solve (trans='T'),
     never trans='H'. Every solve with a trans keyword in lambda_mode says
     'T', and none says 'H' anywhere in the module. (Numerically 'H' is
-    equivalent in P4a: A0 is real and lambda_mode refuses an imaginary
+    equivalent here: A0 is real and lambda_mode refuses an imaginary
     part, so the two agree bit for bit.)"""
     src = inspect.getsource(sg.lambda_mode)
     tree = ast.parse(src.lstrip())
@@ -563,7 +552,7 @@ BETA_B = 6.5e-3
 FAMILY_B = [dict(beta=[BETA_B, BETA_B], chi=[0.9, 0.1], **{'lambda': 0.08})]
 CHI_TOT_B = [(1-BETA_B)*1.0 + BETA_B*0.9, (1-BETA_B)*0.0 + BETA_B*0.1]
 TS1_LAYERS = [(20.0, TS1_REFL), (40.0, TS1_CORE), (20.0, TS1_REFL)]
-S_RECORD = 0.8053530551053381          # the run of record's critical_nu_sigma_f s
+S_RECORD = 0.8053530551053381          # the recorded critical_nu_sigma_f s
 
 
 def ts1_state(dz):
@@ -588,7 +577,7 @@ def s3b():
 
 
 def test_s3b_reference_s(s3b):
-    """The test author's multiple-shooting s equals the record's
+    """The test's multiple-shooting s equals the record's
     critical_nu_sigma_f value to 1e-12 (measured 5.5e-15)."""
     s, _ = s3b
     assert s == pytest.approx(S_RECORD, abs=1e-12)
@@ -617,7 +606,7 @@ def test_s3b_lambda_mode_against_s(s3b):
 
 
 def test_s3c_positivity_and_ratio(s3a, s3b):
-    """S3 (c): D8's positivity and face-current signs hold on (a) and (b);
+    """S3 (c): the sign and normalization rules' positivity and face-current signs hold on (a) and (b);
     the second eigenvalue's ratio is recorded (record: a 0.651612 /
     0.651594 / 0.651589, b 0.629293 / 0.629481 / 0.629532)."""
     rec = {('a', 200): 0.6516124423056068, ('a', 400): 0.6515939158827568,
@@ -634,7 +623,7 @@ def test_s3c_positivity_and_ratio(s3a, s3b):
 
 
 def test_s3c_ratio_against_dense():
-    """The recorded ratio equals |w1|/|w0| of the test author's dense
+    """The recorded ratio equals |w1|/|w0| of the test's own dense
     eigenvalues of -A0^-1 B (bare slab, n = 200)."""
     n = 200
     w = np.full(n, L_S3A/n)
@@ -654,10 +643,10 @@ def test_s3c_ratio_against_dense():
 
 
 @full_only
-def test_s3b_card_reference_critical_nu_sigma_f(s3b):
-    """Opt-in: the card's reference, the precursor-free exact
+def test_s3b_spec_reference_critical_nu_sigma_f(s3b):
+    """Opt-in: the specified reference, the precursor-free exact
     critical_nu_sigma_f(regions, steady='multiple_shooting') with chi_tot,
-    equals the test author's s (1e-12) and so the S3 (b) bounds hold
+    equals the test's own s (1e-12) and so the S3 (b) bounds hold
     against it."""
     def med(m):
         return dict(D=m['D'], v=m['v'], sigma_a=m['sigma_a'], nu_sigma_f=m['nu_sigma_f'],
@@ -665,12 +654,12 @@ def test_s3b_card_reference_critical_nu_sigma_f(s3b):
     regions = [dict(x0=0.0, x1=20.0, medium=med(TS1_REFL)),
                dict(x0=20.0, x1=60.0, medium=med(TS1_CORE)),
                dict(x0=60.0, x1=80.0, medium=med(TS1_REFL))]
-    s_card, _ = flowing.critical_nu_sigma_f(med(TS1_CORE), [], 80.0, None, 1.0,
+    s_spec, _ = flowing.critical_nu_sigma_f(med(TS1_CORE), [], 80.0, None, 1.0,
                                             regions=regions, left='zero_flux',
                                             right='zero_flux', steady='multiple_shooting')
     s, st = s3b
-    assert s_card == pytest.approx(s, abs=1e-12)
-    assert abs(1.0/st[0.25].k - s_card) <= 2e-5
+    assert s_spec == pytest.approx(s, abs=1e-12)
+    assert abs(1.0/st[0.25].k - s_spec) <= 2e-5
 
 
 # ================================================================ synthetic 'z' set
@@ -720,7 +709,7 @@ def synthetic_set(**edit) -> sg.SurrogateSet:
 
 
 def my_cells(s: sg.SurrogateSet, m: int):
-    """The test author's cell arrays: each region cut into m equal cells."""
+    """The test's cell arrays: each region cut into m equal cells."""
     dz = np.diff(s.z_edges_cm)
     w = np.repeat(dz/m, m)
     reg = np.repeat(np.arange(s.n_regions), m)
@@ -730,7 +719,7 @@ def my_cells(s: sg.SurrogateSet, m: int):
 
 
 def my_state(s: sg.SurrogateSet, m: int, u: float = sg.STAGNANT_U):
-    """k and phi0 (unit critical production) by the test author's dense
+    """k and phi0 (unit critical production) by the test's own dense
     lambda-mode: zero_flux faces, open inlet."""
     w, reg, D, v, sa, ns, chi, S3 = my_cells(s, m)
     A0, B = R.blocks(w, D, v, sa, ns, chi, S3, s.precursors(), u=u, left='zero_flux',
@@ -749,7 +738,7 @@ def zset():
 
 @pytest.mark.parametrize('m', [1, 2, 4])
 def test_static_state_is_the_zero_flux_open_inlet_lambda_mode(zset, m):
-    """static_state(m): k and phi0 equal the test author's dense lambda-mode
+    """static_state(m): k and phi0 equal the test's own dense lambda-mode
     of the m-cell slab (zero_flux faces, open inlet, u = 1e-8 cm/s)."""
     st = sg.static_state(zset, m)
     k, phi0, w, reg, ns = my_state(zset, m)
@@ -788,7 +777,7 @@ def test_static_state_honours_u(zset):
 
 
 def test_static_state_record_labels_and_note(zset):
-    """D13 labels (generator, model_fidelity, the surrogate sha256, the
+    """specified labels (generator, model_fidelity, the surrogate sha256, the
     state normalization, the approximation list), S5's note and the set's
     identity in the record."""
     rec = sg.static_state(zset, 2).record
@@ -823,7 +812,7 @@ K_CE = 0.9876
 
 
 def my_comparison(s: sg.SurrogateSet, ms, k_ce: float, fce_raw=None) -> dict:
-    """The test author's transcription of S4 (card P4a, D11)."""
+    """The test's transcription of S4."""
     out = {}
     fce = np.array(s.fission_production if fce_raw is None else fce_raw, dtype=float)
     fce = fce/fce.sum()
@@ -902,6 +891,141 @@ def test_comparison_delta_rho_sign():
     assert c['states']['2']['delta_rho_pcm'] > 0
     assert c['states']['2']['delta_rho_pcm'] == pytest.approx(1e5*(1/(0.9*st.k)-1/st.k),
                                                               rel=1e-12)
+
+
+def graded_set(**edit) -> sg.SurrogateSet:
+    """R = 5 slices of widths 2, 4, 4, 8, 4 cm, D by group so that the four
+    interior faces hold every kind: both widths and D change (1:2) at face 1
+    in group 1, at face 3 in group 2, and at face 4 (2:1 in width) in group 1;
+    only D changes at face 2; only the widths change in the other group at
+    faces 1, 3, and 4. Region 1 without fission, an upscatter in region 2."""
+    R_ = 5
+    D = np.array([[0.8, 0.4], [1.6, 0.4], [0.8, 0.2], [0.8, 0.4], [1.6, 0.4]])
+    sa = np.array([[2.0e-3, 1.7e-2], [2.1e-3, 1.8e-2], [2.2e-3, 1.9e-2], [2.0e-3, 1.6e-2],
+                   [2.3e-3, 1.8e-2]])
+    ns = np.array([[2.0e-3, 3.0e-2], [0.0, 0.0], [2.2e-3, 3.2e-2], [1.9e-3, 2.9e-2],
+                   [2.1e-3, 3.1e-2]])
+    scatter = np.zeros((R_, 2, 2))
+    scatter[:, 1, 0] = [8.3e-3, 9.1e-3, 7.7e-3, 8.0e-3, 8.4e-3]
+    scatter[2, 0, 1] = 2.0e-4
+    arrays = dict(
+        D=D, v=np.array([[1.8e+7, 4.0e+5]]*R_), sigma_a=sa, sigma_t=sa+scatter.sum(axis=1),
+        nu_sigma_f=ns, chi_prompt=np.array([[0.97, 0.03]]*R_), scatter=scatter,
+        flux=np.ones((R_, 2)), fission_production=ns.sum(axis=1),
+        beta_region=np.zeros((R_, 2, 2)), lambda_region=np.zeros((R_, 2)),
+        chi_fallback=np.array([False, True, False, False, False]),
+        z_edges_cm=np.array([-10.0, -8.0, -4.0, 0.0, 8.0, 12.0]),
+        axial_current=np.array([[0.05, -0.02], [0.02, -0.01], [-0.03, -0.04], [0.11, -0.03],
+                                [-0.07, -0.01], [0.04, -0.02]]))
+    arrays.update(edit)
+    return synthetic_set(**arrays)
+
+
+def _graded_faces(s, m):
+    """(left cell, right cell, widths, per-cell D, 'both differ' (R - 1, G)) of
+    the interior slice faces."""
+    w, reg, D, *_ = my_cells(s, m)
+    a = np.arange(1, s.n_regions)*m-1
+    both = np.array([[w[i] != w[i+1] and D[g, i] != D[g, i+1] for g in range(s.groups)]
+                     for i in a])
+    return a, a+1, w, D, both
+
+
+@pytest.mark.parametrize('m', [1, 2])
+def test_fv_axial_current_uses_the_face_conductance_of_leakage(m):
+    """axial_current_fv is the current of the FV equations: J = -K (phi_b -
+    phi_a) with K = 2 D_a D_b/(dx_a D_b + dx_b D_a) (the two half cells in
+    series) where both the widths and D differ across the slice face, and the
+    harmonic mean of D over the centre distance elsewhere, there bit for bit.
+    The two forms differ by at least 9 % on the faces of this set where both change."""
+    s = graded_set()
+    st = sg.static_state(s, m)
+    a, b, w, D, both = _graded_faces(s, m)
+    assert both.tolist() == [[True, False], [False, False], [False, True], [True, False]]
+    J = np.array(sg._fv_axial_currents(s, st, 1.0, 1.0)['J_fv'])
+    assert J.shape == (4, 2)
+    dphi = (st.phi0[:, b]-st.phi0[:, a]).T
+    mean = np.zeros((4, 2))
+    for f in range(4):
+        for g in range(2):
+            da, db, xa, xb = D[g, a[f]], D[g, b[f]], w[a[f]], w[b[f]]
+            mean[f, g] = -(2.0*da*db/(da+db))*dphi[f, g]/(0.5*(xa+xb))
+            if both[f, g]:
+                want = -2.0*da*db/(xa*db+xb*da)*dphi[f, g]
+                assert J[f, g] == pytest.approx(want, rel=1e-14)
+                assert abs(J[f, g]-mean[f, g]) > 0.09*abs(mean[f, g])
+            else:
+                assert J[f, g] == mean[f, g]
+
+
+def test_fv_axial_current_widths_one_step_apart():
+    """The condition is the exact inequality of the two widths: slices whose
+    widths differ in the last bits only take the series form bit for bit, and
+    on some face its value is not that of the harmonic mean."""
+    s0 = graded_set()
+    z = [0.0]
+    for f in range(5):                         # widths 3, 3 + eps, 3, 3 + eps, 3
+        z.append(z[-1]+3.0)
+    z = np.array(z)
+    z[1], z[3] = np.nextafter(z[1], 9.0), np.nextafter(z[3], 99.0)
+    s = graded_set(z_edges_cm=z, D=s0.D*np.array([[1.0, 1.1], [1.3, 0.9], [0.7, 1.2], [1.1, 1.3],
+                                                  [0.9, 0.7]]))
+    st = sg.static_state(s, 1)
+    w = np.asarray(st.mesh.cell_widths)
+    assert np.all(w[1:] != w[:-1]) and np.allclose(w, 3.0, rtol=1e-14, atol=0)
+    J = np.array(sg._fv_axial_currents(s, st, 1.0, 1.0)['J_fv'])
+    other = 0
+    for f in range(4):
+        for g in range(2):
+            da, db, xa, xb = s.D[f, g], s.D[f+1, g], w[f], w[f+1]
+            assert da != db
+            d = st.phi0[g, f+1]-st.phi0[g, f]
+            assert J[f, g] == -(2.0*da*db)*d/(xa*db+xb*da)
+            other += J[f, g] != -(2.0*da*db/(da+db))*d/(0.5*(xa+xb))
+            num, den = flowing._face_conductance(xa, xb, da, db, 0.5*(xa+xb))
+            assert (num, den) == (2.0*da*db, xa*db+xb*da)
+            num, den = flowing._face_conductance(xa, xa, da, db, xa)
+            assert (num, den) == (2.0*da*db/(da+db), xa)
+            num, den = flowing._face_conductance(xa, xb, da, da, 0.5*(xa+xb))
+            assert (num, den) == (2.0*da*da/(da+da), 0.5*(xa+xb))
+    assert other > 0
+
+
+@pytest.mark.parametrize('m', [1, 2])
+def test_fv_axial_current_closes_the_balance_of_each_slice(m):
+    """The current of static_comparison and the state's own reaction rates
+    balance in every slice between two interior faces, group by group: net
+    outflow + removal = in-scatter + prompt births/k + lambda C, at the FV's
+    unit production. With the harmonic mean over the centre distance on every
+    face the balance is off by more than 1e-2 of the largest current."""
+    s = graded_set()
+    st = sg.static_state(s, m)
+    got = sg.static_comparison(s, st, K_CE)['states'][str(m)]['axial_current_fv']
+    J = np.array(got['J_fv'])
+    w, reg, D, v, sa, ns, chi, S3 = my_cells(s, m)
+    P = float((ns*st.phi0*w).sum())
+    phi, C = st.phi0/P, st.C0/P
+    bh = s.beta.sum(axis=0)
+    a, b, _, _, both = _graded_faces(s, m)
+    mean = np.array([[-(2.0*D[g, i]*D[g, j]/(D[g, i]+D[g, j]))*(phi[g, j]-phi[g, i])
+                      / (0.5*(w[i]+w[j])) for g in range(2)] for i, j in zip(a, b)])
+    scale = np.abs(J).max(axis=0)
+
+    def residual(cur):
+        out = np.zeros((3, 2))
+        for r in range(1, 4):
+            for i in np.flatnonzero(reg == r):
+                for g in range(2):
+                    h = 1-g
+                    out[r-1, g] += w[i]*((sa[g, i]+S3[h, g, i])*phi[g, i]
+                                         - S3[g, h, i]*phi[h, i]
+                                         - chi[g, i]*((1-bh)*ns[:, i]*phi[:, i]).sum()/st.k
+                                         - (s.chi_delayed[:, g]*s.lambda_*C[:, i]).sum())
+            out[r-1] += cur[r]-cur[r-1]
+        return np.abs(out)/scale
+
+    assert residual(J).max() <= 1e-10
+    assert residual(mean).max() > 1e-2
 
 
 def test_comparison_richardson(zcmp):
@@ -1010,320 +1134,3 @@ def test_comparison_without_axial_currents():
     s = synthetic_set(axial_current=None)
     c = sg.static_comparison(s, sg.static_state(s, 2), K_CE)
     assert c['axial_current'] is None and c['balance'] is None
-
-
-# ================================================================ runs of record (00runs)
-RUNS_ENV = 'MSRNOISE_WP2_P4A_RUNS'
-P4A_REL = Path('wp2_surrogate')/'2026-10-20'/'p4a'
-P3_REL = Path('wp2_surrogate')/'2026-10-20'/'p3'
-P4A_MANIFEST_SHA256 = '8eb1f7942333fc605e3d5764b5f6d2db8d0703a90e903a09134c1f8766aa049e'
-P4A_RUN_RECORD_SHA256 = '36598eb8fba3c2c2f1594093b7022d5f1a9ea84d0b3f0011f25ec759aaf822b6'
-P4A_S4_NATIVE_SHA256 = '12fb2cd6a51325081c3a98a0b1447fb1bf9fae63d84045268f6042a998edf729'
-P4A_DIAG_SHA256 = 'f9a65e31e19485f9eefd8c28fb740ecdfc90309f23a9e0b5275d395a984c37a3'
-# the blobs of 5c61027 (file sha256), as the card's DF1 states
-SRC_SHA256 = {'flowing.py': '8c853253f6e1d8a52091a489df646a9273d11cfd35a262aec80ba976fed0b9df',
-              'surrogate.py': 'b27d212a3f535436fc0c861b056051d00a70c40ac2356af923ed758feeaf7bfe'}
-CE_REFERENCE_SHA256 = '67d7f34e97c419da4794ae42c130edcf099b07a48e0c381c1432a68a68b912a0'
-RECORD_SETS = {'casmo-2': 'c483c2f8d2c8a6005f30821b448f78a8d2d62cbee02000fd02864968438ea7ee',
-               'casmo-4': '93f7ec5e517877d4d8d9ac4266168be9e82882339e0afd7b6347b3e513906108',
-               'casmo-8': '7c042dcd73868c3fd92a186f8bf7b36e9b560710e846f564f9a18e6e976abc0a'}
-REPLICA_SETS = {2101: '1ee7c3ce42b4b203405b3a3112bf905f42cbe711d64784970c6a6abb8642109a',
-                2102: 'bda3955fa8d575a67625c100db586b2080dd6cab035d6971db7dabd2749fcc04',
-                2103: '1ee74e4fb40a81ad130e92bb7443c15d9c5bd0777692ea168508718a7b8a5444',
-                2104: '19f6e8a5c9591e243994fe1c2c6bf296daa30681a3d40721cf5a61c78200c62e',
-                2105: '7d4bab87c2494bf626716d44c3a707ade5cee2cf8c02f4217797a04151bf2112'}
-K_COMBINED = 0.9944825753093116
-# S4 of record (native/s4.json; the Haswell leg agrees to 2e-9 pcm), CASMO-2 at m = 8
-S4_RECORD = dict(delta_rho_pcm=2726.214539249949, k_fv_m8=1.022196077906976,
-                 k_inf=1.0221852359682286, delta_rho_inf_pcm=2725.176907779103,
-                 observed_order=1.9954640187212074, e_F=0.01757249203379659,
-                 e_J=(0.21763412203318838, 0.3497101235615709),
-                 balance_max_rel=(0.007002307500441628, 0.05180492951212225),
-                 sum_residual=-0.0038385487586605808, delta_rho_L_pcm=367.5881398789724)
-S4_OTHER = {'casmo-4': 2500.9958947521004, 'casmo-8': 2391.155979687365}
-S6_RECORD = dict(se_rho_pcm=13.88645426128092, F_ratio=0.0014221078661968399)
-
-
-def _clean_env() -> dict:
-    return {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
-
-
-def sha256(path) -> str:
-    h = hashlib.sha256()
-    with open(path, 'rb') as f:
-        for chunk in iter(lambda: f.read(1 << 20), b''):
-            h.update(chunk)
-    return h.hexdigest()
-
-
-@lru_cache(maxsize=None)
-def _runs_root() -> Path | None:
-    """The 00runs holding both records: MSRNOISE_WP2_P4A_RUNS if set, else
-    00runs of this checkout or of the main worktree of a linked one (git
-    rev-parse --git-common-dir, no GIT_* variable). Unreadable is absent."""
-    if os.environ.get(RUNS_ENV):
-        cands = [Path(os.environ[RUNS_ENV])]
-    else:
-        cands = [ROOT/'00runs']
-        try:
-            p = subprocess.run(['git', '-C', str(ROOT), 'rev-parse', '--git-common-dir'],
-                               capture_output=True, text=True, timeout=30, env=_clean_env())
-            if p.returncode == 0:
-                common = Path(p.stdout.strip())
-                main = (common if common.is_absolute() else ROOT/common).resolve().parent
-                cands.append(main/'00runs')
-        except (OSError, subprocess.SubprocessError):
-            pass
-    for c in cands:
-        if readable_file(c/P4A_REL/'manifest.json') and readable_dir(c/P3_REL/'export_record'):
-            return c
-    return None
-
-
-@pytest.fixture(scope='module')
-def runs() -> Path:
-    root = _runs_root()
-    if root is None:
-        pytest.skip('the P4a / P3 runs of record (00runs/wp2_surrogate/2026-10-20/) are '
-                    'absent or unreadable')
-    return root
-
-
-def _need(path: Path) -> Path:
-    if not readable_file(path):
-        pytest.skip(f'{path} is absent or unreadable')
-    return path
-
-
-def test_unreadable_records_read_as_absent(tmp_path, monkeypatch):
-    """CI's rule: records the running user cannot read are absent."""
-    if hasattr(os, 'geteuid') and os.geteuid() == 0:
-        pytest.skip('root reads everything')
-    root = tmp_path/'runs'
-    (root/P3_REL/'export_record').mkdir(parents=True)
-    marker = root/P4A_REL/'manifest.json'
-    marker.parent.mkdir(parents=True)
-    marker.write_text('{}')
-    monkeypatch.setenv(RUNS_ENV, str(root))
-    _runs_root.cache_clear()
-    try:
-        assert _runs_root() == root
-        os.chmod(marker, 0o000)
-        _runs_root.cache_clear()
-        assert _runs_root() is None
-    finally:
-        os.chmod(marker, 0o600)
-        _runs_root.cache_clear()
-
-
-def test_record_bound_by_its_sha256_list(runs):
-    """The P4a run of record: the manifest and run record by sha256, every
-    file of the directory listed with its sha256 (the manifest itself
-    excepted), and the record made from the blobs of 5c61027."""
-    d = runs/P4A_REL
-    assert sha256(d/'manifest.json') == P4A_MANIFEST_SHA256
-    files = json.loads((d/'manifest.json').read_text())['files']
-    present = {p.relative_to(d).as_posix() for p in d.rglob('*') if p.is_file()}
-    assert present - {'manifest.json'} == set(files)
-    for name, h in files.items():
-        assert sha256(d/name) == h, name
-    assert files['run_record.json'] == P4A_RUN_RECORD_SHA256
-    assert files['native/s4.json'] == P4A_S4_NATIVE_SHA256
-    assert files['native/diag.json'] == P4A_DIAG_SHA256
-    rr = json.loads((d/'run_record.json').read_text())
-    assert rr['src_sha256'] == SRC_SHA256
-    for kernel in ('native', 'haswell'):
-        s4 = json.loads((d/kernel/'s4.json').read_text())
-        assert s4['provenance']['flowing_sha256'] == SRC_SHA256['flowing.py']
-        assert s4['provenance']['surrogate_sha256'] == SRC_SHA256['surrogate.py']
-    assert json.loads((d/'native'/'s4.json').read_text())['provenance']['blas_kernel'][0] \
-        == 'SkylakeX'
-
-
-def test_record_s4_pinned_as_recorded_a_stop(runs):
-    """S4 of record, CASMO-2 at m = 8: Delta rho +2726.2 pcm, past the
-    2000 pcm band, so the reading is "STOP for owner" on both kernels and
-    the run record's S4 item is not a pass (owner 2026-10-21: diagnose,
-    P4a-D). S1, S2, S3 and S6 pass. Values pinned as recorded."""
-    d = runs/P4A_REL
-    rr = json.loads((d/'run_record.json').read_text())
-    for kernel in ('native', 'haswell'):
-        gates = rr['gates'][kernel]
-        s4g = gates['S4 (reported, reading bands)']
-        assert s4g['pass_'] is False and s4g['value']['stop'] is True
-        assert s4g['value']['reading'] == 'STOP for owner'
-        assert s4g['value']['structure'] == 'CASMO-2' and s4g['value']['m'] == 8
-        assert s4g['value']['delta_rho_pcm'] == pytest.approx(S4_RECORD['delta_rho_pcm'],
-                                                              abs=1e-8)
-        assert s4g['value']['delta_rho_pcm'] > 2000.0
-        for key in ('S1 (i) pre-phase block bitwise, 3 random media',
-                    'S1 (ii) (G,G,n) equal columns vs (G,G)', 'S2', 'S3 (a)', 'S3 (b)',
-                    'S3 (c)', 'S6'):
-            assert gates[key]['pass_'] is True, (kernel, key)
-        s4 = json.loads((d/kernel/'s4.json').read_text())
-        c2 = s4['structures']['casmo-2']
-        assert s4['reading']['stop'] is True and s4['reading']['reading'] == 'STOP for owner'
-        assert s4['k_ce'] == K_COMBINED == c2['k_ce']
-        assert c2['states']['8']['delta_rho_pcm'] == pytest.approx(
-            S4_RECORD['delta_rho_pcm'], abs=1e-8)
-        assert c2['states']['8']['k_fv'] == pytest.approx(S4_RECORD['k_fv_m8'], rel=1e-14)
-        assert c2['richardson']['k_inf'] == pytest.approx(S4_RECORD['k_inf'], rel=1e-14)
-        assert c2['richardson']['delta_rho_inf_pcm'] == pytest.approx(
-            S4_RECORD['delta_rho_inf_pcm'], abs=1e-8)
-        assert c2['richardson']['observed_order'] == pytest.approx(
-            S4_RECORD['observed_order'], abs=1e-6)
-        assert c2['states']['8']['e_F'] == pytest.approx(S4_RECORD['e_F'], rel=1e-9)
-        assert c2['axial_current']['e_J'] == pytest.approx(list(S4_RECORD['e_J']), rel=1e-12)
-        assert c2['balance']['max_abs_relative_per_group'] == pytest.approx(
-            list(S4_RECORD['balance_max_rel']), rel=1e-12)
-        assert c2['balance']['sum_residual'] == pytest.approx(S4_RECORD['sum_residual'],
-                                                              rel=1e-12)
-        for st, drho in S4_OTHER.items():
-            assert s4['structures'][st]['states']['8']['delta_rho_pcm'] == pytest.approx(
-                drho, abs=1e-6)
-            assert s4['structures'][st]['states']['8']['delta_rho_pcm'] > 2000.0
-        assert s4['delta_rho_L_pcm'] == pytest.approx(S4_RECORD['delta_rho_L_pcm'], rel=1e-12)
-        assert s4['delta_rho_L_expected_sign'] == '+'
-        assert 'verifies no frequency response' in s4['static_note']
-        assert 'verifies no frequency response' in c2['static_note']
-
-
-def _record_set(runs, st):
-    d = runs/P3_REL/'export_record'/f'surrogate_z_{st}'
-    _need(d/'surrogate.npz')
-    s = sg.read(d)
-    assert s.sha256 == RECORD_SETS[st] == sha256(d/'surrogate.npz')
-    return s
-
-
-def _k_ce(runs) -> float:
-    p = _need(runs/P3_REL/'export_record'/'ce_reference.npz')
-    assert sha256(p) == CE_REFERENCE_SHA256
-    k = float(np.load(p)['k_combined'][0])
-    assert k == K_COMBINED
-    return k
-
-
-@pytest.fixture(scope='module')
-def s4_rederived(runs):
-    k_ce = _k_ce(runs)
-    out = {}
-    for st in RECORD_SETS:
-        s = _record_set(runs, st)
-        states = [sg.static_state(s, m) for m in (2, 4, 8)]
-        out[st] = (s, states, sg.static_comparison(s, states, k_ce))
-    s4 = json.loads((runs/P4A_REL/'native'/'s4.json').read_text())
-    return out, s4
-
-
-def test_record_s4_rederived_from_the_p3_sets(s4_rederived):
-    """static_state + static_comparison on the P3 record surrogates
-    reproduce the record's S4 per structure (k per m to 1e-12, Delta rho to
-    1e-6 pcm, F, e_F, e_phi, the Richardson value, e_J and the balance)."""
-    out, s4 = s4_rederived
-    for st, (s, states, cmp_) in out.items():
-        rec = s4['structures'][st]
-        assert cmp_['surrogate_sha256'] == rec['surrogate_sha256'] == RECORD_SETS[st]
-        for m in ('2', '4', '8'):
-            g, r = cmp_['states'][m], rec['states'][m]
-            assert g['k_fv'] == pytest.approx(r['k_fv'], rel=1e-12), (st, m)
-            assert g['delta_rho_pcm'] == pytest.approx(r['delta_rho_pcm'], abs=1e-6)
-            np.testing.assert_allclose(g['F_unit_total'], r['F_unit_total'], rtol=1e-8,
-                                       atol=1e-14)
-            assert g['e_F'] == pytest.approx(r['e_F'], rel=1e-8)
-            np.testing.assert_allclose(g['e_phi'], r['e_phi'], rtol=1e-8)
-        assert cmp_['richardson']['pair'] == [4, 8]
-        assert cmp_['richardson']['k_inf'] == pytest.approx(rec['richardson']['k_inf'],
-                                                            rel=1e-12)
-        np.testing.assert_allclose(cmp_['axial_current']['e_J'], rec['axial_current']['e_J'],
-                                   rtol=1e-12)
-        # atol: 1e-13 of the largest balance term (0.14); the residual cancels to 1e-6
-        # of its terms in some slices, so a last-bit change there is 1e-10 relative
-        np.testing.assert_allclose(cmp_['balance']['residual'], rec['balance']['residual'],
-                                   rtol=1e-12, atol=1e-14)
-
-
-def test_record_s4_independent_k_and_reading(s4_rederived):
-    """k_FV at m = 8 for CASMO-2, -4 and -8 by the test author's sparse
-    assembly and power iteration (no msrnoise assembly or eigen solver):
-    within 1e-11 of the record; with it Delta rho > 2000 pcm for every
-    structure, the S4 stop."""
-    out, s4 = s4_rederived
-    for st, (s, states, _) in out.items():
-        w, reg, D, v, sa, ns, chi, S3 = my_cells(s, 8)
-        A0, B = R.sparse_blocks(w, D, v, sa, ns, chi, S3, s.precursors(), u=sg.STAGNANT_U,
-                                left='zero_flux', right='zero_flux')
-        k, _ = R.power_k(A0, B, s.groups*w.size, iters=600)
-        rec_k = s4['structures'][st]['states']['8']['k_fv']
-        assert k == pytest.approx(rec_k, rel=1e-11), st
-        assert 1e5*(1/K_COMBINED-1/k) > 2000.0
-
-
-def test_record_s4_independent_comparison_quantities(s4_rederived):
-    """e_J, the balance residual and e_F of CASMO-2 by the test author's
-    transcription (my_comparison's formulas on the record set, the FV
-    production per slice from the product's phi0) equal the record."""
-    out, s4 = s4_rederived
-    s, states, _ = out['casmo-2']
-    rec = s4['structures']['casmo-2']
-    dz = np.diff(s.z_edges_cm)
-    ph = s.flux/dz[:, None]
-    Df = 2*s.D[:-1]*s.D[1:]/(s.D[:-1]+s.D[1:])
-    Jf = -Df*(ph[1:]-ph[:-1])/(0.5*(dz[1:]+dz[:-1]))[:, None]
-    Jce = s.axial_current[1:-1]
-    e_J = [np.abs(Jf[:, g]-Jce[:, g]).max()/np.abs(Jce[:, g]).max() for g in range(2)]
-    np.testing.assert_allclose(e_J, rec['axial_current']['e_J'], rtol=1e-12)
-    np.testing.assert_allclose(Jf, rec['axial_current']['J_fick'], rtol=1e-12)
-    st8 = states[2]
-    w = st8.mesh.cell_widths
-    F = np.zeros(s.n_regions)
-    np.add.at(F, st8.region, (np.asarray(st8.problem['nu_sigma_f'])*st8.phi0).sum(axis=0)*w)
-    fce = np.asarray(s.fission_production)/np.sum(s.fission_production)
-    e_F = np.abs(F/F.sum()-fce).max()/np.abs(fce).max()
-    assert e_F == pytest.approx(rec['states']['8']['e_F'], rel=1e-10)
-    assert rec['F_ce_unit_total'] == pytest.approx(fce.tolist(), rel=1e-14, abs=1e-18)
-    bh = s.beta.sum(axis=0)
-    res = np.zeros((s.n_regions, 2))
-    for r in range(s.n_regions):
-        for g in range(2):
-            h = 1-g
-            births = sum((s.chi_prompt[r, g]*(1-bh[hh])
-                          + float(s.chi_delayed[:, g]@s.beta[:, hh]))
-                         * s.nu_sigma_f[r, hh]*s.flux[r, hh] for hh in range(2))
-            res[r, g] = (s.axial_current[r+1, g]-s.axial_current[r, g]
-                         + (s.sigma_a[r, g]+s.scatter[r, h, g])*s.flux[r, g]
-                         - s.scatter[r, g, h]*s.flux[r, h] - births/K_COMBINED)
-    np.testing.assert_allclose(res, rec['balance']['residual'], rtol=1e-10, atol=1e-14)
-    assert res.sum() == pytest.approx(S4_RECORD['sum_residual'], rel=1e-10)
-
-
-def test_record_s6_rederived(runs):
-    """S6: the five single-replica CASMO-2 sets at m = 8: se_rho = 1e5
-    sd(1/k_FV,r; ddof 1)/sqrt(5) = 13.886 pcm <= 50 pcm; the reported F
-    spread, max over z slices of the replica se of F (unit totals, slices
-    aligned by z, absent = 0) over the max of the mean F, 1.4221e-3."""
-    ks, Fs = [], {}
-    for seed, h in REPLICA_SETS.items():
-        d = runs/P3_REL/f'export_{seed}'/'surrogate_z_casmo-2'
-        _need(d/'surrogate.npz')
-        s = sg.read(d)
-        assert s.sha256 == h
-        st = sg.static_state(s, 8)
-        ks.append(st.k)
-        F = np.zeros(s.n_regions)
-        np.add.at(F, st.region,
-                  (np.asarray(st.problem['nu_sigma_f'])*st.phi0).sum(axis=0)*st.mesh.cell_widths)
-        i0 = int(round((s.z_edges_cm[0]+80.0)/2.0))
-        Fs[seed] = (i0, F/F.sum())
-    se = 1e5*np.std(1/np.array(ks), ddof=1)/math.sqrt(5)
-    assert se <= 50.0
-    assert se == pytest.approx(S6_RECORD['se_rho_pcm'], rel=1e-8)
-    M = np.zeros((5, 80))
-    for i, (i0, F) in enumerate(Fs.values()):
-        M[i, i0:i0+F.size] = F
-    ratio = (M.std(axis=0, ddof=1)/math.sqrt(5)).max()/M.mean(axis=0).max()
-    assert ratio == pytest.approx(S6_RECORD['F_ratio'], rel=1e-8)
-    s6 = json.loads((runs/P4A_REL/'native'/'s6.json').read_text())
-    assert s6['pass_'] is True
-    np.testing.assert_allclose(s6['k_fv'], ks, rtol=1e-12)
-    assert s6['surrogate_sha256'] == list(REPLICA_SETS.values())

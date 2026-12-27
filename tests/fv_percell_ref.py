@@ -1,4 +1,4 @@
-"""Independent references for TASK-20261015-01 P4a (test helper, not a test
+"""Independent references of the static comparison (test helper, not a test
 module): the FV steady/harmonic block with a per-cell scatter, assembled
 densely from the documented discretization, its fission part, the dense
 lambda-mode, a power iteration on the eliminated-precursor pencil and an
@@ -21,8 +21,8 @@ sum_{h != g} S[h, g, i]; beta_h = sum_k beta_kh; per-cell chi_p[g, i]):
 
 with Lk the conservative leakage: interior face (i, i+1) conductance
 Dh/c, Dh = 2 D_i D_i+1/(D_i + D_i+1), c = x_i+1 - x_i, divided by the
-cell width; where both the widths and D differ (exact float !=; card
-TASK-20261201-01 R4b2-1) the two half-cell resistances in series instead,
+cell width; where both the widths and D differ (exact float !=)
+the two half-cell resistances in series instead,
 K = 2 D_i D_i+1/(dx_i D_i+1 + dx_i+1 D_i) (``face_conductance``); faces: reflecting none, zero_flux 2 D_b/dx_b over dx_b,
 vacuum g = 1/0.7105 (every D) over dx_b, robin its gamma over dx_b.
 H_k = r exp(-(lambda_k + s) tau) for a loop, 0 for the open inlet.
@@ -43,7 +43,7 @@ def centres(widths) -> np.ndarray:
 def face_conductance(widths, D, x=None) -> np.ndarray:
     """(n-1,) interior-face conductance of one group (per unit area): the
     harmonic mean over the centre distance, Dh/(x_i+1 - x_i), or, where both
-    the widths and D differ (exact float !=; card TASK-20261201-01 R4b2-1),
+    the widths and D differ (exact float !=),
     K = 2 D_i D_i+1/(dx_i D_i+1 + dx_i+1 D_i). Row i takes it over dx_i, row
     i + 1 over dx_i+1."""
     w = np.asarray(widths, dtype=float)

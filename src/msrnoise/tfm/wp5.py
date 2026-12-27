@@ -1,7 +1,6 @@
-"""WP5 comparability: RAPID-comparable scalars and the RAPID-slow variant
-(TFM-C P8a; card TASK-20261002-02, P8 addendum 2026-10-10 and the owner's
-OQ-P8 answers of 2026-10-11). Everything here is **reported only**: no V6
-gate, discrepancy candidate, register entry or claim band uses it
+"""Comparison with the RAPID form of the method: RAPID-comparable scalars and
+the RAPID-slow variant. Everything here is **reported only**: no
+identity gate, discrepancy candidate, register entry or claim band uses it
 (:data:`USED_BY`).
 
 Blocks (:func:`operator_blocks`). On a pooled-grouping operator (states
@@ -30,7 +29,7 @@ means T_0 over the pp entries, ``P*^T (A_pp o T_0) P / P*^T A_pp P``
 its counterpart in our conventions and in IFP's, and the k_d resolution
 flag: ``k_d_resolved`` when the participation ratio ``(sum v)^2/sum v^2`` of
 D is at least :data:`K_D_RESOLUTION_RATIO` (0.5) times that of P. The k_d of
-record (owner OQ-P8-5, "pooled value of record") is the pooled-matrix k_d
+record is the pooled-matrix k_d
 where the pooled-matrix operator's own flag says resolved; the replica mean,
 its localization flag and the per-replica values are reported beside it
 (:func:`summarize`).
@@ -60,7 +59,7 @@ Refusals. Every entry point that takes a primary operator (:func:`operator_block
 :func:`evaluate_replica`) raises ValueError unless it is pooled, critical and
 ``delayed_kernel='element'`` (:data:`PRIMARY_RULE`), and :func:`evaluate_replica` also
 refuses absorption modes and detectors and ``production_kinetics`` detectors: the
-loader's ``reporting.wp5`` rules (``config._tfm_p5_blocks``), so a library call cannot
+``reporting.wp5`` rules of :func:`msrnoise.config.load_tfm_case`, so a library call cannot
 run outside the definitions. The loader's other rules are configuration-level (ids,
 schema; a manufactured source refuses ``reporting`` altogether) and have no operator
 counterpart.
@@ -69,7 +68,7 @@ Identities W1-W5 (:data:`IDENTITY_LIMITS`; a broken one raises TFMDataError
 naming it with its value and limit) and the consistency bound C1 (recorded,
 never raised) are evaluated by :func:`rapid_scalars` and
 :func:`evaluate_replica`. The informative band (:func:`informative_band`)
-is the OD-3 claim rule (:func:`msrnoise.tfm.verification.claim_band`) on
+is the claim rule (:func:`msrnoise.tfm.verification.claim_band`) on
 the replica means of a slow flavor against the primary, with its headline
 the contiguous informative run containing 0.01 rad/s. The overflow-bin
 sensitivity (:func:`overflow_sensitivity`) re-reads l_eff from the
@@ -88,10 +87,12 @@ from .compare import DEFAULT_BANDS, band_mask, pk_parameters_ifp, pk_parameters_
 from .frequency import solve
 from .layout import TFMDataError
 from .operator import K0_DENSE_MAX, TFMOperator, TypeBlock, perron
+from .uncertainty import _worst_of
 from .verification import COMPLEX_STEP_H, claim_band, complex_step_residue
 
 APPLICABILITY = 'solid_fuel_workflow_verification'
-HEADLINE_CASE = 'the R1 case of record'   # the case the rapid_slow headline names (OQ-P8-4)
+HEADLINE_CASE = 'this case'   # the case the rapid_slow headline names, unless the caller names one
+# stored results hold this text and are compared with it; its V6 gates are the identity gates of verification.py
 USED_BY = ('reported only: no V6 gate, discrepancy candidate, register entry or claim band '
            'uses it')
 L_EFF_READING = 'R-a (Laureau Eq. (1))'
@@ -135,11 +136,11 @@ WP5_DEFINITIONS = {
                        'says A_dp)',
             'beside': ['k_d_prompt_shape'],
             'of_record': 'the pooled-matrix k_d where the pooled-matrix operator\'s own flag says '
-                         'resolved (owner OQ-P8-5, 2026-10-11); otherwise no k_d of record; the '
+                         'resolved; otherwise no k_d of record; the '
                          'replica mean, its localization flag and the per-replica values '
                          'beside it'},
     'k_d_prompt_shape': {'definition': 'P*^T A_pd P / P*^T P (ours, not tRAPID\'s)',
-                         'locator': 'card P8 addendum (ours)'},
+                         'locator': 'ours'},
     'beta_prompt_method': {'definition': '1 - k_p/k',
                            'locator': 'tRAPID Eq. (19), p. 597; PNE Eq. (4), p. 3',
                            'beside': ['beta_op', 'beta_p3', 'beta_ifp']},
@@ -147,8 +148,8 @@ WP5_DEFINITIONS = {
                               'Eq. (19), with our pooled importance; tRAPID\'s S*, Eq. (35), is '
                               'type-blind)',
                 'locator': 'operator convention (TFMOperator.parameters)'},
-    'beta_p3': {'definition': 'tools/tfm_b_p3.resolved_parameters (P3 convention)',
-                'locator': 'TFMOperator.p3_parameters'},
+    'beta_p3': {'definition': 'beta of the moment-row convention',
+                'locator': 'TFMOperator.moment_row_parameters'},
     'beta_ifp': {'definition': 'beta_IFP = ifp_beta_num / ifp_denom (OpenMC IFP)',
                  'locator': 'compare.pk_parameters_ifp'},
     'l_eff_s': {'definition': 'P*^T (A_pp o T_0) P / P*^T A_pp P (reading R-a): the importance- '
@@ -170,8 +171,8 @@ WP5_DEFINITIONS = {
                            'beside': ['Lambda_c_op_over_k_s', 'Lambda_TFM_p3_s',
                                       'Lambda_c_op_over_k_p_s', 'Lambda_ifp_s']},
     'Lambda_c_op_over_k_s': {'definition': 'Lambda_c^op / k', 'locator': 'ours'},
-    'Lambda_TFM_p3_s': {'definition': 'P3-convention Lambda_TFM',
-                        'locator': 'TFMOperator.p3_parameters'},
+    'Lambda_TFM_p3_s': {'definition': 'Lambda_TFM of the moment-row convention',
+                        'locator': 'TFMOperator.moment_row_parameters'},
     'Lambda_c_op_over_k_p_s': {'definition': 'Lambda_c^op / k_p', 'locator': 'ours'},
     'Lambda_ifp_s': {'definition': 'Lambda_IFP = ifp_time_num / (ifp_denom k_combined)',
                      'locator': 'compare.pk_parameters_ifp'},
@@ -199,14 +200,14 @@ WP5_DEFINITIONS = {
     'rapid_slow_prompt_only': {
         'definition': 'the exponential on the prompt-born columns, the primary\'s element kernels '
                       'on the delayed-born columns (separates RAPID\'s two simplifications)',
-        'locator': 'card P8 addendum (OQ-P8-8)'},
+        'locator': 'ours'},
     'rapid_slow_delayed_only': {
         'definition': 'the primary\'s element kernels on the prompt-born columns, F = 1 on the '
-                      'delayed-born columns', 'locator': 'card P8 addendum (OQ-P8-8)'},
+                      'delayed-born columns', 'locator': 'ours'},
     'family_split': {
         'definition': 'our tallied, family-resolved delayed production is kept; tRAPID splits one '
                       'delayed production matrix by per-region fractions beta~_d,f (Eq. (42)), '
-                      'not imposed here (owner OQ-P8-1, 2026-10-11); with one average delayed '
+                      'not imposed here; with one average delayed '
                       'spectrum (PNE p. 9) that split is a data simplification, not part of the '
                       'slow kinetics', 'locator': 'tRAPID Eq. (42), p. 602; PNE p. 9'},
     'normalization': {
@@ -217,7 +218,7 @@ WP5_DEFINITIONS = {
                       'point is informative when every wp5 observable has | |K_slow/K| - 1 | < '
                       'gain_max and |angle(K_slow/K)| < phase_max (strict); headline: the '
                       'contiguous informative run containing 0.01 rad/s (else "no informative '
-                      'band at the low end")', 'locator': 'card P8 addendum (OQ-P8-4: OD-3\'s '
+                      'band at the low end")', 'locator': 'ours (the bounds of the claim rule: '
                                                           '2 % / 0.02 rad)'},
     'overflow_sensitivity': {
         'definition': 'per pp entry with a fixed-source histogram (the binned kernels\' support), '
@@ -243,8 +244,8 @@ PAIRED = {'k': ('k_combined_ifp',), 'k_d': ('k_d_prompt_shape',),
 def _layout(op):
     """(prompt-born group, delayed-born group) of a pooled-grouping operator."""
     if getattr(op, 'grouping', None) != 'pooled' or len(getattr(op, 'groups', ())) != 2:
-        raise ValueError('WP5 needs the pooled grouping (prompt-born and delayed-born states); '
-                         f'got grouping {getattr(op, "grouping", None)!r}')
+        raise ValueError('reporting.wp5 needs the pooled grouping (prompt-born and delayed-born '
+                         f'states); got grouping {getattr(op, "grouping", None)!r}')
     gp = int(op.gmap[0])
     return gp, 1 - gp
 
@@ -254,8 +255,8 @@ def _primary_only(op, what):
         raise ValueError(f'{what} takes a primary operator, not a derived RAPID-slow operator')
 
 
-# the loader's reporting.wp5 rule on the primary (config._tfm_p5_blocks), mirrored here
-# so that a library call cannot run outside the definitions (REV-2deb7d1-01)
+# the reporting.wp5 rule of config.load_tfm_case on the primary, mirrored here
+# so that a library call cannot run outside the definitions
 PRIMARY_RULE = (('grouping', 'pooled'), ('normalization', 'critical'),
                 ('delayed_kernel', 'element'))
 
@@ -263,25 +264,26 @@ PRIMARY_RULE = (('grouping', 'pooled'), ('normalization', 'critical'),
 def _require_primary(op, what: str, *, derived_ok: bool = False) -> None:
     """ValueError unless op is a pooled, critical, ``delayed_kernel='element'``
     operator (:data:`PRIMARY_RULE`, the loader's ``reporting.wp5`` rule): the
-    WP5 definitions hold only there (K divided by the Perron root k; the
+    definitions of this module hold only there (K divided by the Perron root k; the
     delayed production counted at fission through the element kernels). A
     derived RAPID-slow operator is refused as well unless ``derived_ok``. An
     operator built with a flow network (a stagnant one included) is refused
-    first, TFMDataError: the WP5 definitions are static-fuel ones and read the
+    first, TFMDataError: the definitions are static-fuel ones and read the
     static production blocks, not the emission operator E_f(s)."""
     if getattr(op, 'flow', None) is not None:
-        raise TFMDataError(f'{what} is not defined on a flowing operator: the WP5 definitions '
+        raise TFMDataError(f'{what} is not defined on a flowing operator: the definitions '
                            '(the RAPID-comparable scalars and the RAPID-slow variant) are '
                            'static-fuel ones and read the static production blocks, not the '
-                           'emission operator E_f(s) (TFM_NORMALIZATION_ORIENTATION 13.7); build '
+                           'emission operator E_f(s) (docs/METHODS.md, "Transient fission '
+                           'matrix"); build '
                            'the primary with flow=None')
     if not derived_ok:
         _primary_only(op, what)
     bad = {k: getattr(op, k, None) for k, want in PRIMARY_RULE if getattr(op, k, None) != want}
     if bad:
-        raise ValueError(f'{what}: WP5 needs a pooled, critical, delayed_kernel element primary '
-                         f'(operator {bad}); build it with grouping=\'pooled\', '
-                         "normalization='critical' and delayed_kernel='element' (the WP5 "
+        raise ValueError(f'{what}: reporting.wp5 needs a pooled, critical, delayed_kernel '
+                         f'element primary (operator {bad}); build it with grouping=\'pooled\', '
+                         "normalization='critical' and delayed_kernel='element' (the "
                          'definitions: K divided by the Perron root k, the delayed production '
                          'counted at fission through the element kernels)')
     _layout(op)
@@ -316,7 +318,8 @@ def operator_blocks(op) -> dict:
     gp, gd = _layout(op)
     n = int(op.n_states)
     if n > K0_DENSE_MAX:
-        raise TFMDataError(f'WP5 blocks need a dense K0 (n_states {n} > {K0_DENSE_MAX})')
+        raise TFMDataError(f'reporting.wp5: the blocks need a dense K0 (n_states {n} > '
+                           f'{K0_DENSE_MAX})')
     k0 = np.zeros((n, n))
     flat = k0.ravel()
     for b in op.blocks:
@@ -347,14 +350,14 @@ def _pp_pair(op) -> dict:
     t = np.asarray(b0.kernel.mean, dtype=float)[b0.kidx[sel]]
     n_p = p1 - p0
     if n_p == 0 or not sel.size:
-        raise TFMDataError('WP5: no prompt-born states or no prompt-to-prompt production')
+        raise TFMDataError('reporting.wp5: no prompt-born states or no prompt-to-prompt production')
     app = np.zeros((n_p, n_p))
     app[r, c] = a
     k_p, pv, ps, info = perron(app)
     w = ps[r] * a * pv[c]
     den = float(w.sum())
     if not den > 0:
-        raise TFMDataError('WP5: P*^T A_pp P is not positive')
+        raise TFMDataError('reporting.wp5: P*^T A_pp P is not positive')
     return {'gp': gp, 'gd': gd, 'p': (p0, p1), 'A_pp': app, 'k_p': float(k_p), 'P': pv,
             'P_star': ps, 'perron': info, 'r': r, 'c': c, 'a': a, 't': t,
             'elem': b0.elem[sel], 'w': w, 'l_eff': float((w * t).sum()) / den}
@@ -389,7 +392,7 @@ def broken_identities(identities: dict) -> list:
 
 def check_identities(identities: dict, where: str = '') -> None:
     """TFMDataError naming every broken identity with its value and limit
-    (the P6b precedent: a broken identity exits 2)."""
+    (a broken identity makes ``run_tfm`` exit 2)."""
     bad = broken_identities(identities)
     if bad:
         parts = []
@@ -400,7 +403,7 @@ def check_identities(identities: dict, where: str = '') -> None:
             ls = f'{lim:.1e}' if isinstance(lim, float) else repr(lim)
             parts.append(f'{name} (value {vs}, limit {ls}'
                          + (f'; {rec["detail"]}' if rec.get('detail') else '') + ')')
-        raise TFMDataError(f'WP5 identity broken{(" on " + where) if where else ""}: '
+        raise TFMDataError(f'reporting.wp5 identity broken{(" on " + where) if where else ""}: '
                            + '; '.join(parts))
 
 
@@ -461,7 +464,7 @@ def rapid_scalars(op, ds=None, *, check: bool = True) -> dict:
     tmin, tmax = float(t[pos].min()), float(t[pos].max())
     par = op.parameters()
     po, p3 = par['operator'], par['p3']
-    beta_op, beta_p3 = float(po['beta']), float(p3['beta'])
+    beta_op, beta_rows = float(po['beta']), float(p3['beta'])
     lam_c, lam_tfm = float(po['Lambda_c_s']), p3['Lambda_TFM_s']
     beta_pm = 1.0 - k_p / k
     lam_r = l_eff / k_p
@@ -479,7 +482,7 @@ def rapid_scalars(op, ds=None, *, check: bool = True) -> dict:
     sc = {
         'k': k, 'k_combined_ifp': g('k_combined'), 'k_p': k_p, 'k_d': k_d,
         'k_d_prompt_shape': kd_ps,
-        'beta_prompt_method': beta_pm, 'beta_op': beta_op, 'beta_p3': beta_p3,
+        'beta_prompt_method': beta_pm, 'beta_op': beta_op, 'beta_p3': beta_rows,
         'beta_ifp': g('beta_IFP'),
         'l_eff_s': l_eff, 'Lambda_c_op_s': lam_c,
         'l_eff_eq20_production_weighted_s': l_b, 'l_eff_eq37_as_printed_s': l_c,
@@ -515,7 +518,7 @@ def rapid_scalars(op, ds=None, *, check: bool = True) -> dict:
     consistency = {'C1': {'value': c1v, 'limit': C1_LIMIT,
                           'holds': bool(c1v is not None and abs(c1v) <= C1_LIMIT),
                           'definition': '|beta_prompt_method / beta^op - 1| (recorded; a violation '
-                                        'in a run of record stops the phase for the owner)'}}
+                                        'does not fail the run)'}}
     out = {'scalars': sc, 'identities': identities, 'consistency': consistency,
            'k_d_resolution': kd_rec,
            'perron': {'A_pp': pp['perron'], 'A_pd': pd_info, 'schur_rho': k_schur},
@@ -708,7 +711,7 @@ def informative_band(k_slow, k_ref, omega, *, gain_max: float, phase_max: float,
     """The informative band of a slow kernel against a reference
     K[omega, detector, mode] (the replica means of a RAPID-slow flavor and
     of the primary): :func:`msrnoise.tfm.verification.claim_band` with the
-    OD-3 bounds (strict, every observable). Returns the mask
+    bounds of the claim rule (strict, every observable). Returns the mask
     (``informative``), the spreads, the headline (the contiguous informative
     run containing ``anchor_rad_s``, :func:`anchored_run`; else "no
     informative band at the low end"), every other run ("also within the
@@ -750,9 +753,9 @@ def overflow_sensitivity(op, fixed_source, overflow_bin_s) -> dict:
     for the operator's own fixed-source inputs (its binding). Never gated;
     'not computable' when no edge equals overflow_bin_s[0] or there is no
     fixed-source binding. Only ``overflow_bin_s[0]`` is located on an edge;
-    ``overflow_bin_s[1]`` is not required to fall on one, so the O2 time
-    ``0.5*(lo + hi)`` (``o2_time_s``) may lie past the last edge (the MSRE
-    P10b bin [1e-3, 1] puts it at 0.5005 s against a last edge at 0.1 s).
+    ``overflow_bin_s[1]`` is not required to fall on one, so the time
+    ``0.5*(lo + hi)`` of its second-order term (``o2_time_s``) may lie past the last edge (a
+    bin [1e-3, 1] puts it at 0.5005 s against a last edge at 0.1 s).
     ValueError unless op is a pooled, critical,
     ``delayed_kernel='element'`` primary (:data:`PRIMARY_RULE`)."""
     _require_primary(op, 'overflow_sensitivity')
@@ -864,7 +867,7 @@ def _pk_form(obj) -> bool:
 def evaluate_replica(op, omega, modes, detectors, *, ds=None, h: float = COMPLEX_STEP_H,
                      max_backward_error: float = 1e-12, overflow_bin_s=None,
                      fixed_source=None, check: bool = True) -> dict:
-    """The WP5 evaluation of one primary operator: :func:`rapid_scalars`,
+    """The evaluation of one primary operator: :func:`rapid_scalars`,
     the three flavors of :data:`RAPID_SLOW_FLAVORS` solved on omega for the
     given modes and detectors (fresh objects: their caches follow the
     derived operators), their split complex-step residues at h, the
@@ -920,10 +923,10 @@ def evaluate_replica(op, omega, modes, detectors, *, ds=None, h: float = COMPLEX
     ids['W4'] = _identity(w4, IDENTITY_LIMITS['W4'],
                           '|Lambda_c(primary) + Lambda_c(rapid_slow) - Lambda_c(prompt_only) - '
                           'Lambda_c(delayed_only)| / Lambda_c(primary)')
-    be = max(f['solve']['backward_error_max'] for f in flv.values())
+    be = _worst_of(f['solve']['backward_error_max'] for f in flv.values())
     ids['W5'] = {'value': be, 'limit': float(max_backward_error),
                  'holds': bool(np.isfinite(be) and be <= max_backward_error),
-                 'definition': 'componentwise backward error of every WP5 solve <= the case\'s '
+                 'definition': 'componentwise backward error of every solve here <= the case\'s '
                                'max_backward_error (outside the backward_error gate)'}
     pk_k, pk_note = None, None
     if all(_pk_form(x) for x in list(modes) + list(detectors)):
@@ -963,18 +966,18 @@ def summarize(per_replica: list, k_primary, omega, *, mode_ids, detector_ids, ga
               pooled_note: str | None = None, claimed=None, overflow_bin_s=None,
               bands=DEFAULT_BANDS, applicability: str = APPLICABILITY,
               headline_case: str = HEADLINE_CASE) -> dict:
-    """The WP5 record and npz arrays of a replica set: per_replica the
+    """The ``wp5`` record and npz arrays of a replica set: per_replica the
     :func:`evaluate_replica` results (replica order), k_primary (R, omega,
     detector, mode) the primary on the wp5 observables, pooled the
     :func:`rapid_scalars` of the pooled-matrix primary (or None, with
     pooled_note), claimed the case's claim-band mask (or None). Returns
     ``{'record', 'arrays'}``; every array name starts with ``wp5_``.
     applicability is the record's label and headline_case the case the
-    ``rapid_slow`` headline names (card TASK-20261012-04 P9); the defaults
-    are the TRIGA strings, and the owner decision OQ-P8-4 is cited only
-    beside the default case."""
+    ``rapid_slow`` headline names; the defaults
+    are those of a solid-fuel case, and a headline without a named case means
+    the case of the record."""
     if not per_replica:
-        raise TFMDataError('WP5: no replica was evaluated')
+        raise TFMDataError('reporting.wp5: no replica was evaluated')
     w = np.asarray(omega, dtype=float)
     labels = list(labels) if labels is not None else [r['label'] for r in per_replica]
     kp = np.asarray(k_primary)
@@ -1008,14 +1011,14 @@ def summarize(per_replica: list, k_primary, omega, *, mode_ids, detector_ids, ga
     elif pooled_kd.get('resolved'):
         of_record = pooled['scalars']['k_d']
         basis = ('the pooled-matrix k_d, resolved on the pooled-matrix operator (PR(D) >= '
-                 f'{K_D_RESOLUTION_RATIO:g} PR(P); owner OQ-P8-5, 2026-10-11)')
+                 f'{K_D_RESOLUTION_RATIO:g} PR(P))')
     else:
         of_record, basis = None, ('no k_d of record: the pooled-matrix k_d is not resolved '
                                   f'(PR(D)/PR(P) = {pooled_kd.get("ratio")!r} < '
                                   f'{K_D_RESOLUTION_RATIO:g})')
     n_res = sum(1 for f in flags if f is True)
-    kd.update(point_estimate='the pooled-matrix value where resolved (owner OQ-P8-5, '
-                             '2026-10-11); the replica mean beside it',
+    kd.update(point_estimate='the pooled-matrix value where resolved; '
+                             'the replica mean beside it',
               of_record=of_record, of_record_basis=basis, per_replica_resolved=flags,
               replica_mean_localization={
                   'n_resolved': n_res, 'n_replicas': R,
@@ -1078,7 +1081,7 @@ def summarize(per_replica: list, k_primary, omega, *, mode_ids, detector_ids, ga
                  'run_from_anchor': anchored_run(both, w),
                  'omega_rad_s': w[both].tolist(),
                  'definition': 'informative (rapid_slow replica means) and claimed (the case\'s '
-                               'OD-3 claim band) at the same grid point'}
+                               'claim band) at the same grid point'}
     # ---- overflow ---------------------------------------------------------------
     if overflow_bin_s is None:
         ovf = {'status': 'not requested (no reporting.wp5.overflow_bin_s)'}
@@ -1127,7 +1130,7 @@ def summarize(per_replica: list, k_primary, omega, *, mode_ids, detector_ids, ga
             'vs_pk_own': vs_pk,
             'intersection_with_claim_band': inter,
             'headline': (f'{headline_case}\'s rapid_slow informative run from 0.01 rad/s'
-                         + (' (OQ-P8-4)' if headline_case == HEADLINE_CASE else '')
+                         + (' (the case of this record)' if headline_case == HEADLINE_CASE else '')
                          + '; every other run is "also within the rule", never part of '
                          'the headline')},
         'overflow_sensitivity': ovf,

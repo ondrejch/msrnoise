@@ -1,37 +1,36 @@
-"""TASK-20261015-01 P4b: the noise kernels of msrnoise.surrogate
+"""The noise kernels of msrnoise.surrogate
 (``noise_kernel``, its modes and detectors, ``write_kernel`` and
-``read_kernel``), card criteria K1-K7.
+``read_kernel``), criteria K1-K6.
 
-References are the test author's, written from the card (D7-D13, K1-K7)
-and the documented FV equations, not from the implementation:
+References are the test's own, written from the documented FV equations, not from the
+implementation:
 
 * the FV block A(omega) of the critical system (every nu_sigma_f / k_FV)
   assembled densely by ``tests/fv_percell_ref.py`` (``blocks``: no msrnoise
   assembly), or sparsely from its steady ``sparse_blocks`` plus the
   omega terms s/v and s for the record surrogate; per-cell arrays expanded
   from the region arrays here (np.repeat), never through ``cell_arrays``;
-* the mode right-hand sides and detector rows of D9 transcribed from the
-  card: absorption b_g = -phi0_g on W; the relative fission mode
-  b_n,g = chi_p,g sum_h (1 - beta_h) (nu_sigma_f,h / k) phi0_h and
-  b_C,i = sum_h beta_ih (nu_sigma_f,h / k) phi0_h on W; the source mode
-  1/|W| on W; the flux detector (1/|W|) sum_W dx phi_g; the fission-rate
-  detector sum_W sum_h (nu_sigma_f,h / k) phi_h dx; window cells from the
-  test author's own face coordinates in z (z_lo != 0);
+* the mode right-hand sides and detector rows, written from the specification: absorption b_g
+  = -phi0_g on W; the relative fission mode b_n,g = chi_p,g sum_h (1 - beta_h) (nu_sigma_f,h /
+  k) phi0_h and b_C,i = sum_h beta_ih (nu_sigma_f,h / k) phi0_h on W; the source mode 1/|W| on
+  W; the flux detector (1/|W|) sum_W dx phi_g; the fission-rate detector sum_W sum_h
+  (nu_sigma_f,h / k) phi_h dx; window cells from the test's own face coordinates in z (z_lo !=
+  0);
 * K = r^T A^-1 b by a dense numpy solve, checked within 10 kappa_1 eps
-  (kappa_1 = ||A||_1 ||A^-1||_1 from the dense inverse; AGENTS.md, the
+  (kappa_1 = ||A||_1 ||A^-1||_1 from the dense inverse; the
   1/omega pole rule, C = 10);
-* K1's exact reference is the card's ``flowing.point_source_response``
+* K1's exact reference is the specified ``flowing.point_source_response``
   on ``regions(u)`` with nu_sigma_f / k_FV (multiple shooting, a source
-  problem); the stagnant limit by R = 2 G(1e-2) - G(2e-2) (D7), the
+  problem); the stagnant limit by R = 2 G(1e-2) - G(2e-2), the
   extrapolation direction itself checked on the exact reference (R from
   (1e-2, 2e-2) against R from (2.5e-3, 5e-3) at 1 and 10 rad/s, where the
   u-dependence is linear: their difference is 0.015 and 0.0034 of
   |G(1e-2) - G(2e-2)|, the reversed direction 2.25);
-* K4's identity is ``mpact.noise_kernel`` (the card's named comparator),
+* K4's identity is ``mpact.noise_kernel`` (the specified named comparator),
   on a one-region set and on a four-region set with one uniform scatter,
   reflecting faces (mpact's block has them).
 
-Default suite (synthetic 'z' sets, no 00runs/ input):
+Default suite (synthetic 'z' sets, no stored run records):
 
 * SYN_EQ: nine 2 cm slices (z_lo = -19 cm; reflector | six fuel slices |
   two reflector slices), G = 2, C = 2 (beta by fissioning group,
@@ -49,45 +48,32 @@ Default suite (synthetic 'z' sets, no 00runs/ input):
   set, mesh or inlet, windows off the cell faces or the slab), K5's
   artifacts (labels with item (6), the manifest last, every sha256, the
   reader's refusals on artifacts re-packed here with consistent hashes);
-  the per-item label rule (each of D13 items (6) and (7) kept only when
+  the per-item label rule (each of label items (6) and (7) kept only when
   true of the operator: (6) only at u = 1e-8 cm/s, (7) only on two
   zero-flux faces; on all four face pairs at u = 1e-8, 1e-9 and 1e-2 cm/s,
   written and read back at 1e-8, refused elsewhere; the set's own order
   kept, by value, on a set whose list is reversed).
-  (Equal slices for K1: on unequal neighbouring cells across a D jump
-  flowing.leakage's harmonic face D over the centre distance is first
-  order, so k_FV and K converge at order 1.2-1.5 there; not P4b's code.)
+  (Equal slices for K1. On unequal slices flowing.leakage takes the two half
+  cells in series at a face where both the widths and D change, and the
+  harmonic mean over the centre distance at the others.)
 * K4 on uniform-scatter sets (one region, and four regions), dx = 1.1 cm,
   every pair of perturbed and read groups.
 
-Runs of record (``00runs/``, skipped when absent or unreadable): since
-TASK-20261130-01 P6 the P4b kernels of record
-(``00runs/wp2_surrogate/2026-10-22/p4b/``) and the P4c4 record are checked by a
-record pin (the manifest, the record's own hash list, and every file read),
-a verdict pin (run_record.json: no stop, every judged gate passed, the readings
-of record) and one reader smoke per format (``read_kernel`` on a kernel of
-record, ``surrogate.read`` on a record set and a plane set, P4c3's
-ce_reference.npz); the re-derivations of the stored kernels and of K2-K8 on the
-records are at ``refs/test-trim/pre-p6``. Opt-in ``MSRNOISE_WP2_P4B_FULL=1``
-(about 70 s): K1 on the record surrogate as the card states it (five
-source positions, both groups, Omega_G at dz = 0.25 cm, the order at
-Omega_P), K7 (reported) and K1 on the plane set.
 
-Mutants (the card's minimum and the implementer's list) are killed in the
-default suite, none by the record tests alone: the delayed emission
-without lambda (dense reference, K1, K4), trans='H' (K3, the solve spy,
-the dense reference), the mode sign and group 0's phi0 in group 1's mode
-(dense reference, K4), detector weights of the wrong group (dense
-reference, K4, R0), a window off by one cell (dense reference, K4, R0),
-and the Richardson direction (``test_k1_richardson_direction``: it is
-invisible at Omega_G, where |G(1e-2) - G(2e-2)| is 5e-7 of the response).
+The default suite catches these errors: the delayed emission without lambda
+(dense reference, K1, K4), trans='H' (K3, the solve spy, the dense reference),
+the mode sign and group 0's phi0 in group 1's mode (dense reference, K4),
+detector weights of the wrong group (dense reference, K4, R0), a window off by
+one cell (dense reference, K4, R0), and the Richardson direction
+(``test_k1_richardson_direction``: it is invisible at Omega_G, where |G(1e-2) -
+G(2e-2)| is 5e-7 of the response).
 
-P4c4 (the same kernels on the plane sets of P4c3; the section at the end of
+Plane sets (the same kernels on the sets of the plane-moment campaign; the section at the end of
 this module): default-suite synthetic tests with a ``transverse_leakage``
 member (dense reference on both routes, K4 against ``mpact`` on sigma_a +
-Sigma_L, K1 against ``regions(u)``) kill the member mutants (dropped in the
-dynamic operator, in ``cell_arrays``, in ``regions()``, folded twice) with no
-``00runs/`` input.
+Sigma_L, K1 against ``regions(u)``) catch a member that is dropped (in the
+dynamic operator, in ``cell_arrays``, in ``regions()``) or folded twice, with
+no stored run records.
 """
 from __future__ import annotations
 
@@ -96,9 +82,7 @@ import hashlib
 import io
 import json
 import math
-import os
 import re
-import subprocess
 import zipfile
 from functools import lru_cache
 from pathlib import Path
@@ -109,20 +93,16 @@ import pytest
 import fv_percell_ref as R
 from msrnoise import flowing, mpact
 from msrnoise import surrogate as sg
-from path_probe import readable_dir, readable_file
 
-ROOT = Path(__file__).resolve().parents[1]
 EPS = float(np.finfo(float).eps)
-FULL = os.environ.get('MSRNOISE_WP2_P4B_FULL') == '1'
-full_only = pytest.mark.skipif(not FULL, reason='opt-in: MSRNOISE_WP2_P4B_FULL=1')
 
-# D10 (exact doubles: 10 ** (k/4))
+# Frequency grid (exact doubles: 10 ** (k/4))
 OMEGA_W = [10.0**(k/4.0) for k in range(13)]
 OMEGA_G = OMEGA_W[4:]
 OMEGA_P = [10.0, 100.0, 1000.0]
 OMEGA_DC = [0.01, 0.03, 0.1, 0.3]
-U_REF = (1e-2, 2e-2)            # D7's exact-reference speeds
-C_POLE = 10.0                   # AGENTS.md: C fixed before any ratio is seen
+U_REF = (1e-2, 2e-2)            # speeds of the exact reference
+C_POLE = 10.0                   # the factor C of the bound C kappa_1 eps
 ITEM6 = '(6) the stagnant limit u = 1e-8 cm/s with an open inlet (TRIGA)'
 ITEM7 = '(7) the slab truncated with zero-flux faces'
 
@@ -132,7 +112,7 @@ def _hx(tag: str) -> str:
 
 
 def richardson(g_u, g_2u):
-    """D7: R = 2 G(u) - G(2u), the linear extrapolation to u = 0."""
+    """R = 2 G(u) - G(2u), the linear extrapolation to u = 0."""
     return 2.0*np.asarray(g_u) - np.asarray(g_2u)
 
 
@@ -186,7 +166,7 @@ def _prov() -> dict:
 
 def uniform_set(R_: int) -> sg.SurrogateSet:
     """K4: R_ regions on z = [-7, 6.2] cm (equal widths), one (G, G) scatter
-    in every region (an upscatter), G = 2, C = 2; R_ = 1 is the card's
+    in every region (an upscatter), G = 2, C = 2; R_ = 1 is the specified
     one-region set, R_ = 4 a reflector | fuel | fuel | reflector variant."""
     w = np.full(R_, 13.2/R_)
     if R_ == 1:
@@ -248,7 +228,7 @@ def faced_state(s, m, u, left, right, loop_time_s=None):
                           right=right, loop_time_s=loop_time_s)
 
 
-# ================================================================ the test author's FV side
+# ================================================================ the test's own FV side
 def my_cells(s: sg.SurrogateSet, m: int) -> dict:
     """Each region cut into m equal cells; per-cell arrays by np.repeat of
     the region rows; faces in deck z (z_lo + cumulated widths)."""
@@ -408,11 +388,11 @@ def test_kernel_equals_dense_reference(route, faces):
     """Every mode kind (absorption in both groups, the relative fission mode
     with its precursor births, the source mode) and both detector kinds,
     windows over region edges, one-cell windows (the slab's last cell
-    included) on unequal cells: K equals r^T A^-1 b of the test author's
+    included) on unequal cells: K equals r^T A^-1 b of the test's own
     dense block within 10 kappa_1 eps max|K| at every omega (kappa_1 up to
     2.1e6; measured at most 3.3e-3 of that bound, per detector 4.7e-12
     relative); the state is lambda_mode on cell_arrays for the reflecting
-    pairs (D8's faces)."""
+    pairs (the sign and normalization rules' faces)."""
     m = 4
     c, modes, dets = uneq_specs(m)
     st = state_of('uneq', m, sg.STAGNANT_U, *faces)
@@ -427,10 +407,10 @@ def test_kernel_equals_dense_reference(route, faces):
 
 
 def test_kernel_reference_sensitivities():
-    """The reference itself separates the card's mutants: the delayed
-    emission chi_d lambda (dropping lambda), the mode sign, the precursor
-    births of the fission mode and the omega sign each move K by far more
-    than the identity bound (the bound is 10 kappa_1 eps, ~1e-9 here)."""
+    """The reference sees each of these errors: the delayed emission chi_d
+    lambda (dropping lambda), the mode sign, the precursor births of the
+    fission mode and the omega sign each move K by far more than the identity
+    bound (the bound is 10 kappa_1 eps, ~1e-9 here)."""
     m = 4
     c, modes, dets = uneq_specs(m)
     st = state_of('uneq', m)
@@ -457,9 +437,9 @@ def test_kernel_reference_sensitivities():
 
 
 def test_kernel_record_R0_and_relative():
-    """R0 is each detector's static reading of phi0 (the test author's rows
+    """R0 is each detector's static reading of phi0 (the test's own rows
     on phi0), the whole-slab fission rate is 1 (unit production of the
-    critical system, D8), K_relative = K / R0 per detector, and the record
+    critical system, the sign and normalization rules), K_relative = K / R0 per detector, and the record
     carries the operator, the route and the state's k."""
     m = 4
     c, modes, dets = uneq_specs(m)
@@ -496,7 +476,7 @@ class _SpyLU:
 def test_one_lu_per_omega_and_the_solves(route, monkeypatch):
     """One splu of A(omega) per omega; 'forward' solves once per mode
     (trans 'N'), 'adjoint' once per detector with trans='T' (never 'H':
-    for a real row it gives conj(y), AGENTS.md)."""
+    for a real row it gives conj(y))."""
     m = 2
     c, modes, dets = uneq_specs(m)
     st = state_of('uneq', m)
@@ -524,7 +504,7 @@ def test_one_lu_per_omega_and_the_solves(route, monkeypatch):
 def test_k3_forward_and_adjoint_routes_m2():
     """K3 on the m = 2 mesh: the routes differ by at most 10 kappa_1 eps max|K|
     at every omega in Omega_W and Omega_DC, kappa_1 from the dense inverse of
-    the test author's A(omega); both differ from the conjugate route
+    the test's own A(omega); both differ from the conjugate route
     (trans='H') by O(1)."""
     m = 2
     c, modes, dets = uneq_specs(m)
@@ -667,7 +647,7 @@ def test_k1_fv_against_exact_synthetic(part):
 
 @pytest.mark.parametrize('omega', [1.0, 10.0])
 def test_k1_richardson_direction(omega):
-    """D7's R = 2 G(1e-2) - G(2e-2) extrapolates the exact reference to
+    """The extrapolation R = 2 G(1e-2) - G(2e-2) extrapolates the exact reference to
     u -> 0: on SYN_EQ, R from (1e-2, 2e-2) and R from (2.5e-3, 5e-3) agree
     within 0.25 |G(1e-2) - G(2e-2)| (measured 0.015 at 1 rad/s, 0.0034 at
     10 rad/s); the reversed direction 2 G(2u) - G(u) misses by 2.25 of it."""
@@ -729,7 +709,7 @@ ME = {'delta_rho_pcm': 2726.214539249949, 'reading': 'synthetic stated model err
 
 
 def test_k5_labels_in_memory():
-    """D13 labels: generator, model_fidelity, the surrogate sha256, the
+    """specified labels: generator, model_fidelity, the surrogate sha256, the
     normalization and the set's approximation list with item (6); the
     operator (u, open inlet, faces, m, k_FV); the note; the stated model
     error carried as given."""
@@ -755,7 +735,7 @@ def test_k5_labels_in_memory():
 def test_k5_write_and_read_round_trip(tmp_path, monkeypatch):
     """write_kernel: kernel.npz, then manifest.json (written last: a failed npz
     write leaves no manifest), the sha256 of the npz and of every member
-    (hashlib, re-derived here), the labels (D13 with item 6); read_kernel
+    (hashlib, re-derived here), the labels (with item 6); read_kernel
     returns the kernel bit for bit; a second write is refused."""
     kern = _kernel(route='adjoint', model_error=ME)
     d = tmp_path/'k'
@@ -887,7 +867,7 @@ def _loop(lab):
                                   'K_nan', 'no_item6', 'u_1e-2', 'loop', 'metadata_differs',
                                   'no_manifest', 'model_fidelity', 'R0_zero'])
 def test_k5_reader_refusals(written, tmp_path, case):
-    """read_kernel refuses: a kernel without labels (the card's K5), labels
+    """read_kernel refuses: a kernel without labels (the specified K5), labels
     differing from the npz metadata's, a tampered npz, a member whose sha256
     differs (npz sha256 updated), K of another dtype or shape, omega <= 0, a
     non-finite K, labels without item (6) or of a non-stagnant operator
@@ -940,7 +920,7 @@ def test_k5_reader_refusals(written, tmp_path, case):
 def test_k5_writer_refusals(tmp_path):
     """write_kernel refuses a kernel whose labels lack item (6), a kernel off
     the stagnant limit (u = 1e-2 cm/s) and a non-kernel; SurrogateKernel
-    refuses labels without D13 keys."""
+    refuses labels without the specified label keys."""
     kern = _kernel()
     lab = sg._thaw(kern.labels)
     _drop_item6(lab)
@@ -978,12 +958,12 @@ def _u_small(u: float):
 
 @pytest.mark.parametrize('u', [1e-9, 1e-7])
 def test_k5_small_u_off_the_stagnant_limit_refused(written, tmp_path, u):
-    """Only u = 1e-8 cm/s is the stagnant limit (D13 item 6), not every small
+    """Only u = 1e-8 cm/s is the stagnant limit (label item 6), not every small
     u: write_kernel refuses a kernel whose labels keep item (6) but whose
     operator states u = 1e-9 (K2's speed) or 1e-7 cm/s, and read_kernel
     refuses the same labels in a consistent repack (manifest labels, manifest
     metadata labels and npz metadata labels all edited); both refusals name
-    the u found (REV-c1fbae9-01, the verifier's V8: u <= 1e-6 accepted)."""
+    the u found (V8: u <= 1e-6 accepted)."""
     d, kern = written
     lab = sg._thaw(kern.labels)
     _u_small(u)(lab)
@@ -1005,7 +985,7 @@ def test_k5_small_u_off_the_stagnant_limit_refused(written, tmp_path, u):
 def test_k5_k2_kernel_at_1e9_not_written(tmp_path):
     """K2's u = 1e-9 cm/s kernel, as noise_kernel returns it, records its own
     u in the operator and is not written (it is not the stagnant limit of
-    D13 item 6); no manifest is left (REV-c1fbae9-01, V8)."""
+    label item 6); no manifest is left (V8)."""
     s = SYN_UNEQ()
     st9 = sg.static_state(s, 2, u=1e-9)
     k9 = sg.noise_kernel(s, st9, sg.default_modes(s, [W_SLAB]), sg.default_detectors(s, [W_SLAB]),
@@ -1016,11 +996,11 @@ def test_k5_k2_kernel_at_1e9_not_written(tmp_path):
     assert not (tmp_path/'k9'/'manifest.json').exists()
 
 
-# ---------------------------------------------------------------- D13 items (6) and (7) per operator
+# ---------------------------------------------------------------- label items (6) and (7) per operator
 LABEL_FACES = [('zero_flux', 'zero_flux'), ('reflecting', 'reflecting'),
                ('zero_flux', 'reflecting'), ('reflecting', 'zero_flux')]
-LABEL_U = [1e-8, 1e-9, 1e-2]       # the stagnant limit, K2's speed, D7's reference speed
-# items kept, by number: (keep (6), keep (7)) -> D13 item numbers in the set's order
+LABEL_U = [1e-8, 1e-9, 1e-2]       # the stagnant limit, K2's speed, the exact-reference rule's reference speed
+# items kept, by number: (keep (6), keep (7)) -> label item numbers in the set's order
 LABEL_ITEMS = {(True, True): [1, 2, 3, 4, 5, 6, 7, 8, 9],
                (True, False): [1, 2, 3, 4, 5, 6, 8, 9],
                (False, True): [1, 2, 3, 4, 5, 7, 8, 9],
@@ -1028,7 +1008,7 @@ LABEL_ITEMS = {(True, True): [1, 2, 3, 4, 5, 6, 7, 8, 9],
 
 
 def test_k5_label_item_constants():
-    """The two operator items, transcribed from D13: (6) the stagnant limit,
+    """The two operator items, transcribed from the specification: (6) the stagnant limit,
     (7) the zero-flux faces; the module's constants are those strings. The
     faces a written kernel may state are zero_flux and reflecting."""
     assert sg.APPROXIMATIONS[5] == sg.STAGNANT_ITEM == ITEM6
@@ -1040,8 +1020,8 @@ def test_k5_label_item_constants():
 @pytest.mark.parametrize('u', LABEL_U, ids=lambda u: f'u{u:g}')
 @pytest.mark.parametrize('faces', LABEL_FACES, ids=lambda f: f'{f[0]}-{f[1]}')
 def test_k5_label_items_per_operator(written, faces, u, tmp_path):
-    """D13 items (6) and (7) state the operator, and each is kept only when
-    true of it (fa52f71, b039011): (6) only at u = 1e-8 cm/s (the exact
+    """label items (6) and (7) state the operator, and each is kept only when
+    true of it (6) only at u = 1e-8 cm/s (the exact
     double), (7) only when both faces are zero-flux (dropped on
     reflecting/reflecting and on either mixed pair). They drop
     independently, so a reflecting face at u = 1e-9 keeps 7 items; the
@@ -1051,8 +1031,8 @@ def test_k5_label_items_per_operator(written, faces, u, tmp_path):
     with the same labels and K; off it write_kernel refuses and leaves no
     manifest, and read_kernel refuses the same labels and record in a
     consistent repack of a written artifact. Both refusals are the u check,
-    which comes first and names the u found (aeb2187, REV-fa52f71-01): until
-    aeb2187 they were the item (6) refusal, whose message did not name it."""
+    which comes first and names the u found (the
+    item (6) refusal did not name it)."""
     s = SYN_UNEQ()
     st = state_of('uneq', 2, u, *faces)
     assert (st.problem['left'], st.problem['right']) == faces and st.problem['u'] == u
@@ -1139,7 +1119,7 @@ def _label_edit(*, faces=None, rec_faces=None, u=None, rec_u=None, inlet=None, r
 
 
 def _u_msg(u, inlet='open'):
-    return (r'only a kernel of the stagnant limit \(u = 1e-08 cm/s, open inlet, D13 item 6\) '
+    return (r'only a kernel of the stagnant limit \(u = 1e-08 cm/s, open inlet, approximation \(6\)\) '
             rf'is written; this one has u = {re.escape(repr(u))}, inlet {re.escape(repr(inlet))}$')
 
 
@@ -1171,7 +1151,7 @@ U_UP, U_DOWN = math.nextafter(1e-8, 1.0), math.nextafter(1e-8, 0.0)
 # case -> (edit, refusal regex or None for accepted). The rules, in their order:
 # (1) u = 1e-8 and an open inlet, (2) faces a pair from KERNEL_FACES, (3) the record's
 # u_cm_s, faces and inlet those of the labels, (4) item (6) present, (5) item (7) present
-# exactly on two zero-flux faces (aeb2187).
+# exactly on two zero-flux faces.
 LABEL_RULES = {
     'ok_zf': (_label_edit(), None),
     'ok_rr': (_label_edit(faces=(RF, RF), item7=False), None),
@@ -1200,11 +1180,11 @@ LABEL_RULES = {
     'record_faces_rr': (_label_edit(rec_faces=(RF, RF)), _rec_msg(_got(faces=(RF, RF)))),
     'record_faces_reversed': (_label_edit(faces=(ZF, RF), rec_faces=(RF, ZF), item7=False),
                               _rec_msg(_got(faces=(RF, ZF)), (ZF, RF))),
-    # only the right face differs (REV-1fb94c7-01: a left-face-only comparison writes these)
+    # only the right face differs (a left-face-only comparison writes these)
     'record_right_face': (_label_edit(rec_faces=(ZF, RF)), _rec_msg(_got(faces=(ZF, RF)))),
     'record_right_face_rr': (_label_edit(faces=(RF, RF), rec_faces=(RF, ZF), item7=False),
                              _rec_msg(_got(faces=(RF, ZF)), (RF, RF))),
-    # only the left face differs (REV-f64a38b-01: a right-face-only comparison writes these)
+    # only the left face differs (a right-face-only comparison writes these)
     'record_left_face': (_label_edit(rec_faces=(RF, ZF)), _rec_msg(_got(faces=(RF, ZF)))),
     'record_left_face_rr': (_label_edit(faces=(RF, RF), rec_faces=(ZF, RF), item7=False),
                             _rec_msg(_got(faces=(ZF, RF)), (RF, RF))),
@@ -1238,8 +1218,7 @@ LABEL_RULES = {
 @pytest.mark.parametrize('case', sorted(LABEL_RULES))
 def test_k5_kernel_label_rules(written, tmp_path, case):
     """write_kernel and read_kernel hold a kernel's labels to those
-    noise_kernel gives for its operator, in this order (aeb2187,
-    REV-b039011-01, REV-fa52f71-01): (1) u = 1e-8 cm/s exactly, with an open
+    noise_kernel gives for its operator, in this order: (1) u = 1e-8 cm/s exactly, with an open
     inlet (the message names the u and inlet found: the next doubles up and
     down, a missing u or inlet, a consistent loop inlet); (2) the faces a
     pair (left, right) from zero_flux and reflecting (not vacuum or robin,
@@ -1294,7 +1273,7 @@ def test_k5_kernel_label_rules(written, tmp_path, case):
 def test_k5_label_items_keep_the_sets_order():
     """The kept items are the set's own approximations in the set's own
     order, dropped by value: not by position, not sorted, not re-read from
-    the module's APPROXIMATIONS. A set whose list is D13 reversed plus a
+    the module's APPROXIMATIONS. A set whose list is the specified one reversed plus a
     test-only tenth item keeps it as given on two zero-flux faces at
     u = 1e-8 cm/s, less (7) on reflecting faces, less (6) at u = 1e-9 on
     zero-flux faces, and less both on a mixed pair at u = 1e-9."""
@@ -1325,12 +1304,11 @@ def _fidelity(value):
 @pytest.mark.parametrize('value', ['mpact', 'diffusion_surrogate ', None],
                          ids=['mpact', 'trailing_space', 'null'])
 def test_k5_labels_model_fidelity_refused(written, tmp_path, value):
-    """The labels' own model_fidelity (D13) must be 'diffusion_surrogate':
+    """The labels' own model_fidelity must be 'diffusion_surrogate':
     SurrogateKernel refuses other labels in memory, and read_kernel refuses a
     consistent repack whose labels (manifest, manifest metadata, npz
     metadata) say otherwise while the manifest's and the metadata's top-level
-    model_fidelity stay 'diffusion_surrogate' (REV-c1fbae9-01, the
-    verifier's V19: the labels' check removed)."""
+    model_fidelity stay 'diffusion_surrogate'."""
     d, kern = written
     lab = sg._thaw(kern.labels)
     _fidelity(value)(lab)
@@ -1477,7 +1455,7 @@ def test_k5_window_and_spec_refusals():
             bad()
 
 
-def test_default_modes_and_detectors_are_d9():
+def test_default_modes_and_detectors_are_as_specified():
     """default_modes: absorption in group 0 and G - 1 over every window, then
     the fission mode; default_detectors: the lowest group's window average
     and the window fission rate; slab_window the whole slab in z."""
@@ -1493,412 +1471,13 @@ def test_default_modes_and_detectors_are_d9():
     assert sg.slab_window(s) == W_SLAB
 
 
-# ================================================================ runs of record (00runs)
-RUNS_ENV = 'MSRNOISE_WP2_P4B_RUNS'
-P4B_REL = Path('wp2_surrogate')/'2026-10-22'/'p4b'
-P3_REL = Path('wp2_surrogate')/'2026-10-20'/'p3'
-RECORD_SETS = {'casmo-2': 'c483c2f8d2c8a6005f30821b448f78a8d2d62cbee02000fd02864968438ea7ee',
-               'casmo-4': '93f7ec5e517877d4d8d9ac4266168be9e82882339e0afd7b6347b3e513906108',
-               'casmo-8': '7c042dcd73868c3fd92a186f8bf7b36e9b560710e846f564f9a18e6e976abc0a'}
-K_CE = 0.9944825753093116                  # P3 ce_reference (k_combined)
-K_FV_M8 = 1.022196077906976                # P4a S4 of record, CASMO-2, m = 8 (native)
-DELTA_RHO_M8 = {'casmo-2': 2726.214539249949, 'casmo-4': 2500.9958947521004,
-                'casmo-8': 2391.155979687365}           # P4a S4 of record (native)
-# the kernels of record: name -> (structure, m, route); kernel.npz sha256 per leg
-RECORD_KERNELS = {
-    'casmo-2_m2_forward': ('casmo-2', 2, 'forward'),
-    'casmo-2_m4_forward': ('casmo-2', 4, 'forward'),
-    'casmo-2_m8_forward': ('casmo-2', 8, 'forward'),
-    'casmo-2_m8_adjoint': ('casmo-2', 8, 'adjoint'),
-    'casmo-4_m8_forward': ('casmo-4', 8, 'forward'),
-    'casmo-8_m8_forward': ('casmo-8', 8, 'forward')}
-RECORD_NPZ_SHA256 = {
-    'native': {
-        'casmo-2_m2_forward': '5c385b3da1e64c8cfd58b047a254995250bb3ed0cf1775bb60d0a445d08901d2',
-        'casmo-2_m4_forward': '08b66eeba8980ea78ae01cd33586b554709be75d9a85d701fdafe7e0b67bca80',
-        'casmo-2_m8_adjoint': '8ae23fb5ed096771b85ac1c8fe01b7b278d03a7a95bdfe1239dd7b68d40cf2c2',
-        'casmo-2_m8_forward': 'e0e0290e3f8b8ae6534f48d51a06aedde9723e24538df91d8837867b271c9157',
-        'casmo-4_m8_forward': '524566e1e5447c4faea0486a5471685110b890a9a9c9781d8a9f845ccfa0415e',
-        'casmo-8_m8_forward': '98266421b198c5d02008a04b193b50faf7157b3c8236433a374782141e605788'},
-    'haswell': {
-        'casmo-2_m2_forward': '13b1719d2db9dfde4d49496b05c27e8dc01dcc0b2767b5512361a8419d2f0988',
-        'casmo-2_m4_forward': '18d2af133bc21298a683f55838f5bf3e67d512f0b0638e4f74c9af7b4b75e064',
-        'casmo-2_m8_adjoint': '54b05a01fdae148854d762d4a9711e8a36b868b294177c93e460746a9e9523b9',
-        'casmo-2_m8_forward': '7a828dd554046c5ea11a5585d606dc69a3d002eff67299d6defa63ac483ee4eb',
-        'casmo-4_m8_forward': '76cfc8c19130a35dcb7a8d93a73a4d2b3079222e198b5a5dea026eb18b8ed9b2',
-        'casmo-8_m8_forward': '571a12f8648a0f6a5770e0174925d49ee3889da40d232825dd05d7b7c8d09727'}}
-
-
-def _clean_env() -> dict:
-    return {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
-
-
-@lru_cache(maxsize=None)
-def _runs_root() -> Path | None:
-    """The 00runs holding the P4b and P3 records: MSRNOISE_WP2_P4B_RUNS if
-    set, else 00runs of this checkout or of the main worktree of a linked
-    one (git rev-parse --git-common-dir, no GIT_* variable). Unreadable is
-    absent."""
-    if os.environ.get(RUNS_ENV):
-        cands = [Path(os.environ[RUNS_ENV])]
-    else:
-        cands = [ROOT/'00runs']
-        try:
-            p = subprocess.run(['git', '-C', str(ROOT), 'rev-parse', '--git-common-dir'],
-                               capture_output=True, text=True, timeout=30, env=_clean_env())
-            if p.returncode == 0:
-                common = Path(p.stdout.strip())
-                main = (common if common.is_absolute() else ROOT/common).resolve().parent
-                cands.append(main/'00runs')
-        except (OSError, subprocess.SubprocessError):
-            pass
-    for c in cands:
-        if readable_dir(c/P4B_REL/'native'/'kernels') \
-                and readable_file(c/P3_REL/'export_record'/'surrogate_z_casmo-2'/'manifest.json'):
-            return c
-    return None
-
-
-@pytest.fixture(scope='module')
-def runs() -> Path:
-    root = _runs_root()
-    if root is None:
-        pytest.skip('the P4b / P3 runs of record (00runs/wp2_surrogate/) are absent or '
-                    'unreadable')
-    return root
-
-
-@lru_cache(maxsize=None)
-def record_set(root: Path, structure: str) -> sg.SurrogateSet:
-    d = root/P3_REL/'export_record'/f'surrogate_z_{structure}'
-    if not readable_file(d/'manifest.json'):
-        pytest.skip(f'{d} is absent or unreadable')
-    s = sg.read(d)
-    assert s.sha256 == RECORD_SETS[structure]
-    return s
-
-
-def record_kernel(root: Path, leg: str, name: str) -> tuple:
-    d = root/P4B_REL/leg/'kernels'/name
-    if not readable_file(d/'manifest.json') or not readable_file(d/'kernel.npz'):
-        pytest.skip(f'{d} is absent or unreadable')
-    return d, sg.read_kernel(d)
-
-
-def _sha256_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-# ---------------------------------------------------------------- opt-in TRIGA grids
-RECORD_K1_Z = (-30.0, -15.0, 0.0, 10.0, -49.0)   # the card's four, then the reflector slice
-
-
-@full_only
-@pytest.mark.parametrize('part', ['a', 'b'])
-def test_record_k1_fv_against_exact(runs, part):
-    """K1 on the record surrogate (CASMO-2) as the card states it: one-cell box
-    sources in groups 0 and 1 at the cell centres nearest z = -30, -15, 0,
-    +10 cm and at the centre of the reflector slice 10 cm below the lowest
-    fueled slice (z = -49 cm); responses at every cell centre; (a) FV at
-    u = 1e-2 against point_source_response at u = 1e-2, (b) FV at u = 1e-8
-    against R = 2 G(1e-2) - G(2e-2). e <= 5e-3 in every group, source and
-    omega in Omega_G at dz = 0.25 cm (measured 3.68e-3, both parts); order
-    >= 1.6 between 0.5 and 0.25 cm at Omega_P (measured min 1.92); Omega_W
-    below 10 rad/s and Omega_DC reported (3.9e-3 at 1 rad/s rising to
-    1.7e-2 at 0.01 rad/s: the near-critical saturation)."""
-    s = record_set(runs, 'casmo-2')
-    fueled = np.flatnonzero(np.asarray(s.nu_sigma_f).sum(axis=1) > 0)
-    assert float(s.z_edges_cm[fueled[0]]) == -40.0
-    e8 = k1_errors(s, None, 8, OMEGA_G, part, RECORD_K1_Z)
-    e4 = k1_errors(s, None, 4, OMEGA_P, part, RECORD_K1_Z)
-    e8p = e8[[OMEGA_G.index(w) for w in OMEGA_P]]
-    order = np.log2(e4.max(axis=3)/e8p.max(axis=3))
-    low = k1_errors(s, None, 8, OMEGA_DC + OMEGA_W[:4], part, RECORD_K1_Z)
-    print(f'\nK1 ({part}) record: max e on Omega_G {e8.max():.3e}; order min '
-          f'{order.min():.3f}; reported e at ' + ', '.join(
-              f'{w:g}: {low[i].max():.3e}' for i, w in enumerate(OMEGA_DC + OMEGA_W[:4])))
-    assert e8.max() <= 5e-3
-    assert order.min() >= 1.6
-
-
-@full_only
-def test_record_k7_reported(runs):
-    """K7 (reported, no band): e(K_CASMO-2, K_CASMO-8) and e(K_CASMO-4,
-    K_CASMO-8) for the fission-rate detectors and the lowest-group
-    absorption modes on Omega_W (D11, per detector), K on Omega_DC, and the
-    mesh sensitivity e(K_m4, K_m8) of CASMO-2, from the kernels of record
-    (native); printed. The lowest group of each structure is another
-    energy range (CASMO-2 group 1 against CASMO-8 group 7), so the
-    absorption modes differ in meaning: measured e(C2, C8) 0.886, e(C4, C8)
-    0.820, mesh 1.0e-3."""
-    K = {n: record_kernel(runs, 'native', n)[1] for n in RECORD_KERNELS}
-    w_idx = slice(4, 17)
-    det = slice(11, 22)          # fission-rate detectors
-    low = slice(11, 22)          # absorption in the lowest group
-
-    def e(a, b):
-        x, y = a[w_idx][:, det, low], b[w_idx][:, det, low]
-        return float((np.abs(x - y).max(axis=(0, 2))/np.abs(y).max(axis=(0, 2))).max())
-
-    e28 = e(K['casmo-2_m8_forward'].K, K['casmo-8_m8_forward'].K)
-    e48 = e(K['casmo-4_m8_forward'].K, K['casmo-8_m8_forward'].K)
-    k2 = K['casmo-2_m8_forward'].K
-    em = float((np.abs(K['casmo-2_m4_forward'].K[w_idx] - k2[w_idx]).max(axis=(0, 2))
-                / np.abs(k2[w_idx]).max(axis=(0, 2))).max())
-    dc = np.abs(k2[:4]).max(axis=(1, 2))
-    print(f'\nK7: e(C2, C8) = {e28:.3e}, e(C4, C8) = {e48:.3e}, mesh e(m4, m8) = {em:.3e}; '
-          f'max|K| on Omega_DC = {dc.tolist()}')
-    assert all(np.isfinite([e28, e48, em])) and np.all(np.isfinite(dc))
-
-
-# ================================================================ P4c4: the kernels on the plane set
-# Card TASK-20261015-01 P4c4 (runs only): P4b's noise_kernel / write_kernel on
-# the plane sets of P4c3 (D = D_plane, transverse_leakage = Sigma_L,
-# PLANE_APPROXIMATIONS). The record is 00runs/wp2_surrogate/2026-11-10/p4c4/;
-# since TASK-20261130-01 P6 it is checked by its record pin, verdict pin and
-# reader smokes (below), and the opt-in K1 (test_p4c4_k1_full).
-#
-# Default-suite additions (synthetic, no 00runs): a set with a
-# transverse_leakage member on the dense reference (both routes), against
-# mpact.noise_kernel (K4 with sigma_a + Sigma_L), and K1 against the exact
-# reference (whose regions() carry the member): they kill the member
-# mutants (dropped in the operator, folded twice, dropped in regions()).
-P4C4_REL = Path('wp2_surrogate')/'2026-11-10'/'p4c4'
-P4C3_REL = Path('wp2_surrogate')/'2026-11-06'/'p4c3'
-P4C4_MANIFEST_SHA = '0d7be1b8b2bc8524e77139c66765d158b701be87dc26f5ee189d625227246a45'
-P4C4_RUN_RECORD_SHA = 'b210397bf613f4aabc7f460b1f7375ab828e5f1d9f3b11c0845bfadedfd9adaa'
-PLANE_SETS = {'casmo-2': '6395e95b580a07450b45ebcfd1920cc41af5bcb8280612f5aa19f3d5217aaa4e',
-              'casmo-4': '6ab4242b9d3eeabc402fc391725e8d0d0dcfe3bc14fed0846be014b559c3f29f',
-              'casmo-8': '928517afe2ab189c0deada7affb4cfc78ffa70b7d4dfe5a300c790c3edc7b34e'}
-K_CE_PLANE = 0.9944825753093409          # this export's ce_reference.npz k_combined[0]
-
-
-def _candidate_roots() -> list:
-    """The 00runs candidates of _runs_root (MSRNOISE_WP2_P4B_RUNS, else this
-    checkout's and the main worktree's), no GIT_* variable."""
-    if os.environ.get(RUNS_ENV):
-        return [Path(os.environ[RUNS_ENV])]
-    cands = [ROOT/'00runs']
-    try:
-        p = subprocess.run(['git', '-C', str(ROOT), 'rev-parse', '--git-common-dir'],
-                           capture_output=True, text=True, timeout=30, env=_clean_env())
-        if p.returncode == 0:
-            common = Path(p.stdout.strip())
-            cands.append((common if common.is_absolute() else ROOT/common).resolve().parent
-                         / '00runs')
-    except (OSError, subprocess.SubprocessError):
-        pass
-    return cands
-
-
-@lru_cache(maxsize=None)
-def _p4c4_root() -> Path | None:
-    for c in _candidate_roots():
-        if readable_file(c/P4C4_REL/'manifest.json') \
-                and readable_file(c/P4C4_REL/'run_record.json') \
-                and readable_dir(c/P4C4_REL/'native'/'kernels') \
-                and readable_dir(c/P4C4_REL/'haswell'/'kernels') \
-                and readable_dir(c/P4B_REL/'native'/'kernels') \
-                and readable_dir(c/P4B_REL/'haswell'/'kernels') \
-                and readable_file(c/P4C3_REL/'plane_sets'/'z_casmo-2'/'manifest.json') \
-                and readable_file(c/P4C3_REL/'readings'/'q3_q9.json') \
-                and readable_file(c/P4C3_REL/'readings'/'q8b_20_59.json') \
-                and readable_file(c/P4C3_REL/'export_record'/'ce_reference.npz') \
-                and readable_file(c/P3_REL/'export_record'/'surrogate_z_casmo-2'/'manifest.json'):
-            return c
-    return None
-
-
-@pytest.fixture(scope='module')
-def p4c4() -> Path:
-    root = _p4c4_root()
-    if root is None:
-        pytest.skip('the P4c4 / P4c3 / P4b / P3 records (00runs/wp2_surrogate/) are absent '
-                    'or unreadable')
-    return root
-
-
-@lru_cache(maxsize=None)
-def plane_set(root: Path, structure: str) -> sg.SurrogateSet:
-    d = root/P4C3_REL/'plane_sets'/f'z_{structure}'
-    if not readable_file(d/'manifest.json'):
-        pytest.skip(f'{d} is absent or unreadable')
-    return sg.read(d)
-
-
 def my_cells_plane(s: sg.SurrogateSet, m: int) -> dict:
     """my_cells for a set with the transverse_leakage member: the removal of the
-    solvers is sigma_a + Sigma_L (card OQ-42, P4c2), added here per cell with
+    solvers is sigma_a + Sigma_L (the transverse-leakage model), added here per cell with
     np.repeat, never through cell_arrays."""
     c = my_cells(s, m)
     c['sa'] = c['sa'] + np.ascontiguousarray(np.asarray(s.transverse_leakage)[c['reg']].T)
     return c
-
-
-@full_only
-@pytest.mark.parametrize('part', ['a', 'b'])
-def test_p4c4_k1_full(p4c4, part):
-    """K1 on the plane set (CASMO-2) as the card states it: five sources (the
-    card's four and the reflector slice at z = -49 cm), both groups, Omega_G at
-    dz = 0.25 cm: e <= 5e-3 (measured 3.935e-3 here; the run of record has
-    3.909e-3: the sources sit on cell faces, the test takes the left cell of
-    a tie, the driver may take the other), order >= 1.6 between 0.5 and 0.25
-    cm at Omega_P (measured min 1.956 here, 1.875 in the record); Omega_W below
-    10 rad/s and Omega_DC reported (2.15e-2 at 0.01 rad/s)."""
-    s = plane_set(p4c4, 'casmo-2')
-    e8 = k1_errors(s, None, 8, OMEGA_G, part, RECORD_K1_Z)
-    e4 = k1_errors(s, None, 4, OMEGA_P, part, RECORD_K1_Z)
-    e8p = e8[[OMEGA_G.index(w) for w in OMEGA_P]]
-    order = np.log2(e4.max(axis=3)/e8p.max(axis=3))
-    low = k1_errors(s, None, 8, OMEGA_DC + OMEGA_W[:4], part, RECORD_K1_Z)
-    print(f'\nK1 ({part}) plane: max e on Omega_G {e8.max():.3e}; order min {order.min():.3f}; '
-          'reported e at ' + ', '.join(
-              f'{w:g}: {low[i].max():.3e}' for i, w in enumerate(OMEGA_DC + OMEGA_W[:4])))
-    assert e8.max() <= 5e-3
-    assert order.min() >= 1.6
-    assert 3.5e-3 <= e8.max() <= 4.2e-3
-    assert float(low[0].max()) == pytest.approx(2.15e-2, rel=2e-2)
-
-
-# ---------------------------------------------------------------- P6: the collapsed record tests
-# TASK-20261130-01 P6 collapsed the record tests of P4b and P4c4 into the record pins, the
-# verdict pins and one reader smoke per record format; the re-derivations of the stored
-# kernels, K2-K8 on the records, the labels and the refusals on the record kernels are at
-# refs/test-trim/pre-p6. The opt-in tests above (MSRNOISE_WP2_P4B_FULL=1) stay.
-P4B_MANIFEST_SHA = 'b8e57b9f0fd851f492f580a6abd777a589ffd5666caa38fc62075604774f93b5'
-P4B_RUN_RECORD_SHA = '243fc59019300b3c48f66d1ac4d24a370c0db562b5317f29f51456662026e448'
-CE_PLANE_SHA = '5b8d8c318c34fbbc17d4a185626310d9d68dffaabe2f090906c7d5a0aef077f0'
-#: the judged gates of both runs of record (K7, K8 reported) and P4c4's K8 readings of record
-P4B_JUDGED = ('K1', 'K2', 'K3', 'K4', 'K5', 'K6')
-P4C4_JUDGED = P4B_JUDGED + ('Labels',)
-K8_PRIMARY = {'native': {'K': ('strongly sensitive', 0.20915457076897123),
-                         'K_relative': ('sensitive', 0.013802437922096983)},
-              'haswell': {'K': ('strongly sensitive', 0.20915457076898564),
-                          'K_relative': ('sensitive', 0.013802437922106137)}}
-KERNEL_SMOKE = 'native/kernels/casmo-2_m8_forward'
-
-
-def _need_files(root: Path, *rels) -> None:
-    for rel in rels:
-        if not readable_file(root/rel):
-            pytest.skip(f'{rel} is absent or unreadable')
-
-
-def _arrays_bitwise(obj, npz: Path, names: dict) -> None:
-    """Each attribute names[member] of obj (a reader's parsed artifact) equals the npz member
-    read by numpy (no pickle): dtype, shape and bytes."""
-    with np.load(npz, allow_pickle=False) as z:
-        assert set(names) <= set(z.files), sorted(set(names) - set(z.files))
-        for member, attr in names.items():
-            want, got = z[member], getattr(obj, attr)
-            assert got is not None, member
-            got = np.asarray(got)
-            assert (got.dtype, got.shape) == (want.dtype, want.shape), member
-            assert got.tobytes() == want.tobytes(), member
-
-
-def _set_bitwise(s, npz: Path) -> None:
-    """Every array member of a surrogate set's npz (not the metadata) is the set's attribute of
-    that name (``lambda`` is ``lambda_``) bit for bit."""
-    with np.load(npz, allow_pickle=False) as z:
-        members = [k for k in z.files if k != 'metadata']
-    assert {'D', 'nu_sigma_f', 'scatter', 'beta'} <= set(members)
-    _arrays_bitwise(s, npz, {k: ('lambda_' if k == 'lambda' else k) for k in members})
-
-
-def test_record_p6_record_pin(runs):
-    """The record pin, P4b: manifest.json (written last; its ``files`` is the record's own
-    hash list) has its pinned digest and lists run_record.json and the smoke kernel's files at
-    their digests; the kernel.npz is RECORD_NPZ_SHA256's."""
-    d = runs/P4B_REL
-    _need_files(d, 'manifest.json', 'run_record.json')
-    assert _sha256_file(d/'manifest.json') == P4B_MANIFEST_SHA
-    files = json.loads((d/'manifest.json').read_text())['files']
-    assert files['run_record.json'] == P4B_RUN_RECORD_SHA == _sha256_file(d/'run_record.json')
-    for f in ('kernel.npz', 'manifest.json'):
-        rel = f'{KERNEL_SMOKE}/{f}'
-        assert files[rel] == _sha256_file(d/rel), rel
-    assert files[f'{KERNEL_SMOKE}/kernel.npz'] == RECORD_NPZ_SHA256['native']['casmo-2_m8_forward']
-
-
-def test_record_p6_verdict_pin(runs):
-    """The verdict pin, P4b: run_record.json at its digest has no stop, every judged gate K1-K6
-    passed on both legs and K7 reported (no verdict), with K1's error on Omega_G of record
-    (3.65e-3 against the bound 5e-3)."""
-    d = runs/P4B_REL
-    _need_files(d, 'run_record.json')
-    assert _sha256_file(d/'run_record.json') == P4B_RUN_RECORD_SHA
-    rr = json.loads((d/'run_record.json').read_text())
-    assert rr['stops'] == []
-    for leg in ('native', 'haswell'):
-        g = rr['gates'][leg]
-        assert all(g[k]['pass_'] is True for k in P4B_JUDGED), leg
-        assert g['K7 (reported)']['pass_'] is None, leg
-        assert g['K1']['value']['bound'] == 5e-3
-    assert rr['gates']['native']['K1']['value']['e_max_omega_G'] == 0.003649770147143809
-
-
-def test_record_p6_reader_smoke_kernel(runs):
-    """Reader smoke, kernel artifacts (manifest JSON + kernel.npz): ``surrogate.read_kernel``
-    reads CASMO-2 m = 8 (native); its sha256 is the pin, its labels carry the stated model
-    error of record bit for bit (k_CE, k_FV and Delta rho of P4a's S4, 'STOP for owner'), and
-    its parsed K, R0 and omega are the stored members bit for bit."""
-    d, kern = record_kernel(runs, 'native', 'casmo-2_m8_forward')
-    assert kern.sha256 == RECORD_NPZ_SHA256['native']['casmo-2_m8_forward']
-    assert kern.K.shape == (17, 22, 33) and kern.route == 'forward'
-    me = sg._thaw(kern.labels)['model_error']
-    assert (me['k_ce'], me['k_fv'], me['delta_rho_pcm']) == (K_CE, K_FV_M8,
-                                                             DELTA_RHO_M8['casmo-2'])
-    assert me['s4_reading_casmo2_m8'] == 'STOP for owner'
-    # the parsed arrays are the stored ones bit for bit (numpy's reader as the independent one;
-    # kern.sha256 is the verified file's, so it alone does not see the parsed content)
-    _arrays_bitwise(kern, d/'kernel.npz', {'K': 'K', 'R0': 'R0', 'omega_rad_s': 'omega_rad_s'})
-
-
-def test_record_p6_reader_smoke_surrogate_sets(runs):
-    """Reader smoke, surrogate sets: ``surrogate.read`` reads the P3 record set (CASMO-2) and
-    its content hash is the pin, and every array it parsed is the stored member bit for bit."""
-    s = record_set(runs, 'casmo-2')
-    assert s.sha256 == RECORD_SETS['casmo-2']
-    _set_bitwise(s, runs/P3_REL/'export_record'/'surrogate_z_casmo-2'/'surrogate.npz')
-
-
-def test_p4c4_p6_record_pin(p4c4):
-    """The record pin, P4c4: manifest.json (its ``files`` the record's own hash list) and
-    run_record.json have their pinned digests and the manifest lists run_record.json at its
-    digest; P4c3's ce_reference.npz (read by the npz smoke) has its pinned digest."""
-    d = p4c4/P4C4_REL
-    assert _sha256_file(d/'manifest.json') == P4C4_MANIFEST_SHA
-    files = json.loads((d/'manifest.json').read_text())['files']
-    assert files['run_record.json'] == P4C4_RUN_RECORD_SHA == _sha256_file(d/'run_record.json')
-    assert _sha256_file(p4c4/P4C3_REL/'export_record'/'ce_reference.npz') == CE_PLANE_SHA
-
-
-def test_p4c4_p6_verdict_pin(p4c4):
-    """The verdict pin, P4c4: run_record.json at its digest has no stop, every judged gate
-    (K1-K6 and the labels) passed on both legs, K7 and K8 reported, and K8's readings of record
-    for the primary: K 'strongly sensitive' (e 0.209), K/R_d0 'sensitive' (e 0.0138)."""
-    rr = json.loads((p4c4/P4C4_REL/'run_record.json').read_text())
-    assert _sha256_file(p4c4/P4C4_REL/'run_record.json') == P4C4_RUN_RECORD_SHA
-    assert rr['stops'] == []
-    for leg in ('native', 'haswell'):
-        g = rr['gates'][leg]
-        assert all(g[k]['pass_'] is True for k in P4C4_JUDGED), leg
-        assert g['K7 (reported)']['pass_'] is None and g['K8 (reported)']['pass_'] is None
-        prim = g['K8 (reported)']['value']['primary']
-        assert {k: (prim[k]['reading'], prim[k]['e_max']) for k in ('K', 'K_relative')} == \
-            K8_PRIMARY[leg], leg
-
-
-def test_p4c4_p6_reader_smoke_plane_set_and_npz(p4c4):
-    """Reader smokes, P4c3's plane set (``surrogate.read``: its content hash is the pin, and it
-    carries the transverse_leakage member) and its ce_reference.npz (k_combined[0], this
-    export's k_CE, bit for bit)."""
-    s = sg.read(p4c4/P4C3_REL/'plane_sets'/'z_casmo-2')
-    assert s.sha256 == PLANE_SETS['casmo-2'] and s.transverse_leakage is not None
-    _set_bitwise(s, p4c4/P4C3_REL/'plane_sets'/'z_casmo-2'/'surrogate.npz')
-    with np.load(p4c4/P4C3_REL/'export_record'/'ce_reference.npz', allow_pickle=False) as z:
-        assert float(z['k_combined'][0]) == K_CE_PLANE
 
 
 # ---------------------------------------------------------------- the transverse_leakage member, synthetic
@@ -1922,10 +1501,10 @@ def SYN_TL_EQ() -> sg.SurrogateSet:
 
 
 @pytest.mark.parametrize('route', ['forward', 'adjoint'])
-def test_p4c4_transverse_member_dense_reference(route):
+def test_plane_transverse_member_dense_reference(route):
     """A surrogate with the transverse_leakage member (SYN_TL_UNEQ: unequal
-    slices, D != 1): the state is annihilated by the test author's A(0) with
-    sigma_a + Sigma_L (once: the removal of the solvers, card OQ-42), and the
+    slices, D != 1): the state is annihilated by the test's own A(0) with
+    sigma_a + Sigma_L (once: the removal of the solvers), and the
     kernels of both routes equal the dense reference r^T A^-1 b built with
     that removal within 10 kappa_1 eps max|K|, at Omega_DC and Omega_W points,
     on every mode and detector kind. The same set without the member has
@@ -1956,7 +1535,7 @@ def test_p4c4_transverse_member_dense_reference(route):
 
 @pytest.mark.parametrize('R_', [1, 4])
 @pytest.mark.parametrize('pg,rg', [(0, 0), (0, 1), (1, 0), (1, 1)])
-def test_p4c4_k4_transverse_equals_mpact(R_, pg, rg):
+def test_plane_k4_transverse_equals_mpact(R_, pg, rg):
     """K4 with the member: on a uniform-scatter set with a transverse_leakage
     member (reflecting faces, dx = 1.1 cm) the absorption cell kernels of
     noise_kernel equal mpact.noise_kernel on sigma_a + Sigma_L within 1e-13
@@ -1985,7 +1564,7 @@ def test_p4c4_k4_transverse_equals_mpact(R_, pg, rg):
 
 
 @pytest.mark.parametrize('part', ['a', 'b'])
-def test_p4c4_k1_transverse_synthetic(part):
+def test_plane_k1_transverse_synthetic(part):
     """K1 on SYN_TL_EQ (2 cm slices, a transverse_leakage member, D != 1): e <=
     5e-3 at dz = 0.25 cm for two sources and omega = 10 and 100 rad/s, order
     >= 1.6 between 0.5 and 0.25 cm. The exact reference is

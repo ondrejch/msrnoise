@@ -1,5 +1,5 @@
-"""TASK-20261025-06 P1: conservative velocity forcing and modulated loop
-transit. Tests derived from the card's D1, D4 and D5 formulas only:
+"""conservative velocity forcing and modulated loop
+transit. Tests derived from the specification's formulas for the interior, inlet, and loop terms only:
 the independent reference is tests/propagating_exact.py extended with the
 conservative interior term and the four inlet additions."""
 from __future__ import annotations
@@ -18,20 +18,20 @@ import propagating_exact as pe
 ZF = ('zero_flux', 'zero_flux')
 RF = ('reflecting', 'reflecting')
 
-# VF2 allowances in force (card criterion VF2; owner amendments 2026-10-25
-# for the source_inlet scale and 2026-10-26 for the two values).  They are
-# the numbers the card records: fields (cell averages and point values) 1e-9,
-# source_c 3e-11 (was 1e-11), source_inlet 5e-12 of the D4 term scale (was
+# VF2 allowances (specification criterion VF2, with its source_inlet scale
+# and its two source values).  They are
+# the numbers the specification records: fields (cell averages and point values) 1e-9,
+# source_c 3e-11 (was 1e-11), source_inlet 5e-12 of the inlet term scale (was
 # 1e-12), and the unchanged 1e-12 of |du|/u max|C0| on an open inlet.  The
 # measured raw values are recorded beside each check; for the two source
-# components the 2026-10-26 amendment makes them roundoff bounds (0.92 and
+# components they are roundoff bounds (0.92 and
 # 0.77 of the allowances), exempt from VF12's <= 0.1 rule but reported.
 VF2_TOL_FIELDS = 1e-9
 VF2_TOL_SOURCE_C = 3e-11
 VF2_TOL_SOURCE_INLET = 5e-12
 VF2_TOL_OPEN_INLET = 1e-12
 
-# REV-4bd9d92-02 (owner ruling 2026-10-26, "Judge at a supplied root"): VF2
+# Judged at a supplied root: VF2
 # and every test sharing its root evaluate BOTH routes at one exactly
 # supplied critical root, pinned here as literal doubles (the values a fresh
 # msrnoise-independent root finder returns on this tree; _critical below
@@ -40,7 +40,7 @@ VF2_TOL_OPEN_INLET = 1e-12
 # comparison point).  The ANE 90 medium is already pinned: its sigma_a is
 # the literal 0.01 against the tuned nu_sigma_f.  The default (scan) root of
 # MED1/PRE1 zero_flux sits 4.6e-14 (relative) above the pin; at the scan
-# root the source_inlet deviation reaches 5.3e-12 of the D4 term scale while
+# root the source_inlet deviation reaches 5.3e-12 of the inlet term scale while
 # each route's q_in moves about 2.3e-11 (impl) / 1.8e-11 (ref) between the
 # two roots.  Those default-root values are recorded and reported as the
 # problem's conditioning (test_vf2_root_conditioning_med1_zf), never judged
@@ -50,7 +50,7 @@ ROOT_MED1_RF = 0.01244472518153486
 ROOT_MED1_ZF_OPEN = 0.010419049092754292
 ROOT_MED2_ZF = [0.0015383017853720965, 0.009229810712232578]
 _ROOT_PIN_TOL = 1e-9           # fresh dynamic root vs the pin (relative)
-_COND_DEV_ENV = 2e-10          # default-root source_inlet deviation, D4 scale
+_COND_DEV_ENV = 2e-10          # default-root source_inlet deviation, inlet term scale
 _COND_SENS_ENV = 5e-10         # per-route movement between the two roots
 
 # Worst value over its own tolerance (the VF12 ratios), and the worst raw
@@ -105,7 +105,7 @@ def _critical(med, pre, L, tau, r, bc):
             assert abs(dyn/pinned - 1.) <= _ROOT_PIN_TOL, (
                 f'fresh dynamic root {dyn!r} disagrees with the pinned '
                 f'literal {pinned!r} by more than {_ROOT_PIN_TOL:.0e} '
-                'relative (REV-4bd9d92-02): the comparison point moved')
+                'relative: the comparison point moved')
             dyn = pinned
         _CRIT[key] = dyn
     return _CRIT[key]
@@ -126,8 +126,8 @@ def _compare(r, ex, sl, n, L, du, u, tol=VF2_TOL_FIELDS):
     """Compare implementation dict r with independent reference ex.
 
     Fields (cell averages and point values of every phi_g and C_i) are held
-    to `tol` (the card's 1e-9).  The two source components use the owner's
-    amended allowances; source_inlet is judged on the D4 term scale
+    to `tol` (the specification's 1e-9).  The two source components use the
+    allowances above; source_inlet is judged on the inlet term scale
     max(|q_in_ref|, |du|/u max|C0|) with its raw relative value recorded
     beside the check (_RAW['VF2_source_inlet_raw']), and every check is
     also recorded as a ratio over its own allowance for the VF12 report.
@@ -158,15 +158,15 @@ def _compare(r, ex, sl, n, L, du, u, tol=VF2_TOL_FIELDS):
     worst = max(devs)
     _record('VF2_fields', worst, tol)
     assert worst <= tol, f'VF2 fields rel={worst:.2e} > {tol:.0e}'
-    # source_c (owner amendment 2026-10-26: 3e-11)
+    # source_c (3e-11)
     q, sc = ex['source_cells'](e)
     sc_dev = max(_rel(r['source_c'][i], sc[i]) for i in range(C))
     _record('VF2_source_c', sc_dev, VF2_TOL_SOURCE_C)
     assert sc_dev <= VF2_TOL_SOURCE_C, (
         f'VF2 source_c rel={sc_dev:.2e} > {VF2_TOL_SOURCE_C:.0e} '
-        '(owner amendment 2026-10-26)')
-    # source_inlet: absolute against the D4 term scale, and record the raw
-    # relative value beside the check (owner decisions 2026-10-25/26).
+        '(source_c allowance)')
+    # source_inlet: absolute against the inlet term scale, and record the raw
+    # relative value beside the check.
     qin_impl = np.asarray(r['source_inlet'], dtype=complex)
     qin_ref = np.asarray(ex['source_inlet'], dtype=complex)
     z0 = sl.steady_points([0., L])
@@ -175,8 +175,8 @@ def _compare(r, ex, sl, n, L, du, u, tol=VF2_TOL_FIELDS):
     qin_scale = max(np.abs(qin_ref).max(), abs(du/u)*scale_C0)
     qin_diff = np.abs(qin_impl-qin_ref).max()
     qin_rel = qin_diff/qin_scale if qin_scale else qin_diff
-    # REV-87fffdd-08 (nit 1): the raw relative value is |diff| / |q_in_ref|max,
-    # independent of the D4 term scale; the scaled value is kept under the
+    # The raw relative value is |diff| / |q_in_ref|max,
+    # independent of the inlet term scale; the scaled value is kept under the
     # 'VF2_source_inlet' name.  A zero denominator with a zero numerator is
     # 0.0, with a nonzero one infinity.
     ref_max = float(np.abs(qin_ref).max())
@@ -188,8 +188,8 @@ def _compare(r, ex, sl, n, L, du, u, tol=VF2_TOL_FIELDS):
     _record('VF2_source_inlet', qin_rel, VF2_TOL_SOURCE_INLET)
     assert qin_diff <= VF2_TOL_SOURCE_INLET*qin_scale, (
         f'VF2 source_inlet rel={qin_rel:.2e} > '
-        f'{VF2_TOL_SOURCE_INLET:.0e} of the D4 term scale '
-        '(owner amendments 2026-10-25, 2026-10-26)')
+        f'{VF2_TOL_SOURCE_INLET:.0e} of the inlet term scale '
+        '(source_inlet allowance)')
 
 
 def _call(med, pre, L, tau, r, bc, omega, forcing, k, velocity_form, loop_transit, n=40):
@@ -211,8 +211,8 @@ def _call(med, pre, L, tau, r, bc, omega, forcing, k, velocity_form, loop_transi
     (RF, 3.0, 'omega/u'), (RF, 3.0, 0.), (RF, 3.0, 0.031),
 ])
 def test_vf2_med1_pre1(bc, omega, k):
-    """VF2 on MED1/PRE1: all four combinations (card product, REV-87fffdd-08
-    nit 4: faces x omega x k completed to the full 2 x 2 x 3 = 12 cells)."""
+    """VF2 on MED1/PRE1: all four combinations (specification product, as
+    specified: faces x omega x k completed to the full 2 x 2 x 3 = 12 cells)."""
     med, sa, sl = _slab(MED1, PRE1, L1, TAU1, R1, bc)
     k = omega/MED1['u'] if k == 'omega/u' else float(k)
     du = 0.8
@@ -230,8 +230,8 @@ def test_vf2_med1_pre1(bc, omega, k):
     (5.0, 'omega/u'), (5.0, 0.), (5.0, 0.031),
 ])
 def test_vf2_ane90(omega, k):
-    """VF2 on the ANE 90 slab: zero_flux, all four combinations (the card's
-    full 3 x 3 k-product, REV-87fffdd-08 nit 4)."""
+    """VF2 on the ANE 90 slab: zero_flux, all four combinations (the specification's
+    full 3 x 3 k-product)."""
     med = dict(ANE90, sigma_a=ANE90['sigma_a'])
     sl = pe.Slab(med, ANE90_PRE, ANE90_L, ANE90_TAU, ANE90_R, ZF)
     k = omega/ANE90['u'] if k == 'omega/u' else float(k)
@@ -251,7 +251,7 @@ def test_vf2_ane90(omega, k):
 ])
 def test_vf2_open_inlet_unmodulated(omega, k):
     """Open inlet, unmodulated, both forms: 1e-9 agreement and tiny q_in
-    (the card's open-inlet row: 6 (omega, k) cells, REV-87fffdd-08 nit 4)."""
+    (the specification's open-inlet row: 6 (omega, k) cells)."""
     med, sa, sl = _slab(MED1, PRE1, L1, None, 1.0, ZF)
     k = omega/MED1['u'] if k == 'omega/u' else float(k)
     du = 0.8
@@ -260,8 +260,8 @@ def test_vf2_open_inlet_unmodulated(omega, k):
         ex = sl.propagating(omega, {'u': du}, k=k, velocity_form=vf,
                             loop_transit='unmodulated')
         _compare(r, ex, sl, 40, L1, du, MED1['u'])
-        # Unchanged 1e-12 bound of |du|/u max|C0| (the owner's amendments
-        # were not needed here: the measured value is 0.0 at the supplied
+        # Unchanged 1e-12 bound of |du|/u max|C0| (no wider allowance
+        # is needed here: the measured value is 0.0 at the supplied
         # root and exactly zero on the default path, see below).
         bound = VF2_TOL_OPEN_INLET*(du/MED1['u']) \
             * np.abs(sl.steady_points([L1])[2]).max()
@@ -276,11 +276,11 @@ def test_vf2_open_inlet_unmodulated(omega, k):
     (3.0, 'omega/u'), (3.0, 0.), (3.0, 0.031),
 ])
 def test_vf2_open_inlet_default_path_exact_zero(bc, omega, k):
-    """Open inlet on the DEFAULT sigma_a=None path (REV-4bd9d92-02, the
-    defect of REV-f64318e-02): an open inlet has no loop, so the
+    """Open inlet on the DEFAULT sigma_a=None path (the
+    former defect): an open inlet has no loop, so the
     conservative q_in branch must not contribute at all and the
     implementation returns source_inlet exactly 0.0, not merely below the
-    1e-12 bound.  On the tree before 851399e this call returned 2.1e-17
+    1e-12 bound.  Before the fix this call returned 2.1e-17
     from the closed-form branch, so an exact-zero assertion kills that
     regression; the supplied-sigma_a path of
     test_vf2_open_inlet_unmodulated does not (there the same 0.0 holds,
@@ -294,7 +294,7 @@ def test_vf2_open_inlet_default_path_exact_zero(bc, omega, k):
         qi = np.asarray(r['source_inlet'], dtype=complex)
         assert np.all(qi == 0.), (
             f'open inlet, default path, {vf}: source_inlet={qi!r} is not '
-            'exactly zero (REV-f64318e-02)')
+            'exactly zero (open-inlet defect)')
 
 
 @pytest.mark.parametrize('omega, k', [
@@ -302,7 +302,7 @@ def test_vf2_open_inlet_default_path_exact_zero(bc, omega, k):
 ])
 def test_vf2_med2_two_groups(omega, k):
     """VF2 on MED2/PRE2: two groups, two families, zero_flux.  The root is
-    the pinned literal vector (REV-4bd9d92-02); the fresh scan must agree
+    the pinned literal vector; the fresh scan must agree
     within _ROOT_PIN_TOL relative."""
     sa_vec = flowing.critical_sigma_a(MED2, PRE2, L2, TAU2, R2,
                                       left='zero_flux', right='zero_flux')
@@ -311,7 +311,7 @@ def test_vf2_med2_two_groups(omega, k):
         assert abs(float(f_val)/pinned - 1.) <= _ROOT_PIN_TOL, (
             f'MED2 group {g}: fresh scan root {f_val!r} disagrees with the '
             f'pinned literal {pinned!r} by more than {_ROOT_PIN_TOL:.0e} '
-            'relative (REV-4bd9d92-02)')
+            'relative (pinned root moved)')
     med = dict(MED2, sigma_a=list(ROOT_MED2_ZF))
     sl = pe.Slab(med, PRE2, L2, TAU2, R2, ZF)
     k = omega/med['u'] if k == 'omega/u' else float(k)
@@ -325,7 +325,7 @@ def test_vf2_med2_two_groups(omega, k):
 
 
 def _vf2_inlet_and_c(impl_medium, omega, k, vf, lt, sl):
-    """One (omega, k, form, transit) evaluation of source_inlet (D4-scaled
+    """One (omega, k, form, transit) evaluation of source_inlet (inlet-term-scaled
     deviation of the two routes) and source_c (per-route movement against
     the pinned-root reference denominators), used only by the conditioning
     report."""
@@ -347,9 +347,9 @@ def _vf2_inlet_and_c(impl_medium, omega, k, vf, lt, sl):
 
 
 def test_vf2_root_conditioning_med1_zf():
-    """REV-4bd9d92-02 (owner ruling 2026-10-26): VF2 judges the two routes
+    """VF2 judges the two routes
     at the pinned supplied root, where the source_inlet agreement is
-    3.3e-13 of the D4 term scale (asserted by the VF2 tests).  This test
+    3.3e-13 of the inlet term scale (asserted by the VF2 tests).  This test
     measures, for the MED1/PRE1 zero_flux loop medium, the SAME comparison
     at the default (msrnoise scan) root — 4.6e-14 (relative) above the pin —
     and the per-route movement of q_in and source_c between the two roots.
@@ -405,7 +405,7 @@ def test_vf2_root_conditioning_med1_zf():
         f'default-root source_inlet deviation {dev_scan:.2e} exceeds the '
         f'conditioning envelope {_COND_DEV_ENV:.0e}: either the scan root '
         'moved closer to the pin (then this is real method error and the '
-        'ruling must be revisited) or numerics regressed')
+        'choice must be revisited) or numerics regressed')
     for name, val in (('q_in impl', sens_qi_impl), ('q_in ref', sens_qi_ref),
                       ('source_c impl', sens_sc_impl),
                       ('source_c ref', sens_sc_ref)):
@@ -418,7 +418,7 @@ def test_vf2_root_conditioning_med1_zf():
 
 def _vf5_rel(med, pre, L, tau, r, bc, omega=1.0, du=0.8):
     """Max relative difference of (A, mod) and (P, mod) at k = 0: every
-    phi_g, C_i, phi_x, C_x and source_inlet (D6)."""
+    phi_g, C_i, phi_x, C_x and source_inlet."""
     ra = _call(med, pre, L, tau, r, bc, omega, {'u': du}, 0.,
                'advective', 'modulated')
     rp = _call(med, pre, L, tau, r, bc, omega, {'u': du}, 0.,
@@ -449,7 +449,7 @@ def _vf5_case(which):
 def test_vf5_modulated_forms_agree_at_k_zero(which):
     """(A,mod) and (P,mod) agree within 1e-13 at k = 0, omega = 1 rad/s, on
     every VF2 medium (MED1/PRE1; ANE 90; MED2/PRE2, the 2-G medium, every
-    group and family: REV-87fffdd-04)."""
+    group and family: all cases)."""
     med, pre, L, tau, r, bc = _vf5_case(which)
     rel = _vf5_rel(med, pre, L, tau, r, bc)
     _record('VF5', rel, 1e-13)
@@ -516,7 +516,7 @@ def test_vf10_refusals():
 
 
 def test_vf10_generator_refusals():
-    """VF10 (REV-87fffdd-03): velocity_forcing_fv's own refusals."""
+    """VF10: velocity_forcing_fv's own refusals."""
     med, sa, sl = _slab(MED1, PRE1, L1, TAU1, R1, ZF)
     m = mesh.slab_1d(L1, 40)
     steady = sl.steady_cells(_edges(m))
@@ -546,7 +546,7 @@ def test_vf10_generator_refusals():
 
 
 def test_vf10_arrays_solve_matches_solve_coupled():
-    """VF10 (REV-87fffdd-03): solve_coupled_arrays takes source_inlet and
+    """VF10: solve_coupled_arrays takes source_inlet and
     returns the bytes of solve_coupled, on a gapped (non-uniform) mesh so a
     folding with dx_(n-1) on one of the two routes would show (M10)."""
     med, sa, sl = _slab(MED1, PRE1, L1, TAU1, R1, ZF)
@@ -578,9 +578,9 @@ def test_vf10_arrays_solve_matches_solve_coupled():
 @pytest.mark.parametrize('name', ['solve_coupled', 'solve_coupled_arrays',
                                   'steady_source_cell_averages'])
 def test_vf10_source_inlet_keyword_only(name):
-    """VF10 (REV-f64318e-03, REV-002171d-01): source_inlet is keyword-only
-    on the three solves that take it, so a positional argument cannot land
-    on it (mutant K1: the `*,` before source_inlet removed)."""
+    """VF10: source_inlet is keyword-only
+    on the three solves that take it, so a positional argument cannot land on
+    it."""
     param = inspect.signature(getattr(flowing, name)).parameters['source_inlet']
     assert param.kind is inspect.Parameter.KEYWORD_ONLY, (
         f'{name}: source_inlet is {param.kind}, not KEYWORD_ONLY')
@@ -588,9 +588,9 @@ def test_vf10_source_inlet_keyword_only(name):
 
 
 def test_vf10_multiregion_non_default():
-    """VF10 (REV-87fffdd-03): a two-region slab with the non-default
+    """VF10: a two-region slab with the non-default
     (conservative, modulated) options, against the multi-region reference
-    (Regions: the (P) interior term, the D4 inlet term, the D5 loop term).
+    (Regions: the (P) interior term, the inlet term, the loop term).
 
     The critical scale comes from the reference's own single-shooting det
     (its own expm product); the implementation checks it independently and
@@ -625,7 +625,7 @@ def test_vf10_multiregion_non_default():
 # -------------------------------------------------------------------- VF3
 
 def _qin_by_quadrature(sl, r_impl, omega, k, du, velocity_form):
-    """D5 loop-ODE quadrature check for the modulated combinations."""
+    """Loop-ODE quadrature check for the modulated combinations."""
     dC_L = np.asarray(r_impl['C_x'], dtype=complex)[:, -1]
     return pe.loop_inlet_quadrature(sl, dC_L, omega, k, du, velocity_form)
 
@@ -635,7 +635,7 @@ def _qin_by_quadrature(sl, r_impl, omega, k, du, velocity_form):
     (RF, 0.5, 'omega/u'), (RF, 3.0, 0.),
 ])
 def test_vf3_med1_loop_quadrature(bc, omega, k):
-    """VF3: modulated source_inlet matches the loop-ODE quadrature (D5)."""
+    """VF3: modulated source_inlet matches the loop-ODE quadrature (modulated loop transit)."""
     med, sa, sl = _slab(MED1, PRE1, L1, TAU1, R1, bc)
     k = omega/MED1['u'] if k == 'omega/u' else float(k)
     du = 0.8
@@ -657,7 +657,7 @@ def test_vf3_med1_loop_quadrature(bc, omega, k):
     (5.0, 'omega/u'), (5.0, 0.),
 ])
 def test_vf3_ane90_loop_quadrature(omega, k):
-    """VF3: modulated source_inlet matches the loop-ODE quadrature (D5)."""
+    """VF3: modulated source_inlet matches the loop-ODE quadrature (modulated loop transit)."""
     med = dict(ANE90, sigma_a=ANE90['sigma_a'])
     sl = pe.Slab(med, ANE90_PRE, ANE90_L, ANE90_TAU, ANE90_R, ZF)
     k = omega/ANE90['u'] if k == 'omega/u' else float(k)
@@ -695,7 +695,7 @@ def _critical_factor(med, pre, L, tau, r, bc):
 
 def _static_worth(med, pre, L, tau, r, bc, x, omega, k, du_forcing, sigma_forcing,
                   loop_time_fixed=True):
-    """R0 per group from two propagating responses (D10)."""
+    """R0 per group from two propagating responses."""
     m = mesh.slab_1d(L, 10)
     # Common critical sigma_a for the base speed u
     sa = flowing.critical_sigma_a(med, pre, L, tau, r, left=bc[0], right=bc[1])
@@ -723,7 +723,7 @@ def _static_worth(med, pre, L, tau, r, bc, x, omega, k, du_forcing, sigma_forcin
 
 def _static_worth_combo(med, pre, L, tau, r, bc, x, omega, du_forcing, sigma_forcing,
                         velocity_form, loop_transit):
-    """R0 per group for one (velocity_form, loop_transit) combination (D10)."""
+    """R0 per group for one (velocity_form, loop_transit) combination."""
     m = mesh.slab_1d(L, 10)
     sa = flowing.critical_sigma_a(med, pre, L, tau, r, left=bc[0], right=bc[1])
     if isinstance(sa, tuple):
@@ -777,7 +777,7 @@ def _component_errors(sl, fv_phi, fv_C, exact):
 
 def _fv_solve(sl, med, L, tau, ret, bc, omega, du, k, vf, lt, n):
     """FV solve driven by the implementation's own cell-averaged sources
-    (REV-87fffdd-08 nit 3: source_n, source_c and source_inlet all come
+    (source_n, source_c and source_inlet all come
     from propagating_reference_cell_averages; the test reference stays the
     comparison target, so a source-form bug in the implementation cannot
     cancel between driver and target)."""
@@ -865,12 +865,12 @@ def test_vf4_static_worth_med2():
     ('advective', 'modulated'), ('conservative', 'modulated'),
 ])
 def test_vf6_circuit_balance(med, sl, omega, k, vf, lt):
-    """VF6: precursor balance over the circuit (D9).  REV-87fffdd-07: the
+    """VF6: precursor balance over the circuit.  The
     core-side quantities (N_core, int b, dC(L-)) are taken from the
     implementation's own returned C, phi and C_x arrays of
     propagating_reference_cell_averages, not from the test reference, so the
     balance actually closes on the production arrays; V_core and the loop
-    quantities stay test-side (the card's independent loop-ODE closed forms).
+    quantities stay test-side (the specification's independent loop-ODE closed forms).
     Both steady states are unit-production normalized, so the two sides are
     on one scale."""
     if lt == 'modulated' and sl.tau is None:
@@ -920,9 +920,9 @@ def _vf7_id(case):
     return '-'.join(str(v) for v in case)
 
 
-# TASK-20261130-01 P4 (card rule 1): the default leg runs the strength-2
+# The default leg runs the strength-2
 # covering subset (15 of 24), chosen greedily in collection order over the
-# factors (vf, lt, k, omega) by scripts/test_trim.py grid-subset; every pair
+# factors (vf, lt, k, omega) by a pairwise-covering trim; every pair
 # of factor levels is still met, omega = 5 rad/s on four cases. The nine
 # left out had no unique arc and were the only killer of no frozen-sample
 # mutant at base. MSRNOISE_TRIM_FULL=1 runs the whole grid, same node ids.
@@ -1017,13 +1017,13 @@ def test_vf9a_generator_default_matches_velocity_forcing():
 
 @pytest.mark.parametrize('k', ['omega/u', 'zero', 'off'])
 def test_vf9b_conservative_flux_form(k):
-    """VF9(b): cell-0 total b_C + (u/dx_0) q_in equals the D7 flux form.
-    REV-87fffdd-06: checked at k = omega/u ('omega/u', where kappa = 0),
+    """VF9(b): cell-0 total b_C + (u/dx_0) q_in equals the flux form.
+    Checked at k = omega/u ('omega/u', where kappa = 0),
     k = 0 ('zero', kappa = omega/u) and off-resonance k = 0.031 ('off',
     |kappa*ell| = 2.22 and |E(kappa)| = 96.8 cm != ell = 120 cm).  At k = omega/u
     the loop kernel degenerates, E(0) = ell, so a generator that used ell
     where it must use E(kappa) survives there and only; the two off-resonant
-    values kill that mutant (verifier V1 of the base implementation)."""
+    values catch it."""
     med, sa, sl = _slab(MED1, PRE1, L1, TAU1, R1, ZF)
     m = mesh.slab_1d(L1, 40)
     edges = _edges(m)
@@ -1062,13 +1062,13 @@ def test_vf9b_conservative_flux_form(k):
 
 
 _VF9C_LADDERS = {
-    # REV-87fffdd-06: k = omega/u keeps the committed 100-cell ladder; the
+    # k = omega/u keeps the committed 100-cell ladder; the
     # strictly-static pattern k = 0 is pre-asymptotic there (the conservative/
     # unmodulated first order measured 0.57 on 100 -> 200), so its ladder
     # starts at 400 cells, where every combination shows >= 0.92; the off-
     # resonance k = 0.031 converges at the same rate as the resonant case.
-    # A generator replacing the loop kernel E(kappa) by ell (verifier V1)
-    # moves the driven inlet and fails the k = 0 and k = 0.031 readings.
+    # A generator replacing the loop kernel E(kappa) by ell moves the driven
+    # inlet and fails the k = 0 and k = 0.031 readings.
     'omega/u': (100, 200, 400, 800),
     'zero': (400, 800, 1600, 3200),
     'off': (100, 200, 400, 800),
@@ -1152,7 +1152,7 @@ def _vf9_gapped_orders(vf, lt, blocks=_GAPPED_BLOCKS):
     ('advective', 'modulated'), ('conservative', 'modulated'),
 ])
 def test_vf9d_gapped_mesh_inlet_folding(vf, lt):
-    """VF9(d) (REV-87fffdd-02, owner ruling 2026-10-26): on a non-uniform
+    """VF9(d): on a non-uniform
     (gapped) mesh of 96/192/384 cells, where dx_(n-1) = 4 dx_0, the
     generator-driven solve keeps an observed order >= 0.9 in phi and C, so
     the inlet is folded as (u/dx_0) q_in.  Mutant M10, folding it with
@@ -1301,7 +1301,7 @@ def _steady_source_mutant_case(sl, med, omega, du, k, vf, lt):
     return _component_errors(sl, fv_phi, fv_C, exact)
 
 
-# VF11 mutant matrix (owner re-specifications 2026-10-26; REV-87fffdd-02).
+# VF11 mutant matrix (as re-specified).
 #
 # A source edit cannot live in the repository, so the committed module
 # reproduces each mutation as a wrapper around the real API.  The matrix
@@ -1316,36 +1316,36 @@ def _steady_source_mutant_case(sl, med, omega, du, k, vf, lt):
 #   M10      wraps the real flowing.solve_coupled, scaling the inlet by
 #            dx_0/dx_(n-1) (the effect of folding with the last cell width);
 #            the gapped-mesh VF9(d) order then falls from about 1.0 to about
-#            0.01 in the three combinations that carry an inlet.  Kept on the
-#            owner's 2026-10-26 ruling, killed by a non-uniform mesh
+#            0.01 in the three combinations that carry an inlet.  It is
+#            kept, killed by a non-uniform mesh
 #            carrying source_inlet.  (advective, unmodulated) adds no inlet
 #            (q_in is exactly zero), so M10 is a no-op in that combination;
 #            VF9(d) asserts the zero rather than reading its pass as a kill.
 #   M13      scales the real returned source_inlet of
 #            propagating_reference_cell_averages by 1 + 2^-40 on a
-#            NON-DEFAULT call (conservative and modulated; owner
-#            re-specification 2026-10-26, because the default path's q_in is
+#            NON-DEFAULT call (conservative and modulated;
+#            re-specified because the default path's q_in is
 #            exactly zero).  VF5's k = 0 coincidence no longer holds
 #            (2^-40 = 9.09e-13 > 1e-13).
 #   M3-M9, M12  substitute a wrong q_in in a wrapper around the real
 #            flowing._propagating_solve.  That proves the reference
 #            comparison is sensitive to the observable, not that the source
 #            line itself is covered; source-edit runs of the same mutations
-#            (a scratch tree on PYTHONPATH) are the evidence of record for
+#            (a scratch tree on PYTHONPATH) are the evidence for
 #            those.
 #
 # M13 as first written (the default path's q_in multiplied by 1 + 2^-40) was
-# a provable no-op; the owner's 2026-10-26 re-specification moved it to a
+# a provable no-op; a re-specification moved it to a
 # non-default call, where the mutated quantity is observable.
 #
-# Observed on the committed tree (native SkylakeX, 2026-10-26), so no branch
+# Observed on the committed tree (native SkylakeX), so no branch
 # passes vacuously: M1 5.4e-1, M2 1.1, M3 1.0, M4 5.5e-1, M5 9.9e-1,
 # M6 1.1e-1, M7 1.2, M8 1.9, M9 7.5e-1, M11 phi 1.1 / C 0.67, M12 2.7e-2
 # (threshold 1e-9), M10 min order 0.009 (threshold 0.9), M13 VF5 rel
 # 9.09e-13 (threshold 1e-13).
 #
 # Source-edit runs of the branches whose wrapper mutates a re-implementation
-# (scratch copies of src/ on sys.path, 2026-10-26; the scope of each run is
+# (scratch copies of src/ on sys.path; the scope of each run is
 # the committed test named): m10-src (dx_0 -> dx_(n-1) in solve_coupled and
 # solve_coupled_arrays) fails 3 of 4 VF9(d) cases; m11-src
 # (steady_source_cell_averages ignores source_inlet) fails 3 of 4 VF8 cases;
@@ -1430,8 +1430,8 @@ def test_vf11_mutants_fail(monkeypatch, mutant):
 # -------------------------------------------------------------------- report
 
 # The names VF12's <= 0.1 rule covers: VF2's field rows, VF4 and VF5.  (The
-# two VF2 source components are reported only, exempt by the owner's
-# 2026-10-26 amendment.)  Their values come from the VF2, VF4 and VF5 tests
+# two VF2 source components are reported only, exempt as
+# roundoff bounds.)  Their values come from the VF2, VF4 and VF5 tests
 # of this module, so this report asserts the rule only over what they record.
 VF12_NAMES = ('VF2_fields', 'VF4', 'VF5')
 
@@ -1442,17 +1442,17 @@ def test_report_worst_deviations():
 
     The <= 0.1 rule of VF12 is asserted for VF2's field rows, VF4 and VF5.
     The two VF2 source components are roundoff bounds on the 2-G medium and
-    are exempt by the owner's 2026-10-26 amendment: they are reported with
+    are exempt: they are reported with
     their ratios (0.92 source_inlet, 0.77 source_c) and their raw values.
 
     `_WORST` is filled by the VF2, VF4 and VF5 tests of this module, so the
     rule can be asserted only when they have run.  Selected alone the report
     says that nothing was recorded and skips; it does not pass as if the
-    deviations had been checked (REV-4bd9d92-01).
+    deviations had been checked.
     """
     print('\nWORST_DEVIATIONS (value over its tolerance):', _WORST)
     print('RAW_DEVIATIONS:', _RAW)
-    # REV-4bd9d92-02: default-root values and per-route root sensitivities
+    # default-root values and per-route root sensitivities
     # of the VF2 source comparison — the conditioning of the near-critical
     # problem, reported beside (never judged as) the method-error ratios.
     print('ROOT_CONDITIONING (default-root values and root sensitivities; '

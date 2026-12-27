@@ -1,13 +1,10 @@
-"""Gates Y1-Y9 (with Y1b and Y4b) and the readings C1-C4 of card
-TASK-20261012-03 P3 (time-domain synthesis, msrnoise.synthesis), with the
-P3 addendum of 2026-10-15 (section C) and the owner's answers of the same
-day: OQ-22 (a), T-C stays at n = 512 with the default void and l = 20 cm,
-synthesized with outside='flag', its 623 flags carried and asserted (C4);
-OQ-21 (b), the flag extension is a later phase (no new noise_field flag is
-tested here).
+"""Checks Y1-Y9 (with Y1b and Y4b) and the readings C1-C4 of time-domain
+synthesis (msrnoise.synthesis), with the derived bounds of section C. T-C
+stays at n = 512 with the default void and l = 20 cm, synthesized with
+outside='flag', its 623 flags carried and asserted (C4); no new noise_field
+flag is tested here.
 
-References, derived here and not read from the code under test or from the
-implementer's or the planner's scripts:
+References, derived here and not read from the code under test:
 
 * Y1b: the draws regenerated from the result's seed record by C2 in this
   module's own code (SeedSequence(entropy, spawn_key) -> PCG64; z =
@@ -49,8 +46,8 @@ implementer's or the planner's scripts:
   then times, then amplitudes) and X_d,j = fs H_d,j sum_n a_n (cos(omega_j
   t_n) - i sin(omega_j t_n)) summed here void by void.
 * Sidak: t_crit = t_{R-1}^{-1}(1 - (1 - (1 - 1e-3)^(1/m))/2), checked
-  against the addendum's derived bounds (4.0041, 5.8161, 5.3736, 6.8906).
-* Y8 input checks (owner 2026-10-16, "Magnitude bound"): b_m = DBL_MAX/(4m)
+  against the derived bounds (4.0041, 5.8161, 5.3736, 6.8906).
+* Y8 input checks (the magnitude bound): b_m = DBL_MAX/(4m)
   from exact rational arithmetic; the stated decision r = sqrt(x^2 + y^2) >
   b_m 2^-1021, x, y = parts x 2^-1021, in Python floats (math.sqrt); exact
   arithmetic (Fraction) with the stated rounding band b_m (1 -+ 2^-51); |z|
@@ -63,34 +60,29 @@ seeds SeedSequence(20261012).spawn(R), child r for record r; m the tests
 left after exclusions; a Y4 entry is excluded where its seed standard
 deviation is <= 1e-12 sqrt(E_dd E_ee) at that bin, and the exclusions are
 listed in the failure message and in the report. No reseeding: a failure
-here is a defect signal (stop for owner).
+here is a defect signal.
 
-Default suite (about 1.5-2 min on a loaded owl at 4-6 threads; the
-addendum's 20 s estimate did not include the module's per-bin input
-checks, mainly spectra.check_csd, about 0.3 s for each of the 256 records
-of T-A, T-B, the Y5c mirror and Y9 (b)): Y1, Y1b, Y2, Y3 and Y4 on T-A
-and T-B, Y4b, Y5 (a, b, c), Y6 on T-A and T-B (reported), Y8, Y9 (a, b),
-C1-C3, and small deterministic Poisson-train checks (regeneration from
-the seed record, m2, expected_csd; the void sum over several chunks of the
-phase matrix, with the module's chunk size lowered and with a train above
-it). The input checks are also run over several chunks of bins, with the
-module's check chunk lowered (decisions and the refused bin unchanged),
-and the seed record's kernel reading over stand-in libraries (failures,
-disagreement). The magnitude bound is checked at its edge for m = 1, 2, 3
-and D != Q, in every input, in four memory layouts and, in two fresh
+Default suite (about 1.5-2 min on a loaded reference machine at 4-6 threads):
+Y1, Y1b, Y2, Y3 and Y4 on T-A and T-B, Y4b, Y5 (a, b, c), Y6 on T-A and T-B
+(reported), Y8, Y9 (a, b), C1-C3, and small deterministic Poisson-train checks
+(regeneration from the seed record, m2, expected_csd; the void sum over several
+chunks of the phase matrix, with the module's chunk size lowered and with a
+train above it). The input checks are also run over several chunks of bins,
+with the module's check chunk lowered (decisions and the refused bin
+unchanged), and the seed record's kernel reading over stand-in libraries
+(failures, disagreement). The magnitude bound is checked at its edge for m = 1,
+2, 3 and D != Q, in every input, in four memory layouts and, in two fresh
 interpreters, at numpy's X86_V3 and baseline dispatch levels
-(NPY_DISABLE_CPU_FEATURES, about 1 s each); the final check of the records
-on overflowing finite inputs of every entry point. MSRNOISE_ST_P3_FULL=1
-adds T-C (C4, Y1-Y4, Y6), Y7, Y9 (c) and 4000 random entries at the bound
-over the layouts and dispatch levels (the whole module about 4.5 min per
-kernel). MSRNOISE_ST_P3_REPORT=<path>
-writes the reported values (Y6, the largest |t| per family, the
-exclusions, the Y7 kurtosis and its Gaussian baseline, and this module's
-own ctypes readings of numpy's OpenBLAS runtime core: here, in a fresh
-interpreter without OPENBLAS_CORETYPE, and the forced value) to that JSON
-file.
+(NPY_DISABLE_CPU_FEATURES, about 1 s each); the final check of the records on
+overflowing finite inputs of every entry point. MSRNOISE_ST_FULL=1 adds T-C
+(C4, Y1-Y4, Y6), Y7, Y9 (c) and 4000 random entries at the bound over the
+layouts and dispatch levels (the whole module about 4.5 min per kernel).
+MSRNOISE_ST_REPORT=<path> writes the reported values (Y6, the largest |t| per
+family, the exclusions, the Y7 kurtosis and its Gaussian baseline, and this
+module's own ctypes readings of numpy's OpenBLAS runtime core: here, in a fresh
+interpreter without OPENBLAS_CORETYPE, and the forced value) to that JSON file.
 
-Judgment call (flagged for the verifier): a lower band edge in (0, fs/N) is
+Judgment call: a lower band edge in (0, fs/N) is
 ACCEPTED when B starts at bin 1. C1 and M4 define the band by the selected
 set B = {j : lo <= f_j <= hi}, which must be nonempty and inside {1, ...,
 N/2 - 1}; no grid frequency lies in (0, fs/N), so such an edge selects
@@ -125,16 +117,16 @@ import scipy.stats
 from msrnoise import spectra
 from msrnoise import synthesis as sy
 
-FULL = os.environ.get('MSRNOISE_ST_P3_FULL') == '1'
-full_only = pytest.mark.skipif(not FULL, reason='opt-in: MSRNOISE_ST_P3_FULL=1')
-REPORT_PATH = os.environ.get('MSRNOISE_ST_P3_REPORT')
+FULL = os.environ.get('MSRNOISE_ST_FULL') == '1'
+full_only = pytest.mark.skipif(not FULL, reason='opt-in: MSRNOISE_ST_FULL=1')
+REPORT_PATH = os.environ.get('MSRNOISE_ST_REPORT')
 
 ROOT = Path(__file__).resolve().parents[1]
 ENTROPY = 20261012
 FAMILY_ALPHA = 1e-3
 EXCLUDE_RTOL = 1e-12
 
-# T-A, T-B (fixed by the card)
+# T-A, T-B (fixed by the specification)
 TAU = 3.7e-3
 FS_AB, N_AB, M_AB, R_AB = 2000.0, 2**14, 2**10, 64
 # every bin 1..N/2 - 1: both edges are exactly the rfftfreq values on this grid
@@ -509,8 +501,8 @@ def y9b_set():
 # the Sidak bound and the reference formulas themselves
 # ===========================================================================
 
-def test_t_crit_matches_the_addendum_bounds():
-    """The Sidak bound written here reproduces the addendum's derived bounds
+def test_t_crit_matches_the_derived_bounds():
+    """The Sidak bound written here reproduces the derived bounds
     (Y3 reading): R = 64, m = 6 -> 4.0041, m = 4599 -> 5.8161; R = 32, m =
     136 -> 5.3736, m = 9984 -> 6.8906."""
     for R, m, bound in ((64, 6, 4.0041), (64, 4599, 5.8161), (32, 136, 5.3736),
@@ -555,8 +547,8 @@ def test_c1_api_signatures():
     S_band, fs, N, nperseg, band_hz); fft_grid(fs, N)."""
     kw = dict(verified_band_hz=None, outside='refuse', unverified=None, provenance=None)
     pos, kwo = _params(sy.synthesize_csd)
-    # card TASK-20261012-03 P6d amendment 4 (OQ-67 (a)): synthesize_csd gains the
-    # keyword-only factor, default 'eigh' (retargeted from the C1 list above)
+    # the opt-in Cholesky factor: synthesize_csd gains the
+    # keyword-only factor, default 'eigh' (added to the C1 list above)
     assert pos == ['S_band', 'fs', 'N', 'band_hz', 'seed'] and kwo == dict(kw, factor='eigh')
     assert sy.FACTORS == ('eigh', 'cholesky')
     pos, kwo = _params(sy.synthesize_modes)
@@ -572,8 +564,8 @@ def test_c1_api_signatures():
 
 def test_c1_imports_numpy_scipy_signal_spectra_only():
     """C1: synthesis.py imports numpy, scipy.signal and spectra only (AST),
-    plus the standard-library ctypes (owner, 2026-10-16, a post-results
-    change of C1: only to read scipy-openblas's runtime core name for the
+    plus the standard-library ctypes (added to C1 only to
+    read scipy-openblas's runtime core name for the
     seed record); no other msrnoise module and no solver module."""
     tree = ast.parse(Path(sy.__file__).read_text())
     seen = set()
@@ -1057,7 +1049,7 @@ def test_c2_sq_refusal_names_the_first_failing_bin(nonherm, nonpsd):
 
 
 def test_c2_sq_zero_bin_is_accepted():
-    """C2 (REV-abbb280-02): an all-zero Sq bin (the modes switched off there:
+    """C2: an all-zero Sq bin (the modes switched off there:
     smallest = largest = 0, and 0 >= -1e-12 x 0) is accepted, alone among
     nonzero bins and as the whole band; L_q and the mode records are exactly
     0 at such a bin, and an all-zero Sq without Se gives x exactly 0. The
@@ -1085,7 +1077,7 @@ def test_c2_sq_zero_bin_is_accepted():
 
 
 def test_c2_sq_hermitian_test_has_check_csd_rtol():
-    """C2 (REV-abbb280-02): the Sq Hermitian test is check_csd's allclose per
+    """C2: the Sq Hermitian test is check_csd's allclose per
     bin, |a - a^H| <= atol + rtol |a^H| entrywise with atol = 1e-12 max|a| of
     the bin and rtol = 1e-12, not atol alone. On c [[1, 1], [1, 1]] (c =
     1e8, 1, 1e-8 in three bins; |a^H| = max|a| there, so the bound is 2e-12
@@ -1178,7 +1170,7 @@ def test_c2_seed_forms_and_reproduction():
 
 
 def test_c2_seed_record_pool_size():
-    """C2 (REV-aa4675b-02): the seed record holds the SeedSequence's pool
+    """C2: the seed record holds the SeedSequence's pool
     size, which the record's reproduce line uses: numpy's default 4 for an
     int seed and a spawned child, and 8 for SeedSequence(..., pool_size=8),
     whose record is reproduced bitwise only with that pool size (with the
@@ -1237,7 +1229,7 @@ def test_c3_result_records():
                                                                    nested=dict(a=[1, 2]))
     conv = res['conventions']
     # every spectra key is carried with spectra's value, 'variance' included
-    # (REV-856f46b-01: synthesis no longer overrides it)
+    # (synthesis no longer overrides it)
     for k, v in spectra.conventions().items():
         assert conv[k] == v, k
     assert conv['cross_spectrum'] == 'S_ij = E[Y_i conj(Y_j)]'
@@ -1341,7 +1333,7 @@ def test_c3_verified_band_edges_inclusive():
 
 
 def test_c3_conventions_keep_spectra_variance():
-    """REV-856f46b-01: synthesis.conventions() carries every key of
+    """synthesis.conventions() carries every key of
     spectra.conventions() with spectra's value, conventions()['variance']
     included, and states the record variance of Y3 (E[(1/N) x x^T] = sum_B
     Re S df) under its own key; the welch_csd and expected_welch results and
@@ -1404,20 +1396,19 @@ def own_blas_library():
 
 
 def test_c2_seed_record_blas_kernel():
-    """REV-856f46b-03 and the owner's C1 change of 2026-10-16: bitwise
+    """Bitwise
     reproduction is per BLAS kernel (Y8, "on the same kernel"), so the seed
     record names numpy's OpenBLAS RUNTIME kernel in blas_kernel on all three
-    routes, equal to this module's own ctypes reading (e.g. SkylakeX on owl,
+    routes, equal to this module's own ctypes reading (e.g. SkylakeX natively,
     Haswell under OPENBLAS_CORETYPE=Haswell), and its note is then the plain
     BLAS_KERNEL_NOTE; None only where that reading fails too, with a note
     saying why. The build target that numpy.show_config reports (its
     'openblas configuration' string, which names Haswell for a DYNAMIC_ARCH
     build on any CPU) is recorded nowhere in the seed record; blas_library
     is numpy's BLAS name and version as numpy.show_config reports them
-    wherever show_config is readable (REV-abbb280-01: never 'unavailable'
-    there).
+    wherever show_config is readable (never 'unavailable' there).
 
-    The forced kernel (REV-abbb280-03): the own reading in this process
+    The forced kernel: the own reading in this process
     equals the own reading of a fresh interpreter under the same environment,
     OPENBLAS_CORETYPE included, so the variable reached OpenBLAS when it
     loaded (a variable set after numpy's import would leave this process on
@@ -1427,8 +1418,8 @@ def test_c2_seed_record_blas_kernel():
     Sandybridge, Haswell and SkylakeX, so 21 of OpenBLAS's 26 x86-64 type
     names are read as another (Zen as Haswell, Prescott as Katmai, Atom as
     Nehalem, Steamroller as Sandybridge, Cooperlake as SkylakeX; measured on
-    owl under each name).
-    For the cross-run leg's value Haswell (any case) the reading is
+    the reference machine under each name).
+    For the Haswell run's value Haswell (any case) the reading is
     'Haswell' itself. The readings go to the report (the native one from a
     fresh interpreter without OPENBLAS_CORETYPE)."""
     core = own_blas_core()
@@ -1603,7 +1594,7 @@ def _note_reason(note):
 
 @pytest.mark.parametrize('failure', tuple(_KERNEL_FAILURES))
 def test_c2_seed_record_blas_kernel_failure_is_recorded(monkeypatch, failure):
-    """The owner's C1 change of 2026-10-16: where the kernel cannot be read,
+    """Where the kernel cannot be read,
     the synthesis call still succeeds and its seed record holds blas_kernel
     None and a note that gives the reason after BLAS_KERNEL_NOTE, on all
     three routes; the draws are unchanged (bitwise the same x) and so is
@@ -1614,7 +1605,7 @@ def test_c2_seed_record_blas_kernel_failure_is_recorded(monkeypatch, failure):
     an OSError nor an AttributeError), two OpenBLAS libraries whose cores
     disagree (FakeCoreA, FakeCoreB), a NULL and an empty core name, no
     loaded name with openblas in it (a libfoo.so that exports the symbol is
-    not read), and an OpenBLAS library without the symbol. REV-abbb280-01:
+    not read), and an OpenBLAS library without the symbol.
     the injected cause (the exception's type and text, or the two cores) is
     in the reason."""
     S, fs, N, band, bins = small_case(2)
@@ -1632,7 +1623,7 @@ def test_c2_seed_record_blas_kernel_failure_is_recorded(monkeypatch, failure):
 
 
 def test_c2_seed_record_blas_kernel_reasons_differ(monkeypatch):
-    """REV-abbb280-01: the reason names the failure, so the failures of
+    """The reason names the failure, so the failures of
     test_c2_seed_record_blas_kernel_failure_is_recorded with different
     causes give different reasons (the NULL and the empty core name are one
     cause, a missing core name: only the NULL one is compared)."""
@@ -1671,7 +1662,7 @@ def test_c2_seed_record_blas_kernel_libraries_that_agree(monkeypatch):
 
 @pytest.mark.parametrize('broken', ('raises', 'no-build-dependencies'))
 def test_c2_seed_record_blas_library_unavailable(monkeypatch, broken):
-    """REV-abbb280-01: blas_library is 'unavailable' where numpy.show_config
+    """blas_library is 'unavailable' where numpy.show_config
     cannot be read (it raises, or it has no 'Build Dependencies'), on all
     three routes; the call succeeds, the kernel reading and the draws are
     unchanged."""
@@ -1768,7 +1759,7 @@ def test_y8_band_outside_refused():
 
 
 def test_y8_band_edges_open_point():
-    """Judgment call (module docstring; flagged for the verifier): a lower
+    """Judgment call (module docstring): a lower
     edge in (0, fs/N) selects bin 1 first and is accepted, with B identical
     to lo = fs/N; an upper edge in (f_{N/2-1}, fs/2) selects up to N/2 - 1
     and is accepted. DC and Nyquist stay exactly 0."""
@@ -1854,15 +1845,15 @@ def test_y8_non_finite_refused():
 # ===========================================================================
 # Y8: the input checks of a CSD or covariance stack (|B|, m, m) (S_band of
 # synthesize_csd and expected_welch, Sq_band with m = Q, Se_band with m = D;
-# owner 2026-10-16, "Magnitude bound", which replaced the 8bfa138 rule that
-# refused an entry only where numpy's complex abs computed its modulus as
-# infinite): an entry with a NaN or an infinity in a part is refused as
-# 'must be finite', else one whose modulus exceeds b_m = DBL_MAX/(4m) as
-# 'must be bounded', at the first bin in band order, the first reason first
-# within a bin; then every returned record is checked finite. References
-# written here: b_m from exact rational arithmetic, the stated decision in
-# Python floats (math.sqrt), exact arithmetic with the stated rounding band
-# b_m (1 -+ 2^-51), and |z| rounded to the nearest double exactly.
+# the magnitude bound, not a rule that refuses an entry only where numpy's
+# complex abs computes its modulus as infinite): an entry with a NaN or an
+# infinity in a part is refused as 'must be finite', else one whose modulus
+# exceeds b_m = DBL_MAX/(4m) as 'must be bounded', at the first bin in band
+# order, the first reason first within a bin; then every returned record is
+# checked finite. References written here: b_m from exact rational arithmetic,
+# the stated decision in Python floats (math.sqrt), exact arithmetic with the
+# stated rounding band b_m (1 -+ 2^-51), and |z| rounded to the nearest double
+# exactly.
 # ===========================================================================
 
 DBL_MAX = sys.float_info.max
@@ -2057,7 +2048,7 @@ BASE2 = np.array([[2.0, 0.5-0.25j], [0.5+0.25j, 1.0]])
 
 @pytest.mark.parametrize('where,v', _BAD_ENTRIES)
 def test_y8_non_finite_or_unbounded_entry_refused(where, v):
-    """Y8, REV-856f46b-04, owner 2026-10-16: a NaN or an infinity in the
+    """Y8: a NaN or an infinity in the
     real or the imaginary part of one entry is refused as 'must be finite'
     and finite parts of modulus above b_2 (1.5e308 (1 + 1j), modulus
     2.1e308) as 'must be bounded' (naming b_2 and m = 2), at band index 9,
@@ -2069,9 +2060,8 @@ def test_y8_non_finite_or_unbounded_entry_refused(where, v):
     precede the matrix tests. K_band and H_band refuse a NaN or an infinity
     in either part and are not CSD stacks: the 'bound' entry there reaches
     the final check of the records (the products overflow), not a bound
-    refusal. Retargeted: the 'bound' parameter replaces the 8bfa138
-    'modulus' one of test_y8_non_finite_parts_refused, refused then as
-    'must be finite' because numpy's complex abs overflowed."""
+    refusal. The 'bound' parameter covers an entry whose
+    numpy complex abs overflows."""
     fs, N, band = 1000.0, 1000, (10.0, 25.0)
     nb = band_bins(fs, N, band).size
     assert nb == 16
@@ -2118,7 +2108,7 @@ def test_y8_non_finite_or_unbounded_entry_refused(where, v):
 
 
 def test_y8_input_check_order():
-    """Y8 (owner 2026-10-16): the first failing bin in band order is named,
+    """Y8: the first failing bin in band order is named,
     with the NaN/infinity reason first within a bin: (a) a NaN at (1, 1) and
     an over-bound entry at (0, 1) of bin 4, or a NaN imaginary part at (0, 1)
     and an over-bound (0, 0): 'must be finite', band index 4; (b) over-bound
@@ -2166,18 +2156,17 @@ BASE3 = np.array([[3.0, 0.5-0.25j, 0.1j], [0.5+0.25j, 2.0, 0.2], [-0.1j, 0.2, 1.
 @pytest.mark.parametrize('m,ij', [(2, (1, 0)), (2, (0, 1)), (3, (1, 0)), (3, (2, 0)),
                                   (3, (2, 1)), (3, (0, 2))])
 def test_y8_bound_single_triangle_entry_refused(m, ij, inp):
-    """Y8, REV-0752d2c-01 (b), owner 2026-10-16 ("every entry"): a
+    """Y8 (every entry): a
     non-Hermitian bin 9 whose only over-bound entry lies in ONE triangle
     (its mirror keeps the Hermitian base value) is refused as 'must be
     bounded (band index 9: ...)' naming b_m and m, in each input (inp:
     S_band of synthesize_csd and of expected_welch, Sq_band, Se_band; one
-    case each, so each stack kills the mutants on its own), before the
-    Hermitian test and with no warning; entries 3e307 (above b_2 = 2.2e307
-    and b_3 = 1.5e307), -1e308 i and 1.5e308 (1 + 1j) (finite parts,
-    modulus 2.1e308). Below the diagonal it kills a bound judged on the
-    upper triangle (verifier mutant V31, np.triu), above it one judged on
-    the lower triangle; the over-bound entries of the other Y8 tests are on
-    the diagonal or in conjugate pairs."""
+    case each, so each stack is tested on its own), before the Hermitian test
+    and with no warning; entries 3e307 (above b_2 = 2.2e307 and b_3 = 1.5e307),
+    -1e308 i and 1.5e308 (1 + 1j) (finite parts, modulus 2.1e308). Below the
+    diagonal it catches a bound judged on the upper triangle (np.triu), above
+    it one judged on the lower triangle; the over-bound entries of the other Y8
+    tests are on the diagonal or in conjugate pairs."""
     fs, N, band = 1000.0, 1000, (10.0, 25.0)
     nb = band_bins(fs, N, band).size
     s0 = np.tile({2: BASE2, 3: BASE3}[m], (nb, 1, 1)).astype(complex)
@@ -2198,7 +2187,7 @@ def test_y8_bound_single_triangle_entry_refused(m, ij, inp):
 
 
 def test_y8_magnitude_bound_values():
-    """b_m = DBL_MAX/(4m), the double nearest (owner 2026-10-16): the
+    """b_m = DBL_MAX/(4m), the double nearest: the
     module's bound equals own_bound (exact rational) for m = 1..8, 12, 16 and
     1024; b_1 = DBL_MAX/4 exactly, 0x1.fffffffffffffp+1021, and every scaled
     bound b_m 2^-1021 is exact. The Python-float decision agrees with exact
@@ -2269,9 +2258,9 @@ def _edge_stack(nb, m, k, where, z):
 
 @pytest.mark.parametrize('m', (1, 2, 3))
 def test_y8_bound_edge_every_input(m):
-    """Y8, the magnitude bound at its edge (owner 2026-10-16; implementer
-    mutants B1, B2, B4-B7, R2-R4): at band index 5 of a 16-bin stack, each
-    entry of _edge_entries(m) is refused as 'must be bounded' (naming b_m and
+    """Y8, the magnitude bound at its edge: at band index 5 of a 16-bin stack,
+    each entry of _edge_entries(m) is refused as 'must be bounded' (naming b_m
+    and
     m) or accepted, by exact arithmetic (4x outside the stated band) or, on
     an axis at |z| = b_m exactly, by the rule (r = beta: accepted), in each
     CSD and covariance input (S_band of synthesize_csd and expected_welch,
@@ -2298,13 +2287,13 @@ def test_y8_bound_edge_every_input(m):
 
 @pytest.mark.parametrize('D,Q', ((1, 4), (4, 1), (2, 3)))
 def test_y8_bound_uses_each_stack_size(D, Q):
-    """Y8: Sq_band is judged with m = Q and Se_band with m = D (implementer
-    mutants B3, B4): with |B| = 16 an Sq diagonal entry b_Q (1 + 2^-49) is
-    refused naming m = Q and b_Q (1 - 2^-49) accepted, likewise an Se entry
-    around b_D. For (1, 4) and (4, 1) the refused entry of the larger stack
-    lies below the smaller stack's bound and the accepted entry of the
-    smaller stack above the larger stack's bound, so a bound taken from the
-    other stack, from |B| or from m^2 entries decides otherwise."""
+    """Y8: Sq_band is judged with m = Q and Se_band with m = D: with |B| = 16
+    an Sq diagonal entry b_Q (1 + 2^-49) is refused naming m = Q and b_Q (1 -
+    2^-49) accepted, likewise an Se entry around b_D. For (1, 4) and (4, 1) the
+    refused entry of the larger stack lies below the smaller stack's bound and
+    the accepted entry of the smaller stack above the larger stack's bound, so
+    a bound taken from the other stack, from |B| or from m^2 entries decides
+    otherwise."""
     fs, N, band = 1000.0, 1000, (10.0, 25.0)
     nb = band_bins(fs, N, band).size
     K = np.zeros((nb, D, Q), dtype=complex)
@@ -2330,7 +2319,7 @@ def test_y8_bound_uses_each_stack_size(D, Q):
 # entries whose exact modulus lies within the stated band of b_m (m = 1, 2),
 # with their class: 'rule-accepts', the rule accepts although |z| rounded to
 # the nearest double exceeds b_m; 'rule-refuses', the reverse; 'agree', both
-# refuse or both accept. Found by a random search on owl (scratch, numpy
+# refuse or both accept. Found by a random search on the reference machine (scratch, numpy
 # 2.5.3, X86_V4): there numpy's complex abs of a (16, 1, 1) stack differs
 # between the C and the negative-stride layout at four of the m = 1 entries.
 # The class is re-derived here (own_rounded_abs).
@@ -2372,10 +2361,10 @@ _BAND_ENTRIES = {
         ('0x1.8a3e9d2d6cc46p+1019', '0x1.d88846b103012p+1020', 'agree'),
     ),
 }
-# far above every b_m: the round-4 verifier's 1x1 entry (refused in C order
-# and accepted in the negative-stride view on AVX512 under the 8bfa138 rule)
-# and the two entries of the dropped test_y8_modulus_edge_judged_by_numpy_abs
-_VERIFIER_1X1 = ('0x1.71d3f48638373p+1020', '0x1.fde8a3648b429p+1023')
+# far above every b_m: a 1x1 entry that numpy's complex abs finds infinite in C
+# order and finite in the negative-stride view on AVX512, and two entries at
+# the edge of the modulus
+_FAR_1X1 = ('0x1.71d3f48638373p+1020', '0x1.fde8a3648b429p+1023')
 _OLD_ABS_EDGE = (('0x1.6a09e667f3bccp+1023', '0x1.6a09e667f3bccp+1023'),
                  ('0x1.f5ed2236ee115p+1023', '0x1.9441cf2adaf75p+1021'))
 LAYOUTS = ('C', 'F', 'negative', 'strided')
@@ -2440,17 +2429,16 @@ def _check_layout(s, name):
 
 @pytest.mark.parametrize('layout', LAYOUTS)
 def test_y8_bound_decision_independent_of_layout(layout):
-    """Y8, REV-7c1089b-01 (b) (implementer mutants R1, R6): the decision is
-    the stated rule, bitwise, whatever the memory layout. Each of the 32
-    entries of _BAND_ENTRIES (within the band of b_1 or b_2, where only the
-    rounding of r decides; 24 of them decided otherwise by a correctly
-    rounded modulus) at band index 5 of a 16-bin stack in this layout (C,
-    Fortran, negative bin stride, strided in every axis) is refused as
-    'must be bounded' by S_band (synthesize_csd) and Sq_band exactly when
-    own_over_float refuses it. The round-4 verifier's 1x1 entry
-    1.623e307 + 1.790e308 i (bin 5 of a (16, 1, 1) stack, 2 elsewhere) and
-    the two entries of the dropped abs-edge test (modulus about DBL_MAX, as
-    (0, 1) of a 2x2) are refused as bounded in every input and layout."""
+    """Y8: the decision is the stated rule, bitwise, whatever the memory
+    layout. Each of the 32 entries of _BAND_ENTRIES (within the band of b_1 or
+    b_2, where only the rounding of r decides; 24 of them decided otherwise by
+    a correctly rounded modulus) at band index 5 of a 16-bin stack in this
+    layout (C, Fortran, negative bin stride, strided in every axis) is refused
+    as 'must be bounded' by S_band (synthesize_csd) and Sq_band exactly when
+    own_over_float refuses it. The far 1x1 entry 1.623e307 + 1.790e308 i (bin 5
+    of a (16, 1, 1) stack, 2 elsewhere) and the two entries of the dropped
+    abs-edge test (modulus about DBL_MAX, as (0, 1) of a 2x2) are refused as
+    bounded in every input and layout."""
     fs, N, band = 1000.0, 1000, (10.0, 25.0)
     nb = band_bins(fs, N, band).size
     assert nb == 16
@@ -2461,7 +2449,7 @@ def test_y8_bound_decision_independent_of_layout(layout):
         assert _bound_outcome(lambda: sy.synthesize_csd(s, fs, N, band, 1)) == want, (m, z)
         assert _bound_outcome(lambda: sy.synthesize_modes(eye, s, None, fs, N, band, 1)) \
             == want, (m, z)
-    far = [(1, complex(float.fromhex(_VERIFIER_1X1[0]), float.fromhex(_VERIFIER_1X1[1])))]
+    far = [(1, complex(float.fromhex(_FAR_1X1[0]), float.fromhex(_FAR_1X1[1])))]
     far += [(2, complex(float.fromhex(r), float.fromhex(i))) for r, i in _OLD_ABS_EDGE]
     for m, z in far:
         assert own_over_exact(z, m) is True
@@ -2470,7 +2458,7 @@ def test_y8_bound_decision_independent_of_layout(layout):
             _input_refusal(call, name, 5, 'bounded', m)
 
 
-# NPY_DISABLE_CPU_FEATURES for two dispatch levels below owl's native
+# NPY_DISABLE_CPU_FEATURES for two dispatch levels below the reference machine's native
 # X86_V4 (features this host lacks are ignored by numpy)
 _DISPATCH = {'X86_V3': 'X86_V4 AVX512_ICL AVX512_SPR',
              'baseline': 'X86_V3 X86_V4 AVX512_ICL AVX512_SPR'}
@@ -2537,16 +2525,16 @@ def _dispatch_run(level, cases, *, direct=False, fs=1000.0, N=1000, band=(10.0, 
 
 @pytest.mark.parametrize('level', tuple(_DISPATCH))
 def test_y8_bound_decision_at_other_dispatch_levels(level):
-    """Y8, REV-7c1089b-01 (b): the decisions of
+    """Y8: the decisions of
     test_y8_bound_decision_independent_of_layout (the 32 band entries and
     the far entries, four layouts, S_band of synthesize_csd and Sq_band)
-    hold at numpy's X86_V3 (AVX2, the level of tnas) and baseline dispatch
+    hold at numpy's X86_V3 (AVX2, the level of the CI machine) and baseline dispatch
     levels, set by NPY_DISABLE_CPU_FEATURES in a fresh interpreter: each
     equals own_over_float (the far entries: refused). numpy's complex abs
     there, judged against b_m, is reported (count of disagreements with the
     rule), not asserted."""
     cases = [(m, z) for m, z, _ in _band_cases()]
-    far = [(1, complex(float.fromhex(_VERIFIER_1X1[0]), float.fromhex(_VERIFIER_1X1[1])))]
+    far = [(1, complex(float.fromhex(_FAR_1X1[0]), float.fromhex(_FAR_1X1[1])))]
     far += [(2, complex(float.fromhex(r), float.fromhex(i))) for r, i in _OLD_ABS_EDGE]
     res = _dispatch_run(level, cases+far)
     want = [5 if (own_over_float(z, m) if (m, z) not in far else True) else None
@@ -2562,7 +2550,7 @@ def test_y8_bound_decision_at_other_dispatch_levels(level):
 
 @full_only
 def test_y8_bound_random_band_entries_full():
-    """Opt-in (MSRNOISE_ST_P3_FULL=1): 2000 random entries within a relative
+    """Opt-in (MSRNOISE_ST_FULL=1): 2000 random entries within a relative
     6 x 2^-53 of b_m for each m in (1, 2), placed as in _band_stack, decided
     by the input check alone (synthesis._finite_band) in the four layouts,
     natively and at the X86_V3 and baseline dispatch levels: every decision equals
@@ -2601,7 +2589,7 @@ def test_y8_bound_random_band_entries_full():
 
 
 def test_y8_1e308_ones_refused():
-    """Y8 (owner 2026-10-16): 1e308 ones((2, 2)) (positive semidefinite,
+    """Y8: 1e308 ones((2, 2)) (positive semidefinite,
     rank 1, eigenvalue 2e308, which numpy.linalg.eigvalsh returns as inf)
     is refused as 'must be bounded' (b_2 = DBL_MAX/8 = 2.2e307) in every
     input: in every bin (band index 0) and as bin 7 of a stack accepted
@@ -2624,7 +2612,7 @@ def test_y8_large_finite_entries_accepted():
     squares far above the largest double) are accepted by every CSD and
     covariance input and give finite records and a finite expected Welch
     estimate, so the bound is decided on the scaled parts, not on unscaled
-    squares (implementer mutant R2)."""
+    squares."""
     fs, N, band = 1000.0, 1000, (10.0, 25.0)
     nb = band_bins(fs, N, band).size
     s = 1e300*np.tile(BASE2, (nb, 1, 1))
@@ -2684,7 +2672,7 @@ def _chunk_cases(n, step):
 
 @pytest.mark.parametrize('step', (1, 2, 3, 4, 5, 8, 16, 17))
 def test_c2_sq_check_chunks_keep_decisions(monkeypatch, step):
-    """REV-8928dcf-01: the Sq check runs over chunks of bins
+    """The Sq check runs over chunks of bins
     (synthesis._CHECK_CHUNK complex entries per chunk, lowered here to step
     bins of Q = 4: 16 step entries) and must make the decisions of one pass
     over the band. On 17 bins of alternating scales (1e-8 to 1e8, every bin
@@ -2741,10 +2729,8 @@ def test_csd_input_check_chunks_name_the_first_bin(monkeypatch, step):
     before or at a chunk boundary, or at the first or the last bin, is
     refused naming that band index and its reason, also with a second bad
     bin a chunk later (an infinite real part), so no chunk but the first
-    failing one decides (implementer mutant R5); the accepted S_band record
-    is bitwise that of the default chunk. Retargeted from
-    test_csd_finite_check_chunks_name_the_first_bin, whose modulus entry was
-    refused as 'must be finite' under the 8bfa138 rule."""
+    failing one decides; the accepted S_band record is bitwise that of the
+    default chunk. """
     fs, N, band = 1000.0, 1000, (10.0, 25.0)
     nb = band_bins(fs, N, band).size
     assert nb == 16
@@ -2767,7 +2753,7 @@ def test_csd_input_check_chunks_name_the_first_bin(monkeypatch, step):
 
 
 # ===========================================================================
-# the final check of the returned records (owner 2026-10-16): finite inputs
+# the final check of the returned records: finite inputs
 # whose products or inverse FFT overflow; the non-finite fields predicted
 # here from the records regenerated by C2 in this module's own code
 # ===========================================================================
@@ -2821,13 +2807,12 @@ def _wide_case(A=1e307, S=1e307, N=2**14):
 
 
 def test_final_check_synthesize_csd(monkeypatch):
-    """synthesize_csd's final check (implementer mutants F1-F4): (a) fs =
-    1e306, N = 1000 (N fs overflows, so sqrt(N fs/2) is inf): x and X are
-    named, not L; (b) the wide case: X finite, x not (the inverse FFT
-    overflows): only x is named, so the check follows the inverse FFT; (c)
-    the same with two channels, only the second overflowing.
-    The fields are predicted from records regenerated here (C2 draws, the
-    factor sqrt(S) of a diagonal stack)."""
+    """synthesize_csd's final check: (a) fs = 1e306, N = 1000 (N fs overflows,
+    so sqrt(N fs/2) is inf): x and X are named, not L; (b) the wide case: X
+    finite, x not (the inverse FFT overflows): only x is named, so the check
+    follows the inverse FFT; (c) the same with two channels, only the second
+    overflowing. The fields are predicted from records regenerated here (C2
+    draws, the factor sqrt(S) of a diagonal stack)."""
     fs, N = 1e306, 1000
     band = (1.05e304, 2.45e304)
     bins = band_bins(fs, N, band)
@@ -2857,7 +2842,7 @@ def test_final_check_synthesize_csd(monkeypatch):
 
 
 def test_final_check_synthesize_modes(monkeypatch):
-    """synthesize_modes' final check (F1-F4): (a) fs = 1e306 (sqrt(N fs/2)
+    """synthesize_modes' final check: (a) fs = 1e306 (sqrt(N fs/2)
     inf) with Se: x, X, x_q, X_q and X_e named (not L_q, L_e, K or
     expected_csd), without Se: x, X, x_q, X_q; (b) K_band = 1e305 I, Sq =
     1e-20 I: only expected_csd (K Sq K^H = 1e590) while the records stay
@@ -2894,8 +2879,8 @@ def test_final_check_synthesize_modes(monkeypatch):
     K1 = eye.copy()
     K1[-1] = K[-1]
     with np.errstate(all='ignore'):
-        P1 = K1@Sq@K1.conj().transpose(0, 2, 1)
-    assert np.all(np.isfinite(P1[:-1])) and not np.all(np.isfinite(P1[-1]))
+        P_wide = K1@Sq@K1.conj().transpose(0, 2, 1)
+    assert np.all(np.isfinite(P_wide[:-1])) and not np.all(np.isfinite(P_wide[-1]))
     _final_refusal(lambda: sy.synthesize_modes(K1, Sq, None, fs, N, band, 1),
                    'synthesize_modes', ['expected_csd'], monkeypatch)
     fs, N, band, bins = _wide_case()
@@ -2918,17 +2903,15 @@ def test_final_check_synthesize_modes(monkeypatch):
 
 def test_final_check_modes_hermitian_part(monkeypatch):
     """synthesize_modes' final check judges the RETURNED expected_csd, the
-    Hermitian part 0.5 (P + P^H) of P = K Sq K^H (plus Se), not P
-    (REV-0752d2c-01 (a); kills verifier mutant V3): (a) D = Q = 1, K =
-    1e154, Sq = 1, without and with Se = 1: P = 1e308 is finite, P + P^H =
-    2e308 is not, so only expected_csd is named; (b) D = 2, Q = 1, K =
-    (1e154 exp(0.7i), 1e-3) at the last band bin only (K = (1, 0)
-    elsewhere): the same at one bin, with D != Q; (c) K = 9e153: P + P^H =
-    1.62e308 finite, accepted, and expected_csd equals the Hermitian part
-    computed here (+ Se). The sum with Se cannot overflow once the Hermitian
-    part is finite: its parts are <= DBL_MAX/2 and |Se| <= b_D <= DBL_MAX/4.
-    The records are predicted finite from draws regenerated here (xi_q,
-    then xi_e)."""
+    Hermitian part 0.5 (P + P^H) of P = K Sq K^H (plus Se), not P: (a) D = Q =
+    1, K = 1e154, Sq = 1, without and with Se = 1: P = 1e308 is finite, P + P^H
+    = 2e308 is not, so only expected_csd is named; (b) D = 2, Q = 1, K = (1e154
+    exp(0.7i), 1e-3) at the last band bin only (K = (1, 0) elsewhere): the same
+    at one bin, with D != Q; (c) K = 9e153: P + P^H = 1.62e308 finite,
+    accepted, and expected_csd equals the Hermitian part computed here (+ Se).
+    The sum with Se cannot overflow once the Hermitian part is finite: its
+    parts are <= DBL_MAX/2 and |Se| <= b_D <= DBL_MAX/4. The records are
+    predicted finite from draws regenerated here (xi_q, then xi_e)."""
     fs, N, band = 1000.0, 1000, (10.0, 25.0)
     bins = band_bins(fs, N, band)
     nb = bins.size
@@ -2996,13 +2979,12 @@ def _own_train(seed, H, rate, a, fs, N, bins):
 
 
 def test_final_check_poisson_void_train(monkeypatch):
-    """poisson_void_train's final check (F1-F4): (a) H = 1e160, fs = 1 kHz:
-    only expected_csd (2 rate m2 H H^H = 1e321); (b) fs = 1e303, H = 1e3,
-    rate T = 3, bins 1..498: X = fs H A finite (|X| <= count 1e306), its
-    inverse FFT not (the void pulses sum about 2 |B| 1e306): only x; (c) fs
-    = 1e306, H = 1e3, rate T = 3: x, X and expected_csd. H itself is never
-    named (finite input). The fields are predicted from trains regenerated
-    here (seed 1)."""
+    """poisson_void_train's final check: (a) H = 1e160, fs = 1 kHz: only
+    expected_csd (2 rate m2 H H^H = 1e321); (b) fs = 1e303, H = 1e3, rate T =
+    3, bins 1..498: X = fs H A finite (|X| <= count 1e306), its inverse FFT not
+    (the void pulses sum about 2 |B| 1e306): only x; (c) fs = 1e306, H = 1e3,
+    rate T = 3: x, X and expected_csd. H itself is never named (finite input).
+    The fields are predicted from trains regenerated here (seed 1)."""
     for fs, N, band, Hv, rate, fields in (
             (1000.0, 1000, (10.0, 25.0), 1e160, 5.0, ['expected_csd']),
             (1e303, 1000, (1e300, 4.98e302), 1e3, 3e300, ['x']),
@@ -3017,11 +2999,11 @@ def test_final_check_poisson_void_train(monkeypatch):
 
 
 def test_final_check_welch_and_expected_welch(monkeypatch):
-    """The estimators' final checks (F1-F4): welch_csd of records 1e160 and
-    1e308 (finite; the segment periodograms overflow): S_hat named;
-    expected_welch of a 1x1 band 1e307 (below b_1 = 4.5e307) over 16 bins
-    (the window-weighted sum overflows): E named. Predicted here by
-    scipy.signal.csd of the same records and by own_expected_welch."""
+    """The estimators' final checks: welch_csd of records 1e160 and 1e308
+    (finite; the segment periodograms overflow): S_hat named; expected_welch of
+    a 1x1 band 1e307 (below b_1 = 4.5e307) over 16 bins (the window-weighted
+    sum overflows): E named. Predicted here by scipy.signal.csd of the same
+    records and by own_expected_welch."""
     fs, N, M = 1000.0, 1000, 100
     for v in (1e160, 1e308):
         x = np.full((2, N), v)
@@ -3044,7 +3026,7 @@ def test_y8_nperseg_refused():
     expected_welch; a dividing even nperseg is accepted. The non-dividing
     set includes N/M half-integers (M = 16, 80, 400 for N = 1000: N/M =
     62.5, 12.5, 2.5), which M/2 divides, so a test of N % (M/2) instead of
-    N % M is caught (REV-aa4675b-01 (b))."""
+    N % M is caught ."""
     S, fs, N, band, bins = small_case(2)
     x = np.random.default_rng(0).standard_normal((2, N))
     half = (16, 80, 400)
@@ -3149,7 +3131,7 @@ def _train_chunks(count, nb, chunk):
 
 
 def test_train_multi_chunk_accumulation(monkeypatch):
-    """REV-aa4675b-01 (a): the void train summed over several chunks of its
+    """The void train summed over several chunks of its
     phase matrix. The small uniform-law train of the regeneration test above
     (401 bins, 38 voids) runs in one chunk at the module's chunk
     size; with the chunk lowered to 7 x |B| (7 voids a chunk, a partial
@@ -3188,7 +3170,7 @@ def test_train_multi_chunk_accumulation(monkeypatch):
 
 
 def test_train_long_crosses_the_chunk_size():
-    """REV-aa4675b-01 (a), without patching the module: a train of about
+    """Without patching the module: a train of about
     4900 voids on 2047 bins (rate 600/s, T = 8.192 s, every bin 1..N/2 - 1
     at fs = 500 Hz, N = 2^12) has count x |B| above the module's chunk size
     (asserted), so it runs in at least two chunks; the count, times and
@@ -3222,14 +3204,14 @@ def tc_build():
     void_terms (defaults); field_csd of propagating(S_in = 1, l = 20 cm) on
     omega = 2 pi f_j, j in B (623 bins); S_e = diag(1e-3 max_B S_y,dd) added;
     and the l = inf rank-1 factor (Y7, Y9 (c))."""
-    import test_noise_field_p1 as p1
+    from fv2d_cylinder_sets import d1d
     from msrnoise import config, noise_field as nf, noise_sim as ns
     from msrnoise.mesh import slab_1d
     d = config.load_yaml(ROOT/'configs'/'materials'/'msr_1g_flowing.yaml')
     system = ns.flowing_system(slab_1d(100.0, 512), d['medium'], d['precursors'], 8.0, 1.0,
                                verified_band_rad_s=(0.1, 1e3), left='zero_flux',
                                right='zero_flux')
-    dets = p1.d1d(1, True)
+    dets = d1d(1, True)
     terms = nf.void_terms(system)
     bins = band_bins(FS_C, N_C, BAND_C)
     omega = 2.0*np.pi*grid(FS_C, N_C)[bins]
@@ -3310,7 +3292,7 @@ def y9c_set():
 
 @full_only
 def test_c4_t_c_flags_carried():
-    """C4 (OQ-22 (a)): T-C has 16 detectors and 623 bins (j = 3..625,
+    """C4: T-C has 16 detectors and 623 bins (j = 3..625,
     0.1438-29.96 rad/s); every bin is propagating_unverified (512 cells), so
     with outside='flag' the records carry the mask (all 623 True), its count
     and the verified band (0.1, 1e3) rad/s in Hz (no bin outside it); the
@@ -3466,29 +3448,26 @@ def test_y9c_modes_rank1_void():
 
 
 # ===========================================================================
-# Card TASK-20261012-03 P6d amendment 4 (2026-11-05; owner OQ-67 (a)): the
-# opt-in factor='cholesky' of synthesize_csd. References written here: the
+# The opt-in factor='cholesky' of synthesize_csd. References written here: the
 # factor by this module's own numpy.linalg.cholesky per bin (lower, positive
 # real diagonal, L L^H = S_j), the draws regenerated from the seed record
 # (regen_rng, regen_xi), X_j = sqrt(N fs/2) L_j xi_j and x = irfft(X, n=N);
-# the default path against 8645cec's synthesis.py (git show; skips outside a
-# clone holding the commit, as CI's shallow checkout) and, without git,
-# against this module's own eigh factor (own_factor). Mutants (implementer's
-# list): MF58 (default switched to 'cholesky'), MF59 (the upper factor, L^H L
-# = S), MF61 ('cholesky' clipping instead of refusing a non-PD bin).
+# the default path against this module's own eigh factor (own_factor). The
+# tests catch a default switched to 'cholesky', the upper factor (L^H L = S),
+# and a 'cholesky' that clips instead of refusing a non-PD bin.
 # ===========================================================================
 
-P6D_FS, P6D_N = 500.0, 4096
-P6D_BAND = (500.0*3/4096, 500.0*40/4096)        # bins 3..40
+CHOL_FS, CHOL_N = 500.0, 4096
+CHOL_BAND = (500.0*3/4096, 500.0*40/4096)        # bins 3..40
 
 
-def p6d_bins():
-    f = np.fft.rfftfreq(P6D_N, d=1.0/P6D_FS)
-    return np.flatnonzero((f >= P6D_BAND[0]) & (f <= P6D_BAND[1]))
+def chol_bins():
+    f = np.fft.rfftfreq(CHOL_N, d=1.0/CHOL_FS)
+    return np.flatnonzero((f >= CHOL_BAND[0]) & (f <= CHOL_BAND[1]))
 
 
-def p6d_repeated_csd(n_bins, na=4, nx=3, seed=11):
-    """A disk-like CSD with repeated eigenvalues (amendment 4, 4A.2): the
+def chol_repeated_csd(n_bins, na=4, nx=3, seed=11):
+    """A disk-like CSD with repeated eigenvalues: the
     detector noise repeats over the na azimuths of each of the nx heights
     (nx distinct levels among D = na nx detectors), plus a rank-2 signal per
     bin; positive definite."""
@@ -3503,7 +3482,7 @@ def p6d_repeated_csd(n_bins, na=4, nx=3, seed=11):
     return out
 
 
-def p6d_pure_repeat(n_bins, D=6):
+def chol_pure_repeat(n_bins, D=6):
     """S_j = 2 I + v v^H: D - 1 equal eigenvalues (2) at every bin."""
     v = np.exp(1j*np.arange(D)*0.7)/math.sqrt(D)
     S = 2.0*np.eye(D)+np.outer(v, v.conj())
@@ -3517,22 +3496,22 @@ def own_cholesky_record(S, res):
     L = np.stack([np.linalg.cholesky(a) for a in S])
     rng = regen_rng(res['seed_record'])
     xi = regen_xi(rng, bins.size, S.shape[1])
-    Xb = np.sqrt(P6D_N*P6D_FS/2.0)*np.einsum('jab,jb->ja', L, xi)
-    X = np.zeros((S.shape[1], P6D_N//2+1), dtype=complex)
+    Xb = np.sqrt(CHOL_N*CHOL_FS/2.0)*np.einsum('jab,jb->ja', L, xi)
+    X = np.zeros((S.shape[1], CHOL_N//2+1), dtype=complex)
     X[:, bins] = Xb.T
-    return L, X, np.fft.irfft(X, n=P6D_N, axis=-1)
+    return L, X, np.fft.irfft(X, n=CHOL_N, axis=-1)
 
 
-def test_p6d_cholesky_factor_form_and_covariance():
-    """MF59: with factor='cholesky' the returned L_j is lower triangular with a
+def test_cholesky_factor_form_and_covariance():
+    """With factor='cholesky' the returned L_j is lower triangular with a
     positive real diagonal, L_j L_j^H = S_j within 1e-14 (per bin, abs-max),
     and L_j is this module's numpy.linalg.cholesky(S_j); the record is X_j =
     sqrt(N fs/2) L_j xi_j from the regenerated draws (1e-13, as Y1b) and x =
     irfft(X); the result records factor 'cholesky' (and its definition), the
     clipping record reads 0 and names the factor."""
-    bins = p6d_bins()
-    for S in (p6d_repeated_csd(bins.size), p6d_pure_repeat(bins.size)):
-        res = sy.synthesize_csd(S, P6D_FS, P6D_N, P6D_BAND, np.random.SeedSequence([20261022, 9]),
+    bins = chol_bins()
+    for S in (chol_repeated_csd(bins.size), chol_pure_repeat(bins.size)):
+        res = sy.synthesize_csd(S, CHOL_FS, CHOL_N, CHOL_BAND, np.random.SeedSequence([20261022, 9]),
                                 factor='cholesky')
         L = res['L']
         assert np.array_equal(res['bins'], bins)
@@ -3551,20 +3530,20 @@ def test_p6d_cholesky_factor_form_and_covariance():
         assert clip['largest_clipped_bin'] is None and 'cholesky' in clip['definition']
         assert res['largest_clipped_ratio'] == 0.0
         # the eigh factor of the same S is not triangular (the two draws differ)
-        eig = sy.synthesize_csd(S, P6D_FS, P6D_N, P6D_BAND, np.random.SeedSequence([20261022, 9]))
+        eig = sy.synthesize_csd(S, CHOL_FS, CHOL_N, CHOL_BAND, np.random.SeedSequence([20261022, 9]))
         assert eig['factor'] == 'eigh' and not np.all(np.triu(eig['L'], 1) == 0)
 
 
-def test_p6d_default_is_eigh_and_explicit_eigh_is_the_default():
-    """MF58: the default factor is 'eigh': explicit factor='eigh' gives the
-    default result bit for bit (x, X, L, clipping), it records 'eigh', and
-    its L is this module's own eigh factor (own_factor, 1e-13 as Y1b); the
-    default definition string is the original one."""
-    bins = p6d_bins()
-    S = p6d_repeated_csd(bins.size)
+def test_default_is_eigh_and_explicit_eigh_is_the_default():
+    """The default factor is 'eigh': explicit factor='eigh' gives the default
+    result bit for bit (x, X, L, clipping), it records 'eigh', and its L is
+    this module's own eigh factor (own_factor, 1e-13 as Y1b); the default
+    definition string is the original one."""
+    bins = chol_bins()
+    S = chol_repeated_csd(bins.size)
     seed = np.random.SeedSequence([20261022, 9])
-    a = sy.synthesize_csd(S, P6D_FS, P6D_N, P6D_BAND, seed)
-    b = sy.synthesize_csd(S, P6D_FS, P6D_N, P6D_BAND, seed, factor='eigh')
+    a = sy.synthesize_csd(S, CHOL_FS, CHOL_N, CHOL_BAND, seed)
+    b = sy.synthesize_csd(S, CHOL_FS, CHOL_N, CHOL_BAND, seed, factor='eigh')
     for k in ('x', 'X', 'L'):
         assert a[k].tobytes() == b[k].tobytes(), k
     assert a['clipping'] == b['clipping'] and a['factor'] == b['factor'] == 'eigh'
@@ -3574,13 +3553,13 @@ def test_p6d_default_is_eigh_and_explicit_eigh_is_the_default():
 
 
 @pytest.mark.parametrize('kind', ('singular', 'slightly_negative', 'indefinite'))
-def test_p6d_cholesky_refuses_a_bin_that_is_not_positive_definite(kind):
-    """MF61: 'cholesky' refuses (ValueError naming the band index and the bin)
-    a bin whose S_j is not positive definite, where 'eigh' clips (within
-    check_csd's tolerance) or refuses (beyond it); nothing is clipped with
-    the Cholesky factor."""
-    bins = p6d_bins()
-    S = p6d_pure_repeat(bins.size, D=3)
+def test_cholesky_refuses_a_bin_that_is_not_positive_definite(kind):
+    """'cholesky' refuses (ValueError naming the band index and the bin) a bin
+    whose S_j is not positive definite, where 'eigh' clips (within check_csd's
+    tolerance) or refuses (beyond it); nothing is clipped with the Cholesky
+    factor."""
+    bins = chol_bins()
+    S = chol_pure_repeat(bins.size, D=3)
     k = 5
     v = np.array([1.0, 1.0j, -1.0])
     if kind == 'singular':
@@ -3592,91 +3571,24 @@ def test_p6d_cholesky_refuses_a_bin_that_is_not_positive_definite(kind):
     # an indefinite bin beyond check_csd's tolerance is refused by check_csd first
     msg = rf'band index {k} \(bin {bins[k]}\)' if kind != 'indefinite' else 'positive'
     with pytest.raises(ValueError, match=msg):
-        sy.synthesize_csd(S, P6D_FS, P6D_N, P6D_BAND, 3, factor='cholesky')
+        sy.synthesize_csd(S, CHOL_FS, CHOL_N, CHOL_BAND, 3, factor='cholesky')
     if kind != 'indefinite':
-        res = sy.synthesize_csd(S, P6D_FS, P6D_N, P6D_BAND, 3)
+        res = sy.synthesize_csd(S, CHOL_FS, CHOL_N, CHOL_BAND, 3)
         assert res['clipping']['n_bins_clipped'] >= (1 if kind == 'slightly_negative' else 0)
     else:
         with pytest.raises(ValueError):
-            sy.synthesize_csd(S, P6D_FS, P6D_N, P6D_BAND, 3)
+            sy.synthesize_csd(S, CHOL_FS, CHOL_N, CHOL_BAND, 3)
 
 
-def test_p6d_factor_refusals():
-    bins = p6d_bins()
-    S = p6d_pure_repeat(bins.size, D=2)
+def test_factor_refusals():
+    bins = chol_bins()
+    S = chol_pure_repeat(bins.size, D=2)
     for bad in ('Cholesky', 'qr', None, 1, True, ('eigh',)):
         with pytest.raises(ValueError, match='factor must be one of'):
-            sy.synthesize_csd(S, P6D_FS, P6D_N, P6D_BAND, 3, factor=bad)
+            sy.synthesize_csd(S, CHOL_FS, CHOL_N, CHOL_BAND, 3, factor=bad)
 
 
-def _old_synthesis(sha, tmp_path):
-    """synthesis.py of commit sha (git show; GIT_* stripped), loaded as
-    msrnoise._synthesis_<sha> beside the current modules (its relative import
-    of spectra resolves to this tree's, unchanged since 8645cec); skips
-    outside a clone that holds the commit (CI's shallow checkout)."""
-    import importlib.util
-    env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
-    try:
-        r = subprocess.run(['git', '-C', str(ROOT), 'show', f'{sha}:src/msrnoise/synthesis.py'],
-                           env=env, capture_output=True, text=True, timeout=60)
-    except (OSError, subprocess.TimeoutExpired):
-        pytest.skip('git is not available')
-    if r.returncode != 0:
-        pytest.skip(f'commit {sha} is not in this clone')
-    path = tmp_path/f'synthesis_{sha}.py'
-    path.write_text(r.stdout)
-    spec = importlib.util.spec_from_file_location(f'msrnoise._synthesis_{sha}', path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-def test_p6d_default_path_bitwise_against_8645cec(tmp_path):
-    """Amendment 4, R1''': the default path (factor omitted) is 8645cec's,
-    bit for bit, on fixed inputs: a CSD with repeated eigenvalues, a random
-    positive definite one, a PSD singular one whose clipping is recorded,
-    through synthesize_csd, synthesize_modes and poisson_void_train (every
-    array output byte-equal, every other key equal; the new key 'factor'
-    only added)."""
-    old = _old_synthesis('8645cec', tmp_path)
-    if sys.version_info >= (3, 13):
-        # 8645cec's kernel probe passes bytes to ctypes.CDLL, which 3.13+ refuses (it then reports
-        # no kernel: TASK-20261204-04 F1). Only that probe is swapped for the fixed one, so
-        # seed_record's kernel fields are judged against the running probe; every other field
-        # and every array stays bit for bit. On 3.12 the old module is used as it is.
-        old._blas_kernel = sy._blas_kernel
-    bins = p6d_bins()
-    nb = bins.size
-    rng = np.random.default_rng(5)
-    v = rng.standard_normal((nb, 3, 1))+1j*rng.standard_normal((nb, 3, 1))
-    sets = [p6d_repeated_csd(nb), p6d_pure_repeat(nb),
-            v@np.conj(np.swapaxes(v, 1, 2))]
-    seeds = [np.random.SeedSequence([20261022, 9]).spawn(3)[i] for i in range(3)]
-
-    def same(a, b):
-        assert set(a) - set(b) <= {'factor'} and set(b) <= set(a), (set(a) ^ set(b))
-        for k in b:
-            if isinstance(b[k], np.ndarray):
-                assert a[k].dtype == b[k].dtype and a[k].tobytes() == b[k].tobytes(), k
-            elif k not in ('numpy_version', 'scipy_version'):
-                assert a[k] == b[k] if not isinstance(b[k], dict) else \
-                    json.dumps(a[k], sort_keys=True, default=str) == \
-                    json.dumps(b[k], sort_keys=True, default=str), k
-
-    for S, sd in zip(sets, seeds):
-        same(sy.synthesize_csd(S, P6D_FS, P6D_N, P6D_BAND, sd),
-             old.synthesize_csd(S, P6D_FS, P6D_N, P6D_BAND, sd))
-    K = rng.standard_normal((nb, 3, 2))+1j*rng.standard_normal((nb, 3, 2))
-    Sq = np.broadcast_to(np.eye(2, dtype=complex), (nb, 2, 2)).copy()
-    Se = np.broadcast_to(0.1*np.eye(3, dtype=complex), (nb, 3, 3)).copy()
-    same(sy.synthesize_modes(K, Sq, Se, P6D_FS, P6D_N, P6D_BAND, 4),
-         old.synthesize_modes(K, Sq, Se, P6D_FS, P6D_N, P6D_BAND, 4))
-    H = rng.standard_normal((nb, 3))+1j*rng.standard_normal((nb, 3))
-    same(sy.poisson_void_train(H, 2.0, ('uniform', 0.5, 1.5), P6D_FS, P6D_N, P6D_BAND, 6),
-         old.poisson_void_train(H, 2.0, ('uniform', 0.5, 1.5), P6D_FS, P6D_N, P6D_BAND, 6))
-
-
-_P6D_CHILD = r'''
+_CHOL_CHILD = r'''
 import json, sys
 import numpy as np
 from msrnoise import synthesis as sy
@@ -3690,28 +3602,28 @@ print(json.dumps(np.__file__))
 '''
 
 
-def test_p6d_cholesky_record_reproduces_under_haswell_and_one_thread(tmp_path):
-    """Amendment 4 (4A.4, OQ-67 (a)): on a CSD with repeated eigenvalues (the
+def test_cholesky_record_reproduces_under_haswell_and_one_thread(tmp_path):
+    """On a CSD with repeated eigenvalues (the
     disk's azimuthal noise repeat) the 'cholesky' record of a seed computed in
     a fresh interpreter under OPENBLAS_CORETYPE=Haswell and one thread equals
     this process's record within 1e-12 (abs-max relative); the eigh records'
     difference is printed (reported: it is O(1) where the LAPACK path
     differs)."""
-    bins = p6d_bins()
-    S = p6d_repeated_csd(bins.size, na=8, nx=3)
+    bins = chol_bins()
+    S = chol_repeated_csd(bins.size, na=8, nx=3)
     np.save(tmp_path/'S.npy', S)
-    code = _P6D_CHILD % dict(fs=P6D_FS, N=P6D_N, band=P6D_BAND)
+    code = _CHOL_CHILD % dict(fs=CHOL_FS, N=CHOL_N, band=CHOL_BAND)
     env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
     env.update(OPENBLAS_CORETYPE='Haswell', OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1',
                MKL_NUM_THREADS='1')
     subprocess.run([sys.executable, '-c', code, str(tmp_path/'S.npy'), str(tmp_path/'child')],
                    env=env, check=True, capture_output=True, text=True, timeout=600)
-    here = {f: sy.synthesize_csd(S, P6D_FS, P6D_N, P6D_BAND, np.random.SeedSequence([20261022, 9]),
+    here = {f: sy.synthesize_csd(S, CHOL_FS, CHOL_N, CHOL_BAND, np.random.SeedSequence([20261022, 9]),
                                  factor=f)['x'] for f in ('cholesky', 'eigh')}
     child = {f: np.load(tmp_path/f'child_{f}.npy') for f in ('cholesky', 'eigh')}
     e_chol = e_rel(child['cholesky'], here['cholesky'])
     e_eigh = e_rel(child['eigh'], here['eigh'])
-    print(f"P6d amendment 4: Haswell/1 thread vs this process: cholesky {e_chol:.3g}, "
+    print(f"Cholesky record: Haswell/1 thread vs this process: cholesky {e_chol:.3g}, "
           f"eigh {e_eigh:.3g} (reported)")
-    report('P6d cholesky record Haswell-1 vs this process (cholesky, eigh)', [e_chol, e_eigh])
+    report('cholesky record Haswell-1 vs this process (cholesky, eigh)', [e_chol, e_eigh])
     assert e_chol <= 1e-12, e_chol

@@ -7,5 +7,7 @@ dist/
 .venv/
 .pytest_cache/
 
-# run outputs and scratch (records of a data deposit are unpacked here)
+# outputs of runs
 00runs/
+out/
+records/

@@ -1,5 +1,5 @@
 """Two-dimensional finite-volume flowing-fuel systems with a non-uniform
-salt speed (card TASK-20261012-03 P7a, design 7D of the P7 addendum).
+salt speed.
 
 Geometry ``xz`` (``Grid2D``, ``grid_xz``). A rectangle [0, W] x [0, H]:
 x transverse with edges x_0 = 0 < ... < x_nx = W (uniform by default, any
@@ -19,8 +19,8 @@ family f - G) in column i and axial cell k sits at index
 rows only, per unit volume V_i (x-z: V_i = dx_i per unit length in y and z):
 between cells i and i + 1 the conductance D_f A_f/(c_(i+1) - c_i)
 (harmonic-mean D_f; x-z: A_f = 1), divided by V_i on row i and by V_(i+1)
-on row i + 1, except where both the widths and D differ (exact float !=;
-card TASK-20261201-01 R4b2-1): there the conductance is K A_f with
+on row i + 1, except where both the widths and D differ (exact float !=):
+there the conductance is K A_f with
 K = 2 D_i D_(i+1)/(dx_i D_(i+1) + dx_(i+1) D_i), the two half-cell
 resistances in series (in r-z the planar two-half-cell form), K A_f/V_i
 and K A_f/V_(i+1); V L stays symmetric (upper_i V_i = lower_i V_(i+1) =
@@ -45,7 +45,7 @@ the open inlet and the rank-1 coupling -(u_i/dz_0) h_c w_j is added on its
 inlet rows, the same entry ``transport.precursor_operator`` writes for a
 channel loop, so one column with the mixed loop is the channel loop).
 
-Criticality (7D.4). nu_sigma_f of every group is scaled by one factor s
+Criticality. nu_sigma_f of every group is scaled by one factor s
 (sigma_a held, the modal rule). With A0 the steady block without fission
 (``coupled_block_arrays`` with nu_sigma_f = 0, plus the transverse and
 inlet couplings) and F >= 0 the fission block (prompt births
@@ -62,7 +62,7 @@ eigen-solve, no phi0). An fv2d system is critical at its own eigenvalue,
 unlike ``noise_sim``'s flowing systems (exact critical sigma_a with an FV
 block) and ``modal`` (exact critical scale of the axial problem).
 
-Static state (7D.5). phi0 (G, n_x, n_z) is the Perron vector normalized to
+Static state. phi0 (G, n_x, n_z) is the Perron vector normalized to
 unit total production sum_g sum_cells s nu_sigma_f,g phi_g dx dz = 1 (per
 unit length in y), the precursors c0 (C, n_x, n_z) from the same vector.
 
@@ -74,14 +74,14 @@ current 2 D_g phi_b/dx_b of the face column on x = 0 or x = W, zero-flux
 face only, integrated over the patch by cell overlap, per unit length in
 y).
 
-Noise (card P7b, design 7D.6). A(omega) is the 2-D block at omega
+Noise. A(omega) is the 2-D block at omega
 (``System2D.block``: per-column ``coupled_block_arrays`` at s nu_sigma_f,
 complex), factored once per omega by ``splu`` (COLAMD). Detectors are
 ``modal``'s InCoreDetector and PatchDetector as real rows r_d over the
 state (``detector_rows``: the static_readings functionals); y0_d = r_d^T x0.
 Sources are ``modal.Source`` (a transverse shape times noise_sim.Term /
 noise_field.RemovalTerm axial terms, or a point in z: the axial box 1/dz of
-rule K1); the forcing in column i is f_i times the term's 1-D forcing on the
+a unit point source); the forcing in column i is f_i times the term's 1-D forcing on the
 column (``forcing``: f_i the exact overlap fraction of a window, 1 for the
 uniform shape, the transverse box 1/dx_b for a point; the column's phi0 and
 salt speed; a relative absorption refers to the physical sigma_a, a
@@ -91,7 +91,7 @@ importance y_d = A^{-T} r_d by ``splu(A).solve(r, trans='T')``, the
 transpose, not A^H; K = E_d N_d y_d^T b_s) or 'forward' (K = E_d N_d
 r_d^T A^{-1} b_s); normalization 'absolute' or 'own' (1/y0_d) and the
 detectors' electronics E_d(omega). An advected source is flagged above the
-N5 bound of the slowest column. ``element_kernels`` (T, D, n_x, n_z): the
+resolution bound (``advected_omega_res``) of the slowest column. ``element_kernels`` (T, D, n_x, n_z): the
 response to term t forcing in cell (i, k) alone; ``void_terms`` the void
 element of the 2-D medium. ``field_csd``: S_y = K_T Sigma_P K_T^H + S_e for a
 field P (cell averages over whole cells) on the cells of a transverse set
@@ -105,11 +105,11 @@ over the set's cells; other products made Hermitian, never clipped.
 Manufactured-solution hooks (``solve``): source_n (G, n_x, n_z),
 source_c (C, n_x, n_z) (conservative, not divided by u), source_inlet (C,
 n_x) added as (u_i/dz_0) q_in on the inlet row (flowing's convention).
-``inlet_gain`` (a test keyword of G7b.3/G7c.7) replaces the gain h_c of a
+``inlet_gain`` (a keyword for tests) replaces the gain h_c of a
 'mixed' inlet in the noise block. Noise systems are critical at their own
-eigenvalue (OQ-50).
+eigenvalue.
 
-Geometry ``rz`` (card P7c, design 7D.7; ``grid_rz``). The cylinder r <= R,
+Geometry ``rz`` (``grid_rz``). The cylinder r <= R,
 0 <= z <= H with u = u(r) (one speed per radial column; ``ring_profile``
 for piecewise-constant rings) separates exactly in azimuthal orders m
 (cos m theta, sin m theta): each order is one (r, z) block shared by cos
@@ -128,12 +128,12 @@ the radial cell holding r_d), DiskPatchDetector and DiskStandoffDetector
 (the wall column's current; standoff rows R C_m,k of
 ``modal.standoff_moments``) and sums K = sum_(m=0)^(m_max) K_m with
 partial-sum checkpoints; ``rz_propagating_kernel`` gives the rank-1
-factors K_T w of fields carried along z on disk shapes (P8's tracers;
+factors K_T w of fields carried along z on disk shapes (tracers, for example;
 flagged ``propagating_unverified`` above ``advected_omega_res`` when the
 term set holds a fission term);
 ``rz_static_readings`` the static readings.
 
-Public r-z building blocks (card P8 addendum 2, 2H; wrappers over the
+Public r-z building blocks (wrappers over the
 private helpers, which are unchanged): ``rz_detector_rows`` (the order-m
 detector rows, their azimuth factors, y0 and the 'own' flags),
 ``rz_shape_forcing`` (the order-m cos and sin forcings of a term set on a
@@ -142,11 +142,11 @@ disk shape, with an optional factor per axial cell), ``rz_element_kernels``
 cell k alone, summed over the orders by the adjoint route; E @ w is
 ``rz_propagating_kernel``'s m), ``block_velocity_derivative`` (the exact
 sum of dA/du_i over a set of columns, both geometries) and ``column_view``
-(the 1-D view of one column, e.g. for ``inverse.flow.void_speed_model``).
+(the 1-D view of one column, a ``noise_sim`` system).
 A ``DiskInCoreDetector`` on the axis (r_d = 0) has the azimuth factor 1 at
 m = 0 and 0 for m >= 1.
 
-Per-cell media (card TASK-20261201-01 R4b1; opt-in). ``system_2d`` takes
+Per-cell media (opt-in). ``system_2d`` takes
 exactly one of ``medium`` (the uniform dict, every path above unchanged
 bit for bit) and ``cells``, a dict of per-cell arrays: D, v, sigma_a,
 nu_sigma_f (G, n_x, n_z), chi_prompt (G, n_x, n_z) (required for G >= 2,
@@ -156,9 +156,8 @@ no other key (the salt speed is the profile, one per column). Column i is
 ``coupled_block_arrays`` on its own (G, n_z) arrays and (G, G, n_z)
 scatter; the transverse coupling of group g in axial row k is
 ``transverse_operator`` with that row's D_g over the columns (the same
-face rule: harmonic mean, or K where both the column widths and D differ,
-card TASK-20261201-01 R4b2-1; the zero-flux face takes the face column's
-D);
+face rule: harmonic mean, or K where both the column widths and D differ; the
+zero-flux face takes the face column's D);
 the order term is D_g,i,k m^2/c_i^2; the fission block has one local
 block per cell; the criticality scale s multiplies nu_sigma_f in every
 cell; the static production is sum_g sum_cells s nu_sigma_f,g,i,k phi0 V.
@@ -169,13 +168,13 @@ column where it is 0 gets no forcing). ``column_view`` of a per-cell
 system is a ``noise_sim.CellSystem`` (open inlet, the column's arrays at
 s nu_sigma_f; refused for a column without fission), ``group_values``
 raises and ``cell_values`` returns the arrays. Refused on a per-cell system
-(ValueError naming the card): ``void_terms``, ``field_csd``,
+(ValueError naming the manual): ``void_terms``, ``field_csd``,
 ``local_white``, ``propagating`` (and their classes) and
 ``rz_propagating_kernel``. ``block_velocity_derivative`` reads no medium
 value and takes both. A ``noise_sim.CellSystem`` passed as ``medium`` is
-refused naming the card.
+refused naming the manual.
 
-Anisotropic D (card TASK-20261201-01 R4b2-0; opt-in, per-cell media only).
+Anisotropic D (opt-in, per-cell media only).
 ``cells`` may hold ``D_z`` (G, n_x, n_z), the axial diffusion coefficient
 (finite and positive, D's checks; ``None`` is absent). With ``D_z`` given,
 ``D`` is the transverse coefficient (x; or r and the azimuth, the
@@ -191,12 +190,12 @@ and the wall and patch currents 2 D_g,b,k phi/dx_b keep ``D``. Without
 ``cell_values('D_z')`` returns it (ValueError on an isotropic system); the
 summary record lists ``D_z`` only when given. The summary record gains the
 key ``axial`` (``AXIAL_K_CLAUSE``) only when some axial face of a per-cell
-system takes K (axial widths and the axial D, D_z or else D, both differ;
-REV-5daa296-02); otherwise the record is unchanged. A uniform ``medium`` dict
+system takes K (axial widths and the axial D, D_z or else D, both differ);
+otherwise the record is unchanged. A uniform ``medium`` dict
 holding a ``D_z`` key is refused naming ``cells=`` (a uniform anisotropic
 medium is passed as broadcast ``cells``).
 
-Stagnant columns and ring media (card TASK-20261202-07 F2; opt-in, per-cell
+Stagnant columns and ring media (opt-in, per-cell
 media only). With ``cells=``, a profile entry exactly 0.0 marks a stagnant
 column (a solid reflector, or salt that does not circulate through the
 core); with ``medium=`` a zero speed stays refused, and negative or
@@ -212,14 +211,14 @@ coupling. ``System2D.stagnant_columns`` lists them; ``describe()`` gains
 the key ``stagnant_columns`` only when it is nonempty. ``advected_omega_res``
 is the minimum over the flowing columns (None per stagnant column in
 ``per_column_rad_s``; ``u_min_cm_s`` the slowest flowing speed). Refused on
-a stagnant column (ValueError naming the card): ``column_view``,
+a stagnant column (ValueError naming the manual): ``column_view``,
 ``block_velocity_derivative`` with the column in its set, a term with the
 advected axial shape forcing it, and a nonzero ``solve(source_inlet=...)``
 entry. ``ring_profile`` takes a speed exactly 0.0 for a ring, and
 ``ring_cells`` builds the ``cells`` dict of ring media (one medium dict per
 ring, broadcast along z).
 
-Plenum inlet and column fields (card TASK-20261202-07 C2a; opt-in). Inlet
+Plenum inlet and column fields (opt-in). Inlet
 ``'plenum'`` (keyword-only ``plenum=dict(f_b=, tau_b=, tau_m=)``, required
 for that inlet and refused for the others; f_b in [0, 1], tau_b >= 0 and
 tau_m >= 0 s, tau_m = 0 the plug limit; one ``loop_time_s`` tau and the
@@ -239,7 +238,7 @@ builders: ``_assemble``, ``_rz_core``, ``rz_element_kernels``). With f_b = 0
 and tau_m = 0 the entries are the 'mixed' inlet's, operation for operation;
 with f_b = 1 and tau_b = 0 they are the 'channel' loop's. The precursors
 decay in the tank, so tau_m > 0 changes the static state (s, phi0). Refused
-with 'plenum' (ValueError naming the card): ``inlet_gain`` and
+with 'plenum' (ValueError naming the manual): ``inlet_gain`` and
 ``block_velocity_derivative``. ``describe()`` gains the key ``plenum`` only
 for that inlet.
 
@@ -256,8 +255,8 @@ factor m_q = K_T (F[:, q] (x) w1), w1_k(u_i) the exact rank-1 cell factor of
 on whole columns; S_y = sum_q m_q m_q^H + S_e. Both take per-cell systems;
 a stagnant column in ``columns`` is refused.
 
-Recirculating salt flow and precursor dispersion (card TASK-20261202-07 F3b1;
-opt-in, r-z only). The salt velocity carries the precursors only. ``system_2d``
+Recirculating salt flow and precursor dispersion (opt-in, r-z only).
+The salt velocity carries the precursors only. ``system_2d``
 takes keyword-only ``recirculation``, a Stokes stream function per radian
 psi_rec (cm^3/s) at the cell corners, (n_r + 1, n_z + 1), index [i, k] at (r_i,
 z_k), exactly 0.0 on every boundary corner and on every corner of a stagnant
@@ -280,17 +279,17 @@ both widths and D_C differ), 0.0 where either cell's D_C is 0.0, and no
 dispersive flux through the axis, wall, inlet or outlet face; order m adds
 D_C m^2/c_i^2 on the precursor diagonal. The flux rows are unchanged. Every
 order block carries Delta A (``System2D.block``, ``removal_block``,
-``rz_kernel``, ``rz_element_kernels`` and ``fv3d``); with both options None the
+``rz_kernel`` and ``rz_element_kernels``); with both options None the
 blocks are the ones without them, bit for bit. ``face_flows`` and
 ``recirculation_block`` return the flows and Delta A;
 ``System2D.recirculation`` and ``System2D.precursor_diffusion`` the inputs.
 Upwind advection alone has a cross-stream numerical diffusion of about
 |u| h/2 on closed streamlines. Refused with either option (ValueError naming
-the card), since they carry a pattern along a column at its salt speed:
+the manual), since they carry a pattern along a column at its salt speed:
 ``column_view``, ``block_velocity_derivative``, a term with the advected
 axial shape, ``propagating``, ``PropagatingCovariance2D``, ``field_csd`` with
-a propagating covariance, ``rz_propagating_kernel``, ``column_field_csd`` and
-``composition.column_transfer``. ``advected_omega_res`` stays the column
+a propagating covariance, ``rz_propagating_kernel`` and
+``column_field_csd``. ``advected_omega_res`` stays the column
 profile's bound; it does not bound the recirculating field.
 """
 from __future__ import annotations
@@ -320,23 +319,22 @@ PERMC_SPEC = 'COLAMD'
 PHI0_NORMALIZATION = ('sum_g sum_cells (s nu_sigma_f,g) phi0_g dx dz = 1 per unit length '
                       'in y (unit total production of the critical system); not watts')
 
-CELLS_CARD = 'card TASK-20261201-01 R4b1'
+CELLS_DOC = 'docs/METHODS.md, "Two dimensions"'
 CELL_MEDIA_KEYS = ('D', 'v', 'sigma_a', 'nu_sigma_f', 'chi_prompt', 'scatter', 'D_z')
-ANISO_CARD = 'card TASK-20261201-01 R4b2-0'
+ANISO_DOC = 'docs/METHODS.md, "Two dimensions"'
 FACE_K_CLAUSE = ('; where both the column widths and D differ (exact float !=) the face '
                  'conductance is K A_f, K = 2 D_i D_(i+1)/(dx_i D_(i+1) + dx_(i+1) D_i) '
-                 '(half-cell resistances in series; card TASK-20261201-01 R4b2-1)')
+                 '(half-cell resistances in series)')
 AXIAL_K_CLAUSE = ('column blocks flowing.coupled_block_arrays on the z mesh (flowing.leakage) '
                   'with the axial D (D_z when given, else D); where both the axial widths and '
                   'the axial D differ (exact float !=) the face conductance is K, K = 2 D_k '
-                  'D_(k+1)/(dz_k D_(k+1) + dz_(k+1) D_k) (half-cell resistances in series; '
-                  'card TASK-20261201-01 R4b2-1, REV-5daa296-02)')
+                  'D_(k+1)/(dz_k D_(k+1) + dz_(k+1) D_k) (half-cell resistances in series)')
 CELL_MEDIA_REQUIRED = ('D', 'v', 'sigma_a', 'nu_sigma_f')
-STAGNANT_CARD = 'card TASK-20261202-07 F2'
+STAGNANT_DOC = 'docs/METHODS.md, "Two dimensions"'
 RING_MEDIA_KEYS = ('D', 'v', 'sigma_a', 'nu_sigma_f', 'chi_prompt', 'scatter', 'u')
-PLENUM_CARD = 'card TASK-20261202-07 C2a'
+PLENUM_DOC = 'docs/METHODS.md, "Two dimensions"'
 PLENUM_KEYS = ('f_b', 'tau_b', 'tau_m')
-RECIRC_CARD = 'card TASK-20261202-07 F3b1'
+RECIRC_DOC = 'docs/METHODS.md, "Two dimensions"'
 
 
 # ---------------------------------------------------------------------------
@@ -511,7 +509,7 @@ def _axial_mesh(height_cm, nz, z_mesh) -> Mesh1D:
 
 def grid_rz(radius_cm: float, height_cm: float | None = None, nr: int | None = None,
             nz: int | None = None, *, r_edges=None, z_mesh: Mesh1D | None = None) -> Grid2D:
-    """The r-z grid of the cylinder r <= R, 0 <= z <= H (card P7c, 7D.7):
+    """The r-z grid of the cylinder r <= R, 0 <= z <= H:
     radial mesh uniform with nr cells (``slab_1d(R, nr)``: cell centres the
     midpoints) or from ``r_edges`` (0 = r_0 < ... < r_nr = R); axial mesh
     ``slab_1d(H, nz)`` or ``z_mesh``. The face r = 0 is the axis (area 0)."""
@@ -547,17 +545,17 @@ def transverse_operator(grid: Grid2D, D, left: str = 'zero_flux',
                         right: str = 'zero_flux', order: int = 0) -> sp.csc_matrix:
     """(n_x, n_x) transverse div(D grad) per unit volume (the sign of
     ``flowing.leakage``: negative diagonal) for one group with a uniform
-    D (a scalar) or one D per column ((n_x,) array; card TASK-20261201-01
-    R4b1): between cells i and i + 1 the conductance D_f A_f/(c_(i+1) -
+    D (a scalar) or one D per column ((n_x,)
+    array): between cells i and i + 1 the conductance D_f A_f/(c_(i+1) -
     c_i) (harmonic-mean D_f = 2 D_i D_(i+1)/(D_i + D_(i+1))) over V_i on
     row i and V_(i+1) on row i + 1, except where both the widths and D
-    differ (exact float !=; card TASK-20261201-01 R4b2-1): there K A_f,
+    differ (exact float !=): there K A_f,
     K = 2 D_i D_(i+1)/(dx_i D_(i+1) + dx_(i+1) D_i) (two half-cell
     resistances in series), over V_i and V_(i+1) (V L symmetric); a
     zero-flux face the half-cell term 2 D_b A_b/(dx_b V_b) (D_b of the face
     column); a reflecting face nothing. In x-z (A_f = 1, V_i = dx_i) it
     equals ``flowing.leakage(x_mesh, D, left, right)`` bit for bit. In r-z
-    (card P7c, 7D.7; A_f = r_f, V_i = dr_i c_i per radian) the low face is
+    (A_f = r_f, V_i = dr_i c_i per radian) the low face is
     the axis (area 0: nothing, whatever ``left`` says), and the azimuthal
     order m adds -D_i m^2/c_i^2 to the diagonal (c_i the cell midpoint). An
     array D equal to a scalar in every column gives the scalar's operator
@@ -599,7 +597,7 @@ def _transverse_bands(grid: Grid2D, Dc: np.ndarray, left: str, right: str,
     diag = np.zeros(n)
     for i in range(n-1):
         if dx[i] != dx[i+1] and Dc[i] != Dc[i+1]:
-            # card TASK-20261201-01 R4b2-1: both widths and D differ, the two
+            # both widths and D differ, the two
             # half-cell resistances in series (flowing.leakage's rule)
             K = 2.0*Dc[i]*Dc[i+1]/(dx[i]*Dc[i+1]+dx[i+1]*Dc[i])
             upper[i] = K*A[i+1]/V[i]
@@ -638,8 +636,8 @@ def _faces(pair, what: str) -> tuple:
 
 
 def _profile(profile, nx: int, stagnant: bool = False) -> np.ndarray:
-    """(n_x,) the salt speeds. stagnant (per-cell media only; card
-    TASK-20261202-07 F2): an entry exactly 0.0 is accepted and marks a
+    """(n_x,) the salt speeds. stagnant (per-cell media only):
+    an entry exactly 0.0 is accepted and marks a
     stagnant column; negative and non-finite speeds stay refused, with the
     message below."""
     if isinstance(profile, (bool, np.bool_)):
@@ -659,7 +657,7 @@ def _profile(profile, nx: int, stagnant: bool = False) -> np.ndarray:
         if stagnant:
             raise ValueError(f'profile must be one finite speed (cm/s) or one per column '
                              f'({nx}), each positive or exactly 0.0 (a stagnant column, '
-                             f'{STAGNANT_CARD}), got shape {u.shape}')
+                             f'{STAGNANT_DOC}), got shape {u.shape}')
         raise ValueError(f'profile must be one finite positive speed (cm/s) or one per '
                          f'column ({nx}), got shape {u.shape}')
     return u
@@ -707,64 +705,64 @@ def _loop(inlet: str, loop_time_s, return_fraction, nx: int):
 
 
 def _plenum(inlet: str, plenum) -> dict | None:
-    """The validated plenum parameters (card TASK-20261202-07 C2a): None for
+    """The validated plenum parameters: None for
     another inlet (plenum must be None there), else dict(f_b, tau_b, tau_m)
     of floats, f_b in [0, 1], tau_b >= 0, tau_m >= 0 (s), all finite."""
     if inlet != 'plenum':
         if plenum is not None:
             raise ValueError(f"plenum= is the parameter set of a 'plenum' inlet "
-                             f'({PLENUM_CARD}); this inlet is {inlet!r}')
+                             f'({PLENUM_DOC}); this inlet is {inlet!r}')
         return None
     if plenum is None:
         raise ValueError(f"a 'plenum' inlet needs plenum=dict(f_b=, tau_b=, tau_m=) "
-                         f'({PLENUM_CARD})')
+                         f'({PLENUM_DOC})')
     if not isinstance(plenum, dict) or set(plenum) != set(PLENUM_KEYS):
         got = sorted(plenum) if isinstance(plenum, dict) else type(plenum).__name__
         raise ValueError(f'plenum must be a dict with exactly the keys {PLENUM_KEYS} '
-                         f'({PLENUM_CARD}), got {got}')
+                         f'({PLENUM_DOC}), got {got}')
     out = {}
     for k in PLENUM_KEYS:
         v = plenum[k]
         if isinstance(v, (complex, np.complexfloating)) or spectra._holds_bool(v):
-            raise ValueError(f'plenum {k} must be a finite real number ({PLENUM_CARD})')
+            raise ValueError(f'plenum {k} must be a finite real number ({PLENUM_DOC})')
         try:
             x = float(v)
         except (TypeError, ValueError):
             raise ValueError(f'plenum {k} must be a finite real number '
-                             f'({PLENUM_CARD})') from None
+                             f'({PLENUM_DOC})') from None
         if not np.isfinite(x):
-            raise ValueError(f'plenum {k} must be a finite real number ({PLENUM_CARD})')
+            raise ValueError(f'plenum {k} must be a finite real number ({PLENUM_DOC})')
         out[k] = x
     if not 0.0 <= out['f_b'] <= 1.0:
         raise ValueError(f"plenum f_b (the bypass fraction) must be in [0, 1], got "
-                         f"{out['f_b']!r} ({PLENUM_CARD})")
+                         f"{out['f_b']!r} ({PLENUM_DOC})")
     for k in ('tau_b', 'tau_m'):
         if out[k] < 0.0:
-            raise ValueError(f'plenum {k} must be >= 0 s, got {out[k]!r} ({PLENUM_CARD})')
+            raise ValueError(f'plenum {k} must be >= 0 s, got {out[k]!r} ({PLENUM_DOC})')
     return out
 
 
 def _cell_media(cells, grid: Grid2D) -> dict:
-    """The per-cell media of ``system_2d(cells=...)`` (card TASK-20261201-01
-    R4b1) as the internal dict: D, v, sigma_a, nu_sigma_f, chi_prompt (G,
+    """The per-cell media of ``system_2d(cells=...)``
+    as the internal dict: D, v, sigma_a, nu_sigma_f, chi_prompt (G,
     n_x, n_z), scatter (G, G, n_x, n_z), G, and cells=True; read-only
     copies. D and v finite and positive, sigma_a and nu_sigma_f finite and
     nonnegative, scatter finite and nonnegative (default zero), chi_prompt
     required for G >= 2 (each cell's spectrum by flowing's rule:
     nonnegative, |sum - 1| <= 1e-12; one group: exactly 1, default 1).
-    Optional D_z (G, n_x, n_z), the axial D (card TASK-20261201-01 R4b2-0),
+    Optional D_z (G, n_x, n_z), the axial D,
     finite and positive as D; stored only when given (None is absent).
     Exact shapes only (no broadcast, no transposed layout); unknown keys
     are refused."""
     if not isinstance(cells, dict):
-        raise ValueError(f'cells must be a dict of per-cell arrays ({CELLS_CARD})')
+        raise ValueError(f'cells must be a dict of per-cell arrays ({CELLS_DOC})')
     unknown = sorted(str(k) for k in cells if k not in CELL_MEDIA_KEYS)
     if unknown:
         raise ValueError(f'cells: unknown key(s) {unknown}; the keys are {CELL_MEDIA_KEYS} '
                          '(the salt speed is the profile, one per column)')
     missing = [k for k in CELL_MEDIA_REQUIRED if k not in cells]
     if missing:
-        raise ValueError(f'cells: missing key(s) {missing} ({CELLS_CARD})')
+        raise ValueError(f'cells: missing key(s) {missing} ({CELLS_DOC})')
     nx, nz = grid.nx, grid.nz
 
     def arr(key: str) -> np.ndarray:
@@ -818,7 +816,7 @@ def _cell_media(cells, grid: Grid2D) -> dict:
         if not np.all(np.isfinite(S)) or np.any(S < 0):
             raise ValueError('cells scatter must be finite and nonnegative')
     out['scatter'] = S
-    if cells.get('D_z') is not None:        # card TASK-20261201-01 R4b2-0: the axial D
+    if cells.get('D_z') is not None:        # the axial D
         Dz = arr('D_z')
         if Dz.shape != (G, nx, nz):
             raise ValueError(f'cells D_z must have shape (G, n_x, n_z) = ({G}, {nx}, {nz}), '
@@ -839,7 +837,7 @@ def _per_cell(p: dict) -> bool:
 def _series_face_count(grid: Grid2D, p: dict) -> int:
     """Number of (group, transverse face, axial row) where both the column
     widths and the transverse D differ (exact float !=), the faces that take
-    the series conductance K (card TASK-20261201-01 R4b2-1); 0 for a uniform
+    the series conductance K; 0 for a uniform
     medium (one D per group)."""
     if not _per_cell(p):
         return 0
@@ -853,7 +851,7 @@ def _axial_series_face_count(grid: Grid2D, p: dict) -> int:
     """Number of (group, column, interior axial face) where both the axial
     widths dz and the axial D differ (exact float !=), the axial faces whose
     column block (flowing.leakage on the z mesh) takes the series conductance
-    K (card TASK-20261201-01 R4b2-1; REV-5daa296-02). The axial D is D_z when
+    K. The axial D is D_z when
     the media are anisotropic, else D; 0 for a uniform medium (one D per
     group)."""
     if not _per_cell(p):
@@ -872,46 +870,46 @@ def mixed_weights(grid: Grid2D, u: np.ndarray) -> np.ndarray:
 
 def _real_input(a, what: str) -> np.ndarray:
     """A new float array of a real input; bool, complex, object and
-    non-numeric inputs are refused (ValueError naming F3b1)."""
+    non-numeric inputs are refused (ValueError naming the manual)."""
     try:
         v = np.asarray(a)
     except ValueError:
         v = np.empty(0, dtype=object)
     if v.dtype.kind not in 'iuf' or spectra._holds_bool(a):
         raise ValueError(f'{what} must be a real array, without bool values (got dtype '
-                         f'{v.dtype}; {RECIRC_CARD})')
+                         f'{v.dtype}; {RECIRC_DOC})')
     return np.array(v, dtype=float)
 
 
 def _recirculation(recirculation, grid: Grid2D, u: np.ndarray) -> np.ndarray:
     """The checked corner stream function psi_rec (n_r + 1, n_z + 1), a
-    read-only copy (card TASK-20261202-07 F3b1): finite, exactly 0.0 on every
+    read-only copy: finite, exactly 0.0 on every
     boundary corner and on every corner of a stagnant column's cells."""
     psi = _real_input(recirculation, 'recirculation')
     shape = (grid.nx+1, grid.nz+1)
     if psi.shape != shape:
         raise ValueError(f'recirculation must have shape (n_r + 1, n_z + 1) = {shape} (the cell '
-                         f'corners), got {psi.shape} ({RECIRC_CARD})')
+                         f'corners), got {psi.shape} ({RECIRC_DOC})')
     if not np.all(np.isfinite(psi)):
-        raise ValueError(f'recirculation must be finite ({RECIRC_CARD})')
+        raise ValueError(f'recirculation must be finite ({RECIRC_DOC})')
     if np.any(psi[0] != 0) or np.any(psi[-1] != 0) or np.any(psi[:, 0] != 0) \
             or np.any(psi[:, -1] != 0):
         raise ValueError('recirculation must be exactly 0.0 on every boundary corner (axis, '
                          f'wall, z = 0, z = H): the inlet, outlet and loop flows are the '
-                         f"profile's ({RECIRC_CARD})")
+                         f"profile's ({RECIRC_DOC})")
     hit = [int(i) for i in np.flatnonzero(u == 0.0)
            if np.any(psi[i] != 0) or np.any(psi[i+1] != 0)]
     if hit:
         raise ValueError(f'recirculation must be exactly 0.0 on every corner of the stagnant '
-                         f'column(s) {hit} ({RECIRC_CARD}): a stagnant column is solid or does '
+                         f'column(s) {hit} ({RECIRC_DOC}): a stagnant column is solid or does '
                          'not circulate')
     psi.setflags(write=False)
     return psi
 
 
 def _precursor_diffusion(precursor_diffusion, grid: Grid2D, u: np.ndarray) -> np.ndarray:
-    """The checked dispersion D_C (n_r, n_z), a read-only copy (card
-    TASK-20261202-07 F3b1): a scalar (every cell) or one value per cell,
+    """The checked dispersion D_C (n_r, n_z), a read-only copy:
+    a scalar (every cell) or one value per cell,
     finite, >= 0, exactly 0.0 in stagnant columns."""
     d = _real_input(precursor_diffusion, 'precursor_diffusion')
     shape = (grid.nx, grid.nz)
@@ -919,13 +917,13 @@ def _precursor_diffusion(precursor_diffusion, grid: Grid2D, u: np.ndarray) -> np
         d = np.full(shape, float(d))
     if d.shape != shape:
         raise ValueError(f'precursor_diffusion must be a scalar or have shape (n_r, n_z) = '
-                         f'{shape}, got {d.shape} ({RECIRC_CARD})')
+                         f'{shape}, got {d.shape} ({RECIRC_DOC})')
     if not np.all(np.isfinite(d)) or np.any(d < 0):
-        raise ValueError(f'precursor_diffusion must be finite and >= 0 cm^2/s ({RECIRC_CARD})')
+        raise ValueError(f'precursor_diffusion must be finite and >= 0 cm^2/s ({RECIRC_DOC})')
     hit = [int(i) for i in np.flatnonzero(u == 0.0) if np.any(d[i] != 0)]
     if hit:
         raise ValueError(f'precursor_diffusion must be exactly 0.0 in the stagnant column(s) '
-                         f'{hit} ({RECIRC_CARD}); give one value per cell (a nonzero scalar '
+                         f'{hit} ({RECIRC_DOC}); give one value per cell (a nonzero scalar '
                          'needs every column flowing)')
     d.setflags(write=False)
     return d
@@ -938,11 +936,11 @@ def _recirculating(p: dict) -> bool:
 
 
 def _refuse_recirculating(sys2, what: str) -> None:
-    """ValueError naming F3b1 on a system with recirculation or precursor
+    """ValueError on a system with recirculation or precursor
     dispersion: the path carries a pattern along a column at its salt speed."""
     if isinstance(sys2, System2D) and _recirculating(sys2._p):
         raise ValueError(f'{what} is refused on a system with recirculation= or '
-                         f'precursor_diffusion= ({RECIRC_CARD}): it assumes plug flow of the '
+                         f'precursor_diffusion= ({RECIRC_DOC}): it assumes plug flow of the '
                          'precursors along each column')
 
 
@@ -1041,14 +1039,14 @@ def _column_arrays(p: dict, nz: int, nsf: np.ndarray) -> dict:
 def _cell_column(p: dict, nsf: np.ndarray, i: int) -> dict:
     """Per-cell media: column i's (G, n_z) D, v, sigma_a, chi_prompt and
     nu_sigma_f (from nsf (G, n_x, n_z)) and its (G, G, n_z) scatter. D is
-    the axial D: D_z[:, i, :] when the media are anisotropic (card
-    TASK-20261201-01 R4b2-0), else D[:, i, :]."""
+    the axial D: D_z[:, i, :] when the media are anisotropic,
+    else D[:, i, :]."""
     nsf = np.asarray(nsf, dtype=float)
     if nsf.shape != p['nu_sigma_f'].shape:
         raise ValueError(f'per-cell nu_sigma_f must have shape {p["nu_sigma_f"].shape}, got '
                          f'{nsf.shape}')
     out = {k: np.ascontiguousarray(p[k][:, i, :]) for k in ('D', 'v', 'sigma_a', 'chi_prompt')}
-    if 'D_z' in p:            # card TASK-20261201-01 R4b2-0: the column's axial D
+    if 'D_z' in p:            # the column's axial D
         out['D'] = np.ascontiguousarray(p['D_z'][:, i, :])
     out['nu_sigma_f'] = np.ascontiguousarray(nsf[:, i, :])
     out['scatter'] = np.ascontiguousarray(p['scatter'][:, :, i, :])
@@ -1079,7 +1077,7 @@ def _transverse_cells(grid: Grid2D, D: np.ndarray, faces_x: tuple, F: int, g: in
 def _stagnant_block(mesh: Mesh1D, D, v, sigma_a, nu_sigma_f, precursors: list,
                     omega: float, scatter, left: str, right: str, G: int,
                     chi_prompt) -> sp.csc_matrix:
-    """The block of a stagnant column (card TASK-20261202-07 F2), (G, n) arrays
+    """The block of a stagnant column, (G, n) arrays
     and (G, G, n) scatter: the neutron rows of flowing.coupled_block_arrays on
     the same arrays (flowing._neutron_block, the delayed emission -chi_cg
     lambda_c C_c), and the precursor rows (lambda_c + i omega) C_c -
@@ -1128,8 +1126,8 @@ def _assemble(grid: Grid2D, p: dict, precursors: list, u: np.ndarray, inlet: str
     (the azimuthal mean of cos m theta vanishes for m >= 1: those orders
     are the open inlet, exactly), and m >= 1 adds D_g m^2/c_i^2 on the flux
     diagonal (_add_order) to the order-0 block without the mixed coupling.
-    plenum: the parameters of a 'plenum' inlet (card TASK-20261202-07 C2a;
-    the bypass part at every order, the mixed part on order 0 only)."""
+    plenum: the parameters of a 'plenum' inlet (the bypass part at every order,
+    the mixed part on order 0 only)."""
     A = _assemble_base(grid, p, precursors, u, inlet, tau, r, faces_x, faces_z, nsf, omega,
                        inlet_gain, mixed=(order == 0), plenum=plenum)
     if order:
@@ -1141,7 +1139,7 @@ def _order_diagonal(grid: Grid2D, p: dict, C: int, order: int) -> np.ndarray:
     """(N,) the order term on the flux rows, D_g m^2/c_i^2 (c_i the radial
     midpoint), zero on the precursor rows (the sign of the block: the
     transverse operator's -D m^2/c_i^2 enters as minus that); with precursor
-    dispersion (card TASK-20261202-07 F3b1) D_C,ik m^2/c_i^2 on the precursor
+    dispersion D_C,ik m^2/c_i^2 on the precursor
     rows of every family."""
     G = p['G']
     nx, nz = grid.nx, grid.nz
@@ -1150,7 +1148,7 @@ def _order_diagonal(grid: Grid2D, p: dict, C: int, order: int) -> np.ndarray:
     if 'precursor_diffusion' in p:
         q[:, G:, :] = (p['precursor_diffusion']*float(order*order)
                        / (cc*cc)[:, None])[:, None, :]
-    if _per_cell(p):          # card TASK-20261201-01 R4b1: D_g,i,k m^2/c_i^2
+    if _per_cell(p):          # D_g,i,k m^2/c_i^2
         for g in range(G):
             q[:, g, :] = p['D'][g]*float(order*order)/(cc*cc)[:, None]
         return q.ravel()
@@ -1174,10 +1172,10 @@ def _assemble_base(grid: Grid2D, p: dict, precursors: list, u: np.ndarray, inlet
                    plenum: dict | None = None) -> sp.csc_matrix:
     """The order-0 block (x-z: the block): the per-column blocks, the
     transverse coupling and, when mixed is True, the mixed inlet's rank-1
-    coupling. A 'plenum' inlet (card TASK-20261202-07 C2a; plenum its
+    coupling. A 'plenum' inlet (plenum its
     parameters) adds its bypass entries always and its mixed part when
     mixed is True. The recirculation and dispersion increment Delta A of the
-    precursor rows (card TASK-20261202-07 F3b1; p['precursor_increment'],
+    precursor rows (p['precursor_increment'],
     only when given) is added after the transverse coupling, whatever
     mixed is."""
     G, C = p['G'], len(precursors)
@@ -1190,9 +1188,9 @@ def _assemble_base(grid: Grid2D, p: dict, precursors: list, u: np.ndarray, inlet
         loop = None
         if inlet == 'channel':
             loop = float(tau[i])
-        if per_cell:          # card TASK-20261201-01 R4b1: column i's own arrays
+        if per_cell:          # column i's own arrays
             ci = _cell_column(p, nsf, i)
-            if u[i] == 0.0:   # card TASK-20261202-07 F2: a stagnant column, no loop
+            if u[i] == 0.0:   # a stagnant column, no loop
                 blocks.append(_stagnant_block(
                     grid.z_mesh, ci['D'], ci['v'], ci['sigma_a'], ci['nu_sigma_f'],
                     precursors, omega, ci['scatter'], faces_z[0], faces_z[1], G,
@@ -1218,7 +1216,7 @@ def _assemble_base(grid: Grid2D, p: dict, precursors: list, u: np.ndarray, inlet
             P = sp.csc_matrix(([1.0], ([g], [g])), shape=(F, F))
             A = A-sp.kron(sp.kron(T, P, format='csc'), Iz, format='csc')
     dA = p.get('precursor_increment')
-    if dA is not None and dA.nnz:       # card TASK-20261202-07 F3b1
+    if dA is not None and dA.nnz:
         A = A+dA
     if inlet == 'mixed' and C and mixed:
         w = mixed_weights(grid, u)
@@ -1228,11 +1226,11 @@ def _assemble_base(grid: Grid2D, p: dict, precursors: list, u: np.ndarray, inlet
             h = (transport.loop_transfer(omega, float(pre['lambda']), tau, r)
                  if inlet_gain is None else complex(inlet_gain[c]))
             for i in range(nx):
-                if u[i] == 0.0:       # F2: a stagnant column's rows get no inlet coupling
+                if u[i] == 0.0:       # a stagnant column's rows get no inlet coupling
                     continue
                 e = -rate0[i]*h
                 for j in range(nx):
-                    if u[j] == 0.0:   # F2: weight 0 (u_j A_j), no entry
+                    if u[j] == 0.0:   # stagnant: weight 0 (u_j A_j), no entry
                         continue
                     rows.append(i*F*nz+(G+c)*nz)
                     cols.append(j*F*nz+(G+c)*nz+nz-1)
@@ -1249,7 +1247,7 @@ def _assemble_base(grid: Grid2D, p: dict, precursors: list, u: np.ndarray, inlet
 
 def _plenum_coupling(grid: Grid2D, precursors: list, u: np.ndarray, tau: float, r: float,
                      G: int, omega: float, plenum: dict, mixed: bool) -> sp.csc_matrix:
-    """The inlet coupling of a 'plenum' inlet (card TASK-20261202-07 C2a),
+    """The inlet coupling of a 'plenum' inlet,
     (N, N) complex csc: per family c, a_c = lambda_c + i omega, h_c = r
     exp(-a_c tau) (transport.loop_transfer); the bypass entry -(u_i/dz_0)
     h_c f_b exp(-a_c tau_b) at (inlet row of column i, outlet of column i)
@@ -1264,7 +1262,7 @@ def _plenum_coupling(grid: Grid2D, precursors: list, u: np.ndarray, tau: float, 
     N = nx*F*nz
     fb, tb, tm = plenum['f_b'], plenum['tau_b'], plenum['tau_m']
     rate0 = u/float(grid.z_mesh.cell_widths[0])
-    flow = [i for i in range(nx) if u[i] != 0.0]      # F2: stagnant columns take no inlet
+    flow = [i for i in range(nx) if u[i] != 0.0]      # stagnant columns take no inlet
     w = mixed_weights(grid, u)
     rows, cols, vals = [], [], []
     for c, pre in enumerate(precursors):
@@ -1316,7 +1314,7 @@ def _fission(grid: Grid2D, p: dict, precursors: list, nsf: np.ndarray) -> sp.csc
 
 def _fission_cells(grid: Grid2D, p: dict, betas: np.ndarray, births: list,
                    nsf: np.ndarray, C: int) -> sp.csc_matrix:
-    """Per-cell media (card TASK-20261201-01 R4b1): F with one local block
+    """Per-cell media: F with one local block
     per cell (i, k): chi_g,i,k nsf_h,i,k - chi_g,i,k beta_h nsf_h,i,k at
     (g, h), beta_cg nsf_g,i,k at (precursor c, group g); nsf (G, n_x, n_z)."""
     G = p['G']
@@ -1369,9 +1367,9 @@ class System2D:
     factor on nu_sigma_f; k1 and eigenvalues: the dominant eigenvalue of
     A0^-1 F and the EIGS_K computed ones (by modulus, descending);
     k_ratio: |k2|/k1. medium: the uniform medium dict, or None for per-cell
-    media (``per_cell`` True; the arrays by ``cell_values``; card
-    TASK-20261201-01 R4b1). plenum: dict(f_b, tau_b, tau_m) of a 'plenum'
-    inlet (card TASK-20261202-07 C2a), else None."""
+    media (``per_cell`` True; the arrays by ``cell_values``).
+    plenum: dict(f_b, tau_b, tau_m) of a 'plenum'
+    inlet, else None."""
     grid: Grid2D
     medium: dict | None
     precursors: list
@@ -1424,32 +1422,31 @@ class System2D:
 
     @property
     def per_cell(self) -> bool:
-        """True for per-cell media (system_2d(cells=...); card
-        TASK-20261201-01 R4b1)."""
+        """True for per-cell media (system_2d(cells=...))."""
         return _per_cell(self._p)
 
     @property
     def stagnant_columns(self) -> tuple:
         """The indices of the stagnant columns (profile exactly 0.0; per-cell
-        media only, card TASK-20261202-07 F2); empty without them."""
+        media only); empty without them."""
         return tuple(int(i) for i in np.flatnonzero(self.profile == 0.0))
 
     @property
     def anisotropic(self) -> bool:
-        """True when per-cell media carry the axial D_z (card
-        TASK-20261201-01 R4b2-0): D transverse, D_z axial."""
+        """True when per-cell media carry the axial D_z:
+        D transverse, D_z axial."""
         return 'D_z' in self._p
 
     @property
     def recirculation(self) -> np.ndarray | None:
         """A read-only copy of the corner stream function psi_rec (n_r + 1,
-        n_z + 1), cm^3/s per radian, or None (card TASK-20261202-07 F3b1)."""
+        n_z + 1), cm^3/s per radian, or None."""
         return self._option('recirculation')
 
     @property
     def precursor_diffusion(self) -> np.ndarray | None:
         """A read-only copy of the precursor dispersion D_C (n_r, n_z), cm^2/s,
-        or None (card TASK-20261202-07 F3b1)."""
+        or None."""
         return self._option('precursor_diffusion')
 
     def _option(self, key: str) -> np.ndarray | None:
@@ -1475,14 +1472,14 @@ class System2D:
         ValueError for per-cell media (no uniform medium; cell_values)."""
         if self.per_cell:
             raise ValueError(f'System2D.group_values({key!r}): per-cell media have no uniform '
-                             f'medium ({CELLS_CARD}); read the arrays with cell_values(key)')
+                             f'medium ({CELLS_DOC}); read the arrays with cell_values(key)')
         return np.array(self._p[key], dtype=float)
 
     def cell_values(self, key: str) -> np.ndarray:
-        """A copy of a per-cell array (card TASK-20261201-01 R4b1): (G, n_x,
+        """A copy of a per-cell array: (G, n_x,
         n_z) for D, v, sigma_a, nu_sigma_f (physical, scale 1) and
         chi_prompt; (G, G, n_x, n_z) for scatter; (G, n_x, n_z) for D_z, the
-        axial D of anisotropic media (card TASK-20261201-01 R4b2-0; D is then
+        axial D of anisotropic media (D is then
         the transverse D). ValueError for a uniform medium (group_values),
         another key, or D_z on an isotropic system."""
         if not self.per_cell:
@@ -1492,7 +1489,7 @@ class System2D:
             raise ValueError(f'cell_values: key must be one of {CELL_MEDIA_KEYS}, got {key!r}')
         if key not in self._p:
             raise ValueError(f"cell_values('{key}'): the per-cell media are isotropic (no D_z "
-                             f'given; {ANISO_CARD}); D is the diffusion coefficient in every '
+                             f'given; {ANISO_DOC}); D is the diffusion coefficient in every '
                              'direction')
         return np.array(self._p[key], dtype=float)
 
@@ -1522,7 +1519,7 @@ class System2D:
 
     def removal_block(self, *, order: int = 0) -> sp.csc_matrix:
         """A0: the real steady block without fission (nu_sigma_f = 0).
-        order (keyword-only; card TASK-20261202-07 F3a): the azimuthal order
+        order (keyword-only): the azimuthal order
         m >= 0 of an r-z system, as block: m >= 1 adds D_g m^2/c_i^2 on the
         flux diagonal, and a 'mixed' inlet (the mixed part of a 'plenum' one)
         couples order 0 only; order 0 returns the cached matrix as before."""
@@ -1559,14 +1556,14 @@ class System2D:
 
     def block(self, omega: float = 0.0, *, inlet_gain=None, order: int = 0) -> sp.csc_matrix:
         """The 2-D block at omega with nu_sigma_f = s nu_sigma_f, assembled
-        from per-column ``coupled_block_arrays`` (complex). inlet_gain (P7b,
-        test keyword of G7b.3/G7c.7): None (default: h_c = r exp(-(lambda_c
+        from per-column ``coupled_block_arrays`` (complex). inlet_gain (test
+        keyword): None (default: h_c = r exp(-(lambda_c
         + i omega) tau)) or a complex gain, one for every family or one per
         family, replacing h_c of a 'mixed' inlet (ValueError for another
-        inlet). order (P7c): the azimuthal order m >= 0 of an r-z system
+        inlet). order: the azimuthal order m >= 0 of an r-z system
         (the term -D m^2/c_i^2; a mixed inlet couples m = 0 only, so
-        inlet_gain acts on m = 0 only); 0 in x-z. A 'plenum' inlet (card
-        TASK-20261202-07 C2a): the bypass part at every order, the mixed part
+        inlet_gain acts on m = 0 only); 0 in x-z. A 'plenum' inlet:
+        the bypass part at every order, the mixed part
         on m = 0 only; inlet_gain refused."""
         return _assemble(self.grid, self._p, self.precursors, self.profile, self.inlet,
                          self.loop_time_s, self.return_fraction, self.faces_x,
@@ -1640,24 +1637,24 @@ class System2D:
                                  'float64 C-order bytes; transverse coupling per axial row '
                                  'with that row\'s D_g over the columns, the face column\'s D '
                                  'at a zero-flux face; order term D_g,i,k m^2/c_i^2')
-            out['card'] = CELLS_CARD
-        if self.inlet == 'plenum':    # card TASK-20261202-07 C2a; other records unchanged
+            out['card'] = CELLS_DOC
+        if self.inlet == 'plenum':    # other records have no such key
             out['plenum'] = dict(
-                self.plenum, card=PLENUM_CARD,
+                self.plenum, card=PLENUM_DOC,
                 model=('C_in,i = r exp(-a tau) [f_b exp(-a tau_b) C_out,i + (1 - f_b) T sum_j '
                        'w_j C_out,j], a = lambda + i omega, T = 1/(1 + a tau_m), w_j the mixed '
                        'weights; bypass per column at every order, mixed part on order 0 '
                        'only; the precursors decay in the tank (static state included)'))
         stag = self.stagnant_columns
-        if stag:              # card TASK-20261202-07 F2; records of other systems unchanged
+        if stag:              # other records have no such key
             out['stagnant_columns'] = list(stag)
             out['profile_note'] = (
                 "one salt speed per column; the medium's u is not used; columns "
                 f'{list(stag)} are stagnant (speed 0.0: precursor rows (lambda + i omega) C '
                 '- sum_h beta_h s nu_sigma_f,h phi_h, no advection, no inlet, no loop; a '
                 "channel loop time given there is ignored; 'mixed' weights u_j A_j are 0 "
-                f'there; {STAGNANT_CARD})')
-        if _recirculating(self._p):     # card TASK-20261202-07 F3b1; other records unchanged
+                f'there; {STAGNANT_DOC})')
+        if _recirculating(self._p):     # other records have no such keys
             out.update(_recirculation_record(self))
         return out
 
@@ -1669,7 +1666,7 @@ RECIRC_RES_NOTE = ('advected_omega_res reads the column profile only: it does no
 
 def _recirculation_record(sys2: System2D) -> dict:
     """The describe() entries 'recirculation' and 'precursor_diffusion', each
-    only when given (card TASK-20261202-07 F3b1)."""
+    only when given."""
     out = {}
     psi, Dc = sys2._p.get('recirculation'), sys2._p.get('precursor_diffusion')
     if psi is not None:
@@ -1678,7 +1675,7 @@ def _recirculation_record(sys2: System2D) -> dict:
         _, w, _ = _face_flow_arrays(sys2.grid, sys2.profile, psi)
         inner = w[:, 1:-1]
         out['recirculation'] = dict(
-            card=RECIRC_CARD, sha256=noise_sim._sha256_array(psi), shape=list(psi.shape),
+            card=RECIRC_DOC, sha256=noise_sim._sha256_array(psi), shape=list(psi.shape),
             max_abs_cm3_s_per_radian=top, through_flow_cm3_s_per_radian=through,
             kappa=(top/through if through > 0 else None),
             kappa_definition='max|psi_rec|/sum_i u_i V_i (both per radian)',
@@ -1692,7 +1689,7 @@ def _recirculation_record(sys2: System2D) -> dict:
             advected_omega_res_note=RECIRC_RES_NOTE)
     if Dc is not None:
         out['precursor_diffusion'] = dict(
-            card=RECIRC_CARD, sha256=noise_sim._sha256_array(Dc), shape=list(Dc.shape),
+            card=RECIRC_DOC, sha256=noise_sim._sha256_array(Dc), shape=list(Dc.shape),
             min_cm2_s=float(Dc.min()), max_cm2_s=float(Dc.max()),
             rule=('-div(D_C grad C) on the precursor rows of every family; face conductance by '
                   'the transverse rule (harmonic mean over the centre distance; the series form '
@@ -1704,7 +1701,7 @@ def _recirculation_record(sys2: System2D) -> dict:
 
 
 def _criticality(sys2: System2D) -> dict:
-    """The eigen-solve of 7D.4: (s, k1, eigenvalues, phi0, c0, imag, fill)."""
+    """The eigen-solve of the criticality search: (s, k1, eigenvalues, phi0, c0, imag, fill)."""
     t0 = time.perf_counter()
     A0 = sys2.removal_block()
     Fm = sys2.fission_block()
@@ -1755,45 +1752,45 @@ def system_2d(grid: Grid2D, profile, inlet: str, medium: dict | None = None,
               nu_scale: float | None = None, verified_band_rad_s,
               name: str | None = None, plenum: dict | None = None, recirculation=None,
               precursor_diffusion=None) -> System2D:
-    """The static critical 2-D system (7D.1-7D.5).
+    """The static critical 2-D system.
 
     grid: ``Grid2D`` ('xz'); profile: the salt speed u_i > 0 (cm/s), one
     per column or a scalar (uniform; with cells=, exactly 0.0 marks a
-    stagnant column, card TASK-20261202-07 F2, "Stagnant columns and ring
+    stagnant column, "Stagnant columns and ring
     media" of the module docstring); inlet: 'open' | 'channel' (loop_time_s
     a scalar or one per column, return_fraction r) | 'mixed' (one
     loop_time_s and r; flow-weighted outlet average); medium: a uniform
     ``flowing`` medium dict (its u unused; a D_z key refused), or cells:
-    per-cell media (card TASK-20261201-01 R4b1; exactly one of the two; the
+    per-cell media (exactly one of the two; the
     keys and rules of the module docstring, "Per-cell media"; an optional
-    axial D_z, "Anisotropic D", R4b2-0); precursors: ``flowing``
+    axial D_z, "Anisotropic D"); precursors: ``flowing``
     families (required); faces_x: (x = 0, x = W), faces_z: (z = 0, z = H), each
     'zero_flux' (default) or 'reflecting'; nu_scale: None (eigen-solve) or a
     supplied s (no eigen-solve, phi0 None); verified_band_rad_s: (lo, hi)
-    rad/s, carried for the noise solves. inlet 'plenum' (card
-    TASK-20261202-07 C2a): one loop_time_s and r with plenum=dict(f_b=,
+    rad/s, carried for the noise solves. inlet 'plenum':
+    one loop_time_s and r with plenum=dict(f_b=,
     tau_b=, tau_m=) (required for that inlet, refused for the others; the
     model of the module docstring, "Plenum inlet and column fields").
     recirculation: None or the corner stream function psi_rec (n_r + 1, n_z +
     1), cm^3/s per radian; precursor_diffusion: None, a scalar or (n_r, n_z)
-    D_C, cm^2/s (card TASK-20261202-07 F3b1; r-z only; the rules of the module
+    D_C, cm^2/s (r-z only; the rules of the module
     docstring, "Recirculating salt flow and precursor dispersion")."""
     if not isinstance(grid, Grid2D):
         raise ValueError('grid must be a Grid2D (grid_xz, grid_rz)')
     if isinstance(medium, noise_sim.CellSystem) or isinstance(cells, noise_sim.CellSystem):
         raise ValueError('medium must be a flowing medium dict, not a noise_sim.CellSystem (a '
-                         f'1-D per-cell system; {CELLS_CARD}): give 2-D per-cell media as '
+                         f'1-D per-cell system; {CELLS_DOC}): give 2-D per-cell media as '
                          'cells=')
     if (medium is None) == (cells is None):
         raise ValueError('system_2d takes exactly one of medium (a uniform flowing medium '
-                         f'dict) and cells (per-cell media; {CELLS_CARD}); got '
+                         f'dict) and cells (per-cell media; {CELLS_DOC}); got '
                          + ('neither' if medium is None else 'both'))
     if medium is not None:
         if not isinstance(medium, dict):
             raise ValueError('medium must be a flowing medium dict')
         if 'D_z' in medium:
             raise ValueError(f'medium: the key D_z (an axial D) is offered for per-cell media '
-                             f'only ({ANISO_CARD}); pass the anisotropic medium as cells= '
+                             f'only ({ANISO_DOC}); pass the anisotropic medium as cells= '
                              '(broadcast per-cell arrays with D the transverse and D_z the '
                              'axial D)')
         p = flowing._group_arrays(medium)
@@ -1808,7 +1805,7 @@ def system_2d(grid: Grid2D, profile, inlet: str, medium: dict | None = None,
     tau, r = _loop(inlet, loop_time_s, return_fraction, grid.nx)
     pl = _plenum(inlet, plenum)
     if inlet != 'open' and not np.any(u > 0):
-        raise ValueError(f'every column is stagnant (profile 0.0; {STAGNANT_CARD}): the inlet '
+        raise ValueError(f'every column is stagnant (profile 0.0; {STAGNANT_DOC}): the inlet '
                          f"must be 'open', a {inlet!r} inlet needs at least one flowing "
                          'column')
     fx = _faces(faces_x, 'faces_x')
@@ -1819,7 +1816,7 @@ def system_2d(grid: Grid2D, profile, inlet: str, medium: dict | None = None,
     if recirculation is not None or precursor_diffusion is not None:
         if grid.geometry != 'rz':
             raise ValueError('recirculation and precursor_diffusion take an r-z system '
-                             f'(grid_rz), not {grid.geometry!r} ({RECIRC_CARD})')
+                             f'(grid_rz), not {grid.geometry!r} ({RECIRC_DOC})')
         opt = {}
         if recirculation is not None:
             opt['recirculation'] = _recirculation(recirculation, grid, u)
@@ -1876,12 +1873,12 @@ def _require_rz_system(sys2, what: str) -> None:
     if not isinstance(sys2, System2D):
         raise ValueError(f'{what}: the system must be an fv2d System2D')
     if sys2.grid.geometry != 'rz':
-        raise ValueError(f'{what} takes an r-z system (grid_rz; {RECIRC_CARD})')
+        raise ValueError(f'{what} takes an r-z system (grid_rz; {RECIRC_DOC})')
 
 
 def face_flows(sys2: System2D) -> dict:
-    """The salt flows through the cell faces of an r-z system per radian (card
-    TASK-20261202-07 F3b1): q_r (n_r - 1, n_z), the outward flow (cm^3/s)
+    """The salt flows through the cell faces of an r-z system per radian:
+    q_r (n_r - 1, n_z), the outward flow (cm^3/s)
     through the interior radial faces r_(i+1); w_z and w0_z (n_r, n_z + 1),
     the axial face speeds (cm/s, upward) with and without the recirculation;
     divergence (n_r, n_z), the net outflow of each cell V_i (w_z[i, k+1] -
@@ -1897,8 +1894,8 @@ def face_flows(sys2: System2D) -> dict:
 
 
 def recirculation_block(sys2: System2D, *, order: int = 0) -> sp.csc_matrix:
-    """Delta A at azimuthal order m (real (N, N) csc; card TASK-20261202-07
-    F3b1): what recirculation and precursor_diffusion add to the precursor
+    """Delta A at azimuthal order m (real (N, N) csc):
+    what recirculation and precursor_diffusion add to the precursor
     rows of System2D.block and removal_block, the dispersion's D_C m^2/c_i^2
     included for m >= 1 (the flux rows' order term is not part of it). Empty
     on a system without the options."""
@@ -1921,20 +1918,20 @@ def recirculation_block(sys2: System2D, *, order: int = 0) -> sp.csc_matrix:
 # ---------------------------------------------------------------------------
 
 INCREMENT_KEYS = ('sigma_a', 'nu_sigma_f', 'scatter')
-F3A_CARD = 'card TASK-20261202-07 F3a'
+INCREMENT_DOC = 'docs/METHODS.md, "Two dimensions"'
 
 
 def increment_blocks(sys2: System2D, increment: dict) -> tuple[sp.csc_matrix, sp.csc_matrix]:
     """(dA0, dF): the change of removal_block() and of fission_block()
-    (scale 1) for a per-cell increment of the media (card TASK-20261202-07
-    F3a), real sparse (N, N) csc matrices, both geometries. increment: a
+    (scale 1) for a per-cell increment of the media,
+    real sparse (N, N) csc matrices, both geometries. increment: a
     dict with keys among sigma_a, nu_sigma_f (G, n_x, n_z) and scatter (G,
     G, n_x, n_z) scatter[to, from] (finite real values of either sign;
     exact shapes; any other key refused: D, D_z, v and chi_prompt are not
     increments here). dA0 holds +d sigma_a,g + d out-scatter_g on the flux
     diagonal (flowing._cell_outscatter, the blocks' out-scatter) and
     -d scatter[g, h] at (g, h) of each cell; dF is _fission_cells (the
-    blocks' prompt-fission formula, NRH 2) at d nu_sigma_f with each cell's
+    blocks' prompt-fission formula) at d nu_sigma_f with each cell's
     own chi_prompt and the families' beta of the fissioning group. Zero
     entries are dropped. Both are linear in the increment, so dA0 =
     removal_block(ref + inc) - removal_block(ref) and dF = fission_block(ref
@@ -1943,11 +1940,11 @@ def increment_blocks(sys2: System2D, increment: dict) -> tuple[sp.csc_matrix, sp
         raise ValueError('increment_blocks: the system must be an fv2d System2D')
     if not isinstance(increment, dict):
         raise ValueError(f'increment must be a dict with keys among {INCREMENT_KEYS} '
-                         f'({F3A_CARD})')
+                         f'({INCREMENT_DOC})')
     unknown = sorted(str(k) for k in increment if k not in INCREMENT_KEYS)
     if unknown:
         raise ValueError(f'increment: unknown key(s) {unknown}; the keys are {INCREMENT_KEYS} '
-                         f'(D, D_z, v and chi_prompt are not increments; {F3A_CARD})')
+                         f'(D, D_z, v and chi_prompt are not increments; {INCREMENT_DOC})')
     G, C, nx, nz = sys2.G, sys2.C, sys2.nx, sys2.nz
     F = G+C
     N = nx*F*nz
@@ -1957,19 +1954,19 @@ def increment_blocks(sys2: System2D, increment: dict) -> tuple[sp.csc_matrix, sp
             return None
         val = increment[key]
         if spectra._holds_bool(val):
-            raise ValueError(f'increment {key} must be a real array ({F3A_CARD})')
+            raise ValueError(f'increment {key} must be a real array ({INCREMENT_DOC})')
         a = np.asarray(val)
         if np.iscomplexobj(a) or a.dtype == object:
-            raise ValueError(f'increment {key} must be a real array ({F3A_CARD})')
+            raise ValueError(f'increment {key} must be a real array ({INCREMENT_DOC})')
         try:
             a = np.array(a, dtype=float)
         except (TypeError, ValueError):
-            raise ValueError(f'increment {key} must be a real array ({F3A_CARD})') from None
+            raise ValueError(f'increment {key} must be a real array ({INCREMENT_DOC})') from None
         if a.shape != shape:
             raise ValueError(f'increment {key} must have shape {shape}, got {a.shape} '
-                             f'({F3A_CARD})')
+                             f'({INCREMENT_DOC})')
         if not np.all(np.isfinite(a)):
-            raise ValueError(f'increment {key} must be finite ({F3A_CARD})')
+            raise ValueError(f'increment {key} must be finite ({INCREMENT_DOC})')
         return a
 
     dsa = arr('sigma_a', (G, nx, nz))
@@ -2025,11 +2022,11 @@ def _require_xz(sys2: System2D, what: str) -> None:
 
 
 def _refuse_per_cell(sys2: System2D, what: str) -> None:
-    """ValueError naming CELLS_CARD for a per-cell system (the paths that
+    """ValueError naming CELLS_DOC for a per-cell system (the paths that
     read a uniform medium or a uniform column view)."""
     if isinstance(sys2, System2D) and sys2.per_cell:
         raise ValueError(f'{what} does not support per-cell media (fv2d.system_2d(cells=...); '
-                         f'{CELLS_CARD}): it reads a uniform medium. Per-cell systems take '
+                         f'{CELLS_DOC}): it reads a uniform medium. Per-cell systems take '
                          'system_2d, solve, kernel, element_kernels, rz_kernel, '
                          'rz_detector_rows, rz_shape_forcing, rz_element_kernels, '
                          'static_readings, rz_static_readings, importance, '
@@ -2056,7 +2053,7 @@ def face_current(sys2: System2D, face: str) -> np.ndarray:
                          'is read on a zero_flux face only')
     b = 0 if face == 'left' else sys2.nx-1
     dx = float(sys2.grid.x_mesh.cell_widths[b])
-    D = sys2._p['D'][:, b, :] if sys2.per_cell else sys2._p['D']     # R4b1: D_g,b,k
+    D = sys2._p['D'][:, b, :] if sys2.per_cell else sys2._p['D']     # per-cell D_g,b,k
     return np.array([2.0*D[g]*sys2.phi0[g, b, :]/dx for g in range(sys2.G)])
 
 
@@ -2112,7 +2109,7 @@ def describe(sys2: System2D) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# P7b: noise responses (7D.6)
+# noise responses
 # ---------------------------------------------------------------------------
 
 def _inlet_gain(sys2: System2D, inlet_gain):
@@ -2120,7 +2117,7 @@ def _inlet_gain(sys2: System2D, inlet_gain):
     if inlet_gain is None:
         return None
     if sys2.inlet == 'plenum':
-        raise ValueError(f"inlet_gain is refused with a 'plenum' inlet ({PLENUM_CARD}): it "
+        raise ValueError(f"inlet_gain is refused with a 'plenum' inlet ({PLENUM_DOC}): it "
                          "replaces the gain of a 'mixed' inlet only")
     if sys2.inlet != 'mixed':
         raise ValueError(f"inlet_gain replaces the gain of a 'mixed' inlet; this system's "
@@ -2152,8 +2149,8 @@ def _views(sys2: System2D) -> list:
     salt speed u_i, the physical sigma_a, s nu_sigma_f, the column's phi0
     (zeros without a critical state); used only for the local term
     forcings (noise_sim.Term.forcing, noise_field.RemovalTerm.forcing) and
-    the 1-D covariance factors. Their loop is never used. Per-cell media
-    (card TASK-20261201-01 R4b1): _CellColumn views (the column's arrays at
+    the 1-D covariance factors. Their loop is never used. Per-cell media:
+    _CellColumn views (the column's arrays at
     s nu_sigma_f, its salt speed and phi0), for the term forcings
     (_cell_forcing) and advected_omega_res only."""
     if 'views' not in sys2._cache and sys2.per_cell:
@@ -2186,7 +2183,7 @@ def _views(sys2: System2D) -> list:
 
 @dataclass(frozen=True, eq=False)
 class _CellColumn:
-    """Column i of a per-cell system (card TASK-20261201-01 R4b1), the
+    """Column i of a per-cell system, the
     internal view of the term forcings: mesh (the axial mesh), u (the
     column's salt speed), precursors, phi0 (G, n_z) and arrays (D, v,
     sigma_a, nu_sigma_f = s nu_sigma_f, chi_prompt (G, n_z), scatter
@@ -2242,7 +2239,7 @@ def _check_relative_cells(sys2: System2D, term) -> None:
 
 def _cell_forcing(term, view: _CellColumn, omega: float):
     """(b_n (G, n_z), b_C (C, n_z) or None) of one term on a per-cell
-    column view (card TASK-20261201-01 R4b1): noise_sim.Term as
+    column view: noise_sim.Term as
     Term._forcing_cells (a relative amplitude scales each cell by its own
     sigma_a or s nu_sigma_f; noise_sim._absorption_cells,
     _fission_forcing_cells with the column's chi_prompt), without that
@@ -2288,7 +2285,7 @@ def transverse_weights(sys2: System2D, transverse: modal.Transverse) -> np.ndarr
     """(n_x,) f_i, the cell mean over column i of a source's transverse
     shape f(x): window, the overlap fraction ov_i/dx_i (exact overlaps; 1
     for a column inside the window); uniform, 1; point, the transverse box
-    1/dx_b in the column b = flowing.cell_index(x_mesh, x) (rule K1)."""
+    1/dx_b in the column b = flowing.cell_index(x_mesh, x)."""
     _require_xz(sys2, 'transverse_weights')
     transverse = modal._check_transverse(transverse, 'transverse')
     xm = sys2.grid.x_mesh
@@ -2305,7 +2302,7 @@ def transverse_weights(sys2: System2D, transverse: modal.Transverse) -> np.ndarr
 
 
 def _refuse_advected_stagnant(sys2: System2D, term, f: np.ndarray) -> None:
-    """ValueError (card TASK-20261202-07 F2) for a term with the advected
+    """ValueError for a term with the advected
     axial shape that forces a stagnant column (f_i != 0 there): the pattern
     exp(-i omega z/u) is carried by the salt, and a stagnant column carries
     none."""
@@ -2315,7 +2312,7 @@ def _refuse_advected_stagnant(sys2: System2D, term, f: np.ndarray) -> None:
     hit = [i for i in stag if f[i] != 0]
     if hit:
         raise ValueError(f'a term with the advected axial shape forces the stagnant column(s) '
-                         f'{hit} ({STAGNANT_CARD}): an advected pattern is carried by the '
+                         f'{hit} ({STAGNANT_DOC}): an advected pattern is carried by the '
                          'salt, and a stagnant column carries none')
 
 
@@ -2326,7 +2323,7 @@ def _needs_state(term) -> bool:
 def _term_vector(sys2: System2D, term, z0, f: np.ndarray, w: float) -> np.ndarray:
     """(N,) the full-block forcing [b_n; b_C] of one term with the column
     weights f (n_x,) at omega w; z0: the axial box 1/dz_k in the cell
-    containing z0 (rule K1) replaces the term's uniform shape."""
+    containing z0 replaces the term's uniform shape."""
     if _needs_state(term) and sys2.phi0 is None:
         raise ValueError(f'a {term.kind} term needs the critical state phi0 (this system '
                          'has a supplied nu_scale and no phi0)')
@@ -2388,7 +2385,7 @@ def _detector_row(sys2: System2D, d) -> np.ndarray:
         dx = float(sys2.grid.x_mesh.cell_widths[b])
         noise_sim._check_window(d.z_lo_cm, d.z_hi_cm, zm.length, 'patch')
         ov = noise_sim._overlap(zm, d.z_lo_cm, d.z_hi_cm)
-        D = sys2._p['D'][:, b, :] if sys2.per_cell else sys2._p['D']     # R4b1: D_g,b,k
+        D = sys2._p['D'][:, b, :] if sys2.per_cell else sys2._p['D']     # per-cell D_g,b,k
         for g in np.flatnonzero(w):
             R[b, g, :] = w[g]*(2.0*D[g]/dx)*ov
         return R.ravel()
@@ -2484,10 +2481,10 @@ def importance(sys2: System2D, detectors, omega: float, *, inlet_gain=None) -> d
 
 
 def advected_omega_res(sys2: System2D, eps: float = noise_sim.ADVECTED_EPS) -> dict:
-    """The N5 bound of noise_sim.advected_omega_res per column (u_i, the
+    """The bound of noise_sim.advected_omega_res per column (u_i, the
     largest axial cell width) and its minimum over the columns (the
     slowest column), which flags an advected source. With stagnant columns
-    (card TASK-20261202-07 F2) the minimum is over the flowing columns:
+    the minimum is over the flowing columns:
     per_column_rad_s holds None for a stagnant column, u_min_cm_s is the
     slowest flowing speed (the bound is None, undefined, when every column
     is stagnant or there is no precursor family)."""
@@ -2506,7 +2503,7 @@ def advected_omega_res(sys2: System2D, eps: float = noise_sim.ADVECTED_EPS) -> d
 
 def _advected_omega_res_stagnant(sys2: System2D, eps: float, stag: tuple) -> dict:
     """advected_omega_res over the flowing columns of a system with stagnant
-    columns (card TASK-20261202-07 F2)."""
+    columns."""
     if not np.isfinite(eps) or eps <= 0:
         raise ValueError('eps must be finite and positive')
     views = _views(sys2)
@@ -2527,7 +2524,7 @@ def _advected_omega_res_stagnant(sys2: System2D, eps: float, stag: tuple) -> dic
                          'eps/dz_max) (the slowest flowing column)'),
                 stagnant_columns=list(stag),
                 basis=(flow[0]['basis'] if flow else
-                       f'every column is stagnant ({STAGNANT_CARD}): the bound is undefined'))
+                       f'every column is stagnant ({STAGNANT_DOC}): the bound is undefined'))
 
 
 def kernel(sys2: System2D, sources, detectors, omega_rad_s, *, method: str = 'adjoint',
@@ -2597,12 +2594,12 @@ def kernel(sys2: System2D, sources, detectors, omega_rad_s, *, method: str = 'ad
 
 
 # ---------------------------------------------------------------------------
-# P7b: element kernels, the void and space-resolved CSDs
+# element kernels, the void and space-resolved CSDs
 # ---------------------------------------------------------------------------
 
 def void_terms(sys2: System2D, *, c_a: float = 1.0, c_f: float = 1.0,
                c_r: float = 1.0) -> tuple:
-    """The void element per unit void-fraction fluctuation (card M2) on the
+    """The void element per unit void-fraction fluctuation on the
     2-D medium: relative absorption -c_a on every group with physical
     sigma_a > 0, relative fission -c_f on every group with nu_sigma_f > 0
     (refers to s nu_sigma_f), RemovalTerm(g, h, 'relative', -c_r) for every
@@ -2926,7 +2923,7 @@ def field_csd(sys2: System2D, detectors, terms, transverse, covariance, omega_ra
 
 
 # ---------------------------------------------------------------------------
-# P7b: manufactured-solution hooks
+# manufactured-solution hooks
 # ---------------------------------------------------------------------------
 
 def _cell_array(a, shape: tuple, what: str) -> np.ndarray:
@@ -2947,7 +2944,7 @@ def solve(sys2: System2D, omega: float = 0.0, *, source_n=None, source_c=None,
     n_x, n_z) conservative precursor volume sources (not divided by u),
     source_inlet (C, n_x) the inlet addition q_in per family and column,
     added as (u_i/dz_0) q_in on the inlet row k = 0 (flowing's
-    convention). order (P7c): the azimuthal order m of an r-z system (its
+    convention). order: the azimuthal order m of an r-z system (its
     block; a mixed inlet couples m = 0 only). Returns phi (G, n_x, n_z), c
     (C, n_x, n_z), x (N,), backward_error (componentwise) and lu_fill.
     omega = 0 is refused where the block is singular: a system at its own
@@ -2973,7 +2970,7 @@ def solve(sys2: System2D, omega: float = 0.0, *, source_n=None, source_c=None,
         hit = [i for i in sys2.stagnant_columns if np.any(q[:, i] != 0)]
         if hit:
             raise ValueError(f'source_inlet: a nonzero inlet addition on the stagnant '
-                             f'column(s) {hit} ({STAGNANT_CARD}): a stagnant column has no '
+                             f'column(s) {hit} ({STAGNANT_DOC}): a stagnant column has no '
                              'inlet')
         rate0 = np.asarray(sys2.profile, dtype=float)/float(sys2.grid.z_mesh.cell_widths[0])
         X[:, G:, 0] += (rate0[None, :]*q).T
@@ -2990,7 +2987,7 @@ def solve(sys2: System2D, omega: float = 0.0, *, source_n=None, source_c=None,
 
 
 # ---------------------------------------------------------------------------
-# P7c: the cylinder by azimuthal orders (r-z), design 7D.7
+# the cylinder by azimuthal orders (r-z)
 # ---------------------------------------------------------------------------
 
 RZ_SECTION_NODES = 16           # Gauss-Legendre nodes per radial piece, first pass
@@ -3016,7 +3013,7 @@ def ring_profile(grid: Grid2D, ring_edges_cm, speeds_cm_s) -> np.ndarray:
     """(n_r,) a piecewise-constant radial profile u(r) per radial column of
     an r-z grid: rings [e_0, e_1], ..., [e_(q-1), e_q] (e_0 = 0, e_q = R,
     increasing) with the speeds u_1..u_q (finite, > 0, or exactly 0.0 for a
-    stagnant ring, card TASK-20261202-07 F2, which system_2d takes with
+    stagnant ring, which system_2d takes with
     per-cell media only); every interior edge must be a cell face (within
     1e-9 R), and a column takes the speed of the ring holding its
     midpoint."""
@@ -3041,15 +3038,13 @@ def ring_profile(grid: Grid2D, ring_edges_cm, speeds_cm_s) -> np.ndarray:
 def _refuse_bool_speeds(speeds_cm_s) -> None:
     """ValueError naming speeds_cm_s for a bool or np.bool_ scalar, an array
     of dtype bool, or a list, tuple or object array holding any bool or
-    np.bool_ element (``spectra._holds_bool``; card TASK-20261202-07 F3a, N10
-    of TASK-20261201-01 PL3-D1, REV-cf481c3-51, REV-76bb37e-60):
+    np.bool_ element (``spectra._holds_bool``):
     np.asarray(..., dtype=float) would read False as a stagnant ring and True
     as 1 cm/s. Every other input is left to the cast and the checks after it,
     bit for bit as before."""
     if spectra._holds_bool(speeds_cm_s):
         raise ValueError('speeds_cm_s must hold real speeds (cm/s), not bool values (False '
-                         'would read as a stagnant ring, True as 1 cm/s; card TASK-20261202-07 '
-                         'F3a)')
+                         'would read as a stagnant ring, True as 1 cm/s)')
 
 
 def _ring_index(grid: Grid2D, e: np.ndarray) -> np.ndarray:
@@ -3066,7 +3061,7 @@ def _ring_index(grid: Grid2D, e: np.ndarray) -> np.ndarray:
 
 
 def ring_cells(grid: Grid2D, ring_edges_cm, media) -> dict:
-    """The per-cell media of rings on an r-z grid (card TASK-20261202-07 F2),
+    """The per-cell media of rings on an r-z grid,
     the ``cells`` dict of ``system_2d``: rings as ``ring_profile`` (edges
     increasing from 0 to R, every interior edge a cell face within 1e-9 R, a
     column takes the ring holding its midpoint); media one dict per ring
@@ -3223,7 +3218,7 @@ def _section_integrals(grid: Grid2D, shape, m_max: int) -> dict:
     redone from RZ_SECTION_NODES with every order judged against max_i
     I_0,i, the largest order-0 integral (|I_m,i| <= I_0,i; the even orders
     m >= 4 of a section over the axis vanish and cannot be judged against
-    their own maximum; REV-bad5d50-01, owner ruling alt-c: every section
+    their own maximum; every section
     the first rule accepts keeps its integrals bit for bit). RuntimeError
     when the second doubling also reaches RZ_SECTION_NODES_MAX. rel_change
     and method describe the rule that converged."""
@@ -3281,7 +3276,7 @@ def _section_integrals(grid: Grid2D, shape, m_max: int) -> dict:
                         method=('Gauss-Legendre per piece in psi, doubled to '
                                 f'{RZ_SECTION_RTOL:g} relative per order'))
         prev = cur
-    # fallback (REV-bad5d50-01): every order against max_i I_0,i
+    # fallback: every order against max_i I_0,i
     nodes = RZ_SECTION_NODES
     prev = evaluate(nodes)
     while 2*nodes <= RZ_SECTION_NODES_MAX:
@@ -3303,7 +3298,7 @@ def _section_integrals(grid: Grid2D, shape, m_max: int) -> dict:
 
 
 def rz_source_weights(sys2: System2D, shape, m_max: int) -> dict:
-    """The order projections of a disk shape onto the annular cells (7D.7):
+    """The order projections of a disk shape onto the annular cells:
     cos (m_max + 1, n_r) and sin (m_max + 1, n_r), the cell means (weight r)
     of f_0 = (1/2 pi) int f dtheta and f_m = (1/pi) int f {cos, sin}(m
     theta) dtheta: f_c,m,i = cos(m theta0) I_m,i/(pi V_i), f_s,m,i = sin(m
@@ -3357,9 +3352,9 @@ def _rz_tables(sys2: System2D, detectors, m_max: int) -> dict:
     w_g 2 D_g/dr_b), the axial vector (in-core: overlap/window length; patch:
     overlap; standoff: R C_m,k per order) and the azimuth factors c (M+1, D),
     s (M+1, D): in-core cos, sin(m theta_d) (a point on the axis, r_d = 0:
-    1 at m = 0 and 0 for m >= 1, every azimuth being the same point;
-    REV-bad5d50-03); patch R int_arc {cos, sin}(m theta) dtheta (R w at
-    m = 0); standoff cos, sin(m theta_d)."""
+    1 at m = 0 and 0 for m >= 1, every azimuth being the same point); patch R
+    int_arc {cos, sin}(m theta) dtheta (R w at m = 0); standoff cos, sin(m
+    theta_d)."""
     G, nx, nz = sys2.G, sys2.nx, sys2.nz
     zm, xm = sys2.grid.z_mesh, sys2.grid.x_mesh
     R = sys2.grid.radius_cm
@@ -3386,7 +3381,7 @@ def _rz_tables(sys2: System2D, detectors, m_max: int) -> dict:
         b = nx-1
         dr = float(xm.cell_widths[b])
         cols.append(b)
-        if sys2.per_cell:     # R4b1: the wall column's D_g,b,k, coefficients (G, n_z)
+        if sys2.per_cell:     # the wall column's D_g,b,k, coefficients (G, n_z)
             coef.append(np.asarray(w, dtype=float)[:, None]*(2.0*Dg[:, b, :]/dr))
         else:
             coef.append(np.asarray(w, dtype=float)*(2.0*Dg/dr))
@@ -3422,7 +3417,7 @@ def _rz_rows(tab: dict, m: int) -> np.ndarray:
 
 def rz_static_readings(sys2: System2D, detectors) -> np.ndarray:
     """y0 (D,): each disk detector's reading of the critical state (order 0,
-    absolute, no electronics; 7D.7): DiskInCoreDetector (point) the window
+    absolute, no electronics): DiskInCoreDetector (point) the window
     mean of phi0 in the radial cell holding r_d; DiskPatchDetector the wall
     current 2 D_g phi0_g,b/dr_b times R w (the arc) integrated over the
     window; DiskStandoffDetector R sum_k C_0,k w_g 2 D_g phi0_g,b,k/dr_b
@@ -3452,7 +3447,7 @@ def _rz_forcing_fn(sys2: System2D, items: list, m_max: int):
             t = terms[t_i]
             if sys2.stagnant_columns and isinstance(t, noise_sim.Term) \
                     and t.shape.kind == 'advected':
-                # F2: an advected term on a shape that does not reach a stagnant
+                # an advected term on a shape that does not reach a stagnant
                 # column (every order's projection 0 there) leaves it unforced;
                 # one that reaches it is refused (_refuse_advected_stagnant)
                 reach = np.any(weights[j]['cos'] != 0, axis=0) \
@@ -3602,11 +3597,11 @@ def _rz_result(sys2, res, f_hz, omega, detectors, m_max, cps, method, ig, source
 
 def rz_kernel(sys2: System2D, sources, detectors, omega_rad_s, *, m_max, checkpoints=None,
               keep_orders: bool = False, method: str = 'adjoint', inlet_gain=None) -> dict:
-    """K[omega, detector, source] on the cylinder by azimuthal orders (card
-    P7c, 7D.7) per unit source amplitude: sources modal.DiskSource (a
+    """K[omega, detector, source] on the cylinder by azimuthal orders
+    per unit source amplitude: sources modal.DiskSource (a
     DiskShape, point or channel section, times noise_sim.Term /
     noise_field.RemovalTerm axial terms, or a point in z: the axial box,
-    rule K1), detectors modal.DiskInCoreDetector (point; the radial cell
+    a unit point source), detectors modal.DiskInCoreDetector (point; the radial cell
     holding r_d), DiskPatchDetector and DiskStandoffDetector (the wall
     current 2 D_g phi_b/dr_b of the wall column; standoff rows R C_m,k of
     modal.standoff_moments). K = sum_(m=0)^(m_max) K_m: per order m one
@@ -3617,7 +3612,7 @@ def rz_kernel(sys2: System2D, sources, detectors, omega_rad_s, *, m_max, checkpo
     orders M at which the partial sums sum_(m <= M) K_m are kept
     (K_checkpoints (C, F, D, S)); keep_orders: the per-order kernels
     K_orders (F, m_max + 1, D, S). Normalization ('own': 1/y0) and
-    electronics as kernel. inlet_gain (test keyword of G7c.7): the mixed
+    electronics as kernel. inlet_gain (a keyword for tests): the mixed
     inlet's gain on order 0."""
     f_hz, omega, detectors, m_max, cps, ig = _rz_common(sys2, detectors, omega_rad_s, m_max,
                                                          checkpoints, method, inlet_gain)
@@ -3640,7 +3635,7 @@ def rz_kernel(sys2: System2D, sources, detectors, omega_rad_s, *, m_max, checkpo
 def rz_propagating_kernel(sys2: System2D, detectors, terms, shapes, omega_rad_s, *, m_max,
                           u_p, window=None, checkpoints=None, keep_orders: bool = False,
                           method: str = 'adjoint', inlet_gain=None) -> dict:
-    """The rank-1 factors m[f, d, c] = K_T,c w_c (card P8 8C.4; G7c.9) of
+    """The rank-1 factors m[f, d, c] = K_T,c w_c of
     fields carried along z on disk shapes (e.g. tracer channel sections):
     the term set (noise_sim.Term with the uniform axial shape,
     noise_field.RemovalTerm; one unit, on the column's phi0) on shape c,
@@ -3651,9 +3646,9 @@ def rz_propagating_kernel(sys2: System2D, detectors, terms, shapes, omega_rad_s,
     S_in m m^H. Returns rz_kernel's keys with K (F, D, S) the factors,
     and propagating_unverified (F,) with its record
     propagating_verification (a fission term above advected_omega_res of
-    the slowest column, every omega when that bound is undefined; NRH 34)."""
+    the slowest column, every omega when that bound is undefined)."""
     _refuse_recirculating(sys2, 'fv2d.rz_propagating_kernel')
-    _refuse_per_cell(sys2, 'fv2d.rz_propagating_kernel')     # before any argument check (REV-28b9f4c-01)
+    _refuse_per_cell(sys2, 'fv2d.rz_propagating_kernel')     # before any argument check
     f_hz, omega, detectors, m_max, cps, ig = _rz_common(sys2, detectors, omega_rad_s, m_max,
                                                          checkpoints, method, inlet_gain)
     terms = noise_field._check_terms(terms)
@@ -3697,8 +3692,8 @@ def rz_propagating_kernel(sys2: System2D, detectors, terms, shapes, omega_rad_s,
 
 
 def _rz_propagating_flags(sys2: System2D, terms, omega: np.ndarray) -> tuple:
-    """(propagating_unverified (F,), record) of an r-z propagating field
-    (REV-bad5d50-04; NRH 34): True where the term set holds a fission term
+    """(propagating_unverified (F,), record) of an r-z propagating field:
+    True where the term set holds a fission term
     and omega > advected_omega_res of the slowest column (every omega when
     that bound is undefined): the delayed-neutron source carried in the
     void's own pattern rides the upwind precursor rows. The 1-D mesh and
@@ -3714,13 +3709,13 @@ def _rz_propagating_flags(sys2: System2D, terms, omega: np.ndarray) -> tuple:
                         'advected_omega_res of the slowest column (every omega when that '
                         'bound is undefined)'),
                   fission_term=fission, advected_omega_res=res,
-                  basis=('noise_field._propagating_flags, fission part (NRH 34); the 1-D '
+                  basis=('noise_field._propagating_flags, fission part; the 1-D '
                          'mesh and 30 rad/s parts are the 1-D exact-route scope'))
     return flag, record
 
 
 # ---------------------------------------------------------------------------
-# P8-api: public r-z building blocks (card P8 addendum 2, 2H; wrappers over
+# public r-z building blocks (wrappers over
 # the private helpers above, which are unchanged)
 # ---------------------------------------------------------------------------
 
@@ -3795,11 +3790,11 @@ def rz_shape_forcing(sys2: System2D, terms, shape, omega: float, order: int, *, 
     order projections (rz_source_weights at m_max) times each term's forcing
     on the column (its phi0, its salt speed), summed over the terms;
     axial_factor (n_z,) complex (default None: 1) multiplies every axial
-    cell k of every column (e.g. the rank-1 propagating factor w of P8).
+    cell k of every column (e.g. the rank-1 propagating factor w).
     Also omega, order, m_max and source_weights (nodes, rel_change,
     method). A modal.DiskSource with z0_cm is not covered: rz_kernel
     replaces the term's axial shape by the box 1/dz_k of the cell holding
-    z0 (rule K1), which this function does not do; pass that box as
+    z0, which this function does not do; pass that box as
     axial_factor only if the term's own shape is uniform."""
     _require_rz(sys2, 'rz_shape_forcing')
     terms = _rz_terms(terms)
@@ -3826,8 +3821,8 @@ def rz_shape_forcing(sys2: System2D, terms, shape, omega: float, order: int, *, 
 
 def rz_element_kernels(sys2: System2D, detectors, terms, shapes, omega_rad_s, *, m_max,
                        checkpoints=None, inlet_gain=None) -> dict:
-    """Element kernels of term sets on disk shapes (card P8 addendum 2,
-    2H.1): E[f, d, s, k], the response of detector d to the term set (one
+    """Element kernels of term sets on disk shapes:
+    E[f, d, s, k], the response of detector d to the term set (one
     amplitude unit; noise_sim.Term with the uniform axial shape,
     noise_field.RemovalTerm) on shape s forced in axial cell k alone, per
     unit field amplitude, summed over the orders m = 0..m_max (adjoint
@@ -3946,7 +3941,7 @@ def block_velocity_derivative(sys2: System2D, omega: float, columns, *, order: i
     _refuse_recirculating(sys2, 'block_velocity_derivative')
     if sys2.inlet == 'plenum':
         raise ValueError(f"block_velocity_derivative is refused with a 'plenum' inlet "
-                         f'({PLENUM_CARD}): its bypass and tank gains are not differentiated')
+                         f'({PLENUM_DOC}): its bypass and tank gains are not differentiated')
     w = float(omega)
     if not (np.isfinite(w) and w >= 0):
         raise ValueError('omega must be finite and >= 0')
@@ -3959,7 +3954,7 @@ def block_velocity_derivative(sys2: System2D, omega: float, columns, *, order: i
     hit = [int(i) for i in cols if int(i) in sys2.stagnant_columns]
     if hit:
         raise ValueError(f'block_velocity_derivative: the stagnant column(s) {hit} '
-                         f'({STAGNANT_CARD}) are in the set; a stagnant column is assembled '
+                         f'({STAGNANT_DOC}) are in the set; a stagnant column is assembled '
                          'without advection, and dA/du there is not the flowing block\'s')
     dz = np.asarray(sys2.grid.z_mesh.cell_widths, dtype=float)
     rows, cc, vals = [], [], []
@@ -4012,14 +4007,14 @@ def block_velocity_derivative(sys2: System2D, omega: float, columns, *, order: i
 def column_view(sys2: System2D, i: int):
     """The 1-D view of column i (noise_sim.NoiseSystem, flowing: the column's
     salt speed u_i, the physical sigma_a, s nu_sigma_f, the column's phi0;
-    the same cached object the term forcings use), e.g. the system of
-    inverse.flow.void_speed_model for element kernels on the axial cells of
-    a column. Its loop is never used. Both geometries. Per-cell media (card
-    TASK-20261201-01 R4b1): a noise_sim.CellSystem (the column's per-cell
+    the same cached object the term forcings use), e.g. for element kernels
+    on the axial cells of a column. Its loop is never used. Both geometries.
+    Per-cell media:
+    a noise_sim.CellSystem (the column's per-cell
     arrays at s nu_sigma_f, scatter (G, G, n_z), chi_prompt (G, n_z), its
     salt speed, its phi0 (zero without a critical state), open inlet, the
     faces faces_z; cached; its D is the axial D, D_z[:, i, :] for
-    anisotropic media, card TASK-20261201-01 R4b2-0); ValueError for a
+    anisotropic media); ValueError for a
     column without fission (a CellSystem needs fission)."""
     if not isinstance(sys2, System2D):
         raise ValueError('column_view: the system must be an fv2d System2D')
@@ -4028,7 +4023,7 @@ def column_view(sys2: System2D, i: int):
             or not 0 <= i < sys2.nx:
         raise ValueError(f'i must be a column index in [0, {sys2.nx}), got {i!r}')
     if int(i) in sys2.stagnant_columns:
-        raise ValueError(f'column_view: column {int(i)} is stagnant ({STAGNANT_CARD}); a 1-D '
+        raise ValueError(f'column_view: column {int(i)} is stagnant ({STAGNANT_DOC}); a 1-D '
                          'view is a flowing system (u > 0)')
     if not sys2.per_cell:
         return _views(sys2)[int(i)]
@@ -4038,7 +4033,7 @@ def column_view(sys2: System2D, i: int):
         v = _views(sys2)[i]
         if not np.any(v.arrays['nu_sigma_f'] > 0):
             raise ValueError(f'column_view: column {i} has no fission (nu_sigma_f = 0 in every '
-                             f'cell); a noise_sim.CellSystem needs fission ({CELLS_CARD})')
+                             f'cell); a noise_sim.CellSystem needs fission ({CELLS_DOC})')
         a = v.arrays
         cache[i] = noise_sim.CellSystem(
             sys2.grid.z_mesh, a['D'], a['v'], a['sigma_a'], a['nu_sigma_f'], v.u,
@@ -4048,31 +4043,29 @@ def column_view(sys2: System2D, i: int):
 
 
 # ---------------------------------------------------------------------------
-# C2a: column element kernels and column fields with partial coherence (card
-# TASK-20261202-07 C2a)
+# column element kernels and column fields with partial coherence
 # ---------------------------------------------------------------------------
 
 def _flowing_columns(sys2: System2D, columns, what: str, *, carried: bool = True) -> np.ndarray:
     """The sorted column indices of a column field: None, every flowing
     column; else distinct indices in [0, n_x), a stagnant one refused
-    (ValueError naming the card). carried: the caller carries a pattern along
-    the columns at their salt speeds (column_field_csd, composition's column
-    transfer), refused on a recirculating system (card TASK-20261202-07
-    F3b1); False for the ring-cell element kernels, which do not."""
+    (ValueError naming the manual). carried: the caller carries a pattern along
+    the columns at their salt speeds (column_field_csd, for one), refused on a
+    recirculating system; False for the ring-cell element kernels, which do not."""
     if carried:
         _refuse_recirculating(sys2, what)
     if columns is None:
         cols = np.flatnonzero(np.asarray(sys2.profile) > 0).astype(np.int64)
         if not cols.size:
-            raise ValueError(f'{what}: every column is stagnant ({STAGNANT_CARD}); a column '
+            raise ValueError(f'{what}: every column is stagnant ({STAGNANT_DOC}); a column '
                              'field is carried by the salt')
         return cols
     cols = _column_set(columns, sys2.nx)
     hit = [int(i) for i in cols if int(i) in sys2.stagnant_columns]
     if hit:
-        raise ValueError(f'{what}: the stagnant column(s) {hit} ({STAGNANT_CARD}) are in '
+        raise ValueError(f'{what}: the stagnant column(s) {hit} ({STAGNANT_DOC}) are in '
                          f'columns; a column field is carried by the salt of flowing columns '
-                         f'only ({PLENUM_CARD})')
+                         f'only ({PLENUM_DOC})')
     return cols
 
 
@@ -4113,7 +4106,7 @@ def _element_columns(sys2: System2D, detectors, terms, w: float, cols: np.ndarra
 
 def rz_column_element_kernels(sys2: System2D, detectors, terms, omega_rad_s, *,
                               columns=None) -> dict:
-    """Ring-cell element kernels on an r-z system (card TASK-20261202-07 C2a):
+    """Ring-cell element kernels on an r-z system:
     E[f, d, a, k], the response of detector d (modal.DiskInCoreDetector
     point, DiskPatchDetector, DiskStandoffDetector) to the term set
     (noise_sim.Term with the uniform axial shape, noise_field.RemovalTerm; one
@@ -4160,7 +4153,7 @@ def rz_column_element_kernels(sys2: System2D, detectors, terms, omega_rad_s, *,
                        'in ring cell (a, k)' for d in detectors],
                 amplitude_unit=unit, terms=[t.describe() for t in terms],
                 detectors=[d.describe() for d in detectors], system=sys2.describe(),
-                card=PLENUM_CARD, conventions=spectra.conventions())
+                card=PLENUM_DOC, conventions=spectra.conventions())
 
 
 def _column_factor(factor, n_c: int):
@@ -4188,7 +4181,7 @@ def column_field_csd(sys2: System2D, detectors, terms, columns, factor, omega_ra
                      noise_csd=None) -> dict:
     """Detector CSD S_y[f, i, j] = E[Y_i conj(Y_j)] (one-sided per Hz) of
     fields carried along z in the listed flowing columns with partially
-    coherent column amplitudes (card TASK-20261202-07 C2a; both geometries):
+    coherent column amplitudes (both geometries):
     column columns[a] carries over [0, H] at its own salt speed u_a the
     amplitude a_a(omega) = (F(omega) xi)_a, xi white with unit one-sided
     per-Hz identity CSD, so the column CSD is S_col = F F^H. factor: a
@@ -4233,7 +4226,7 @@ def column_field_csd(sys2: System2D, detectors, terms, columns, factor, omega_ra
             np.atleast_1d(np.asarray(columns)).astype(np.int64), cols):
         raise ValueError('column_field_csd: columns must be strictly increasing (row a of '
                          f'factor belongs to columns[a]), got {np.asarray(columns).tolist()} '
-                         f'({PLENUM_CARD})')
+                         f'({PLENUM_DOC})')
     n_c, nz = cols.size, sys2.nz
     fac, fac_kind = _column_factor(factor, n_c)
     views = _views(sys2)
@@ -4307,7 +4300,7 @@ def column_field_csd(sys2: System2D, detectors, terms, columns, factor, omega_ra
                            'per-Hz identity CSD; S_col = F F^H'),
                     cell_factor=('w1_k(u_a) = exp(-i k x_m,k) sinc(k dz_k/2), k = omega/u_a '
                                  '(noise_field.PropagatingCovariance, ell = inf, S_in = 1)'),
-                    stored='one-sided per Hz', card=PLENUM_CARD),
+                    stored='one-sided per Hz', card=PLENUM_DOC),
                 definition=('S_y = sum_q m_q m_q^H + S_e, m_q = K_T (F[:, q] (x) w1); '
                             'K_T[d, (a, k)] the element kernel on cell (columns[a], k)'),
                 terms=[t.describe() for t in terms],

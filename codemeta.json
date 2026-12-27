@@ -2,10 +2,11 @@
   "@context": "https://w3id.org/codemeta/3.0",
   "@type": "SoftwareSourceCode",
   "name": "msrnoise: verified frequency-domain neutron-noise solvers for flowing-fuel reactors",
-  "version": "0.4.1",
-  "softwareVersion": "0.4.1",
-  "identifier": "https://github.com/ondrejch/msrnoise/releases/tag/v0.4.1",
-  "description": "msrnoise is a Python package of frequency-domain neutron-noise solvers for reactors with flowing fuel, in which the salt carries the delayed-neutron precursors through the core and an external loop. Each of its finite-volume solvers is checked against an analytical or matrix-exponential reference, or against a manufactured solution, and the package adds noise spectra, temperature feedback at power, a void-noise model, and tools for transient fission matrices from OpenMC. This release holds the scripts and configurations that reproduce a replication of the void-fraction inference of the Molten-Salt Reactor Experiment and a study of born-type transient fission matrices in OpenMC.",
+  "version": "0.5.0",
+  "softwareVersion": "0.5.0",
+  "datePublished": "2026-12-27",
+  "identifier": "https://github.com/ondrejch/msrnoise/releases/tag/v0.5.0",
+  "description": "msrnoise is a Python package of frequency-domain neutron-noise solvers for reactors with flowing fuel, in which the salt carries the delayed-neutron precursors through the core and an external loop. Each of its finite-volume solvers is checked against an analytical or matrix-exponential reference, or against a manufactured solution, and the package adds noise spectra, temperature feedback at power, a void-noise model, and tools for transient fission matrices from OpenMC. This release holds the reactor models, inputs, and scripts that repeat the OpenMC calculations of a study of transient fission matrices with birth types and compare the results with its printed values.",
   "license": "https://spdx.org/licenses/MPL-2.0",
   "codeRepository": "https://github.com/ondrejch/msrnoise",
   "programmingLanguage": {
@@ -43,6 +44,13 @@
       "@type": "Dataset",
       "name": "Simulated homogenized two-group cross sections of advanced nuclear reactor designs for noise analysis",
       "identifier": "https://doi.org/10.17632/k9cm3m22vs.1",
+      "license": "https://spdx.org/licenses/CC-BY-4.0"
+    },
+    {
+      "@type": "SoftwareSourceCode",
+      "name": "IET_book",
+      "codeRepository": "https://github.com/imre-chalmers-se/IET_book",
+      "version": "4c73e8281f5e2917e8ad6767561d111fe545391c",
       "license": "https://spdx.org/licenses/CC-BY-4.0"
     },
     {

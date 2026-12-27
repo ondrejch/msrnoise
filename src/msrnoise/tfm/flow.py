@@ -1,5 +1,5 @@
 """Precursor transport on TFM bins: the emission operator of a prescribed
-flow network (TASK-20261012-04 P5).
+flow network.
 
 A static-fuel TFM emits the precursors made by a fission in bin d in bin d,
 ``H_f(s) = lambda_f/(lambda_f + s)``. With flowing fuel the precursor is
@@ -63,7 +63,7 @@ fraction ``out_of_model(lam)`` at s = 0 (exits plus loop losses, computed
 from the outflows, not as ``1 - sum E``): ``sum_d' E(0)[d', d] + L(d) = 1``
 for every network bin d (:meth:`FlowNetwork.conservation`).
 
-:func:`msre_network` builds the default MSRE network N0 (card D6; Dulla et
+:func:`msre_network` builds the default MSRE network N0 (Dulla et
 al., ANE 31 (2004) 1709, p. 1723: core transit 8.4 s, total circulation
 25.2 s) on an r-z mesh's bins from the salt volumes: one plug channel per
 core ring (+z), one plug downcomer (-z), well-mixed (N0) or plug-compartment
@@ -96,12 +96,11 @@ _N_TERMS = 48                 # series terms (2^48/50! ~ 1e-50)
 _DIFF_CLOSED = 1.5            # |z0| and |z0 + w| from which phi_difference uses the closed forms
 _INV_FACT = [1.0 / math.factorial(k) for k in range(_N_TERMS + 4)]
 
-# Dulla, Ravetto, Rostagno, ANE 31 (2004) 1709, p. 1723 (MOST MSRE-like hydraulics):
-# docs/kb/sources/dulla-2004-ane31.md:110-117 (card K2)
+# Dulla, Ravetto, Rostagno, ANE 31 (2004) 1709, p. 1723 (MOST MSRE-like hydraulics)
 DULLA_2004 = {'tau_core_s': 8.4, 'tau_plenum_s': 3.4, 'tau_loop_s': 10.0, 'tau_circuit_s': 25.2,
               'source': 'Dulla et al., ANE 31 (2004) 1709, p. 1723 (MOST MSRE-like): core 8.4 s, '
                         'each plenum 3.4 s, external loop 10.0 s, total 25.2 s'}
-# card D2: the r-z meshes C2 (gate) and C1 (exchange); flat index d = ir + nr*iz
+# the r-z meshes C2 (fine) and C1 (coarse, for exchange); flat index d = ir + nr*iz
 MSRE_LAYOUTS = {'C2': {'nr': 12, 'nz': 28, 'n_core_rings': 10, 'n_lower_layers': 4,
                        'n_upper_layers': 4},
                 'C1': {'nr': 7, 'nz': 14, 'n_core_rings': 5, 'n_lower_layers': 2,
@@ -124,7 +123,7 @@ FLOW_APPROXIMATIONS = (
      'bound': 'the family grouping variant'},
     {'id': 'born_type_independence',
      'text': 'the production kernel does not depend on the born type of the birth',
-     'bound': 'as for the static operator (TFM_NORMALIZATION_ORIENTATION 12.6)'},
+     'bound': 'as for the static operator'},
     {'id': 'neutron_transport_in_a_moving_medium',
      'text': 'the frame effect of the salt speed on the neutron reaction rates is neglected '
              '(salt speed / thermal neutron speed ~ 1e-4)',
@@ -952,7 +951,7 @@ def msre_network(volumes, layout='C2', *, heads: str = 'mixed',
                  tau_core_s: float = DULLA_2004['tau_core_s'],
                  tau_circuit_s: float = DULLA_2004['tau_circuit_s'],
                  return_fraction: float = 1.0, label: str | None = None) -> FlowNetwork:
-    """The default MSRE flow network N0 (card D6) on an r-z mesh's bins.
+    """The default MSRE flow network N0 on an r-z mesh's bins.
 
     volumes: salt volume per bin (flat index ``d = ir + nr iz``); layout:
     'C2', 'C1' (:data:`MSRE_LAYOUTS`) or a dict with ``nr``, ``nz``,
@@ -973,8 +972,7 @@ def msre_network(volumes, layout='C2', *, heads: str = 'mixed',
       lower head -> ring i with fraction V_ring,i / V_core; rings -> upper
       head; upper head -> loop;
     * loop: pure delay tau_L = tau_circuit - (tau_dc + tau_LH + tau_core +
-      tau_UH), return fraction r; tau_L <= 0 raises TFMDataError (the card's
-      stop).
+      tau_UH), return fraction r; tau_L <= 0 raises TFMDataError.
 
     The can ring must hold no salt in the core layers and every core and
     downcomer bin must hold salt (TFMDataError otherwise). ``meta`` records

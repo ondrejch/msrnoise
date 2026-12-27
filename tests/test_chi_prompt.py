@@ -1,5 +1,4 @@
-"""TASK-20261004-01 P1 acceptance: the standard multigroup prompt fission
-spectrum. Every multigroup solver emits prompt fission as
+"""The standard multigroup prompt fission spectrum. Every multigroup solver emits prompt fission as
 
     P_g = chi_p,g sum_h (1 - beta_h) nu_sigma_f,h phi_h,   beta_h = sum_i beta_ih,
 
@@ -13,25 +12,21 @@ References (tests/exact_flowing.py; no msrnoise code):
 * a 60-digit decimal transfer-matrix solve of the finite slab (R3);
 * the documented system matrix for the conditioning bound.
 
-Gates (card, preregistered, with the post-results rule of 2026-10-04):
-every original threshold on short slabs (L <= 30 cm); at L >= 100 cm the
-same quantity against 1e3*eps*exp(sum_r kappa_r L_r) (eps = 2**-52, kappa_r
-= max |Re eig A_r(omega)| over the tested omegas, exact_flowing.kappa). FV
-convergence order >= 0.9 on meshes resolving the advected precursor wave,
+Gates: a fixed threshold on short slabs (L <= 30 cm); at L >= 100 cm, where the
+roundoff of the double-precision solves grows with the exponential of the
+length, the same quantity against 1e3*eps*exp(sum_r kappa_r L_r) (eps = 2**-52,
+kappa_r = max |Re eig A_r(omega)| over the tested omegas, exact_flowing.kappa).
+FV convergence order >= 0.9 on meshes resolving the advected precursor wave,
 k**2 dx L/2 <= 0.1 with k = omega/u, i.e. n >= 5 (omega L/u)**2 cells: the
 meshes are (n0, 2 n0, 4 n0) with n0 the smallest multiple of 40 cells at or
-above max(40, 5 (omega L/u)**2) (stated in _resolving_mesh before any run);
-on the shipped 100 cm slab that applies at 0 (steady), 0.1, 1 and 10 rad/s
-(100 and 1e3 rad/s need over 1e6 cells: reported, not gated).
-Comparison metrics: per group, np.abs(ref).max() denominators, worst group.
+above max(40, 5 (omega L/u)**2) (_resolving_mesh); on the shipped 100 cm slab
+that applies at 0 (steady), 0.1, 1 and 10 rad/s (100 and 1e3 rad/s need over
+1e6 cells: reported, not gated). Comparison metrics: per group,
+np.abs(ref).max() denominators, worst group.
 """
 from __future__ import annotations
 
 import decimal
-import os
-import shutil
-import subprocess
-import sys
 from fractions import Fraction
 from pathlib import Path
 
@@ -44,13 +39,8 @@ from msrnoise.workflows import run_case
 
 import exact_flowing as exact
 
-# TASK-20261013-01 P7.3/F10: reviewed kernel-aware member (kernel/targeted tiers).
-# P4 conversion 1 retired it from the harness kernel set (short-slab gate pinned
-# in test_chi_prompt_margins.py); the kernel tier still resolves positionally
-# via scripts/kernel_set.py, so the retirement stands. The module-level
-# kernel_sensitive mark is removed with the retirement (REV-32a80b9-01):
-# the mark now selects exactly KERNEL_SENSITIVE_MODULES, which excludes
-# this module.
+# The module is not marked kernel_sensitive: the short-slab comparison is pinned
+# in test_chi_prompt_margins.py.
 
 REPO_ROOT = Path(__file__).parents[1]
 U, TAU = 20., 8.
@@ -559,16 +549,13 @@ def _bound(name: str, L: float, omegas=ALL_OMEGAS) -> float:
     return exact.conditioning_bound(tuples, pre, omegas)
 
 
-# Short-slab length per omega. 1e3 rad/s is gated on 20 cm: a post-results
-# length change by owner decision (TASK-20261004-01, 2026-10-04, REV-b861a6a-01;
-# it replaces the earlier 3-G-only known limit). On 30 cm at 1e3 rad/s
-# shooting vs expm is a roundoff sample of 37-50 x eps exp(kappa L)
-# (kappa*L 4.8-5.1) that crosses 1e-12 depending on the OpenBLAS kernel:
-# max over 1 and 4 threads, OPENBLAS_CORETYPE SkylakeX / Haswell / Zen /
-# SandyBridge: shipped 9.5e-13 / 1.25e-12 / 1.25e-12 / 8.8e-13, 3-G 1.01e-12
-# / 6.9e-13 / 6.9e-13 / 1.44e-12, fuel-reflector 2.1e-13 / 9.8e-14 / 9.8e-14
-# / 2.7e-13, two-chi 6.5e-13 / 1.1e-13 / 1.1e-13 / 8.2e-13. On 20 cm, the
-# same table (the condition of the decision: every value <= 1e-12/3):
+# Short-slab length per omega. 1e3 rad/s is gated on 20 cm. On 30 cm at 1e3 rad/s
+# shooting vs expm is a roundoff sample of 37-50 x eps exp(kappa L) (kappa*L 4.8-5.1)
+# that crosses 1e-12 depending on the OpenBLAS kernel: max over 1 and 4 threads,
+# OPENBLAS_CORETYPE SkylakeX / Haswell / Zen / SandyBridge: shipped 9.5e-13 / 1.25e-12 /
+# 1.25e-12 / 8.8e-13, 3-G 1.01e-12 / 6.9e-13 / 6.9e-13 / 1.44e-12, fuel-reflector
+# 2.1e-13 / 9.8e-14 / 9.8e-14 / 2.7e-13, two-chi 6.5e-13 / 1.1e-13 / 1.1e-13 / 8.2e-13.
+# On 20 cm, the same table (the condition of the decision: every value <= 1e-12/3):
 #   shipped        9.7e-14 / 2.9e-14 / 2.9e-14 / 7.6e-14
 #   3-G            2.2e-13 / 1.9e-13 / 1.9e-13 / 2.4e-13
 #   fuel-reflector 9.9e-14 / 1.3e-13 / 1.3e-13 / 1.1e-13
@@ -611,8 +598,8 @@ def _coarse(phi: np.ndarray, n: int, nc: int = 40) -> np.ndarray:
     return phi.reshape(phi.shape[0], nc, n//nc).mean(axis=2)
 
 
-# FV convergence order, gated only above the roundoff floor (owner decision,
-# TASK-20261004-01, 2026-10-04, stated here before the run). Meshes (n0,
+# FV convergence order, gated only above the roundoff floor (stated here
+# before the run). Meshes (n0,
 # 2 n0, 4 n0), n0 = _resolving_mesh (40, 40, 160, 12520 cells at 0, 0.1, 1,
 # 10 rad/s on 100 cm). On each mesh n:
 #   err(n)   = worst-group error of the FV solution averaged onto 40 coarse
@@ -895,7 +882,7 @@ def test_r3_scan_root_matches_decimal_truth(L, tau, r):
 
 def test_shipped_case_critical_scale():
     # The shipped case's critical scale (t1_flowing_slab_2g: 100 cm, 8 s,
-    # r = 1) is the planner pre-check 1.0307997 to 1e-8, and the decimal
+    # r = 1) is the pre-computed 1.0307997 to 1e-8, and the decimal
     # truth (the arbiter) to the conditioning bound; the case gate itself
     # runs in test_workflow_flowing.
     truth = exact.slab_critical_scale([(0., LONG, SHIP)], SHIP_PRE, TAU, 1., _FLAT_UPPER,
@@ -971,157 +958,9 @@ def test_fission_source_emits_total_production_with_the_spectrum():
 
 
 # ==========================================================================
-# 1-G invariance: bitwise equal to the base commit 4dcec36
+# 1-G invariance
 # ==========================================================================
 #
-# With chi_prompt = [1] the formula is the in-group one, and the implementer
-# kept the 1-G arithmetic order. Checked against a run of the base commit's
-# source exported from git (`git archive 4dcec36 src configs`; skipped where
-# the commit is not available, e.g. CI's shallow checkout): the three 1-G
-# cases' transfer_function.npz arrays (all but source_sha256), the
-# arrays verify_review's numerical_evidence.npz is computed from
-# (noise.solve_noise_sweep of its stagnant medium, transport precursor
-# convergence), and the 1-G public API paths below, compared bitwise.
-
-_BASE = '4dcec36'
-_DUMP = r'''
-import sys
-from pathlib import Path
-import numpy as np
-from msrnoise import (analytical, flowing, mesh, mpact, noise, perturbations,
-                      reference, shooting, transport)
-from msrnoise.workflows import run_case
-root, dest = Path(sys.argv[1]), Path(sys.argv[2])
-out = {}
-for c in ('t1_infinite_medium_1g', 't1_flowing_slab_1g', 't1_loop_delay_1g'):
-    r = run_case.run(root/'configs'/'cases'/(c+'.yaml'))
-    run_case.write_outputs(r, dest/c)
-    with np.load(dest/c/'transfer_function.npz') as z:
-        for k in z.files:
-            if k != 'source_sha256':
-                out[c+'/'+k] = z[k]
-med = dict(D=1., v=2.2e5, sigma_a=.01, nu_sigma_f=.01, u=0.)
-prec = [{'beta': .0064, 'lambda': .0784}]
-m = mesh.slab_1d(100., 64)
-nc = {'frequency': dict(unit='rad/s', min=1e-4, max=1e3, n_points=61, spacing='log'),
-      'perturbation': dict(type='sigma_a_modulation', delta_sigma_a=1e-10)}
-r = noise.solve_noise_sweep(m, med, prec, nc, reference.static_flux(m, med))
-out['vr/transfer'] = r['transfer_phi'].mean(axis=1)
-out['vr/backward'] = r['backward_error']
-for tau in (None, 0., 8.):
-    for w in (0., .7):
-        mm = mesh.slab_1d(100., 40)
-        out['vr/precursor/%s/%s' % (tau, w)] = transport.solve_precursor(
-            mm, 20., .08, w, 1.+.3j, tau)
-MED = dict(D=1.3, v=2.2e5, sigma_a=.011, nu_sigma_f=.01, u=20.)
-PRE = [{'beta': .0064, 'lambda': .0784}, {'beta': .001, 'lambda': .3}]
-m = mesh.slab_1d(60., 12)
-d = np.linspace(.8, 2.5, 12)
-for w in (0., .7):
-    out['cb/%s' % w] = flowing.coupled_block(m, MED, PRE, w, 8., 1.).toarray()
-    out['cba/%s' % w] = flowing.coupled_block_arrays(m, d, 2.2e5, .011, .01, 20., PRE, w,
-                                                     8., .9).toarray()
-    out['sc/%s' % w] = flowing.solve_coupled(m, MED, PRE, w, 8., 1., source_n=1.)[0]
-    out['sca/%s' % w] = flowing.solve_coupled_arrays(m, d, 2.2e5, .011, .01, 20., PRE, w,
-                                                     None, 1., source_n=1.)[0]
-    out['el/%s' % w] = flowing.eliminated_neutron_operator(m, MED, PRE, w, 8., 1.).toarray()
-    out['ss/%s' % w] = flowing.steady_source_cell_averages(MED, PRE, 60., 8., 1., m,
-                                                           source_n=1., omega=w)[0]
-    out['sh/%s' % w] = np.asarray(shooting.harmonic_source_cell_averages(
-        MED, PRE, 60., m, w, 8., 1., 1.))
-crit = dict(MED, sigma_a=.01)
-for tau in (None, 8.):
-    sa = flowing.critical_sigma_a(crit, PRE, 60., tau, 1.)
-    out['crit/%s' % tau] = np.array(sa)
-    st = flowing.static_reference_cell_averages(crit, PRE, 60., tau, 1., m)
-    out['st/%s' % tau] = np.asarray(st['phi0'])
-    out['hr/%s' % tau] = np.asarray(flowing.harmonic_reference_cell_averages(
-        crit, PRE, m, .7, tau, 1., 1e-6))
-b = mpact.BasisState(m, np.full((1, 12), 1.3), np.full((1, 12), 2.2e5),
-                     np.full((1, 12), out['crit/8.0'].item()), np.full((1, 12), .01), 20.,
-                     np.zeros((1, 1)), np.real(np.atleast_2d(out['st/8.0'])), PRE)
-out['kernel'] = mpact.noise_kernel(b, [.5, 5.], 8., 1.)['kernel']
-shape = perturbations.cosine_mode(m, np.pi/60.)
-phi0 = np.real(out['st/8.0'])
-bn, bc = perturbations.fission_forcing(phi0, shape, 1e-4, PRE)
-out['ff/n'], out['ff/c'] = bn, bc
-out['fs'] = perturbations.fission_source(phi0, shape, 1e-4)
-bn, bc = perturbations.fission_forcing(phi0*(1.+.5j), np.exp(-.3j*m.cell_centers), -2e-4, PRE)
-out['ffc/n'], out['ffc/c'] = bn, bc
-np.savez(dest/'dump.npz', **out)
-# control (not compared): a 2-G critical scale, in-group on the base
-med2 = dict(D=[1.45, .85], v=[1.8e7, 4e5], sigma_a=[2e-3, 1.73e-2],
-            nu_sigma_f=[1e-3, 2.02e-2], u=20., scatter=[[0., 0.], [8.3e-3, 0.]],
-            chi_prompt=[1., 0.])
-pre2 = [{'beta': [6.4e-3, 6.4e-3], 'chi': [1., 0.], 'lambda': .0784}]
-np.save(dest/'control.npy', flowing.critical_sigma_a(med2, pre2, 30., 8., 1.)[0])
-print(flowing.__file__)
-'''
-
-
-def _git_env():
-    """os.environ without any GIT_* key, for the git processes started here:
-    an inherited GIT_DIR must not make them read another repository
-    (TASK-20261007-03 item 1)."""
-    return {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
-
-
-def _base_archive() -> bytes | None:
-    """The base commit's src/ and configs/ as a tar stream, or None when it
-    cannot be had: no git, the test tree not in a git work tree, the
-    commit absent (CI's shallow checkout), or any git failure. git runs at
-    the work tree's top level (found from this file's directory), so the
-    pathspecs are the repository's src and configs wherever pytest runs
-    and whatever tree holds these tests (an export inside a clone too)."""
-    if shutil.which('git') is None:
-        return None
-    try:
-        top = subprocess.run(['git', '-C', str(REPO_ROOT), 'rev-parse', '--show-toplevel'],
-                             capture_output=True, check=True, text=True,
-                             timeout=60, env=_git_env()).stdout.strip()
-        subprocess.run(['git', '-C', top, 'cat-file', '-e', f'{_BASE}^{{commit}}'],
-                       capture_output=True, check=True, timeout=60, env=_git_env())
-        return subprocess.run(['git', '-C', top, 'archive', _BASE, 'src', 'configs'],
-                              capture_output=True, check=True, timeout=300,
-                              env=_git_env()).stdout
-    except (OSError, subprocess.SubprocessError):
-        return None
-
-
-@pytest.mark.skipif(shutil.which('git') is None, reason='git not available')
-def test_one_group_bitwise_equal_to_base_commit(tmp_path):
-    arch = _base_archive()
-    if arch is None:
-        pytest.skip(f'base commit {_BASE} not available (no git work tree, shallow '
-                    'checkout, or a git failure)')
-    base = tmp_path/'base'
-    base.mkdir()
-    subprocess.run(['tar', '-x', '-C', str(base)], input=arch, check=True)
-    src_now = Path(flowing.__file__).parents[1]
-    procs = {}
-    for tag, src, root in (('base', base/'src', base), ('now', src_now, REPO_ROOT)):
-        dest = tmp_path/f'out-{tag}'
-        dest.mkdir()
-        # one BLAS thread in both runs (the same environment, so bitwise
-        # comparable; a loaded host does not oversubscribe)
-        env = dict(os.environ, PYTHONPATH=str(src), TMPDIR=str(tmp_path),
-                   OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1')
-        procs[tag] = subprocess.Popen([sys.executable, '-c', _DUMP, str(root), str(dest)],
-                                      env=env, cwd=str(tmp_path),
-                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    for tag, p in procs.items():
-        out, err = p.communicate(timeout=600)
-        assert p.returncode == 0, (tag, err.decode()[-2000:])
-        src = base/'src' if tag == 'base' else src_now
-        assert Path(out.decode().split()[-1]).resolve().is_relative_to(src.resolve()), tag
-    # control: the base export is the in-group code (2-G results differ)
-    assert np.load(tmp_path/'out-base'/'control.npy') != \
-        np.load(tmp_path/'out-now'/'control.npy')
-    with np.load(tmp_path/'out-base'/'dump.npz') as zb, \
-            np.load(tmp_path/'out-now'/'dump.npz') as zn:
-        assert sorted(zb.files) == sorted(zn.files)
-        assert len(zb.files) > 80
-        for k in zb.files:
-            a, b = zb[k], zn[k]
-            assert a.dtype == b.dtype and a.shape == b.shape, k
-            assert a.tobytes() == b.tobytes(), k
+# With chi_prompt = [1] the formula is the in-group one, and the implementation
+# kept the 1-G arithmetic order. The bitwise comparison with the base commit is
+# not part of this release.

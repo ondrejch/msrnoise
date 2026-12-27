@@ -1,22 +1,22 @@
-"""P7a1 of card TASK-20261027-03: the separate heat transport of
-feedback.ThermalModel (heat_speed_cm_s, heat_loop_time_s; D13).
+"""The separate heat transport of
+feedback.ThermalModel (heat_speed_cm_s, heat_loop_time_s).
 
 The salt temperature rides its own speed u_h and external loop time tau_h,
 the precursors keep the system's u and loop_time_s: Wc = M_f u_h/L, the
-flow rates Wc/(w_j M_f), tau_L = tau_h, D7's omega_T from u_h, a plant's
+flow rates Wc/(w_j M_f), tau_L = tau_h, the thermal flag's omega_T from u_h, a plant's
 residence sum against tau_h. References are written here or taken from
 tests/feedback_exact.py (route B assembled from noise_sim.mode_responses
-and a thermal matrix written from D3, the 50-digit plant solve), never
+and a thermal matrix written from the thermal rows, the 50-digit plant solve), never
 from msrnoise.feedback.
 
 * CR-0a  default (both fields None): every array and record of the paths
-         of tests/fixtures/make_feedback_p7_cr0a.py (feedback.kernel on
+         of tests/fixtures/make_feedback_heat_transport_base.py (feedback.kernel on
          both routes, the zero short-circuit, the plant, decay heat,
          thermal_block, augmented_block, thermal_omega_res,
          reactivity_coefficients, the time_domain augmented system and
          discrete kernel, at_power.solve and at_power.kernel,
-         run_noise.loop_return) bitwise equal to the base 2b27ebc2
-         (tests/fixtures/feedback_p7_cr0a_base.json, keyed by the OpenBLAS
+         run_noise.loop_return) bitwise equal to the base tree
+         (tests/fixtures/feedback_heat_transport_base.json, keyed by the OpenBLAS
          core; skipped on a core without a record). Identity: the fields
          set to system.u and system.loop_time_s give every array of the
          same paths bitwise equal to the option off (every core), the
@@ -46,7 +46,7 @@ from msrnoise.feedback.
          reactivity_coefficients); decay heat (active or every fraction
          0.0); time_domain (both bases, augmented_system); at_power.solve,
          at_power.kernel and augmented_block on a state carrying the
-         option; run_noise.loop_return. Each message names card P7.
+         option; run_noise.loop_return. Each message names what is refused.
 """
 from __future__ import annotations
 
@@ -76,13 +76,12 @@ R_T = 0.9
 THERMAL_KEYS = ('heat_speed_cm_s', 'heat_loop_time_s', 'heat_transport')
 DERIVED_KEYS = ('heat_speed_cm_s', 'heat_loop_time_s', 'precursor_speed_cm_s',
                 'precursor_loop_time_s')
-CARD = 'TASK-20261027-03 P7'
 
 
 @functools.lru_cache(maxsize=1)
 def _gen():
     spec = importlib.util.spec_from_file_location(
-        'make_feedback_p7_cr0a', HERE/'fixtures'/'make_feedback_p7_cr0a.py')
+        'make_feedback_heat_transport_base', HERE/'fixtures'/'make_feedback_heat_transport_base.py')
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -113,7 +112,7 @@ def channels(channel):
             fb.DerivativeChannels(sigma_a_salt_per_cm_K=cs, sigma_a_graphite_per_cm_K=cg))
 
 
-def model(system, channel=fx.PROD_D10, *, decay=None, **kw):
+def model(system, channel=fx.PROD_APTOY, *, decay=None, **kw):
     return fb.FeedbackModel(thermal(system, **kw), channels(channel), decay_heat=decay)
 
 
@@ -137,7 +136,7 @@ def _canon(obj) -> str:
 # ===========================================================================
 
 def test_fields_are_keyword_only_and_none_by_default():
-    """D13: two keyword fields, None by default; the option is off."""
+    """The separate heat transport: two keyword fields, None by default; the option is off."""
     f = {x.name: x for x in dataclasses.fields(fb.ThermalModel)}
     for name in ('heat_speed_cm_s', 'heat_loop_time_s'):
         assert f[name].default is None and f[name].kw_only
@@ -162,7 +161,7 @@ def test_values_are_stored_as_floats():
 
 
 def test_replace_reruns_the_checks():
-    """dataclasses.replace (D14's use) re-runs the checks: both fields set
+    """dataclasses.replace (as the calibration uses it) re-runs the checks: both fields set
     equals the direct construction; one field alone is refused."""
     base = thermal(tn('tN1'))
     on = dataclasses.replace(base, **heat())
@@ -185,8 +184,8 @@ BASE_DERIVED_KEYS = {'n_nodes', 'node_edges_cm', 'node_lengths_cm', 'node_weight
 
 @pytest.mark.parametrize('name', ('tS', 'tN1', 'tO'))
 def test_default_adds_no_key(name):
-    """MR1c: without the option describe() and every derived record keep
-    their key sets (the base's); the model text is D3's."""
+    """Without the option describe() and every derived record keep their key
+    sets (the base's); the model text is the thermal rows'."""
     s = tn(name)
     fm = model(s, nodes='cells')
     d = fm.thermal.describe()
@@ -209,12 +208,13 @@ def test_default_adds_no_key(name):
 # CR-0a: the default is the base, and the identity
 # ===========================================================================
 
-def test_cr0a_default_is_the_base_bitwise():
+def test_off_default_is_the_base_bitwise():
     """CR-0a: every digest of the base record of this OpenBLAS core equals
-    this tree's with both fields None."""
+    this tree's with both fields None. The record and feedback digests of the
+    fixture were renewed for reworded texts only (its "renewed" entry)."""
     gen = _gen()
-    rec = json.loads((HERE/'fixtures'/'feedback_p7_cr0a_base.json').read_text())
-    assert rec['base_commit'] == '2b27ebc2'
+    rec = json.loads((HERE/'fixtures'/'feedback_heat_transport_base.json').read_text())
+    assert rec['base_commit'] == 'before the separate heat transport'
     assert set(rec['records']) >= {'SkylakeX', 'Haswell'}
     cores = gen.blas_cores()
     if len(cores) != 1 or next(iter(cores)) not in rec['records']:
@@ -226,7 +226,7 @@ def test_cr0a_default_is_the_base_bitwise():
     assert not diff, diff
 
 
-def test_cr0a_identity_arrays_bitwise():
+def test_off_identity_arrays_bitwise():
     """CR-0a identity: with heat_speed_cm_s = system.u and heat_loop_time_s
     = system.loop_time_s every array of the CR-0a paths on the systems with
     a loop (tN1, tN2, tZ, tU, the plant, C2) equals the option off
@@ -256,7 +256,7 @@ def _strip(desc_thermal: dict, derived: dict | None, s) -> tuple[dict, dict | No
 
 
 @pytest.mark.parametrize('name', ('tN1', 'tU'))
-def test_cr0a_identity_records_differ_by_the_added_keys_only(name):
+def test_off_identity_records_differ_by_the_added_keys_only(name):
     """CR-0a identity: the records of kernel (both routes, the plant),
     thermal_block, augmented_block and reactivity_coefficients with the
     option at the system's values equal the option off after removing
@@ -295,9 +295,9 @@ def test_cr0a_identity_records_differ_by_the_added_keys_only(name):
 
 
 def test_default_wc_is_mf_u_over_l():
-    """MR1b: the default Wc is M_f u/L bitwise (D3; D13 'the default's
-    expression'), on tU where M_f/(L/u) differs in its last bit (asserted,
-    so the check is not vacuous); the flow rates are Wc/(w_j M_f)."""
+    """The default Wc is M_f u/L bitwise (the specification: 'the default's
+    expression'), on tU where M_f/(L/u) differs in its last bit (asserted, so the
+    check is not vacuous); the flow rates are Wc/(w_j M_f)."""
     s = _gen().tu_system(16)
     L, u = float(s.mesh.length), float(s.u)
     found = 0
@@ -372,10 +372,10 @@ def test_ht1_thermal_rows_by_hand(nodes, rate):
 
 
 def test_ht1_omega_t_from_the_heat_speed():
-    """HT-1 (MR7): omega_T = sqrt(2 eps u_h^2/(dx L)) = sqrt(0.04 x 625/625)
-    = 0.2 rad/s on 16 nodes (0.16 at the precursor speed); u_cm_s = 25; the
-    kernel's flag is False at 0.01 and 0.18 rad/s (0.18 lies between the
-    two omega_T), True at 1 rad/s; one node: None."""
+    """HT-1: omega_T = sqrt(2 eps u_h^2/(dx L)) = sqrt(0.04 x 625/625) = 0.2
+    rad/s on 16 nodes (0.16 at the precursor speed); u_cm_s = 25; the kernel's
+    flag is False at 0.01 and 0.18 rad/s (0.18 lies between the two omega_T),
+    True at 1 rad/s; one node: None."""
     s = tn('tN1')
     fm = model(s, nodes='cells', Mf=MF, **heat())
     for eps in (2e-2, 1e-3):
@@ -398,13 +398,13 @@ def test_ht1_omega_t_from_the_heat_speed():
 # ===========================================================================
 
 HT2_OMEGA = (1e-4, 1e-2, 0.18, 1.0, 1e2)
-HT2_CHANNELS = {'prod_D10': fx.PROD_D10, 'deriv_abs': fx.DERIV_ABS}
+HT2_CHANNELS = {'prod_D10': fx.PROD_APTOY, 'deriv_abs': fx.DERIV_ABS}
 HT2_CONFIGS = [pytest.param(n, nd, ck, id=f'{n}-{nd}-{ck}')
                for n in ('tN1', 'tN2', 'tZ') for nd in (1, 'cells') for ck in HT2_CHANNELS]
 
 
 def heat_th(s, r_T=R_T) -> dict:
-    """D10's totals with Wc = M_f u_h/L (the reference's thermal rows)."""
+    """The AP-toy values's totals with Wc = M_f u_h/L (the reference's thermal rows)."""
     th = fx.thermal_params(s, r_T)
     return dict(th, Wc=th['Mf']*U_H/float(s.mesh.length))
 
@@ -473,7 +473,7 @@ def test_ht2_two_speed_kernel_against_route_b(name, nodes, ckey, record_property
 
 @pytest.mark.parametrize('name', ('tN1', 'tZ'))
 def test_ht3_zero_short_circuit_with_the_option(name):
-    """HT-3 (NRH 44 with the option): every coefficient 0.0 gives
+    """HT-3 (the zero-coefficient identity with the option): every coefficient 0.0 gives
     noise_sim.kernel's K bitwise (the inlet mode 0) and the neutron states
     of noise_sim.mode_responses; the temperatures solve the two-speed
     thermal rows (route B with zero channels) within C kappa_1(T) eps."""
@@ -514,7 +514,7 @@ def test_ht4_plant_against_route_b_with_the_heat_loop(record_property):
     kw = fx.plant_tP(TAU_H, th['Wc'])
     fm = model(s, nodes='cells', r_T=0.0, plant=fb.PlantReturn(**kw), **heat())
     worst, _ = _check_against_route_b(
-        s, fm, fx.PROD_D10, 'cells', HT4_OMEGA,
+        s, fm, fx.PROD_APTOY, 'cells', HT4_OMEGA,
         lambda w: fx.plant_reference(kw, w, th['Wc'])['H_T'], th)
     record_property('ht4_worst_over_bound', worst)
     rec = fb.thermal_block(s, fm, 0.5)['record']['derived']['loop']['plant']
@@ -536,12 +536,12 @@ def _plant_run(s, tau_sum, u=U_H, tau_h=TAU_H):
 
 
 def test_ht4_plant_residence_against_the_heat_loop():
-    """HT-4 (MR6): with the option the plant residence sum is checked
-    against heat_loop_time_s, within 1e-9 of it: on tN1 (loop 8 s) with
-    tau_h = 1 s, a sum of 1 s and 1 s +- 3e-10 s (0.3 of the tolerance) is
-    accepted, 1 s +- 3e-9 s (3 times it; 0.375 of 1e-9 x 8 s) refused; a
-    plant summing to the precursor loop 8 s is refused, naming
-    heat_loop_time_s; without the option the 8 s plant is accepted."""
+    """HT-4: with the option the plant residence sum is checked against
+    heat_loop_time_s, within 1e-9 of it: on tN1 (loop 8 s) with tau_h = 1 s, a
+    sum of 1 s and 1 s +- 3e-10 s (0.3 of the tolerance) is accepted, 1 s +-
+    3e-9 s (3 times it; 0.375 of 1e-9 x 8 s) refused; a plant summing to the
+    precursor loop 8 s is refused, naming heat_loop_time_s; without the option
+    the 8 s plant is accepted."""
     s = tn('tN1')
     for off in (0.0, 3e-10, -3e-10):
         _plant_run(s, 1.0+off, tau_h=1.0)
@@ -564,7 +564,7 @@ def test_ht4_plant_residence_against_the_heat_loop():
                                 dict(heat_speed_cm_s=None, heat_loop_time_s=TAU_H)),
                          ids=('speed', 'loop', 'loop-None', 'speed-None'))
 def test_ht5_one_field_alone_is_refused(kw):
-    with pytest.raises(ValueError, match=r'set together.*P7'):
+    with pytest.raises(ValueError, match=r'are set together or not at all, got'):
         thermal(tn('tN1'), **kw)
 
 
@@ -575,8 +575,8 @@ BAD_VALUES = (0.0, -0.0, -1.0, -1e-300, math.nan, math.inf, -math.inf, True, Fal
 @pytest.mark.parametrize('field', ('heat_speed_cm_s', 'heat_loop_time_s'))
 @pytest.mark.parametrize('bad', BAD_VALUES, ids=repr)
 def test_ht5_invalid_value_is_refused(field, bad):
-    """Each field finite and > 0 (MX2: a zero is refused), real (bool,
-    complex, strings refused)."""
+    """Each field finite and > 0 (a zero is refused), real (bool, complex,
+    strings refused)."""
     kw = heat()
     kw[field] = bad
     with pytest.raises(ValueError, match=field):
@@ -601,12 +601,12 @@ def _calls(s, fm):
 
 @pytest.mark.parametrize('nodes', (1, 'cells'))
 def test_ht5_stagnant_system_refused(nodes):
-    """MX3: a stagnant system (tS, with its sink) refuses the option in
-    every feedback entry point."""
+    """A stagnant system (tS, with its sink) refuses the option in every
+    feedback entry point."""
     s = tn('tS')
     fm = model(s, nodes=nodes, **heat())
     for call in _calls(s, fm):
-        with pytest.raises(ValueError, match=r'stagnant.*P7'):
+        with pytest.raises(ValueError, match=r'separate heat transport .*needs a flowing system with a loop: a stagnant'):
             call()
     model(s, nodes=nodes)          # the same model without the option is fine
     fb.thermal_omega_res(s, model(s, nodes=nodes))
@@ -614,51 +614,51 @@ def test_ht5_stagnant_system_refused(nodes):
 
 @pytest.mark.parametrize('nodes', (1, 'cells'))
 def test_ht5_open_inlet_refused(nodes):
-    """MX4, MX5: an open inlet (tO) refuses the option in every feedback
-    entry point, thermal_omega_res included (which would otherwise give
-    omega_T on 16 nodes)."""
+    """An open inlet (tO) refuses the option in every feedback entry point,
+    thermal_omega_res included (which would otherwise give omega_T on 16
+    nodes)."""
     s = tn('tO')
     fm = model(s, nodes=nodes, **heat())
     for call in _calls(s, fm):
-        with pytest.raises(ValueError, match=r'open inlet.*P7'):
+        with pytest.raises(ValueError, match=r'separate heat transport .*needs a loop: the system has an open inlet'):
             call()
     assert fb.thermal_omega_res(s, model(s, nodes='cells'))['u_cm_s'] == 20.0
 
 
 @pytest.mark.parametrize('fraction', (0.03, 0.0), ids=('active', 'zero'))
 def test_ht5_decay_heat_refused(fraction):
-    """MR8d: decay heat with the option is refused when the model is built,
-    also with every power_fraction 0.0 (D13: decay_heat not None)."""
+    """Decay heat with the option is refused when the model is built, also with every
+    power_fraction 0.0 (the separate heat transport: decay_heat not None)."""
     s = tn('tN1')
     dec = dh.DecayHeat((dh.HeatFamily('s1', 1.0, fraction, 'salt'),
                         dh.HeatFamily('f1', 0.0053, fraction, 'fixed')))
-    with pytest.raises(ValueError, match=r'decay heat.*separate heat transport.*P7'):
-        fb.FeedbackModel(thermal(s, **heat()), channels(fx.PROD_D10), decay_heat=dec)
-    fb.FeedbackModel(thermal(s), channels(fx.PROD_D10), decay_heat=dec)
+    with pytest.raises(ValueError, match=r'decay heat with a separate heat transport .*is refused'):
+        fb.FeedbackModel(thermal(s, **heat()), channels(fx.PROD_APTOY), decay_heat=dec)
+    fb.FeedbackModel(thermal(s), channels(fx.PROD_APTOY), decay_heat=dec)
 
 
 @pytest.mark.parametrize('base', ('system', 'fv_critical'))
 def test_ht5_time_domain_refused(base):
-    """MR8a: msrnoise.time_domain refuses the option (from_noise_system and
+    """msrnoise.time_domain refuses the option (from_noise_system and
     augmented_system), the identity values included."""
     s = tn('tZ')
     for kw in (heat(), dict(heat_speed_cm_s=s.u, heat_loop_time_s=s.loop_time_s)):
         fm = model(s, nodes='cells', **kw)
-        with pytest.raises(ValueError, match=r'time_domain.*separate heat transport.*P7'):
+        with pytest.raises(ValueError, match=r'time_domain refuses a feedback model with a separate heat transport'):
             td.from_noise_system(s, base=base, feedback=fm)
         plain = td.from_noise_system(s, base=base)
-        with pytest.raises(ValueError, match=r'time_domain.*separate heat transport.*P7'):
+        with pytest.raises(ValueError, match=r'time_domain refuses a feedback model with a separate heat transport'):
             td.augmented_system(plain, feedback=fm)
     td.from_noise_system(s, base=base, feedback=model(s, nodes='cells'))
 
 
 def test_ht5_at_power_refused():
-    """MR8b, MR8c: at_power.solve refuses the option; at_power.kernel and
+    """at_power.solve refuses the option; at_power.kernel and
     at_power.augmented_block refuse a state that carries it (a state solved
     without it, the model then replaced)."""
     s = tn('tN1')
     for kw in (heat(), dict(heat_speed_cm_s=s.u, heat_loop_time_s=s.loop_time_s)):
-        with pytest.raises(ValueError, match=r'at_power.*separate heat transport.*P7'):
+        with pytest.raises(ValueError, match=r'at_power refuses a feedback model with a separate heat transport'):
             at_power.solve(s, model(s, nodes='cells', **kw))
     st = at_power.solve(s, model(s, nodes='cells'))
     modes = (ns.absorption_mode('a'), fb.inlet_temperature_mode('T'))
@@ -668,23 +668,23 @@ def test_ht5_at_power_refused():
     for call in (lambda: at_power.kernel(bad, modes, dets, (1.0,)),
                  lambda: at_power.kernel(bad, modes, dets, (1.0,), route='loop'),
                  lambda: at_power.augmented_block(bad, 1.0, modes)):
-        with pytest.raises(ValueError, match=r'at_power.*separate heat transport.*P7'):
+        with pytest.raises(ValueError, match=r'at_power refuses a feedback model with a separate heat transport'):
             call()
 
 
 def test_ht5_run_noise_loop_return_refused():
-    """MX8 (OQ-58): run_noise.loop_return refuses the option (its H_T takes
-    the system's loop time); without it, r_T exp(-i omega loop_time_s)."""
+    """run_noise.loop_return refuses the option (its H_T takes the system's
+    loop time); without it, r_T exp(-i omega loop_time_s)."""
     s = tn('tZ')
     w = np.array([1e-2, 1.0])
-    with pytest.raises(ValueError, match=r'run_noise.*separate heat transport.*P7'):
+    with pytest.raises(ValueError, match=r'run_noise has no separate heat transport'):
         run_noise.loop_return(s, model(s, **heat()), w)
     got = run_noise.loop_return(s, model(s), w)
     assert np.array_equal(got, R_T*np.exp(-1j*w*float(s.loop_time_s)))
 
 
-def test_ht5_messages_name_the_card():
-    """Every refusal message names card TASK-20261027-03 P7."""
+def test_heat_transport_refusals_name_what_is_refused():
+    """Every refusal message names the option and says what is refused."""
     s = tn('tN1')
     msgs = []
     for call in (lambda: thermal(s, heat_speed_cm_s=U_H),
@@ -698,4 +698,9 @@ def test_ht5_messages_name_the_card():
         with pytest.raises(ValueError) as e:
             call()
         msgs.append(str(e.value))
-    assert all(CARD in m for m in msgs), msgs
+    said = ('are set together or not at all', 'must be finite and > 0', 'needs a loop',
+            'needs a flowing system with a loop', 'at_power refuses', 'time_domain refuses',
+            'run_noise has no separate heat transport')
+    assert len(msgs) == len(said)
+    for what, m in zip(said, msgs):
+        assert what in m and 'heat_speed_cm_s' in m, m

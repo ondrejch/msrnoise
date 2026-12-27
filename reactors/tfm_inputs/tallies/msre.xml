@@ -1,0 +1,154 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<tallies>
+  <!--tfm_msre_C2-->
+  <mesh id="1" name="tfm_msre_C2" type="cylindrical">
+    <r_grid>0.0 7.0 14.0 21.0 28.0 35.0 42.0 49.0 56.0 63.0 70.485 71.12 73.66</r_grid>
+    <phi_grid>0.0 6.283185307179586</phi_grid>
+    <z_grid>-25.0 -18.75 -12.5 -6.25 0.0 8.501349999999999 17.002699999999997 25.50405 34.005399999999995 42.50675 51.0081 59.509449999999994 68.01079999999999 76.51214999999999 85.0135 93.51485 102.0162 110.51754999999999 119.01889999999999 127.52024999999999 136.02159999999998 144.52294999999998 153.02429999999998 161.52564999999998 170.027 176.27025 182.5135 188.75675 195.0</z_grid>
+    <origin>0.0 0.0 0.0</origin>
+  </mesh>
+  <!--tfm_msre_C1-->
+  <mesh id="2" name="tfm_msre_C1" type="cylindrical">
+    <r_grid>0.0 14.0 28.0 42.0 56.0 70.485 71.12 73.66</r_grid>
+    <phi_grid>0.0 6.283185307179586</phi_grid>
+    <z_grid>-25.0 -12.5 0.0 17.002699999999997 34.005399999999995 51.0081 68.01079999999999 85.0135 102.0162 119.01889999999999 136.02159999999998 153.02429999999998 170.027 182.5135 195.0</z_grid>
+    <origin>0.0 0.0 0.0</origin>
+  </mesh>
+  <filter id="11" type="meshborn">
+    <bins>1</bins>
+  </filter>
+  <filter id="12" type="mesh">
+    <bins>1</bins>
+  </filter>
+  <filter id="4" type="lifetimemoment">
+    <order>2</order>
+  </filter>
+  <filter id="3" type="delayedgroup">
+    <bins>1 2 3 4 5 6</bins>
+  </filter>
+  <filter id="7" type="delayedgroupborn">
+    <bins>0 1 2 3 4 5 6</bins>
+  </filter>
+  <filter id="21" type="meshborn">
+    <bins>2</bins>
+  </filter>
+  <filter id="22" type="mesh">
+    <bins>2</bins>
+  </filter>
+  <tally id="101" name="C2_nu_mom">
+    <filters>11 12 4</filters>
+    <scores>nu-fission prompt-nu-fission</scores>
+    <estimator>collision</estimator>
+  </tally>
+  <tally id="102" name="C2_del_mom">
+    <filters>11 12 3 4</filters>
+    <scores>delayed-nu-fission</scores>
+    <estimator>collision</estimator>
+  </tally>
+  <tally id="103" name="C2_nu_tl">
+    <filters>11 12</filters>
+    <scores>nu-fission</scores>
+    <estimator>tracklength</estimator>
+  </tally>
+  <tally id="104" name="C2_abs">
+    <filters>11 12</filters>
+    <scores>absorption</scores>
+    <estimator>tracklength</estimator>
+  </tally>
+  <tally id="105" name="C2_inv">
+    <filters>12</filters>
+    <scores>inverse-velocity</scores>
+    <estimator>tracklength</estimator>
+  </tally>
+  <tally id="106" name="C2_bt_nu">
+    <filters>7 11 12</filters>
+    <scores>nu-fission prompt-nu-fission</scores>
+    <estimator>collision</estimator>
+  </tally>
+  <tally id="107" name="C2_bt_del">
+    <filters>7 11 12 3</filters>
+    <scores>delayed-nu-fission</scores>
+    <estimator>collision</estimator>
+  </tally>
+  <tally id="108" name="C2_bt_abs">
+    <filters>7 11 12 4</filters>
+    <scores>absorption</scores>
+    <estimator>collision</estimator>
+  </tally>
+  <tally id="201" name="C1_nu_mom">
+    <filters>21 22 4</filters>
+    <scores>nu-fission prompt-nu-fission</scores>
+    <estimator>collision</estimator>
+  </tally>
+  <tally id="202" name="C1_del_mom">
+    <filters>21 22 3 4</filters>
+    <scores>delayed-nu-fission</scores>
+    <estimator>collision</estimator>
+  </tally>
+  <tally id="203" name="C1_nu_tl">
+    <filters>21 22</filters>
+    <scores>nu-fission</scores>
+    <estimator>tracklength</estimator>
+  </tally>
+  <tally id="204" name="C1_abs">
+    <filters>21 22</filters>
+    <scores>absorption</scores>
+    <estimator>tracklength</estimator>
+  </tally>
+  <tally id="205" name="C1_inv">
+    <filters>22</filters>
+    <scores>inverse-velocity</scores>
+    <estimator>tracklength</estimator>
+  </tally>
+  <tally id="206" name="C1_bt_nu">
+    <filters>7 21 22</filters>
+    <scores>nu-fission prompt-nu-fission</scores>
+    <estimator>collision</estimator>
+  </tally>
+  <tally id="207" name="C1_bt_del">
+    <filters>7 21 22 3</filters>
+    <scores>delayed-nu-fission</scores>
+    <estimator>collision</estimator>
+  </tally>
+  <tally id="208" name="C1_bt_abs">
+    <filters>7 21 22 4</filters>
+    <scores>absorption</scores>
+    <estimator>collision</estimator>
+  </tally>
+  <tally id="9" name="decay">
+    <filters>3</filters>
+    <scores>delayed-nu-fission decay-rate</scores>
+    <estimator>tracklength</estimator>
+  </tally>
+  <tally id="6" name="ifp">
+    <scores>ifp-time-numerator ifp-beta-numerator ifp-denominator</scores>
+  </tally>
+  <tally id="7" name="ifp_dg">
+    <filters>3</filters>
+    <scores>ifp-beta-numerator</scores>
+  </tally>
+  <tally id="10" name="nu_glob">
+    <scores>nu-fission</scores>
+    <estimator>collision</estimator>
+  </tally>
+  <tally id="109" name="C2_bt_mom">
+    <filters>7 11 12 4</filters>
+    <scores>nu-fission prompt-nu-fission</scores>
+    <estimator>collision</estimator>
+  </tally>
+  <tally id="110" name="C2_bt_del_mom">
+    <filters>7 11 12 3 4</filters>
+    <scores>delayed-nu-fission</scores>
+    <estimator>collision</estimator>
+  </tally>
+  <tally id="209" name="C1_bt_mom">
+    <filters>7 21 22 4</filters>
+    <scores>nu-fission prompt-nu-fission</scores>
+    <estimator>collision</estimator>
+  </tally>
+  <tally id="210" name="C1_bt_del_mom">
+    <filters>7 21 22 3 4</filters>
+    <scores>delayed-nu-fission</scores>
+    <estimator>collision</estimator>
+  </tally>
+</tallies>

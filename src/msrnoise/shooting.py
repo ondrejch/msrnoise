@@ -1,10 +1,10 @@
 """Semi-analytical coupled noise reference via segmented multiple shooting.
 
-Independent implementation of the REVIEW.md section 5.3 spec (2-G 1-D slab
-semi-analytical benchmark; relevance anchored by Jonsson & Pazsit, Ann. Nucl.
+Independent implementation of a two-group benchmark (1-D slab,
+semi-analytical; relevance anchored by Jonsson & Pazsit, Ann. Nucl.
 Energy 38 (2011) 1238, and Pazsit/Jonsson/Pal, Ann. Nucl. Energy 50 (2012)
-206; the published benchmark parameters are not yet transcribed, so this
-module is the independent-method rung, not a reproduction of their figures).
+206; this module is an independent method, not a reproduction of their
+figures, and holds none of the published benchmark parameters).
 
 Model (exp(+i omega t), prompt-only fission in the noise operator; the
 delayed part is carried by the precursor coupling; static full fission
@@ -28,10 +28,10 @@ propagated exactly with scipy.linalg.expm; the segment-interface states are
 the unknowns of ONE sparse linear system carrying
   - the transition equations y_{j+1} = expm(A dx) y_j + f_j per segment,
   - reflecting currents J_g(0) = J_g(L) = 0, or zero flux phi_g = 0 on a
-    'zero_flux' face (left / right, per face; TASK-20261003-01),
+    'zero_flux' face (left / right, per face),
   - the loop condition C_i(0) = H_i C_i(L), H_i = r exp(-(lambda_i+s) tau).
 Segmented unknowns keep the growing-mode conditioning of one long transfer
-matrix out of the solve (REVIEW.md: scaled multiple shooting). Cell averages
+matrix out of the solve (scaled multiple shooting). Cell averages
 use the augmented-state integral of the exact within-segment solution.
 
 Per-cell sources require one segment per cell (n_segments=None with a per-cell
@@ -57,8 +57,8 @@ from .transport import loop_transfer
 
 def _shoot_matrix(p: dict, precursors: list[dict], omega: float,
                   betas: np.ndarray, chis: np.ndarray) -> np.ndarray:
-    """Constant-coefficient system matrix for (phi_g, J_g, C_i), REVIEW 5.3
-    conventions (J = -D phi', so a[J_g, phi_h] = -K_gh: the prompt fission
+    """Constant-coefficient system matrix for (phi_g, J_g, C_i), with this
+    module's sign (J = -D phi', so a[J_g, phi_h] = -K_gh: the prompt fission
     born in g from h enters as +chi_p,g (1 - beta_h) nu_sigma_f_h)."""
     G = p['G']
     C = len(precursors)
@@ -144,7 +144,7 @@ def harmonic_source_cell_averages(medium: dict, precursors: list[dict],
     """Cell averages of the harmonic response phi_g to a prescribed neutron
     source (constant per group per region, or per cell as (G, n_cells)), via
     segmented multiple shooting. Independent of flowing's single composite
-    transition: REVIEW.md 5.3 conventions, J = -D phi'. left / right:
+    transition: J = -D phi' here. left / right:
     'reflecting' (J_g = 0, default) or 'zero_flux' (phi_g = 0) faces.
     ValueError for a non-finite omega and for precursors that
     operators.check_precursors refuses (as the FV and expm paths do)."""

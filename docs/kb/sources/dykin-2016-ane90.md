@@ -3,11 +3,10 @@ key: dykin-2016-ane90
 citation: V. Dykin, I. Pázsit, R. Sanchez, Remark on the neutron noise induced by propagating perturbations in an MSR, Annals of Nuclear Energy 90 (2016) 93-105
 doi: 10.1016/j.anucene.2015.11.033
 kind: journal
-file: lit:utknoise/Pazsit-MSR-Noise-propagatingPert-2016.pdf
 pages: 13
 relevance: high
 topics: [msr-noise, msr-kinetics, green-function, transfer-function, delayed-neutrons, two-group]
-msrnoise: [flowing, perturbations, literature, noise_sim, B4, ane90_1g, BENCHMARKS]
+msrnoise: [flowing, perturbations, literature, noise_sim]
 ---
 ## Scope
 
@@ -24,21 +23,14 @@ equations for a static-fuel reactor (Appendix A, pp. 103-105). Received
 9 November 2015, accepted 30 November 2015 (p. 93). Locators are journal
 pages (PDF page = journal page - 92).
 
-The paper backs benchmark B4 (`configs/benchmarks/ane90_1g.yaml`): the
-equations, Tables 1-2 and every inference are in
-[BENCHMARKS section 2](../../BENCHMARKS.md#2-sources),
-[section 3](../../BENCHMARKS.md#3-conventions-and-the-mapping-to-msrnoise),
-[section 4](../../BENCHMARKS.md#4-benchmark-definitions-b1-b6) (B4) and
-[section 5](../../BENCHMARKS.md#5-literature-ambiguities-and-recorded-inferences)
-(the `A90-*` entries), with the results of Figs. 1, 2, 5, 6 in
-[section 13](../../BENCHMARKS.md#13-p3-gates-and-results). This card
-adds the rest.
+msrnoise solves this model with `flowing` and `perturbations`. The
+equations and Tables 1-2 are not repeated here.
 
 ## Model and assumptions
 
 - One-group diffusion, one delayed family, slab `x in [-a, a]`, flow
   from `-a` to `a`, zero flux at `+-a`, loop transit `tau_L`
-  ((2)-(9), p. 94). BENCHMARKS section 4, B4, restates the model.
+  ((2)-(9), p. 94).
 - Each perturbation is white noise at the inlet and travels unchanged
   with the fuel at `u0` ((50)-(51), (55), pp. 96-97).
 - Velocity model (section 3.2, p. 97). Pump-induced velocity changes act
@@ -46,8 +38,7 @@ adds the rest.
   changes come from small eddies or from density changes under mass
   conservation. The paper postulates local velocity fluctuations that
   travel with the flow without changing the velocity elsewhere. They
-  enter only the precursor source, through `-du dC0/dx` (21); the loop
-  transit time is not modulated (BENCHMARKS, `A90-velocity`).
+  enter only the precursor source, through `-du dC0/dx` (21); the loop transit time is not modulated.
 - The two-group results add fast and thermal flux and a removal
   perturbation; "without giving the details" (p. 100), so no two-group
   data are printed.
@@ -55,10 +46,7 @@ adds the rest.
 ## Key equations
 
 Restated in msrnoise notation (`D0`, `sigma_a0`, `nu_sigma_f0`, `beta`,
-`lam`, `v`, `u0`; harmonic `exp(+i omega t)`). BENCHMARKS section 4, B4,
-already restates (6)-(9), (15)-(18), (20)-(21), (27), (32), (38)-(45)
-and (50)-(59); BENCHMARKS section 5 restates (53)-(54) against
-the derived form (`A90-eq53-normalization`). Those are not repeated.
+`lam`, `v`, `u0`; harmonic `exp(+i omega t)`). Equations (6)-(9), (15)-(18), (20)-(21), (27), (32), (38)-(45), and (50)-(59) are not repeated here.
 
 Traditional source after precursor elimination (p. 93):
 
@@ -145,16 +133,13 @@ G22 = beta nu_sigma_f0 G12/(lam + i omega)
       + delta(x - x')/(lam + i omega)                              (90)
 ```
 
-Writer's check: the `B^2` of (84) equals `(nu_sigma_f0 - sigma_a0 -
-i omega/v - i omega beta nu_sigma_f0/(lam + i omega))/D0`, the material
-form of the decoupled (19) and of B1 (BENCHMARKS section
-4). (97)-(100) show that the four components reproduce the classical
+Our check: the `B^2` of (84) equals `(nu_sigma_f0 - sigma_a0 -
+i omega/v - i omega beta nu_sigma_f0/(lam + i omega))/D0`, the material form of the decoupled (19). (97)-(100) show that the four components reproduce the classical
 decoupled noise and precursor equations (pp. 104-105).
 
 ## Parameters and data
 
-Tables 1-2 (p. 98) are in BENCHMARKS section 4, B4. Table 3 (p. 98)
-names the cases: absorption "A", fission "F", both "A+F", velocity "U",
+Tables 1-2 (p. 98) give the material data. Table 3 (p. 98) names the cases: absorption "A", fission "F", both "A+F", velocity "U",
 all three "AFU". The figure settings:
 
 | Figure | Setting | Locator |
@@ -173,21 +158,18 @@ The two-group figures (3, 4, 7, 8) have no printed material data
 
 ## Results
 
-| Figure | Content | Status in msrnoise |
+| Figure | Content | Remark |
 | --- | --- | --- |
-| 1, p. 98 | `G11`-`G22` amplitude and phase against omega | reproduced under the final verdict rule by a late candidate (BENCHMARKS section 13) |
+| 1, p. 98 | `G11`-`G22` amplitude and phase against omega | msrnoise agrees only under an interpretation chosen after the comparison |
 | 2, p. 101 | the same against `x` | as Fig. 1 |
 | 3, p. 101 | two-group 3 x 3 components against omega | not reproducible: no data |
 | 4, p. 102 | two-group components against `x` | not reproducible: no data |
-| 5, p. 102 | propagation noise against omega, five cases | reproduced up to an overall factor -1, late candidate (section 13) |
+| 5, p. 102 | propagation noise against omega, five cases | msrnoise agrees up to an overall factor -1, with an interpretation chosen after the comparison |
 | 6, p. 102 | propagation noise against `x` | as Fig. 5 |
 | 7, p. 103 | two-group propagation noise against omega, six cases | not reproducible: no data |
 | 8, p. 103 | two-group propagation noise against `x` | not reproducible: no data |
 
-BENCHMARKS sections 13 and 15 record the verdict rules, the late
-candidates and the sign question; this card does not restate them.
-
-Text findings not used by the benchmarks:
+Text findings:
 
 - Above the plateau `G11`, `G12` and `G21` decay; `G22` stays constant
   (p. 98). `G11` and `G12` have comparable amplitudes at low frequency,
@@ -209,42 +191,32 @@ Text findings not used by the benchmarks:
 
 - **Harmonic sign** `exp(+i omega t)`: `lam + i omega` and
   `-i omega/v` in (15)-(18), and the downstream shape
-  `exp(-i omega (x + a)/u0)` in (50)-(51), (55) (BENCHMARKS section 3).
+  `exp(-i omega (x + a)/u0)` in (50)-(51), (55).
   No transform integral is printed.
 - **Green's normalization.** (27) divides the flux row by `D0`: a
-  grad2-type first column and an un-divided precursor row. BENCHMARKS
-  sections 3 and 5 (`A90-B4-convention`, `A90-eq53-normalization`) map
-  it to msrnoise. Eq. (1) and (20) also carry the `1/D0`. Appendix A
+  grad2-type first column and an un-divided precursor row ([METHODS](../../METHODS.md), "Two normalizations of the Green's function"). Eq. (1) and (20) also carry the `1/D0`. Appendix A
   uses the same convention ((75), (77)).
 - **Jumps** at the source: `[dG11/dx] = +1` (42), `[G22] = +1/u0`
-  downstream (44) (BENCHMARKS, `A90-B4-convention`).
+  downstream (44).
 - **Spectra.** None. Amplitudes are in arbitrary units and the inlet
   amplitudes are white noise without a fixed value (pp. 97, 98-103).
 - **Units** (Table 1): cm, cm/s, s, cm^-1, s^-1.
 
 ## Relevance to msrnoise
 
-- B4: the critical `nu_sigma_f0` check (gate G1) and Figs. 1, 2, 5, 6
-  (BENCHMARKS sections 4, 9, 11, 13).
 - The source of msrnoise's propagating and velocity forcing: (20)-(21),
-  (50)-(51), (55)-(59) are the forms that P3 implemented exactly
-  (`flowing.propagating_reference_cell_averages`,
-  `perturbations.velocity_forcing`; AGENTS.md, "Propagating
-  (fuel-carried) forcing"; BENCHMARKS section 12).
+  (50)-(51), (55)-(59) are the forms that
+  `flowing.propagating_reference_cell_averages` and
+  `perturbations.velocity_forcing` implement.
 - The `G22` analysis (pp. 98-100) is the physics behind msrnoise's
   precursor point-source jump `[C] = +1/u` and the non-decaying
   precursor-source response.
 - Appendix A gives closed forms of all four static-fuel components,
-  (83)-(94), including the delta term of `G22`. BENCHMARKS does not use
-  them; they would check a precursor-source column against an exact
+  (83)-(94), including the delta term of `G22`. They would check a precursor-source column against an exact
   limit.
 
 ## Cautions
 
-- Recorded in BENCHMARKS section 5 and not repeated: `A90-cases`,
-  `A90-v`, `A90-velocity`, `A90-eq53-normalization`, `A90-du-sign`,
-  `A90-phase-sign` (with the corrected reason about Eq. (70)),
-  `A90-F1-g22-side`, `A90-F2-factors`, `A90-nested-interpretations`.
 - (46), p. 96, prints the fission term of `S_phi` as `(1 - beta)
   dsigma_f`, without `nu`; (20) and (47) have `dnu_sigma_f`.
 - (6), p. 94, prints the static flux equation without "= 0".
@@ -253,19 +225,15 @@ Text findings not used by the benchmarks:
   and the inlet velocity amplitude in (55).
 - (73), p. 104, gives the static-fuel case a precursor condition
   `dC(-a) = dC(a)`, which a reactor without fuel motion does not need;
-  the solution (83)-(94) does not use it (writer's reading).
+  the solution (83)-(94) does not use it (our reading).
 - Fig. 7's caption says five perturbations; its legend lists six (A, F,
   R, AFR, U, AFRU), and p. 101 speaks of six cases. Fig. 8's caption
   names "fast/thermal neutron and precursor densities" for two panel
   rows.
 - The phase axes are labeled "Phase[a.u.]" (Figs. 1-8).
 - The reference list (p. 105) prints Jonsson and Pázsit (2011) as "Ann.
-  nucl. Energy 38 (6), 1219-1446", the same range as SSM 2013:04 (card
-  [pazsit-2013-ssm2013-04](pazsit-2013-ssm2013-04.md)). BENCHMARKS
-  section 2 gives "38 (2011) 1238" from another source. The paper is now
-  on disk, with printed pages 1238-1251; see
-  [jonsson-pazsit-2011-ane38](jonsson-pazsit-2011-ane38.md).
+  nucl. Energy 38 (6), 1219-1446", the same range as SSM 2013:04. The paper's printed pages are 1238-1251 (Ann. Nucl. Energy 38).
 - p. 105 also lists Dykin, Jonsson and Pázsit, Prog. Nucl. Energy 70
   (2014) 98-111, on the propagation noise in various reactor systems.
-  Its title matches chapter 2 of SSM 2013:04 (writer's observation; not
+  Its title matches chapter 2 of SSM 2013:04 (our observation; not
   on disk).

@@ -6,7 +6,7 @@ file: "https://media.githubusercontent.com/media/openmsr/msr-archive/master/docs
 pages: 58
 relevance: medium
 topics: [msr-noise, msr-kinetics, transfer-function, spectra, experiments]
-msrnoise: [card TASK-20261025-07 (void and bubble generators, regimes V1-V5), noise_sim, spectra, BLUEPRINT, TOPICS section 11]
+msrnoise: [void_noise, noise_sim, spectra]
 ---
 ## Scope
 
@@ -23,9 +23,7 @@ fraction between 0.023 and 0.045 vol % at the time of the test
 responses (Sec. 2.3, pp. 17-22).
 **Read in full** (all 58 PDF pages; the PDF page equals the printed page;
 the contents page, p. 3, matches the body). "cps" is cycles per second,
-i.e., Hz. A public report from a public archive copy: README rule 5
-and the folder aliases do not apply (rule 6 is met: both are public
-ORNL reports).
+i.e., Hz. Both are public ORNL reports, read from a public archive copy.
 
 ## Model and assumptions
 
@@ -42,10 +40,10 @@ ORNL reports).
   (For `K = 1`, `S = 1`, no slip: our arithmetic.)
 - Linearization (p. 8): velocity fluctuations do not significantly
   affect the precursor balance, and the gas density fluctuates in
-  proportion to the pressure, `Delta rho_g = rho_g0 [DeltaP/P0 -
+  proportion to the pressure, `Delta rho_g = rho_g0 [DeltaP/P_0 -
   DeltaT/T0]` (Eq. (13)). The temperature term is dropped because "the
   ratio of the mean temperature to the mean pressure" is "in the range
-  of 40" (p. 8; no units are given, so the card does not interpret it).
+  of 40" (p. 8; no units are given, so we do not interpret it).
   The hydraulic part (Eqs. (1)-(6)) and the neutronic part
   (Eqs. (7)-(12)) are then solved independently (p. 8).
 - Hydraulic model (Eqs. (14)-(16), p. 9): the state `X = (DeltaV,
@@ -76,7 +74,7 @@ ORNL reports).
 
 ## Key equations
 
-Notation as in `docs/CONVENTIONS.md`; `delta N / N0` is the fractional
+Notation as in [METHODS](../../METHODS.md); `delta N / N0` is the fractional
 flux fluctuation, `P` the pump bowl pressure (psi).
 
 - Response (Eqs. (46)-(47), pp. 30-31): `S_NN(f) = |G(f)|^2 S_PP(f)`, so
@@ -132,7 +130,7 @@ flux fluctuation, `P` the pump bowl pressure (psi).
 | Zero-power circulating `beta_eff` | measured 0.212 +- 0.004 % dk/k reactivity loss against static fuel; from static `beta_eff` 0.00666 to circulating 0.00454; model 0.00443; Prince 0.00444 | Sec. 2.3, pp. 17-18 |
 | Void at an earlier pressure-release test (9 to 5 psi) | "2 to 3 %" by volume (their Ref. 12); Model A 2.5 %, Model B 1.6 % | Sec. 2.3, p. 21 |
 
-Writer's check (our arithmetic, not of record): Eq. (57) with the
+Our check (our arithmetic): Eq. (57) with the
 analog values gives `0.00128/0.00176 x 0.064 = 0.0465` (A) and
 `0.00128/0.00343 x 0.064 = 0.0239` (B), which match the 0.045 and
 0.024 of Table 5 (p. 40) to 4 %.
@@ -187,9 +185,7 @@ what msrnoise would need to reproduce: a flowing-fuel point-kinetics or
 space-resolved response in which the void reactivity comes from the
 pressure through the gas compressibility. msrnoise has no such
 hydraulic block, and the reports do not give the matrices or the void
-coefficient needed to write one. An msrnoise estimate with stated
-stand-ins for them (not a reproduction) is in
-[VOID_NOISE.md](../../VOID_NOISE.md), "Level c (phase RC)".
+coefficient needed to write one.
 
 ## Conventions
 
@@ -220,20 +216,19 @@ stand-ins for them (not a reproduction) is in
 
 ## Relevance to msrnoise
 
-- For regime V4 (injection and stripping): the report does not model
-  gas injection or stripping. The pump bowl is replaced by boundary
+- For gas injection and stripping: the report does not model
+  either. The pump bowl is replaced by boundary
   conditions on pressure and void (pp. 10, 21). The only input is the
   pressure at the bowl, so the experiment tests the compressibility
   mechanism that ORNL-TM-2315 proposes, not a bubble source.
-- For V4's recirculation peaks at `n/T_c`: the calculated response has
+- For recirculation peaks at `n/T_c`: the calculated response has
   humps from plug flow (near 0.04 cps at zero power, p. 17; at 0.05 cps
   and above in the pressure response, p. 39), and the measured response
-  is smooth there (p. 39), with the authors' suspicion of mixing. This
-  is evidence for loop dispersion (card regime V5), not for sharp peaks.
-- For V1-V3 (bubble population, slip, sizes): no bubble size or count;
+  is smooth there (p. 39), with the authors' suspicion of mixing. This is evidence for loop dispersion, not for sharp peaks.
+- For bubble population, slip, and sizes: no bubble size or count;
   the slip ratio enters through an unvalued `K` (p. 7); the void is a
   fraction `alpha(z, t)`.
-- For void-fraction values (for P1's documents, OQ-2): 0.023-0.045 vol %
+- For void-fraction values: 0.023-0.045 vol %
   at one 5 MW condition (p. 42), the zero-power circulating `beta_eff`
   numbers (pp. 17-18), and the note that noise analysis alone gives only
   relative changes (Sec. 1, p. 4). The reports do not agree on the scale
@@ -252,7 +247,7 @@ stand-ins for them (not a reproduction) is in
   Eq. (66) (p. 46); Eq. (90)
   prints `f_n = 2 pi n/T_0` in a section that uses `f` in cps, where
   `n/T_0` is meant. From `A dX/dz + B X = 0`, the exponent would be
-  `-int Q dz'` (writer's derivation, not of record; the report prints
+  `-int Q dz'` (our derivation; the report prints
   no minus sign).
 - The factor 1/2: Eq. (49) gives `NPSD(0.025) = 1.652e-8` (p. 33), and
   `|G|` is computed from half of it, 8.26e-9, with no reason given.
@@ -282,13 +277,11 @@ stand-ins for them (not a reproduction) is in
 - The 0.023-0.045 vol % spread is the two boundary-condition models'
   difference, not a statistical error (p. 42). The statistical
   confidence of single values is not given.
-- Kataoka's card ([kataoka-1982-pne9](kataoka-1982-pne9.md), p. 268)
-  records this report as "Robinson and Fry 1967"; the report is dated
-  February 6, 1969 (cover). The 1967 is Kataoka's citation as the
-  card transcribes it, which this report does not support. ORNL-TM-2315
+- H. Kataoka, Prog. Nucl. Energy 9 (1982) 267-276 (p. 268), records this report as "Robinson and Fry 1967"; the report is dated
+  February 6, 1969 (cover). The 1967 is Kataoka's citation, which this report does not support. ORNL-TM-2315
   (p. 29, footnote 17) lists it as "to be published".
 
-## Addition (card TASK-20261027-03 P7a2): the circulating beta_eff, pp. 17-18
+## Addition: the circulating beta_eff, pp. 17-18
 
 **Read** as the text layer of PDF p. 17 and the pages around it (the
 table row above); not re-read as page images. Sec. 2.3 compares the
@@ -301,6 +294,4 @@ static beta_eff of 0.00666 "would lead to a circulating beta_eff of
 calculated from the model was 0.00443, and Prince's was 0.00444. The
 same section attributes the "hump" of the calculated response near 0.04
 cps to the plug-flow assumption (no mixing of the precursors). The
-importance weighting of these values is not stated in the pages read:
-whether they are weighted or unweighted circulating fractions is the
-comparison's reading (`docs/FEEDBACK.md` section 15.5, R0; section 17).
+importance weighting of these values is not stated in the pages read.

@@ -1,16 +1,15 @@
 """Exact infinite fuel speed (u = infinity) path for the flowing-fuel slab.
 
-TASK-20261003-01 P4c-U (card addendum "P4c addendum - the u = infinity
-method after P4b", U.4). The finite-u multiple-shooting path of
+The finite-u multiple-shooting path of
 ``msrnoise.flowing`` carries the precursor balance in rows that scale like
 1/u, so its precision falls like u (the reach guard ``_MS_REACH_Q`` refuses
 it above ~2e8 cm/s on the Jonsson & Pazsit media, and
 ``point_source_response`` is off by 1.5e-6 to 1.1e-4 at u = 1e7 cm/s). A
 Richardson limit u_R -> infinity inside that reach cannot hold 1e-6 at
-1e-3 rad/s (card U.1). This module solves the u = infinity limit itself,
+1e-3 rad/s. This module solves the u = infinity limit itself,
 exactly, with no u at all.
 
-Model (S021 Eqs. (12)-(13) and their dynamic form; lecture Eqs. (8.20)-
+Model (Jonsson & Pazsit 2011, Eqs. (12)-(13) and their dynamic form; lecture Eqs. (8.20)-
 (8.26), (8.77)-(8.80) for one group). At infinite speed a precursor family
 is mixed uniformly over the whole circuit, the core of length L
 (``length``) and the external loop (``loop_length``), T = L + loop_length.
@@ -26,7 +25,7 @@ beta_ih), the delayed ones with each family's chi_i. The state is
 (phi_g, J_g, I_i, K_i), K_i = (lambda_i + s) T C_i the circuit balance's
 left side (the precursor density scaled so that it stays O(I_i) at every
 omega; C_i itself falls like 1/omega and would carry the roundoff of the
-O(1) flux components, e.g. 8e-6 relative at 1e4 rad/s on the S021 fast
+O(1) flux components, e.g. 8e-6 relative at 1e4 rad/s on the Jonsson-Pazsit fast
 system):
 
     phi_g' = J_g/D_g,
@@ -61,7 +60,7 @@ an estimate: the same problem re-solved with every segment halved
 above ``flowing._NULL_TOL`` = 1e-3 (ValueError, "numerically
 undetermined").
 
-Since TASK-20261023-01 P2 the dynamic responses (``point_source_response``,
+The dynamic responses (``point_source_response``,
 ``green_function`` and ``propagating_reference_cell_averages``) also carry
 a near-critical low-frequency guard, after that estimate: the same refine-1
 solve is repeated with nu_sigma_f scaled by 1 + 2**-32 (for the propagating
@@ -96,7 +95,7 @@ met first, or no positive root, raises ValueError.
 Steady states are normalized to unit fission production, sum_g int
 nu_sigma_f,g phi0_g dx = 1 (the scaled nu_sigma_f), as in ``flowing``.
 
-Scope (owner OQ-P4c-2): a uniform slab (no regions), reflecting or
+Scope: a uniform slab (no regions), reflecting or
 zero_flux faces, a closed circuit (return fraction 1) or an open inlet,
 neutron point sources, sigma_a and nu_sigma_f propagating forcing. No
 velocity forcing (undefined at infinite speed), no precursor-row sources,
@@ -139,8 +138,8 @@ UINF_FORCING = ('sigma_a', 'nu_sigma_f')
 # the factor multiplies sigma_a, and a smaller one is more reactive)
 _GRID = (0.25, 4.0, 1501)
 
-# Near-critical low-frequency guard of the dynamic responses (TASK-20261023-01
-# P2; backlog B117). Near criticality a dynamic response goes like
+# Near-critical low-frequency guard of the dynamic responses.
+# Near criticality a dynamic response goes like
 # 1/(rho + i omega Lambda_eff); the refine-2 estimate compares two layouts at
 # the same doubles, so the rounding of the coefficients (the inputs and the
 # derived sums) and the solve roundoff the two layouts share are reactivity-
@@ -160,18 +159,18 @@ _GRID = (0.25, 4.0, 1501)
 # the columns phi_g and K_k for the propagating forcing. The hidden term is
 # bounded by _LOWW_C eps S with _LOWW_C = 100 (the probes' err/(eps S) <= 29,
 # rounded up to the next power of ten; input rounding adds about eps/2 per
-# coefficient); above _LOWW_TOL = 1e-6 (the U3 bound on every estimate of
-# record) the response is refused (ValueError), exactly 1e-6 accepted, and a
+# coefficient); above _LOWW_TOL = 1e-6 (the bound on every accepted estimate)
+# the response is refused (ValueError), exactly 1e-6 accepted, and a
 # non-finite S (the perturbed solve failed or gave a non-finite value) is
 # always refused. S_max = _LOWW_TOL/(_LOWW_C eps) = 4.5036e7; h S = 1.0 % at
 # S_max, so S is accurate to about 1 % at the threshold and the finite-
 # difference ceiling 1/h = 4.3e9 is only reached far beyond it. The guard
-# acts after the estimate refusal (so every call refused today is refused
-# with today's message), only in point_source_response and green_function
+# acts after the estimate refusal (so a call that the estimate refuses keeps
+# the estimate's message), only in point_source_response and green_function
 # (both through _point_source) and in propagating_reference_cell_averages;
 # an accepted call's returned values are unchanged. The sensitivity helper
-# does not call the module attribute _component_discrepancy, whose spies see
-# one call per response (tests/test_backlog_20261011_numerics.py).
+# does not call the module attribute _component_discrepancy, whose tests expect
+# one call per response.
 _LOWW_C = 100.0
 _LOWW_TOL = 1e-6
 _LOWW_H = 2.0**-32
@@ -614,7 +613,7 @@ def _not_positive_message(supplied: bool) -> str:
 
 
 def _critical_state(m: dict, factor, cells=None, xs=None) -> tuple[float, dict]:
-    """The steady gates of the references: the scan (factor None) or a
+    """The steady checks of the references: the scan (factor None) or a
     supplied, critical factor; the refine-1 state and its estimate over the
     probe points, the cells and the points xs; determinacy, then
     positivity. Returns (factor, pair)."""
@@ -738,7 +737,7 @@ def static_reference_cell_averages(medium: dict, precursors: list[dict],
 
 
 # ---------------------------------------------------------------------------
-# near-critical low-frequency guard (TASK-20261023-01 P2)
+# near-critical low-frequency guard
 # ---------------------------------------------------------------------------
 
 def _fission_sensitivity(base: np.ndarray, perturbed: np.ndarray,
@@ -748,7 +747,7 @@ def _fission_sensitivity(base: np.ndarray, perturbed: np.ndarray,
     column, inf when a value is not finite (the perturbed solve failed or
     gave a non-finite value) or a column vanishes in the base alone. The
     metric is flowing._component_discrepancy's, reimplemented here on
-    purpose: the VM4b/VM10 spies on the module attribute
+    purpose: tests that watch the module attribute
     uinf._component_discrepancy must see only the estimate's one call."""
     if not (np.all(np.isfinite(base)) and np.all(np.isfinite(perturbed))):
         return float('inf')

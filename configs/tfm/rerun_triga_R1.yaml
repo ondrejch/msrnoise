@@ -1,0 +1,125 @@
+# Template of tools/tfm_rerun.py: kernels K(omega) of the TRIGA on mesh R1, compared with mesh A.
+#
+# This file is not a complete case. The step `evaluate` of that program adds the exports of your own runs with their
+# sha256 (`source.replicas` and the kernels of `source.fixed_source`)
+# and runs msrnoise.workflows.run_tfm. Bins count from 0, x fastest, then y, then z.
+#
+# The settings are those of the paper on transient fission matrices.
+name: rerun_triga_R1
+description: >-
+  TRIGA K(omega) on mesh R1 (10 x 10 x 10 bins, 5.2 x 5.2 x 6 cm). Kernels by birth type; the time dependence of the
+  prompt-born part comes from the fixed-source runs, that of the other elements from the moments. Variants show the
+  effect of the kernel form, of the shapes, of the grouping, and of kernels that do not depend on the birth type. The
+  comparison with mesh A gives the band in which the kernels are independent of the mesh.
+source:
+  kind: exports
+  mesh: R1
+  fixed_source:
+    id: fixed_source_R1
+    mesh: R1
+    born: prompt
+    kernel_term: jackknife
+frequency:
+  unit: rad/s
+  min: 1.0e-2
+  max: 1.0e+4
+  n_points: 61
+  spacing: log
+threads: 12
+operator:
+  born_kernels: resolved
+  grouping: pooled
+  normalization: critical
+  kernel_policy: binned_moment>two_moment
+  delayed_kernel: element
+  shape_source: pooled
+  absorption_kernel: two_moment
+variants:
+  - id: two_moment
+    kernel_policy: two_moment
+  - id: binned
+    kernel_policy: binned>two_moment
+  - id: binned_shift
+    kernel_policy: binned_shift>two_moment
+  - id: two_moment_own
+    kernel_policy: two_moment
+    shape_source: own
+  - id: exponential
+    kernel_policy: exponential
+    shape_source: own
+  - id: family
+    grouping: family
+  - id: born_independent
+    born_kernels: independent
+regions:
+  - id: lower
+    bin_range: [0, 500]            # the lower half
+  - id: upper
+    bin_range: [500, 1000]        # the upper half
+modes:
+  - id: nu
+    kind: production_scaling
+  - id: nu_lower
+    kind: production_scaling
+    region: lower
+  - id: nu_upper
+    kind: production_scaling
+    region: upper
+  - id: src
+    kind: source
+detectors:
+  - id: births
+    kind: births
+  - id: production
+    kind: production
+verification:
+  max_backward_error: 1.0e-12
+reporting:
+  statistics:
+    pooled_estimate: true
+    loo: true
+    band: {k_stat: 2.0, pooled_bias_above_rad_s: 1.0e+2}
+  pk:
+    modes: [nu, src]
+    detectors: [births, production]
+    regional_modes: [nu_lower, nu_upper]
+    ifp: true
+    floor: {eps_rel: 2.0e-3}
+  systematics:
+    - id: kernel_form
+      variants: [binned, binned_shift, two_moment, exponential]
+    - id: tilt_vs_shift
+      variants: [binned_shift]
+    - id: shape_source
+      reference: two_moment
+      variants: [two_moment_own]
+    - id: grouping
+      variants: [family]
+  cross_mesh:
+    id: A
+    mesh: A
+    operator:
+      born_kernels: resolved
+      grouping: pooled
+      normalization: critical
+      kernel_policy: binned_moment>two_moment
+      delayed_kernel: element
+      shape_source: pooled
+    modes: [nu, src]
+    detectors: [births, production]
+    floor: {eps_rel: 2.0e-2}
+    fixed_source:
+      id: fixed_source_A
+      mesh: A
+      born: prompt
+  claim_rule: {gain_max: 2.0e-2, phase_max_rad: 2.0e-2}
+  spatial:
+    modes: [nu, src]
+  static_products: true
+  wp5:
+    modes: [nu, src]
+    detectors: [births, production]
+    informative_rule: {gain_max: 2.0e-2, phase_max_rad: 2.0e-2}
+    overflow_bin_s: [1.0e-3, 1.0e+0]
+outputs:
+  format: npz

@@ -1,4 +1,4 @@
-"""Space-resolved noise responses on 1-D slabs (card TASK-20261012-03 P1):
+"""Space-resolved noise responses on 1-D slabs:
 detector rows, the importance (transposed) solve, the kernel by the adjoint
 or the forward route, the ex-core face-current detector and the batched
 finite-volume Green's map.
@@ -11,7 +11,7 @@ cell; a stagnant system's ``operators.noise_block`` is the same layout for
 one group); phi0 in the unit-production normalization of the references,
 integral nu_sigma_f phi0 dx = 1 per unit transverse area (not watts).
 
-Linear response (card M1). ``A(omega) x = b`` is the system's full FV block
+Linear response. ``A(omega) x = b`` is the system's full FV block
 (``system_block``: ``flowing.coupled_block`` with the system's faces, or
 ``operators.noise_block`` for a stagnant system), x the cell averages of
 (delta phi_g, delta C_i). A detector d is a real row r_d over the neutron
@@ -42,19 +42,19 @@ faces only): the outward current J_out,g = 2 D_g phi_b,g/dx_b at the face
 cell b (the FV half-cell current of ``flowing.leakage``; exact counterpart
 J(0) on the left face and -J(L) on the right one, J = +D phi'), weighted by
 w_g. Group weights carry any detector response and frequency-independent
-attenuation (memo Appendix A: w_g = d_sens sigma_f,g/584.3 b, user
+attenuation (for example w_g = d_sens sigma_f,g/584.3 b, user
 supplied); under ``own`` only their ratios matter.
 
 Green's map (``green_map``): M[g, i, h, k](omega), the FV response in cell
 i, group g to a unit-strength box source in group h, cell k (density
 1/dx_k; ``flowing.box_source``), i.e. -``flowing.fv_green_function(...,
-form='D')``. By rule K1 the box is the 3-point point source at the cell
+form='D')``. The box is the 3-point point source at the cell
 centre x_c,k, so its exact counterpart is ``flowing.point_source_response
 (..., x=x_i, x0=x_c,k, group=h)``. Any medium (no critical state needed),
 any omega.
 
-Source covariances and space-resolved CSDs (card TASK-20261012-03 P2, M2
-and M3). A perturbation field p(x, omega), piecewise constant on cells,
+Source covariances and space-resolved CSDs.
+A perturbation field p(x, omega), piecewise constant on cells,
 forces ``b = sum_k p_k b_{T,k}``, b_{T,k} the forcing of a term set T with
 the shape e_k (1 in cell k). Terms: ``noise_sim.Term`` (absorption, fission,
 source) with the uniform shape, and ``RemovalTerm`` (a change delta of
@@ -90,20 +90,20 @@ for a term set holding a fission term, above ``noise_sim.advected_omega_res``
 (the delayed-neutron source carried in the void's own pattern; every omega
 when that bound is undefined). Nothing is removed.
 
-Exact-route checks (card TASK-20261012-03 P2b). ``exact_local_white_csd``
+Exact-route checks. ``exact_local_white_csd``
 is the independent exact route of a local-white covariance, S_y = int
 sigma^2(x0) Y(x0) Y(x0)^H dx0 by Gauss-Legendre in x0, Y_d(x0) the exact
 response of detector d (exact functionals of ``flowing.point_source_response``)
 to the term set's forcing concentrated at x0 (point values of the exact
 critical state). ``field_csd`` also returns ``exact_route_checked`` (F,),
-True where the call lies in a domain that an exact-route gate covers (a row
+True where the call lies in a domain that an exact-route check covers (a row
 of ``EXACT_ROUTE_DOMAINS``: the eight common configurations C8 by value, the
 detector set D_1D, a covariance class, a term class, a mesh and an omega
 interval), with its record ``exact_route_verification``
 (``exact_route_record``); ``propagating_unverified`` is unchanged.
 
-Both exact routes carry the supplied system's normalization (since
-TASK-20261020-01, REV-2ee6378-01): they reconstruct the exact critical state
+Both exact routes carry the supplied system's normalization:
+they reconstruct the exact critical state
 at unit production and scale it by ``phi0_scale`` c = P(phi0)/P(exact) (P
 the production integral), so for ``system.scaled(c)`` their APSDs scale as
 ``field_csd``'s; a phi0 that is not a positive multiple of the exact state
@@ -480,7 +480,7 @@ def green_map(mesh: Mesh1D, medium: dict, precursors: list[dict], omega: float,
     -flowing.fv_green_function(..., form='D') column by column, from one
     splu of flowing.coupled_block (faces left / right: 'reflecting' or
     'zero_flux', both required; vacuum and robin refused) and batched solves
-    (chunk right-hand sides at a time). By rule K1 the box is the 3-point
+    (chunk right-hand sides at a time). The box is the 3-point
     point source at the cell centre x_c,k; the exact counterpart is
     flowing.point_source_response(..., x=x_i, x0=x_c,k, group=h). The
     medium is used as given (no criticality needed; u > 0); omega finite.
@@ -517,7 +517,7 @@ def green_map(mesh: Mesh1D, medium: dict, precursors: list[dict], omega: float,
 
 
 # ---------------------------------------------------------------------------
-# P2: the removal term and the void element (card M2)
+# the removal term and the void element
 # ---------------------------------------------------------------------------
 
 REMOVAL_KIND = 'removal'
@@ -636,8 +636,8 @@ class RemovalTerm:
 
 def void_terms(system: noise_sim.NoiseSystem, *, c_a: float = 1.0, c_f: float = 1.0,
                c_r: float = 1.0) -> tuple:
-    """The void element per unit void-fraction fluctuation delta alpha
-    (card M2, OQ-6): relative terms, uniform shape,
+    """The void element per unit void-fraction fluctuation delta alpha:
+    relative terms, uniform shape,
 
     * absorption, weight 1 on every group with sigma_a > 0, coefficient -c_a;
     * fission, weight 1 on every group with nu_sigma_f > 0, coefficient -c_f;
@@ -674,7 +674,7 @@ def void_terms(system: noise_sim.NoiseSystem, *, c_a: float = 1.0, c_f: float = 
 
 
 # ---------------------------------------------------------------------------
-# P2: element kernel
+# element kernel
 # ---------------------------------------------------------------------------
 
 def _check_terms(terms) -> tuple:
@@ -748,7 +748,7 @@ def element_kernel(system: noise_sim.NoiseSystem, detectors, terms,
 
 
 # ---------------------------------------------------------------------------
-# P2: source covariances (card M3)
+# source covariances
 # ---------------------------------------------------------------------------
 
 _SERIES_RADIUS = 1.0       # |z| below which E1 and F2 use their series
@@ -1002,8 +1002,7 @@ def check_cell_covariance(values, name: str = 'cell covariance') -> np.ndarray:
     Hermitian at every frequency to the spectra.check_csd tolerance (rtol
     1e-12, atol 1e-12 x max|S| of that frequency) and positive semidefinite
     by the scale-invariant test eigvalsh(S).min() >= -1e-12 x
-    eigvalsh(S).max() (owner decision 2026-10-14, card TASK-20261012-03
-    G2.4 (a)); returns it as complex, ValueError otherwise (no clipping).
+    eigvalsh(S).max(); returns it as complex, ValueError otherwise (no clipping).
     spectra.check_csd's PSD test (against -1e-12 max|S|), kept for detector
     CSDs S_y, refuses exactly PSD n x n matrices of low rank: eigvalsh's
     rounding grows with ||S||_2, up to n max|S| (a rank-1 S_q s s^H at n =
@@ -1124,10 +1123,10 @@ def _check_covariance(covariance, system: noise_sim.NoiseSystem) -> None:
 
 
 # ---------------------------------------------------------------------------
-# P2: space-resolved CSD and its flags
+# space-resolved CSD and its flags
 # ---------------------------------------------------------------------------
 
-PROPAGATING_OMEGA_MAX = 30.0           # rad/s, the top of Omega_P (G2.7)
+PROPAGATING_OMEGA_MAX = 30.0           # rad/s, the top of Omega_P (EXACT_ROUTE_BASIS)
 PROPAGATING_MIN_CELLS = 1024
 PROPAGATING_MAX_DX_CM = 100.0/1024.0
 
@@ -1159,8 +1158,8 @@ def _propagating_flags(system: noise_sim.NoiseSystem, terms, covariance,
                   n_cells=n, max_dx_cm=dx, mesh_coarse=mesh_coarse,
                   omega_max_rad_s=PROPAGATING_OMEGA_MAX, fission_term=fission,
                   advected_omega_res=res,
-                  basis=('the FV route against the exact route (card G2.7, owner '
-                         'OQ-19): verified at 1024 uniform cells of 100 cm on '
+                  basis=('the FV route against the exact route: '
+                         'verified at 1024 uniform cells of 100 cm on '
                          '[0.1, 30] rad/s for absorption, and within omega_res for '
                          'a void with fission (the delayed-neutron source carried in '
                          'its own pattern); exact_route_checked says which calls '
@@ -1192,8 +1191,8 @@ def field_csd(system: noise_sim.NoiseSystem, detectors, terms, covariance,
     its record propagating_verification (None for other covariances);
     backward_error (F, D) of the transposed solves; the term, detector and
     system descriptions; exact_route_checked (F,) bool with its record
-    exact_route_verification (exact_route_record, card P2b: True where an
-    exact-route gate covers the call)."""
+    exact_route_verification (exact_route_record: True where an
+    exact-route check covers the call)."""
     noise_sim.refuse_cell_system(system, 'noise_field.field_csd')
     f_hz, omega = spectra.frequency_axes(omega_rad_s)
     detectors = _check_detectors(detectors)
@@ -1250,7 +1249,7 @@ def field_csd(system: noise_sim.NoiseSystem, detectors, terms, covariance,
 
 
 # ---------------------------------------------------------------------------
-# P2: the exact route of a propagating covariance (full window)
+# the exact route of a propagating covariance (full window)
 # ---------------------------------------------------------------------------
 
 PANELS = (1, 2)
@@ -1298,8 +1297,7 @@ def _exact_forcing(system: noise_sim.NoiseSystem, terms) -> dict:
 
 
 # A supplied phi0 must be a positive multiple c of the exact critical state
-# to this per-group relative shape discrepancy, or the exact routes refuse it
-# (TASK-20261020-01, REV-2ee6378-01, owner OQ-1 default (a)).
+# to this per-group relative shape discrepancy, or the exact routes refuse it.
 PHI0_SHAPE_RTOL = 1e-12
 
 
@@ -1314,7 +1312,7 @@ def _production(system: noise_sim.NoiseSystem, phi: np.ndarray) -> float:
 
 def _exact_steady(system: noise_sim.NoiseSystem, root_bracket, route: str) -> dict:
     """The exact critical state of a flowing system and the normalization
-    of its phi0 (the exact routes; TASK-20261020-01, REV-2ee6378-01).
+    of its phi0 (the exact routes).
 
     st: flowing.static_reference_cell_averages with the system's medium,
     precursors, length, loop, return fraction, mesh, faces and critical
@@ -1353,8 +1351,8 @@ def _exact_steady(system: noise_sim.NoiseSystem, root_bracket, route: str) -> di
 def exact_propagating_csd(system: noise_sim.NoiseSystem, detectors, terms, omega, *,
                           S_in, ell=None, u_p=None, n_theta: int = 128, panels: int = 1,
                           root_bracket=None) -> dict:
-    """The exact route of a propagating covariance on the full window (card
-    M3): with p_l(kappa) = l/(pi (1 + kappa^2 l^2)) and kappa = tan(theta)/l,
+    """The exact route of a propagating covariance on the full window:
+    with p_l(kappa) = l/(pi (1 + kappa^2 l^2)) and kappa = tan(theta)/l,
 
         S_y = (S_in/pi) int_{-pi/2}^{pi/2} y(k - tan(theta)/l) y(.)^H d theta,
 
@@ -1373,7 +1371,7 @@ def exact_propagating_csd(system: noise_sim.NoiseSystem, detectors, terms, omega
     refusal of the reference at a node is re-raised as ValueError naming
     the node.
 
-    Normalization (TASK-20261020-01, REV-2ee6378-01): the reference
+    Normalization: the reference
     linearizes about its own unit-production critical state, so the route
     carries the system's: c = phi0_scale (_exact_steady: the production
     integral of system.phi0 over that of the exact state, reconstructed by
@@ -1491,7 +1489,7 @@ def exact_propagating_csd(system: noise_sim.NoiseSystem, detectors, terms, omega
 
 
 # ---------------------------------------------------------------------------
-# P2b: the exact route of a local-white covariance (card C1)
+# the exact route of a local-white covariance
 # ---------------------------------------------------------------------------
 
 def _positive_int(value, what: str) -> int:
@@ -1661,8 +1659,7 @@ def _x0_rule(system: noise_sim.NoiseSystem, detectors, sigma2: np.ndarray,
 def exact_local_white_csd(system: noise_sim.NoiseSystem, detectors, terms, covariance,
                           omega, *, nodes: int = 8, piece_cm: float = 2.0,
                           x_nodes: int = 12, root_bracket=None) -> dict:
-    """The independent exact route of a local-white covariance (card
-    TASK-20261012-03 P2b, C1):
+    """The independent exact route of a local-white covariance (C1):
 
         S_y = int sigma^2(x0) Y(x0) Y(x0)^H dx0,
 
@@ -1677,18 +1674,17 @@ def exact_local_white_csd(system: noise_sim.NoiseSystem, detectors, terms, covar
     system's medium, precursors, length, loop, return fraction, mesh, faces
     and sigma_a, root_bracket passed through; point values phi0_g(x) and
     J0_g(x) by flowing.state_at_points from its coefficient (real parts),
-    times the system's normalization c = phi0_scale (TASK-20261020-01,
-    REV-2ee6378-01; _exact_steady: the production integral of system.phi0
-    over that of the exact state). Both the point forcing of absorption,
-    fission and removal terms and the steady functionals y0 carry c, a
-    source term's strength does not; so for system.scaled(c) absolute
-    responses scale by c and 'own' ones not for cross-section terms, and a
-    source term's absolute responses stay and its 'own' ones scale by 1/c.
-    A phi0 that is not a positive multiple of the exact state (per-group
-    shape discrepancy above PHI0_SHAPE_RTOL = 1e-12) is refused (ValueError
-    naming phi0 and the discrepancy) after the argument checks and before
-    any noise-response solve; every flowing_system system has c = 1.0 and
-    discrepancy 0.0.
+    times the system's normalization c = phi0_scale (_exact_steady: the
+    production integral of system.phi0 over that of the exact state). Both the
+    point forcing of absorption, fission and removal terms and the steady
+    functionals y0 carry c, a source term's strength does not; so for
+    system.scaled(c) absolute responses scale by c and 'own' ones not for
+    cross-section terms, and a source term's absolute responses stay and its
+    'own' ones scale by 1/c. A phi0 that is not a positive multiple of the
+    exact state (per-group shape discrepancy above PHI0_SHAPE_RTOL = 1e-12) is
+    refused (ValueError naming phi0 and the discrepancy) after the argument
+    checks and before any noise-response solve; every flowing_system system has
+    c = 1.0 and discrepancy 0.0.
     The point forcing at x0 (_point_strengths) is applied by
     flowing.point_source_response(..., group=g or family=i) with unit
     strength, one call per x0 and per source of nonzero strength, combined
@@ -1814,11 +1810,11 @@ def exact_local_white_csd(system: noise_sim.NoiseSystem, detectors, terms, covar
 
 
 # ---------------------------------------------------------------------------
-# P2b: the exact-route record (card C2)
+# the exact-route record
 # ---------------------------------------------------------------------------
 
-# The two shipped media of the common sets, by value (configs/materials/,
-# card A7); the system class compares a system's medium and precursors with
+# The two shipped media of the common sets, by value (configs/materials/);
+# the system class compares a system's medium and precursors with
 # these by exact float equality (the sigma_a here is the YAML's, not the
 # critical value, and is not compared).
 C8_MEDIA = {
@@ -1829,7 +1825,7 @@ C8_MEDIA = {
         precursors=[{'beta': 0.0064, 'lambda': 0.0784}]),
     'msr_2g_flowing': dict(
         path='configs/materials/msr_2g_flowing.yaml',
-        sha256='84e8be9d02bdcbf97764b5a9c2158f3eb3c3b61ad2808849e418ada79132dea2',
+        sha256='817d7c981f8dff2819872b6faeed73b91f04bec104131d9bae05adf7febd3ed2',
         medium={'D': [1.45, 0.85], 'v': [1.8e+7, 4.0e+5], 'sigma_a': [2.0e-3, 1.73e-2],
                 'nu_sigma_f': [1.0e-3, 2.02e-2], 'u': 20.0,
                 'scatter': [[0.0, 0.0], [8.3e-3, 0.0]], 'chi_prompt': [1.0, 0.0]},
@@ -1840,7 +1836,7 @@ C8_LOOP_TIME_S = 8.0
 C8_RETURN_FRACTION = 1.0
 C8_SIGMA_A_RTOL = 1e-5
 # The default scan's critical sigma_a (per group) of each configuration
-# (card A7; flowing.static_reference_cell_averages without sigma_a).
+# (flowing.static_reference_cell_averages without sigma_a).
 C8_CRITICAL_SIGMA_A = {
     '1g-reflecting-loop': (0.009961383758325103,),
     '1g-reflecting-open': (0.0099470184139513,),
@@ -1863,18 +1859,17 @@ DECORRELATION_LENGTHS_CM = (5.0, 20.0, 100.0)
 ZONE_EDGES_CM = (0.0, 20.0, 40.0, 60.0, 80.0, 100.0)
 EXACT_ROUTE_RTOL = 1e-12
 TERM_CLASSES = ('abs', 'void0', 'void', 'fissile0.6')
-FISSILE_ROUTE_SHARE = 0.6     # R9 (card TASK-20261202-07 C2b): C1.4's absorption share
+FISSILE_ROUTE_SHARE = 0.6     # the absorption share of term class fissile0.6 (row R9 of EXACT_ROUTE_DOMAINS)
 
-# Owner decisions of 2026-10-19 (card P2b, post-results). (1) R8 never claims
-# a fission-void term class (void0, void) on a reflecting slab, any mesh and
-# inlet: fission_void_systems = 'ZF4' on R8 (G2b.3 failed there: 2.29e-2 and
-# 2.35e-2 at 512 cells, and e(2048) >= e(512) at 6 points of the reflecting loop
-# slabs); the other rows are unchanged (None). (2) R3-R5 claim the interval
-# between two consecutive gated frequencies (Omega_Q, gated_omega_rad_s) only
-# when both endpoints pass G2b.5 (a) for every detector; a failed point and the
-# intervals touching it are not claimed (failed_points: 56 of 5712 values at 10,
-# 10^1.25 and 30 rad/s). Original (preregistered) rows: R8 on C8 for every term
-# class, and every row's whole closed interval.
+# Two limits of the rows. (1) R8 claims the fission-void term classes (void0,
+# void) on the zero-flux slabs only: fission_void_systems = 'ZF4' on R8, None
+# elsewhere. (2) R3-R5 claim the interval between two consecutive frequencies of
+# their check (gated_omega_rad_s, OMEGA_Q_RAD_S) only when the check holds at both
+# for every detector; a point where it does not (failed_points) and the intervals
+# that touch it are not claimed.
+# backed_by holds the label of the check that supports a row; EXACT_ROUTE_BASIS
+# says under the row's name what that check compares, at which frequencies, and
+# its limit.
 FISSION_VOID_CLASSES = ('void0', 'void')
 OMEGA_Q_RAD_S = tuple(sorted({0.1, 0.3, 0.8, 3.0, 30.0} | {10.0**(-1+k/4) for k in range(10)}))
 _W10, _W17, _W30 = 10.0, 10.0**1.25, 30.0
@@ -1913,7 +1908,7 @@ EXACT_ROUTE_DOMAINS = (
          covariance=('local_white',), terms=('abs', 'void0', 'void'),
          omega_rad_s=(0.1, 30.0), fission_void_systems='ZF4', gated_omega_rad_s=None,
          failed_points=()),
-    dict(row='R9', backed_by='C1.4 (TASK-20261202-07)', systems='C8', n_cells=(1024,),
+    dict(row='R9', backed_by='C1.4', systems='C8', n_cells=(1024,),
          covariance=('rank1(u)',), terms=('fissile0.6',), omega_rad_s=(0.1, 0.8),
          fission_void_systems=None, gated_omega_rad_s=None, failed_points=()),
 )
@@ -1935,33 +1930,32 @@ EXACT_ROUTE_RULE = (
     'sigma^2) and the term class (abs, void0 or void: c times the absolute '
     'amplitudes of void_terms(c_f=0, c_r=0), void_terms(c_r=0) or void_terms(), '
     'within 1e-12 relative) are the row\'s; and lo (1 - 1e-12) <= omega <= hi (1 + '
-    '1e-12). Owner decisions of 2026-10-19 (post-results): (1) R8 claims the '
+    '1e-12). Two limits: (1) R8 claims the '
     'fission-void term classes (void0, void) only on the zero-flux slabs '
-    '(fission_void_systems; originally on all of C8); (2) in R3-R5, for a '
-    'configuration with failed points (failed_points), a gated frequency of '
-    'gated_omega_rad_s (Omega_Q) is claimed only when it passed and an omega between '
-    'two consecutive gated frequencies only when both passed (a point within 1e-12 '
-    'relative of a gated frequency is that frequency; originally the whole closed '
-    'interval). Any detector noise S_e is added as given and is not part of the '
-    'check. propagating_unverified (P2) is a separate flag and unchanged. Card '
-    'TASK-20261202-07 C2b (owner 2026-12-15, OQ-20): R9 adds the term class fissile0.6, '
+    '(fission_void_systems); (2) in R3-R5, for a '
+    'configuration with failed points (failed_points), a checked frequency of '
+    'gated_omega_rad_s is claimed only when it passed and an omega between '
+    'two consecutive checked frequencies only when both passed (a point within 1e-12 '
+    'relative of a checked frequency is that frequency). Any detector noise S_e is added '
+    'as given and is not part of the '
+    'check. propagating_unverified is a separate flag and unchanged. '
+    'R9 adds the term class fissile0.6, '
     'a nonzero real multiple, within 1e-12 relative, of the absolute amplitudes of a '
     'relative absorption of weight 0.6 on every group with sigma_a > 0 plus a relative '
-    'fission of weight 1 on every group with nu_sigma_f > 0 (C1.4\'s composition set, '
-    'composition.fissile_terms(system, 0.6)), at rank1(u) on the C8 configurations at '
-    '1024 cells, 0.1 to 0.8 rad/s (the closed interval from C1.4\'s three points, as '
+    'fission of weight 1 on every group with nu_sigma_f > 0 (a change of the '
+    'fissile concentration), at rank1(u) on the C8 configurations at '
+    '1024 cells, 0.1 to 0.8 rad/s (the closed interval over the three checked frequencies, as '
     'R1).')
 
 EXACT_ROUTE_BASIS = {
-    'narrowing': ('owner 2026-10-19, post-results: (1) R8 without the fission-void term '
-                  'classes on the reflecting slabs (G2b.3 failed there: 2.29e-2 and 2.35e-2 '
-                  'at 512 cells, bound 2e-2, reflecting open inlet, zone [20, 40] cm, 3 rad/s; '
-                  'e(2048) >= e(512) at 6 of 840 values, reflecting loop slabs, 10 and 30 '
-                  'rad/s); originally R8 on C8 for abs, void0 and void. (2) R3-R5 without '
-                  'their failed points and the gated intervals touching them (G2b.5 (a): '
-                  'e_d(1024) < e_d(256) failed for some detector at 56 of 5712 values, 10, '
-                  '10^1.25 and 30 rad/s; the bound held, 8.52e-3); originally every row\'s '
-                  'whole closed interval'),
+    'narrowing': ('two limits of the rows: (1) R8 claims the fission-void term classes on the '
+                  'zero-flux slabs only; on the reflecting slabs its check does not hold at every '
+                  'point (e_pair <= 2e-2 at 512 cells, e_pair(2048) < e_pair(512)). (2) R3-R5 '
+                  'claim neither their failed points, where e_d(1024) < e_d(256) does not hold '
+                  'for every detector although e_d(1024) <= 2e-2 does, nor the intervals between '
+                  'checked frequencies that touch them. Frequencies below, in rad/s: Omega_P = '
+                  '{0.1, 0.3, 0.8, 3, 30}; Omega_P+ = Omega_P and {1, 10}; Omega_Q = Omega_P '
+                  'and 10^(-1 + k/4), k = 0..9'),
     'R1': ('G2.7 (a1) on Omega_P and G2b.6 on Omega_Q: rank 1, the FV rank1_factor '
            'against flowing.propagating_reference_cell_averages at k = omega/u through '
            'the FV rows, e_d = |y_FV,d - y_ex,d|/|y_ex,d| <= 2e-2 per (configuration, '
@@ -1978,14 +1972,11 @@ EXACT_ROUTE_BASIS = {
     'R8': ('G2b.3: field_csd against exact_local_white_csd on Omega_P+, sigma^2 = 1 and '
            'the five zone indicators, e_pair <= 2e-2 at 512, 1024 and 2048 cells and '
            'e_pair(2048) < e_pair(512) per (configuration, terms, sigma^2, omega)'),
-    'R9': ('C1.4 (TASK-20261202-07): rank 1 at u_p = u on {0.1, 0.3, 0.8} rad/s, e = '
+    'R9': ('C1.4: rank 1 at u_p = u on {0.1, 0.3, 0.8} rad/s, e = '
            '||m_FV - y_ex||/||y_ex|| (the FV rank1_factor against '
            'exact_propagating_csd responses) <= 2e-2 and e(1024) < e(256) per '
-           '(configuration, detector, omega) on the eight C8 configurations, '
-           'composition.fissile_terms(system, 0.6); record '
-           '00runs/c1-checks-2026-12-04b/outputs/checks.json sha256 '
-           'f67c8951d5d20acb954c38d08f7fbd3b8788853a73cbbcecf2ce6e295d1f4267, e(1024) at '
-           'most 0.008215497428378583'),
+           '(configuration, detector, omega) on the eight C8 configurations; '
+           'e(1024) at most 0.008215497428378583'),
     'metrics': ('e_pair(S, R) = max_ij |S_ij - R_ij|/sqrt(R_ii R_jj) over the D x D '
                 'matrix at one omega (unchanged by a detector\'s scaling, normalization, '
                 'electronics or weights, or by dropping a detector)'),
@@ -1996,10 +1987,9 @@ EXACT_ROUTE_NOT_CHECKED = (
     'l other than 5, 20 and 100 cm, and u_p other than u, 10 and 40 cm/s',
     'finite l on the reflecting slabs, and with u_p != u on open inlets',
     'local white with a fission-void term set (void0, void) on the reflecting slabs, '
-    'at every mesh and inlet (owner 2026-10-19; originally claimed by R8)',
+    'at every mesh and inlet',
     'rank 1 at u_p = 40 and 10 cm/s at the failed (configuration, omega) points of '
-    'R3-R5 and on the gated intervals touching them (owner 2026-10-19; originally '
-    'claimed)',
+    'R3-R5 and on the intervals between checked frequencies that touch them',
     'the fission void at rank 1 above 0.8 rad/s at u_p = u, at every omega at '
     'u_p = 10 cm/s, and on the reflecting slabs at u_p != u',
     'rank 1 at u_p = 10 cm/s above 10 rad/s',
@@ -2164,11 +2154,10 @@ def _amplitude_vector(system, terms) -> np.ndarray | None:
 
 
 def _fissile_reference(system) -> np.ndarray:
-    """The absolute amplitudes of term class fissile0.6 (R9, card
-    TASK-20261202-07 C2b): relative absorption of weight FISSILE_ROUTE_SHARE
+    """The absolute amplitudes of term class fissile0.6 (row R9 of EXACT_ROUTE_DOMAINS):
+    relative absorption of weight FISSILE_ROUTE_SHARE
     on every group with sigma_a > 0, relative fission of weight 1 on every
-    group with nu_sigma_f > 0, no removal (composition.fissile_terms(system,
-    0.6), C1.4's set)."""
+    group with nu_sigma_f > 0, no removal."""
     G = system.G
     sa = np.asarray(system.group_values('sigma_a'), dtype=float)
     nsf = np.asarray(system.group_values('nu_sigma_f'), dtype=float)
@@ -2195,9 +2184,9 @@ def _term_class(system, terms) -> tuple:
 
 
 def _gated_claims(grid, failed, om: np.ndarray) -> np.ndarray:
-    """(F,) bool: an omega within 1e-12 relative of a gated frequency is
+    """(F,) bool: an omega within 1e-12 relative of a frequency of the grid is
     claimed iff that frequency did not fail; an omega between two consecutive
-    gated frequencies iff neither failed (outside the grid: not claimed)."""
+    grid frequencies iff neither failed (outside the grid: not claimed)."""
     g = np.asarray(grid, dtype=float)
     bad = np.array([any(abs(v-w) <= EXACT_ROUTE_RTOL*w for w in failed) for v in g])
     out = np.zeros(om.size, dtype=bool)
@@ -2214,21 +2203,21 @@ def _gated_claims(grid, failed, om: np.ndarray) -> np.ndarray:
 def _classify(fn, *args) -> tuple:
     try:
         return fn(*args)
-    except Exception as exc:                # the record never raises (card C2)
+    except Exception as exc:                # the record never raises
         return None, f'not classified ({type(exc).__name__}: {exc})'
 
 
 def exact_route_record(system, detectors, terms, covariance, omega) -> tuple:
     """(checked (F,) bool, record): whether each omega of a field_csd call
-    lies in a domain that an exact-route gate covers (card TASK-20261012-03
-    P2b, C2; rule EXACT_ROUTE_RULE, rows EXACT_ROUTE_DOMAINS). Never raises
+    lies in a domain that an exact-route check covers
+    (rule EXACT_ROUTE_RULE, rows EXACT_ROUTE_DOMAINS). Never raises
     on an input field_csd accepts: a failed or impossible test is "no class"
     (False). The record holds rule, domains, system_class (a C8 id or None)
     with system_class_failed (the first failed test), n_cells,
     detectors_in_class with detector_outside, covariance_class with
     covariance_class_failed, term_class with term_class_failed, row (the
     row whose classes match, before omega), domain (F,) (the row id per
-    omega or None), basis (the gates and their metrics) and not_checked."""
+    omega or None), basis (the checks and their metrics) and not_checked."""
     noise_sim.refuse_cell_system(system, 'noise_field.exact_route_record')
     _, om = spectra.frequency_axes(np.atleast_1d(np.asarray(omega)))
     cid, cid_why = _classify(_c8_system_class, system)

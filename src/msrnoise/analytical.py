@@ -24,7 +24,7 @@ def g_zero_precursor(omega: np.ndarray, phi0: float, v: float) -> np.ndarray:
 
 
 # ---------------------------------------------------------------------------
-# One-speed reflecting-slab cosine series (TFM-C P6, the V7/V8 references)
+# One-speed reflecting-slab cosine series (references of the slab fission matrix)
 # ---------------------------------------------------------------------------
 #
 # A homogeneous slab 0 <= x <= L with reflecting faces (and infinite, or
@@ -59,7 +59,7 @@ def g_zero_precursor(omega: np.ndarray, phi0: float, v: float) -> np.ndarray:
 # fraction s_b = h_b / L), so h_b P[d, b] = h_d P[b, d] (reciprocity). The
 # n-th term decays like 1/B_n^3 (G_n ~ pi/(2 B_n) for transport), so the
 # omitted tail after N terms is O(1/N^2): slab_series_tail_bound gives a
-# bound to compare with the Monte Carlo standard error (the card asks for a
+# bound to compare with the Monte Carlo standard error (aim for a
 # tail <= 1e-3 x se, with N recorded); for diffusion, G_n ~ 1/(D B_n^2), the
 # terms fall like 1/B_n^4 and the tail is O(1/N^3). Those orders hold for the
 # production detectors of the continuous response below too, but not for its
@@ -72,7 +72,7 @@ def g_zero_precursor(omega: np.ndarray, phi0: float, v: float) -> np.ndarray:
 # Perron root k = nu Sigma_f / Sigma_a (the flat fundamental; N(0) = 1), so
 #     z_n = q_n / (1 - N(s) nu Sigma_f G_n(s) / k)
 # for the cosine coefficients q_n = int q(x) cos(B_n x) dx. The modes follow
-# msrnoise.tfm (TFM-C P2a/P2b) for a perturbation weight w(x), piecewise
+# msrnoise.tfm for a perturbation weight w(x), piecewise
 # constant on the bins and per unit steady total birth rate (flat steady
 # births 1/L):
 #     'production_scaling' (the nu mode, all types): q = N(s) w / L, plus the
@@ -250,7 +250,7 @@ def _transport_green_direct(B: np.ndarray, s, *, sigma_t: float, sigma_a: float,
     with a = arctan(z)/z computed directly for |z| >= 0.5 and 1 - a formed
     from it; for |z| < 0.5, 1 - a from its Taylor series and a = 1 - (1 - a),
     as there. Its |G| B agrees with a 50-digit reference to 2.7e-15 relative
-    on the TASK-20261011-01 H1b sets, where slab_mode_green's a = 1 - (1 - a)
+    on the tested sets of cross sections, where slab_mode_green's a = 1 - (1 - a)
     is good only to about eps z/(pi/2) relative. For slab_series_tail_bound
     only: inputs as validated there."""
     s = np.asarray(s, dtype=complex)
@@ -283,20 +283,19 @@ def slab_series_tail_bound(s, edges, *, sigma_t: float, sigma_a: float, nu_sigma
     computed |G_n| B_n (_transport_green_direct) and its limit pi/2 (B_n ->
     infinity, Re Sigma > 0). slab_mode_green's values are not used: its
     a = 1 - (1 - a) has an absolute error of about eps (relative about
-    eps z/(pi/2), z = B/Sigma). On the TASK-20261011-01 H1b sets its
+    eps z/(pi/2), z = B/Sigma). On the tested sets of cross sections its
     |G_n| B_n is first off by more than 1e-3 at z of 3e13 to 1.5e14 (by
     set), and near the grid's top (z up to about 1e24) it is garbage or 0,
-    which made the bound up to 1.98x loose (REV-ab2cb97-01; still an upper
+    which made the bound up to 1.98x loose (still an upper
     bound).
 
     Diffusion: g = 1.01 x the grid maximum of slab_mode_green's |G_n| B_n
     (no cancellation; it falls like 1/B_n, limit 0).
 
-    The 1.01 covers the grid's gaps (on the TASK-20261011-01 H1b sets the
-    grid misses an interior maximum by at most 0.8 %). The CI check
-    (tests/test_tfm_c_p6.py) compares the bound with the difference to the
-    2^17-term series for N = 2^9..2^11 (the P6a self-check used a 16x
-    longer series)."""
+    The 1.01 covers the grid's gaps (on the tested sets the
+    grid misses an interior maximum by at most 0.8 %). On those
+    sets the bound holds for the difference to the
+    2^17-term series at N = 2^9..2^11."""
     _check_one_speed(sigma_t, sigma_a, v, nu_sigma_f, D)
     e = _check_edges(edges)
     n = _check_terms(n_terms)

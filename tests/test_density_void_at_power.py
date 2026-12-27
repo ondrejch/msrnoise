@@ -1,10 +1,9 @@
 """msrnoise.at_power with salt expansion, void feedback and the pressure
-mode (card TASK-20261211-02, phase DV4: AS-0 to AS-5, mutants MP1-MP4).
+mode (criteria AS-0 to AS-5).
 
-References are the test's own, written from the card (D1-D5 of DV1-DV3,
-the DV4 Paths and AS-0..AS-5), never from at_power's internals:
+References are the test's own, written from the specification, never from at_power's internals:
 
-* the D2 law per channel spec (production parts with the D10
+* the expansion law per channel spec (production parts with the AP-toy values
   coefficients, SaltExpansion, VoidChannels as SaltExpansion(c_T/(1 -
   alpha0)), the pressure mode as SaltExpansion(c_P/(1 - alpha0)) per unit
   dP/P0), on the system's reference values (own_law);
@@ -18,20 +17,19 @@ the DV4 Paths and AS-0..AS-5), never from at_power's internals:
   check AS-3 does not;
 * the pressure mode's forcing as minus the central difference of the
   same block under a uniform change of every cell per unit dP/P0, and its
-  direct power through the D3 thermal rows (feedback_exact.
+  direct power through the thermal rows (feedback_exact.
   thermal_matrix_rate);
-* the D1-D3 fixed point with the D and scatter laws, iterated on the
+* the at-power fixed point with the D and scatter laws, iterated on the
   node power fractions from the isothermal flux to its roundoff floor,
   each pass surrogate.lambda_mode with per-cell D and scatter and refine=1
-  (NRH 54) (own_fixed_point);
-* AS-2's exact continuous k(T) of the medium with the D2 law applied
+  (the refined lambda-mode rule) (own_fixed_point);
+* AS-2's exact continuous k(T) of the medium with the expansion law applied
   directly (flowing.critical_nu_sigma_f, no stretch);
-* RT-1's rules for at_power.kernel against 50-digit solves of the
+* the rules of tests/test_feedback_routes.py for at_power.kernel against 50-digit solves of the
   module's own double matrices (feedback_exact.mp_solve), C = 10.
 
-AS-2 follows the owner's ruling of 2026-12-15 (post-results): tZ2 is
-judged at 256 cells against 3.5e-5 (DE-3's tZ2 bound); AP-M and tZ keep
-1e-5. The original 1e-5 reading of tZ2 (1.12e-5) is recorded, not judged.
+AS-2's bound at 256 cells is 1e-5 for AP-M and tZ and 3.5e-5 for tZ2 (DE-3's
+tZ2 bound), which reads 1.12e-5. The ratio to 1e-5 is recorded for all three.
 
 The "stress" states replace the solved state's per-cell D (and scatter)
 by D x (1 + 0.1 sin i) through dataclasses.replace(state, laws_cells=...):
@@ -41,15 +39,14 @@ part taken at the reference D (MP2 on one node, MI11 for the pressure
 mode) is invisible on a physical state (ratios 1 + O(1e-5)) and plain on
 this one. The block formulas checked there are identities in the arrays.
 
-Mutants (each named in the docstrings of the tests that kill it): MP1
-the D derivative divided by k_hot; MP2 the leakage part from the reference
-D; MP3 the steady D law ignored; MP4 the scatter law ignored in the state;
-MI1 refine dropped in the Picard passes; MI4 the open block at the
-reference D; MI5 the open block at the reference scatter; MI8 the
-pressure nu_sigma_f part not divided by k_hot; MI9 the pressure direct
-power dropped; MI10 the pressure mode on the reference phi0; MI11 the
-pressure leakage at the reference D; MI12 the removal sign or rows; MI14
-the new path taken at zero D and scatter laws; MI15 the zero-power
+Errors these tests catch, by the names the docstrings use: MP1 the D derivative
+divided by k_hot; MP2 the leakage part from the reference D; MP3 the steady D
+law ignored; MP4 the scatter law ignored in the state; MI1 refine dropped in
+the Picard passes; MI4 the open block at the reference D; MI5 the open block at
+the reference scatter; MI8 the pressure nu_sigma_f part not divided by k_hot;
+MI9 the pressure direct power dropped; MI10 the pressure mode on the reference
+phi0; MI11 the pressure leakage at the reference D; MI12 the removal sign or
+rows; MI14 the new path taken at zero D and scatter laws; MI15 the zero-power
 short-circuit refined.
 """
 from __future__ import annotations
@@ -73,14 +70,14 @@ EPS = fx.EPS
 C = fx.C_KAPPA
 BV = dx.BETA_V                                  # 2.0e-4 /K
 ALPHA0, T_GAS = 6.0e-3, 922.0
-RT_OMEGA = (1e-4, 1e-2, 1.0, 1e2)               # tests/test_feedback_routes.py:57
+RT_OMEGA = (1e-4, 1e-2, 1.0, 1e2)               # RT_OMEGA of tests/test_feedback_routes.py
 BE_MAX = 1e-10
 
 BT_STEP_K = 0.1            # central-difference step of B_T (K)
 BT_RTOL = 1e-7             # B_T against the central difference, per column
 P_STEP = 1e-2              # central-difference step of the pressure forcing (dP/P0)
 P_RTOL = 1e-7              # pressure forcing against its central difference
-AS2_BOUND = {'AP-M': 1e-5, 'tZ': 1e-5, 'tZ2': 3.5e-5}    # owner ruling 2026-12-15
+AS2_BOUND = {'AP-M': 1e-5, 'tZ': 1e-5, 'tZ2': 3.5e-5}    # tZ2 reads 1.12e-5
 
 
 def law():
@@ -91,7 +88,7 @@ def law():
 
 SHARES = {'one': dx.S_ONE, 'mix': dx.S_MIX, 'xs': dx.S_XS_ONLY, 'leak': dx.S_LEAK,
           'removal': dx.S_REMOVAL}
-# parts: ('Ps',) production with salt_effect spectral (D10 alphas of AP-M),
+# parts: ('Ps',) production with salt_effect spectral (the AP-toy alphas of AP-M),
 # ('E', beta_V, shares), ('V', shares) VoidChannels(law(), shares)
 CHANS = {
     'PsE': (('Ps',), ('E', BV, 'one')),
@@ -121,7 +118,7 @@ def make_channels(spec):
 
 
 def _expansion_law(system, beta, shares) -> dict:
-    """The D2 law per unit temperature on the system's reference values."""
+    """The expansion law per unit temperature on the system's reference values."""
     p = dx.medium_arrays(system)
     G = system.G
     sv = {k: dx.share_vector(shares, k, G) for k in ('sigma_a', 'nu_sigma_f', 'D', 'scatter')}
@@ -160,7 +157,7 @@ def own_law(system, spec) -> dict:
 
 
 def pressure_law(system, shares) -> dict:
-    """Per unit dP/P0: SaltExpansion(c_P/(1 - alpha0), shares)'s law (D5)."""
+    """Per unit dP/P0: SaltExpansion(c_P/(1 - alpha0), shares)'s law (pressure mode)."""
     lw = law()
     return _expansion_law(system, lw.c_P/(1.0-lw.alpha0), shares)
 
@@ -336,7 +333,7 @@ def own_direct_power(state, dnf_block) -> np.ndarray:
 
 
 # =====================================================================================
-# AS-0 / MI14: no D or scatter law, the paths of before DV4
+# AS-0 / MI14: no D or scatter law, the paths of before at-power support
 # =====================================================================================
 
 ZERO_LAW_KEYS = [(('AP-M', 32), 'cells'), (('tZ2', 16), 'cells'), (('tZ2', 16), 1)]
@@ -395,15 +392,14 @@ def test_as0_production_state_record_unchanged():
                                             (('tZ2', 32), 'PsErem', 4)],
                          ids=['APM32-PsE-cells', 'tZ2-32-PsEmix-cells', 'tZ2-32-PsErem-4'])
 def test_record_of_the_d_and_scatter_laws(key, spec, nodes):
-    """REV-00b3d0f-01: a state with D or scatter laws records them:
+    """A state with D or scatter laws records them:
     record['D_scatter'] holds refine 1 and, per group, the smallest and
     largest per-cell D (cm) and, per (to, from) pair, the smallest and
     largest per-cell scatter (1/cm), each exactly the state's arrays' (the
     extremes over the cells; at 8 MW they differ); record['definitions']
     ['D_scatter'] is the law's definition (names lambda_mode and refine=1).
-    A model without laws has neither key (AS-0 tests). Kills the
-    verifier's V6 (D_min_cm written from the maximum) and V9
-    (definitions['D_scatter'] dropped)."""
+    A model without laws has neither key (AS-0 tests). Catches these errors:
+    D_min_cm written from the maximum; definitions['D_scatter'] dropped."""
     st = state_of(key, spec, ex.P0_W, nodes)
     rec = st.record['D_scatter']
     D, S = np.asarray(st.D), np.asarray(st.scatter)
@@ -421,12 +417,12 @@ def test_record_of_the_d_and_scatter_laws(key, spec, nodes):
 
 
 def test_scatter_law_without_d_law():
-    """REV-00b3d0f-02: a scatter law without a D law (shares D 0, scatter
+    """A scatter law without a D law (shares D 0, scatter
     1; tZ2, 8 MW, nodes per cell) takes the new path: the state holds the
     reference D in every cell exactly and a per-cell scatter that differs
     from the reference (the removal law at the node temperatures), and the
-    record carries 'D_scatter'. Kills the verifier's V1 (the gate looks at
-    dD only)."""
+    record carries 'D_scatter'. Catches this error: the gate looks at dD
+    only."""
     st = state_of(('tZ2', 32), 'PsErem', ex.P0_W, 'cells')
     s = st.system
     p = dx.medium_arrays(s)
@@ -519,7 +515,7 @@ def test_state_is_the_refined_lambda_mode_of_its_arrays(key, spec, record_proper
 # =====================================================================================
 
 def k_law_exact(system, T: float) -> float:
-    """k of the system's critical medium with the D2 law (S-one, beta_V =
+    """k of the system's critical medium with the expansion law (S-one, beta_V =
     2.0e-4) at a uniform salt temperature T applied directly: sigma_a,
     nu_sigma_f, off-diagonal scatter times (1 - beta_V T), D times (1 +
     beta_V T); k = nu_sigma_f/critical nu_sigma_f (1-G), 1/s (G >= 2)."""
@@ -545,11 +541,11 @@ def k_law_exact(system, T: float) -> float:
 def test_as2_uniform_limit(kind, record_property):
     """AS-2: P0 = 0, inlet offset 10 K (open thermal inlet: every node at
     10 K), SaltExpansion(2.0e-4, S-one), 256 cells: k_hot/k_iso - 1 against
-    the exact k(10 K)/k(0) - 1 of the medium with the D2 law applied
-    directly; AP-M and tZ within 1e-5 relative, tZ2 within 3.5e-5 (owner
-    ruling 2026-12-15; its 1e-5 reading is recorded). The state's per-cell
-    D and scatter are the law at 10 K. Kills MP3 (the steady D law
-    ignored) and MP4 (the scatter law ignored in the state, tZ2)."""
+    the exact k(10 K)/k(0) - 1 of the medium with the expansion law applied
+    directly; AP-M and tZ within 1e-5 relative, tZ2 within 3.5e-5 (it reads
+    1.12e-5). The state's per-cell D and scatter are the law at 10 K. Kills MP3
+    (the steady D law ignored) and MP4 (the scatter law ignored in the state,
+    tZ2)."""
     key = (kind, 256)
     st = state_of(key, 'E', 0.0, 1, 0.0, 10.0)
     assert np.all(st.salt_K == 10.0) and np.all(st.graphite_K == 10.0)
@@ -634,7 +630,7 @@ BT_CFGS = {
 def test_bt_against_central_difference_of_state_block(name, record_property):
     """B_T of augmented_block about the state against the central
     difference (+-0.1 K per node and channel) of the state's own block
-    (per-cell sigma_a, nu_crit, D and scatter moved by the D2 law of the
+    (per-cell sigma_a, nu_crit, D and scatter moved by the expansion law of the
     channels, the nu_sigma_f part divided by k_hot, D and scatter not),
     times (phi0, C0): within 1e-7 of each column's largest entry. The
     stress states (D x (1 + 0.1 sin i)) make the leakage part's dependence
@@ -669,12 +665,12 @@ P_CFGS = {
 
 @pytest.mark.parametrize('name', list(P_CFGS))
 def test_pressure_mode_rhs_about_the_state(name, record_property):
-    """A PressureMode(law, S-mix) about the state, per unit dP/P0 (D5 at
+    """A PressureMode(law, S-mix) about the state, per unit dP/P0 (pressure mode at
     power): its forcing (neutron and precursor rows of augmented_block's
     rhs) is minus the central difference (+-1e-2) of the state's own block
     under SaltExpansion(c_P/(1 - alpha0), S-mix)'s change in every cell
     (the nu_sigma_f part divided by k_hot), within 1e-7 of its largest
-    entry; its thermal rows are the D3 rates times the direct power
+    entry; its thermal rows are the thermal-row rates times the direct power
     fraction (1/Pi0) sum_g dnu_sigma_f,g/k_hot phi0_g dx per node, within
     1e-13 of their largest entry. Kills MI8 (nu_sigma_f not divided by
     k_hot), MI9 (direct power dropped), MI10 (the reference phi0), MI11
@@ -758,7 +754,7 @@ def test_as3_inlet_dc_against_central_differences(record_property):
     """AS-3: AP-M, ChannelSet((P_s, E)), 128 cells, nodes per cell, inlet
     mode at 1e-7 rad/s: Re power and Re dT_outlet within 1e-6 relative of
     the central differences (+-0.05 K of inlet offset) of control='power'
-    solves at the state's k_hot; |Im| <= 1e-4 |Re| (TASK-20261111-01
+    solves at the state's k_hot; |Im| <= 1e-4 |Re| (the value
     AK-3a's bounds). Kills MP1."""
     key = ('AP-M', 128)
     st = state_of(key, 'PsE', ex.P0_W, 'cells')
@@ -785,7 +781,7 @@ def test_as3_inlet_dc_against_central_differences(record_property):
 # =====================================================================================
 
 def own_fixed_point(state, spec, max_iter=100) -> dict:
-    """The D1-D3 fixed point with the D2 laws of spec on the state's system
+    """The at-power fixed point with the expansion laws of spec on the state's system
     and thermal model, iterated on the node power fractions from the
     isothermal flux to the roundoff floor; each pass lambda_mode with the
     per-cell D, scatter and refine=1."""
@@ -908,7 +904,7 @@ def test_as4_heat_balance_and_own_fixed_point(key, spec, nodes, record_property)
 
 
 # =====================================================================================
-# AS-5: RT-1's rules for at_power.kernel with ChannelSet((P_s, E, V)) and a PressureMode
+# AS-5: the rules of tests/test_feedback_routes.py for at_power.kernel with ChannelSet((P_s, E, V)) and a PressureMode
 # =====================================================================================
 
 AS5_CFGS = {
@@ -955,7 +951,7 @@ def as5_case(name):
 
 @pytest.mark.parametrize('name', list(AS5_CFGS))
 def test_as5_route_a_against_50_digits(name, record_property):
-    """AS-5 (RT-1 rule 1): route A's state dx and temperatures each within
+    """AS-5 (route A): route A's state dx and temperatures each within
     10 kappa_1(Z) eps of their 50-digit values (largest entry), K within
     10 kappa_1(Z) eps |w|^T |dx_C|, every backward error <= 1e-10; modes
     the fixture modes, the PressureMode and the inlet mode."""
@@ -985,8 +981,8 @@ def test_as5_route_a_against_50_digits(name, record_property):
 
 @pytest.mark.parametrize('name', list(AS5_CFGS))
 def test_as5_power_from_the_50_digit_state(name, record_property):
-    """AS-5 (RT-1 rule 2): power (dP/P0 of the core, sum_j [P dx + e theta
-    + dm]_j) against the 50-digit state, e from the card's channel
+    """AS-5 (power): power (dP/P0 of the core, sum_j [P dx + e theta
+    + dm]_j) against the 50-digit state, e from the specified channel
     derivatives (nu_sigma_f part divided by k_hot) and dm the modes' own
     direct power (the PressureMode's (1/Pi0) sum dnu_sigma_f/k_hot phi0
     dx), within 10 kappa_1(Z) eps of the sum of the terms' magnitudes plus
@@ -1025,7 +1021,7 @@ def test_as5_power_from_the_50_digit_state(name, record_property):
 
 @pytest.mark.parametrize('name', list(AS5_CFGS))
 def test_as5_route_loop_under_route_b_bound(name, record_property):
-    """AS-5 (RT-1 rule 3): route 'loop' against the 50-digit state under
+    """AS-5 (route 'loop'): route 'loop' against the 50-digit state under
     route B's bound 10 eps [kappa_1(A) (|X_m| + ||X_T|theta_C||) +
     kappa_1(S) ||X_T|theta_C||] of the state's own block."""
     c = as5_case(name)

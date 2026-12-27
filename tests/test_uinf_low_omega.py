@@ -1,64 +1,53 @@
-"""TASK-20261023-01 P2: the near-critical low-frequency guard of the
-``msrnoise.uinf`` dynamic responses (backlog B117).
+"""The near-critical low-frequency guard of the
+``msrnoise.uinf`` dynamic responses.
 
-The guard (feat 386f714) repeats the refine-1 solve with nu_sigma_f scaled
+The guard repeats the refine-1 solve with nu_sigma_f scaled
 by 1 + 2**-32 (the propagating forcing: only its dynamic block A_omega) and
 refuses when 100 eps S > 1e-6 or S is not finite, after the existing
-estimate refusal. The tests here are derived from the card's P2 rule,
-preregistered rows A-G and gates G2.1-G2.4 and G2.6, not from the
-implementation:
+estimate refusal. The tests here are derived from the stated rule and its rows
+A-G, not from the implementation:
 
 * G2.1 (rule): white-box threshold tests with a monkeypatched S (exactly
   1e-6 accepted, just above refused, inf and NaN refused), the refusal
   message word for word for both kinds, and the estimate refusal first.
-* G2.2 (predictions): every preregistered row outside the 0.5-2 S_max band
-  decides as predicted, through point_source_response, green_function (A
-  and C rows) and propagating_reference_cell_averages (F), and every row
-  accepted at the base and refused at the tip names the new guard.
+* G2.2 (predictions): every row outside the 0.5-2 S_max band decides as
+  predicted, through point_source_response, green_function (A and C rows) and
+  propagating_reference_cell_averages (F), and every row accepted at the base
+  and refused at the tip names the new guard.
 * G2.3 (S accuracy): the module's S against S_exact from the 160-digit
-  tests/exact_uinf.py, same definition and rows, within 5 %, at the card's
-  six rows.
+  tests/exact_uinf.py, same definition and rows, within 5 %, at six rows.
 * G2.4 (bound): every accepted row's error against the exact solve of the
   input doubles is at most max(error_estimate, 100 eps S), per component,
   worst component.
 * G2.6 (cost): a guarded point source and propagating call within the U8
-  cost budget; the test_uinf.py wall-time ratio against f8169b5 is measured
-  by the test author and reported in the hand-off (the suite cannot know
-  the base time). The two calls run in the default suite; their wall-clock
-  bounds only with MSRNOISE_UINF_COST=1, as U8 (B151; owner decision
-  2026-10-28, "Opt-in like U8").
-* The card's white-box mutant rows: UM-L4 (the step), UM-L5 (nu_sigma_f
-  scaled, not sigma_a), UM-L6 (the refine-1 layout and its rate), UM-L11
-  (the propagating steady state), and the implementer's IM-L1..IM-L6;
-  UM-L1..UM-L3, UM-L7..UM-L10 and UM-L12 are also killed here (the kill
-  matrix is the test author's 00runs/ scratch record).
+  cost budget. The wall-time ratio against the base commit is not part of this
+  release (the suite cannot know the base time). The two calls run in the default suite; their wall-clock
+  bounds only with MSRNOISE_UINF_COST=1, as U8 (opt-in).
+* White-box rows: the step, nu_sigma_f scaled (not sigma_a), the refine-1 layout
+  and its rate, and the propagating steady state.
 
 The module carries no permanent ``kernel_sensitive`` marker, so the
-reviewed eight-module set of ``scripts/kernel_set.py`` and
-``tests/test_tiers.py`` stays as reviewed. The gate's both-kernel duty is
-run through
-``scripts/run_cross.py --trigger new-roundoff-check --touched
-tests/test_uinf_low_omega.py``, which puts this module into the trigger-(b)
-union. The G2.2 decisions were identical on the native and Haswell kernels
-in the test author's runs and in the implementer's predictions; the module
-was run natively and with ``OPENBLAS_CORETYPE=Haswell`` as the P2 evidence.
+set of kernel-aware tests stays as it is. The both-kernel run is
+made separately for this module. The G2.2 decisions were identical on the native and Haswell kernels
+in the test's runs and in the implementation's predictions; the module
+was run natively and with ``OPENBLAS_CORETYPE=Haswell`` as the evidence.
 
 The truths are read from tests/fixtures/uinf_low_omega_references.json,
-written by tests/fixtures/make_uinf_low_omega_references.py with mpmath at
-160 digits (this module imports no mpmath). The row's
-nu_sigma_f is the card's ``uinf.critical_nu_sigma_f`` value with its scan
+written with mpmath at
+160 digits by a generator outside this release (this module imports no mpmath). The row's
+nu_sigma_f is the specification's ``uinf.critical_nu_sigma_f`` value with its scan
 started from the bare F0 (the fixture's ``f0`` field), recorded in the
 fixture and locked bitwise by test_row_inputs_are_the_critical_values so
 the truth is computed at the exact doubles the module is given; for the
 propagating row the fixture also records the scan factor the module lands
 on (the truth is the exact solve at that factor). The fixture's ``base``
-record holds f8169b5's own decisions at every checked frequency (the
-generator runs a scratch copy of the base uinf): a row the base accepted
+record holds the base commit's own decisions at every checked frequency (the
+generator runs a temporary copy of the base uinf): a row the base accepted
 and the tip refuses must name the new guard, while one the base refused
 keeps the estimate's message. Every row's critical scan starts from the
-card's bare zero-flux value F0 = (D1 B^2 + Sigma_1)(D2 B^2 + Sigma_2)/
+specification's bare zero-flux value F0 = (D1 B^2 + Sigma_1)(D2 B^2 + Sigma_2)/
 Sigma_R, B = pi/H (tests/exact_ms_2g.bare_F0): on this host the base
-accepts A at 1e-10 with estimate 7.5031e-4, as the card records, so the
+accepts A at 1e-10 with estimate 7.5031e-4, as the specification records, so the
 new-guard attribution is A at 1e-8, 1e-9 and 1e-10, C and D at 1e-6, and
 F at 1e-8.
 
@@ -87,11 +76,10 @@ ROWS = REF['rows']
 FULL = os.environ.get('MSRNOISE_GUARDS_FULL') == '1'
 full_only = pytest.mark.skipif(not FULL, reason='opt-in: MSRNOISE_GUARDS_FULL=1')
 # G2.6's wall-clock bounds, opt-in with U8's variable (tests/test_uinf.py;
-# owner decision 2026-10-28 on TASK-20261023-01, "Opt-in like U8")
+# opt-in as U8)
 UINF_COST = os.environ.get('MSRNOISE_UINF_COST') == '1'
 uinf_cost_only = pytest.mark.skipif(not UINF_COST,
-    reason='G2.6 wall-clock bounds: opt-in (MSRNOISE_UINF_COST=1) as U8; wall time flakes under host load '
-           '(B151; owner decision 2026-10-28, "Opt-in like U8")')
+    reason='G2.6 wall-clock bounds: opt-in (MSRNOISE_UINF_COST=1) as U8; wall time flakes under host load')
 
 EPS = np.finfo(float).eps
 TOL = 1e-6                 # _LOWW_TOL
@@ -100,8 +88,8 @@ H = 2.0**-32               # the guard's step
 S_MAX = TOL / (C_GUARD * EPS)          # 45035996.27370496
 PROP_FORCING = {'sigma_a': [0.0, 1.0]}
 
-# The card's preregistered predictions (P2, "Preregistered sets"). 'band':
-# 0.5 S_max <= S <= 2 S_max, either decision passes; the record says which.
+# The predicted decisions. 'band': 0.5 S_max <= S <= 2 S_max, either decision
+# passes; the record says which.
 PREREG = {
     'A': {1.0: 'accepted', 1e-3: 'accepted', 1e-6: 'band',
           1e-8: 'refused', 1e-9: 'refused', 1e-10: 'refused'},
@@ -112,15 +100,15 @@ PREREG = {
     'F': {0.1: 'accepted', 1.0: 'accepted', 7.0: 'accepted', 1e-8: 'refused'},
     'G': {0.0: 'accepted'},
 }
-# The base decisions are the fixture's own f8169b5 runs (the generator's
+# The base decisions are the fixture's own base runs (the generator's
 # child): a row it accepted and the tip refuses must name the new guard; a
-# row it refused too keeps the estimate's message. With the card's bare
+# row it refused too keeps the estimate's message. With the specification's bare
 # start the base accepts every row's checked frequency, A at 1e-10
 # included (estimate 7.5031e-4), so every refused row is attributable to
 # the new guard.
 BASE = REF['base']
 
-# the card's G2.3 rows
+# the specification's G2.3 rows
 G23 = [('A', 1e-3), ('A', 1e-6), ('B', 1.0), ('C', 0.1), ('D', 1e-3),
        ('F', 0.1)]
 
@@ -161,7 +149,7 @@ def _medium(rid: str) -> dict:
 
 
 def _bare_f0(name: str) -> float:
-    """The card's bare zero-flux critical F0 = (D1 B^2 + Sigma_1)
+    """the specification's bare zero-flux critical F0 = (D1 B^2 + Sigma_1)
     (D2 B^2 + Sigma_2)/Sigma_R, B = pi/H, in double: the 1e-12 check of the
     fixture's mpmath-rounded f0 (the scan start)."""
     t = ms2g.doubles(name)
@@ -210,7 +198,7 @@ def _c(pairs) -> np.ndarray:
 
 
 def _rel(a, b) -> float:
-    """max|a - b| / max|b| (abs-max denominator, AGENTS.md)."""
+    """max|a - b| / max|b| (abs-max denominator)."""
     a, b = np.asarray(a, dtype=complex), np.asarray(b, dtype=complex)
     den = float(np.abs(b).max()) if b.size else 0.0
     if den == 0.0:
@@ -270,9 +258,9 @@ def test_fixture_self_checks():
 
 
 def test_row_inputs_are_the_critical_values():
-    """The fixture's nu_sigma_f is the card's row input: the module's
+    """The fixture's nu_sigma_f is the specification's row input: the module's
     critical value with the scan started from the bare F0 (the fixture's
-    f0, checked against the card's formula to 1e-12), bitwise; for the
+    f0, checked against the specification's formula to 1e-12), bitwise; for the
     propagating row its scan factor on the critical medium is the factor
     the truth uses."""
     for rid, rec in ROWS.items():
@@ -300,7 +288,7 @@ def test_row_inputs_are_the_critical_values():
                                              ('prop', 'F', 1.0)])
 def test_g21_threshold_and_non_unity(entry, rid, omega, monkeypatch):
     """e_S exactly 1e-6 is accepted, just above refused, S = inf and NaN
-    refused (UM-L9's >= and IM-L4's NaN both show)."""
+    refused."""
     for S, accepted in ((S_MAX, True),
                         (np.nextafter(S_MAX, np.inf), False),
                         (float('inf'), False),
@@ -316,7 +304,7 @@ def test_g21_threshold_and_non_unity(entry, rid, omega, monkeypatch):
 
 
 def _message(kind: str, omega: float, S: float, err: float) -> str:
-    """The card's item-4 text (with the uinf.<function>: prefix)."""
+    """the specification's item-4 text (with the uinf.<function>: prefix)."""
     e = C_GUARD*EPS*S
     return (f'the {kind} at omega = {omega:g} rad/s is too close to '
             'criticality to be resolved in double precision: its '
@@ -335,7 +323,7 @@ def _message(kind: str, omega: float, S: float, err: float) -> str:
     ('prop', 'F', 1.0, 'propagating_reference_cell_averages',
      'propagating-forcing response')])
 def test_g21_message_exact(entry, rid, omega, fn, kind, monkeypatch):
-    """The refusal message equals the card's text with the row's numbers
+    """The refusal message equals the specification's text with the row's numbers
     (both kinds; the estimate is the accepted call's own value)."""
     monkeypatch.setattr(uinf, '_fission_sensitivity', lambda *a: 0.0)
     err = _call(rid, omega, entry)['error_estimate']
@@ -350,7 +338,7 @@ def test_g21_message_exact(entry, rid, omega, fn, kind, monkeypatch):
                                              ('prop', 'F', 1.0)])
 def test_g21_estimate_refusal_first(entry, rid, omega, monkeypatch):
     """The existing estimate refusal still comes first: err > 1e-3 with
-    S = inf raises the 'numerically undetermined' message (UM-L8 fails)."""
+    S = inf raises the 'numerically undetermined' message."""
     d = np.nextafter(1e-3/1.25, np.inf)
     monkeypatch.setattr(uinf, '_component_discrepancy', lambda a, b: d)
     monkeypatch.setattr(uinf, '_fission_sensitivity', lambda *a: float('inf'))
@@ -362,7 +350,7 @@ def test_g21_estimate_refusal_first(entry, rid, omega, monkeypatch):
 
 
 # ==========================================================================
-# G2.2: the preregistered decisions
+# G2.2: the predicted decisions
 # ==========================================================================
 
 DECISIONS = [(rid, w, 'point') for rid, row in PREREG.items()
@@ -376,7 +364,7 @@ DECISIONS += [(rid, w, 'prop') for rid, row in PREREG.items()
 def test_g22_predictions(rid, omega, entry):
     """Every row outside the band decides as predicted; a refusal at a row
     the base accepted names the new guard (the base decisions are the
-    fixture's f8169b5 runs), and a row the base refused keeps the
+    fixture's base runs), and a row the base refused keeps the
     estimate's message."""
     key = repr(float(omega))
     base = BASE[rid][key]
@@ -416,8 +404,8 @@ def test_propagating_row_factor_matches_the_fixture():
 @pytest.mark.parametrize('rid,omega', G23)
 def test_g23_s_accuracy(rid, omega, monkeypatch):
     """The module's S against S_exact (160 digits, the same rows and
-    columns, the propagating one with the dynamic-only factor) within 5 %
-    (UM-L4's coarse h and UM-L5's sigma_a scaling both show)."""
+    columns, the propagating one with the dynamic-only factor) within 5 % (a
+    coarser h or a scaled sigma_a would miss it)."""
     seen = _spy_s(monkeypatch)
     _call(rid, omega, 'prop' if ROWS[rid]['kind'] == 'prop' else 'point')
     assert len(seen) == 1, (rid, omega, seen)
@@ -473,8 +461,8 @@ def test_g26_guarded_calls_run(monkeypatch):
 def test_g26_guarded_call_cost():
     """A guarded point source keeps U8's 0.5 s and a guarded propagating
     call stays under 5 s (measured 0.02-0.25 s at 6 threads). Opt-in as U8
-    (MSRNOISE_UINF_COST=1; owner decision 2026-10-28, "Opt-in like U8", after
-    0.749 s at load 45-55 on owl's Haswell leg of gateway P3b)."""
+    (MSRNOISE_UINF_COST=1; opt-in because
+    the time depends on the load: 0.749 s at load 45-55 on the reference machine's Haswell leg)."""
     t = time.perf_counter()
     _call('A', 1.0, 'point')
     assert time.perf_counter()-t <= 0.5
@@ -484,12 +472,11 @@ def test_g26_guarded_call_cost():
 
 
 # ==========================================================================
-# white-box mutant rows
+# White-box rows
 # ==========================================================================
 
-def test_step_tolerance_and_cost_are_the_card_values():
-    """The card's constants: h = 2**-32, C = 100, TOL = 1e-6 (UM-L4's coarse
-    step and UM-L3's threshold both start by moving one of these)."""
+def test_step_tolerance_and_bound_factor_values():
+    """The constants: h = 2**-32, C = 100, TOL = 1e-6."""
     assert uinf._LOWW_H == 2.0**-32
     assert uinf._LOWW_C == 100.0
     assert uinf._LOWW_TOL == 1e-6
@@ -498,7 +485,7 @@ def test_step_tolerance_and_cost_are_the_card_values():
 
 def test_point_s_perturbs_nu_sigma_f_not_sigma_a(monkeypatch):
     """The perturbed point solve scales nu_sigma_f by 1 + h (the _a factor),
-    leaving the medium's sigma_a unchanged (UM-L5's white-box row)."""
+    leaving the medium's sigma_a unchanged."""
     seen: list = []
     orig = uinf._a
 
@@ -514,10 +501,10 @@ def test_point_s_perturbs_nu_sigma_f_not_sigma_a(monkeypatch):
     assert all(s == sa for f, w, s in seen), seen
 
 
-def test_metric_is_the_card_rule(monkeypatch):
+def test_metric_is_the_worst_column_change(monkeypatch):
     """S = D(a', a)/h with D the per-column max|change| / max|base|, worst
-    column; the denominator is the base's maximum (IM-L1) and a non-finite
-    or base-vanishing column is inf."""
+    column; the denominator is the base's maximum and a non-finite or
+    base-vanishing column is inf."""
     assert uinf._fission_sensitivity(np.array([[1.0+0j]]),
                                      np.array([[1.5+0j]]), H) == 0.5/H
     base = np.array([[1.0+0j, 1.0+0j], [1.0+0j, 1.0+0j]])
@@ -534,7 +521,7 @@ def test_metric_is_the_card_rule(monkeypatch):
 
 def test_point_perturbed_solve_uses_the_refine1_layout(monkeypatch):
     """The guard's point-source solve is refine 1 on the base solve's own
-    rate, passed explicitly (UM-L6, IM-L2, IM-L3)."""
+    rate, passed explicitly."""
     calls: list = []
     orig = uinf._system
 
@@ -560,7 +547,7 @@ def test_point_perturbed_solve_uses_the_refine1_layout(monkeypatch):
 
 def test_propagating_s_does_not_perturb_the_steady_state(monkeypatch):
     """The propagating sensitivity keeps the steady state and the layout:
-    _steady_nodes never sees the perturbed factor (UM-L11)."""
+    _steady_nodes never sees the perturbed factor."""
     seen: list = []
     orig = uinf._steady_nodes
 
@@ -575,7 +562,7 @@ def test_propagating_s_does_not_perturb_the_steady_state(monkeypatch):
 
 def test_propagating_s_does_not_perturb_the_static_block(monkeypatch):
     """The propagating sensitivity scales only the dynamic block A_omega:
-    the A_0 - i k I block keeps the base factor (IM-L5)."""
+    the A_0 - i k I block keeps the base factor."""
     seen: list = []
     orig = uinf._a
 
@@ -592,7 +579,7 @@ def test_propagating_s_does_not_perturb_the_static_block(monkeypatch):
 
 def test_propagating_s_uses_the_estimate_rows(monkeypatch):
     """The propagating metric is on the estimate's own rows: the sampled
-    cells plus x, not every cell (IM-L6)."""
+    cells plus x, not every cell."""
     shapes: list = []
     orig = uinf._fission_sensitivity
 
@@ -607,8 +594,7 @@ def test_propagating_s_uses_the_estimate_rows(monkeypatch):
 
 
 def test_point_metric_rows_include_the_probe_points(monkeypatch):
-    """A point-source S is over the 401 probe points plus x, not x alone
-    (UM-L7)."""
+    """A point-source S is over the 401 probe points plus x, not x alone."""
     shapes: list = []
     orig = uinf._fission_sensitivity
 
@@ -623,8 +609,7 @@ def test_point_metric_rows_include_the_probe_points(monkeypatch):
 
 def test_sensitivity_does_not_call_component_discrepancy(monkeypatch):
     """The sensitivity helper reimplements the metric: the module attribute
-    _component_discrepancy is still called once per response (UM-L12; the
-    VM4b/VM10 spies of tests/test_backlog_20261011_numerics.py)."""
+    _component_discrepancy is still called once per response."""
     calls: list = []
     orig = uinf._component_discrepancy
 
@@ -637,11 +622,9 @@ def test_sensitivity_does_not_call_component_discrepancy(monkeypatch):
 
 
 # ==========================================================================
-# a propagating call without x (repair round 1, REV-386f714-02): S on the
-# sampled cells alone. With x the points can carry the worst column and
-# hide wrong cell rows of the perturbed set (FM-1, FM-3, FM-4 of the
-# repair's mutant list; FM-3, the cells from the unperturbed solve, gives
-# S = 0 without x).
+# A propagating call without x: S on the sampled cells alone. With x the points
+# can carry the worst column and hide wrong cell rows of the perturbed set
+# (cells from the unperturbed solve give S = 0 without x).
 # ==========================================================================
 
 def _call_prop_no_x(omega: float):
@@ -678,9 +661,9 @@ def test_propagating_without_x_s_on_the_sampled_cells(monkeypatch):
 
 
 def test_propagating_without_x_refused_near_criticality(monkeypatch):
-    """Row F at 1e-8 rad/s without x (accepted with x at f8169b5): the new
+    """Row F at 1e-8 rad/s without x (accepted with x at the base commit): the new
     guard refuses it on the sampled cells alone, S at least 10 S_max, with
-    the card's message; the estimate stays below 1e-3."""
+    the specification's message; the estimate stays below 1e-3."""
     seen: list = []
     orig = uinf._loww_guard
 
@@ -699,7 +682,7 @@ def test_propagating_without_x_refused_near_criticality(monkeypatch):
 
 
 def _metric(base, pert) -> float:
-    """The card's D (rule 2), transcribed: per column max|pert - base| /
+    """the specification's D (rule 2), transcribed: per column max|pert - base| /
     max|base|, worst column."""
     base, pert = np.asarray(base, dtype=complex), np.asarray(pert, dtype=complex)
     return float(max(np.abs(pert[:, c]-base[:, c]).max()/np.abs(base[:, c]).max()
@@ -707,7 +690,7 @@ def _metric(base, pert) -> float:
 
 
 def test_propagating_s_point_rows_are_perturbed(monkeypatch):
-    """REV-3a42b07-01: the x rows of the propagating S (the sampled cells
+    """the x rows of the propagating S (the sampled cells
     plus x) come from the perturbed solve. The base rows at x are found by
     the returned phi_x (bitwise); the metric on those rows alone, over h,
     equals S_exact_points (160 digits, the points alone) within 5 % at row

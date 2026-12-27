@@ -1,4 +1,4 @@
-"""Detectors of the TFM frequency-domain solver (TFM-C P2a, P2b).
+"""Detectors of the TFM frequency-domain solver.
 
 A detector is a response row ``R(s)`` over the operator's states plus the
 direct term it assembles from a mode's parts (:mod:`msrnoise.tfm.modes`):
@@ -27,8 +27,8 @@ direct term it assembles from a mode's parts (:mod:`msrnoise.tfm.modes`):
                   element kernels are built on first use (and refused, with
                   the operator's kernel-policy refusals, where they cannot
                   be built).
-                * 'kinetics' (explicit opt-in; TFM-B parity diagnostic, the
-                  P2a definition): F_i from the kernels the kinetics
+                * 'kinetics' (explicit opt-in; a diagnostic for comparison
+                  with step models): F_i from the kernels the kinetics
                   operator uses, so under ``delayed_kernel='instantaneous'``
                   the delayed production is counted at the birth instant.
                   Recorded in the name (``production_kinetics``).
@@ -40,7 +40,7 @@ direct term it assembles from a mode's parts (:mod:`msrnoise.tfm.modes`):
                 two-moment kernel on the born-type absorption moments
                 (:class:`~msrnoise.tfm.operator.AbsorptionData`). Only on
                 operators whose export carries born-type absorption moment
-                tallies (``bt_absorption_mom``, TFM-B P3 mesh A); otherwise
+                tallies (``bt_absorption_mom``, TRIGA mesh A); otherwise
                 refused. Direct terms: the absorption mode's extra
                 absorptions ``eps w o A0`` in the region and the absorption
                 of its fictitious births ``R(s) q_B``.
@@ -91,8 +91,8 @@ class Detector:
     :func:`msrnoise.detector.electronics_response` arguments;
     delayed_production (production detectors only; given for another kind
     it is refused): None (default) = 'fission', the production at the
-    physical fission instant, or 'kinetics' (explicit opt-in, the TFM-B
-    parity diagnostic; name ``production_kinetics``). The choice is recorded
+    physical fission instant, or 'kinetics' (explicit opt-in, a
+    diagnostic; name ``production_kinetics``). The choice is recorded
     in :meth:`describe` (``delayed_production``) and in the unit."""
 
     def __init__(self, kind='births', region=None, normalize='absolute', label=None,
@@ -128,7 +128,7 @@ class Detector:
         if self.kind == 'production':
             u += (', at the fission instant' if self.delayed_production == 'fission' else
                   ", kinetics kernels (under delayed_kernel='instantaneous' the delayed "
-                  'production at the birth instant; TFM-B parity diagnostic)')
+                  'production at the birth instant; diagnostic)')
         if self.electronics is not None:
             u += ' x electronics_response(' + ', '.join(
                 f'{k}={v:g}' for k, v in self.electronics.items()) + ')'
@@ -151,7 +151,7 @@ class Detector:
         if self.kind == 'absorption':
             if op.absorption is None:
                 raise TFMDataError('absorption detector: the operator carries no born-type '
-                                   'absorption moment tallies (bt_absorption_mom; TFM-B P3 '
+                                   'absorption moment tallies (bt_absorption_mom; TRIGA '
                                    'mesh A only); refused')
             op.absorption.kernel                          # builds; refuses invalid entries
         if self.kind == 'production' and self.delayed_production == 'fission':

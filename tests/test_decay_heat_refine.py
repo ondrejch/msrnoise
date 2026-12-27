@@ -1,6 +1,5 @@
-"""The refined decay-heat solves (card TASK-20261111-01 P4-fix1; owner
-rulings of 2026-11-17: two refinement steps on the same splu factors, the
-residual b - Z z in double-double; REV-81a7d54-03 and -04 folded in).
+"""The refined decay-heat solves (two refinement steps on the same splu factors, the
+residual b - Z z in double-double).
 
 References are the test's own:
 
@@ -17,18 +16,18 @@ References are the test's own:
 * the componentwise (Oettli-Prager) backward error of the returned states
   on augmented_block's matrix and right sides (feedback_exact.backward_error);
 * the test's own one plain refinement step, z0 + Z^-1 (r - Z z0) on one
-  splu of Z, written here: the pre-fix solve. The paths without decay heat
-  must reproduce it bit for bit (and the plain solve of the thermal rows in
-  the zero short-circuit), and on the cases below it is shown to fail;
+  splu of Z, written here. The paths without decay heat must reproduce it bit
+  for bit (and the plain solve of the thermal rows in the zero short-circuit),
+  and on the cases below it is shown to fail;
 * the steady salt rise over the core c P0/Wc with decay heat: the slow-
   family limit of DH-3 (core share 8.46/25.19 of a family with lambda =
   1e-8 /s, r = 1) and, about an at-power state, the state's own
   T_out - T_in.
 
 The graded AP-M case (256 cells, widths 1.035^i, first cell 9.0e-4 cm, the
-37-family 235U chain on the salt) reproduces in seconds the defect P5's
-probe found at M = 4096 (emitter rows of the fastest family at the inlet
-cells): one plain step leaves a backward error of 5e-7 to 3e-6 there.
+37-family 235U chain on the salt) shows in seconds a defect of the plain step in the emitter rows
+of the fastest family at the inlet cells: one plain step leaves a backward error of 5e-7 to 3e-6
+there.
 """
 from __future__ import annotations
 
@@ -48,8 +47,8 @@ from msrnoise import at_power, decay_heat as dh, feedback as fb, noise_sim as ns
 ROOT = Path(__file__).resolve().parents[1]
 U235 = ROOT/'configs'/'feedback'/'decay_heat_u235.yaml'
 U = 2.0**-53                       # unit roundoff
-DD_REL = 1e-30                     # the dispatch's double-double bound (row scale)
-BE_MAX = 1e-10                     # V4 of P5 / AK-5
+DD_REL = 1e-30                     # double-double bound (row scale)
+BE_MAX = 1e-10                     # V4 / AK-5
 FE_MAX = 1e-14                     # forward-error bound of the refined solves (45 u)
 
 OLD_SOLVE = ('one splu of the augmented block per omega; every mode solved and refined '
@@ -258,7 +257,7 @@ def _ill_system(n=30, delta=1e-8):
 
 
 def test_refine_steps_pinned():
-    """The owner's ruling (2026-11-17): two refinement steps."""
+    """Two refinement steps."""
     assert dh.REFINE_STEPS == 2
 
 
@@ -321,7 +320,7 @@ def _u235():
 
 
 def _one_plain_step(Z, r):
-    """The pre-fix solve: one splu, one plain-double refinement step."""
+    """One splu and one refinement step with a plain-double residual."""
     lu = splu(sp.csc_matrix(Z))
     z = lu.solve(r)
     return z+lu.solve(r-Z@z)
@@ -347,10 +346,10 @@ def test_augmented_decay_heat_forward_error(kind, nodes, omegas, record_property
     """Route 'augmented' with the 37-family 235U chain on the salt (AP-M,
     16 cells, r_T = 0.5) at 1e-8 and 1e-7 rad/s (kappa_1 of Z 3e8 to 7e9):
     every block of the returned states (dx, theta, the emitter unknowns)
-    within 1e-14 of its largest 50-digit entry (measured 0); the pre-fix
-    solve (one plain step, written here) on the same matrix is at least
-    1e-12 off (measured 5.8e-11 to 9.6e-10), so the bound sees the
-    double-double residual."""
+    within 1e-14 of its largest 50-digit entry (measured 0); one plain
+    refinement step (written here) on the same matrix is at least 1e-12 off
+    (measured 5.8e-11 to 9.6e-10), so the bound sees the double-double
+    residual."""
     s = ex.ap_m(16)
     m = _model(s, nodes, _u235())
     if kind == 'feedback':
@@ -414,7 +413,7 @@ def test_zero_short_circuit_decay_heat_forward_error(nodes, record_property):
 
 
 # =====================================================================================
-# backward error where the pre-fix solve fails (graded AP-M, 256 cells)
+# backward error where one plain step fails (graded AP-M, 256 cells)
 # =====================================================================================
 
 GRADED = (256, 1.035)
@@ -423,15 +422,15 @@ BE_OMEGA = (0.1, 0.3)
 
 @pytest.mark.parametrize('kind', ['feedback', 'at_power'])
 def test_graded_decay_heat_backward_error(kind, record_property):
-    """V4 (componentwise backward error <= 1e-10, all rows) on a case where
-    the pre-fix solve fails: AP-M on 256 cells graded 1.035^i (first cell
-    9.0e-4 cm at the inlet), nodes per cell, r_T = 0.5, the 37-family 235U
-    chain on the salt, 0.1 and 0.3 rad/s. The kernel's backward_error and
+    """V4 (componentwise backward error <= 1e-10, all rows) on a case where one
+    plain step fails: AP-M on 256 cells graded 1.035^i (first cell 9.0e-4 cm at
+    the inlet), nodes per cell, r_T = 0.5, the 37-family 235U chain on the
+    salt, 0.1 and 0.3 rad/s. The kernel's backward_error and
     thermal_backward_error, and the backward error recomputed here from
     augmented_block, are <= 1e-10 (measured <= 1.2e-12); the test's own one
-    plain refinement step on the same matrix leaves >= 1e-8 (measured 5e-7
-    to 3e-6, in the emitter rows of the fastest family at the inlet); two
-    plain steps are reported (measured 7e-9 to 9e-9)."""
+    plain refinement step on the same matrix leaves >= 1e-8 (measured 5e-7 to
+    3e-6, in the emitter rows of the fastest family at the inlet); two plain
+    steps are reported (measured 7e-9 to 9e-9)."""
     s = ex.ap_m(GRADED[0], grading=GRADED[1])
     assert float(s.mesh.cell_widths[0]) < 1e-3
     m = _model(s, 'cells', _u235())
@@ -480,7 +479,7 @@ def test_no_decay_heat_augmented_is_one_plain_step(kind, decay, record_property)
     """Without decay heat (decay_heat=None, and a DecayHeat whose every
     power_fraction is 0.0), route 'augmented' returns z0 + Z^-1 (r - Z z0)
     on one splu of augmented_block's matrix, bit for bit (AP-M 32 cells,
-    nodes per cell, r_T = 0.5); its record keeps the pre-fix solve text."""
+    nodes per cell, r_T = 0.5); its record names one plain refinement step."""
     s = ex.ap_m(32)
     m = _model(s, 'cells', None if decay is None else _zero_set())
     modes = (ns.absorption_mode('abs_rel'), ns.fission_mode('fis_adv', ns.advected()),
@@ -503,8 +502,8 @@ def test_no_decay_heat_augmented_is_one_plain_step(kind, decay, record_property)
 def test_no_decay_heat_zero_short_circuit_is_plain_solve():
     """The zero short-circuit without decay heat: the temperatures are one
     plain splu solve of the thermal rows T (augmented_block's T) with the
-    right side b_T - coupling x, bit for bit; its record keeps the pre-fix
-    texts."""
+    right side b_T - coupling x, bit for bit; its record keeps the texts of the
+    plain solve."""
     s = ex.ap_m(32)
     modes = (ns.absorption_mode('abs_rel'), fb.inlet_temperature_mode('T_in'))
     for decay in (None, _zero_set()):
@@ -524,15 +523,15 @@ def test_no_decay_heat_zero_short_circuit_is_plain_solve():
 
 
 # =====================================================================================
-# record texts per path (REV-81a7d54-04)
+# record texts per path
 # =====================================================================================
 
 def test_record_texts_per_path():
     """record['solve'] (route 'augmented'), record['used'] and
-    record['thermal_backward_error']: the pre-fix texts without decay heat;
-    with decay heat they name the REFINE_STEPS steps and the double-double
-    residual, the zero short-circuit names the decay-heat family rows; the
-    route 'loop' text is the same on both paths."""
+    record['thermal_backward_error']: the texts of the plain solve without
+    decay heat; with decay heat they name the REFINE_STEPS steps and the
+    double-double residual, the zero short-circuit names the decay-heat family
+    rows; the route 'loop' text is the same on both paths."""
     s = ex.ap_m(16)
     modes = (ns.absorption_mode('a'),)
     det = [ns.Detector('u')]
@@ -576,7 +575,7 @@ def test_record_texts_per_path():
 
 
 # =====================================================================================
-# steady_core_rise_K: c P0/Wc with decay heat (REV-81a7d54-03)
+# steady_core_rise_K: c P0/Wc with decay heat
 # =====================================================================================
 
 def _rise(record) -> float:

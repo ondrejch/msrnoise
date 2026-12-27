@@ -1,0 +1,83 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<tallies>
+  <!--tfm_b_A-->
+  <mesh id="1" name="tfm_b_A">
+    <dimension>8 8 4</dimension>
+    <lower_left>-90.0 -90.0 -40.0</lower_left>
+    <upper_right>90.0 90.0 40.0</upper_right>
+  </mesh>
+  <filter id="1" type="meshborn">
+    <bins>1</bins>
+  </filter>
+  <filter id="2" type="mesh">
+    <bins>1</bins>
+  </filter>
+  <filter id="4" type="lifetimemoment">
+    <order>2</order>
+  </filter>
+  <filter id="3" type="delayedgroup">
+    <bins>1 2 3 4 5 6</bins>
+  </filter>
+  <filter id="7" type="delayedgroupborn">
+    <bins>0 1 2 3 4 5 6</bins>
+  </filter>
+  <tally id="1" name="nu_mom">
+    <filters>1 2 4</filters>
+    <scores>nu-fission prompt-nu-fission</scores>
+  </tally>
+  <tally id="2" name="del_mom">
+    <filters>1 2 3 4</filters>
+    <scores>delayed-nu-fission</scores>
+  </tally>
+  <tally id="3" name="nu_tl">
+    <filters>1 2</filters>
+    <scores>nu-fission</scores>
+    <estimator>tracklength</estimator>
+  </tally>
+  <tally id="4" name="abs">
+    <filters>1 2</filters>
+    <scores>absorption</scores>
+    <estimator>tracklength</estimator>
+  </tally>
+  <tally id="5" name="inv">
+    <filters>2</filters>
+    <scores>inverse-velocity</scores>
+    <estimator>tracklength</estimator>
+  </tally>
+  <tally id="6" name="ifp">
+    <scores>ifp-time-numerator ifp-beta-numerator ifp-denominator</scores>
+  </tally>
+  <tally id="7" name="ifp_dg">
+    <filters>3</filters>
+    <scores>ifp-beta-numerator</scores>
+  </tally>
+  <tally id="8" name="decay">
+    <filters>3</filters>
+    <scores>delayed-nu-fission decay-rate</scores>
+    <estimator>tracklength</estimator>
+  </tally>
+  <tally id="31" name="bt_nu">
+    <filters>7 1 2</filters>
+    <scores>nu-fission prompt-nu-fission</scores>
+    <estimator>collision</estimator>
+  </tally>
+  <tally id="32" name="bt_del">
+    <filters>7 1 2 3</filters>
+    <scores>delayed-nu-fission</scores>
+    <estimator>collision</estimator>
+  </tally>
+  <tally id="33" name="bt_abs">
+    <filters>7 1 2 4</filters>
+    <scores>absorption</scores>
+  </tally>
+  <tally id="51" name="bt_mom">
+    <filters>7 1 2 4</filters>
+    <scores>nu-fission prompt-nu-fission</scores>
+    <estimator>collision</estimator>
+  </tally>
+  <tally id="52" name="bt_del_mom">
+    <filters>7 1 2 3 4</filters>
+    <scores>delayed-nu-fission</scores>
+    <estimator>collision</estimator>
+  </tally>
+</tallies>

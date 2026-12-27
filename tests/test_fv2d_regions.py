@@ -1,13 +1,11 @@
-"""Card TASK-20261202-07 F2: stagnant columns and ring media in
+"""Stagnant columns and ring media in
 ``msrnoise.fv2d`` (``system_2d(..., cells=...)`` with a profile entry
 exactly 0.0, ``ring_profile`` with a stagnant ring, ``ring_cells``), checks
-F2.1-F2.6. F2.0 (the default path bit for bit) is the eighth link of the
-P7c re-binding chain, ``tests/test_fv2d_p7c.py::
-test_records_integrity_and_binding`` (record ``00runs/spacetime/2026-12-15/
-f2-rebind``), plus every existing fv2d module unchanged.
+F2.1-F2.6. F2.0 (the default path bit for bit) is the unchanged result of
+every other fv2d module.
 
-References are the test author's, derived from the card and the documented
-FV definitions, never from the implementer's drivers or records:
+References are derived in the tests from the specification and the documented
+FV definitions, never from the code under test or its records:
 
 * F2.1: the dense 2-D block of ``tests/test_fv2d_cells.my_dense`` (per
   column ``tests/fv_percell_ref.blocks``, written from the FV equations; at
@@ -16,7 +14,7 @@ FV definitions, never from the implementer's drivers or records:
   entry; the mixed coupling -(u_i/dz_0) h_c w_j with w_j = u_j A_j/sum_k
   u_k A_k, so a stagnant column's rows and weight are 0), A0, F and the
   block at omega 0, 0.3, 30 rad/s (r-z also order 3) within 1e-14 relative
-  abs-max on the card's six-column x-z and ten-column r-z configurations,
+  abs-max on the specified six-column x-z and ten-column r-z configurations,
   both media, open, channel and mixed inlets.
 * F2.2: every column stagnant on an x-z strip with reflecting x faces
   against the 1-D u = 0 block ``uzero.coupled_block`` (the column blocks
@@ -47,12 +45,12 @@ FV definitions, never from the implementer's drivers or records:
   antiderivatives r J1/kappa, r Y1/kappa, r I1/q, -r K1/q. Meshes n_r 40,
   80, 160, 320 (the kernels' holding cell is ``flowing.cell_index``'s, as
   rz_kernel's documented rule).
-* F2.6: the refusals of the card's API list (messages matched, so a
+* F2.6: the refusals of the specified API list (messages matched, so a
   refusal further down with another message does not pass), the
   ``ring_cells`` rules, the ``advected_omega_res`` bound over the flowing
   columns, the mixed weights, ``describe()``.
 
-Default suite only (under 40 s on owl; no 00runs/ data). The roundoff-level
+Default suite only (under 40 s on the reference machine; no stored run records). The roundoff-level
 values (F2.1 <= 1e-14, F2.2 <= 1e-15 and 1e-12, F2.4) are junit
 properties with their margins, run on the native and the Haswell kernel.
 No kernel-dependent double is pinned.
@@ -74,8 +72,8 @@ from msrnoise import noise_sim as ns
 from test_fv2d_cells import my_dense, my_metric, my_transverse
 
 REPO = Path(__file__).resolve().parents[1]
-F2 = 'card TASK-20261202-07 F2'
-F2_RE = r'card TASK-20261202-07 F2'
+F2 = 'docs/METHODS.md, "Two dimensions"'
+F2_RE = r'docs/METHODS\.md, "Two dimensions"'
 BAND = (0.1, 1.0e3)
 ZF = ('zero_flux', 'zero_flux')
 RF = ('reflecting', 'reflecting')
@@ -104,7 +102,7 @@ def _material(name):
 
 
 def material(name):
-    """The card's media: msr_1g_flowing as shipped; msr_2g_flowing with the
+    """The specified media: msr_1g_flowing as shipped; msr_2g_flowing with the
     'gdep' families (beta per group) and chi_prompt [0.75, 0.25]."""
     med, pre = _material(name)
     med = dict(med)
@@ -123,7 +121,7 @@ def groups_of(med) -> int:
 
 
 # ===========================================================================
-# the card's F2 configurations (x-z six columns, r-z ten columns)
+# the F2 configurations (x-z six columns, r-z ten columns)
 # ===========================================================================
 
 XZ_PROFILE = (0.0, 20.0, 24.0, 24.0, 20.0, 0.0)
@@ -204,7 +202,7 @@ F21_CASES = [(g, m, i) for g in ('xz', 'rz') for m in MEDIA for i in ('open', 'c
 def test_f21_dense_blocks(geom, mname, inlet, record_property):
     """F2.1: removal_block, fission_block, block(omega) at omega 0, 0.3 and
     30 rad/s (r-z also order 3 at 0.3 and 30) against my_dense within
-    1e-14 relative abs-max; the stagnant columns are the card's; s far from
+    1e-14 relative abs-max; the stagnant columns are the specified ones; s far from
     1 so the scale on a stagnant column's nu_sigma_f is visible."""
     spec, s2 = built(geom, mname, inlet)
     assert s2.stagnant_columns == spec['stagnant'] and spec['stagnant']
@@ -231,7 +229,7 @@ def test_f21_stagnant_rows_explicit():
     precursor entries -beta_cg s nu_sigma_f,g, emission -chi_cg lambda_c on
     the flux rows, no entry in a precursor row outside the column, no
     advection subdiagonal; the inlet row of a flowing column has no entry
-    in a stagnant column (FM1, FM2, FM3, FM5, FM6, FM11)."""
+    in a stagnant column."""
     spec, s2 = built('xz', 'msr_2g_flowing', 'mixed')
     G, C, nz = s2.G, s2.C, s2.nz
     w = 0.3
@@ -266,7 +264,7 @@ def test_f21_stagnant_loop_time_ignored(record_property):
     """A 'channel' loop time given for a stagnant column is ignored: the
     block with per-column loop times (3, 8, 8, 8, 8, 13) s equals the one
     with 8 s everywhere bit for bit, and describe() records the stagnant
-    columns and the note (FM6)."""
+    columns and the note."""
     spec, s2 = built('xz', 'msr_2g_flowing', 'channel')
     sp2 = dict(spec, loop_time_s=np.array([3.0, 8.0, 8.0, 8.0, 8.0, 13.0]))
     t2 = spec_system(sp2, nu_scale=s2.nu_scale)
@@ -294,9 +292,9 @@ def test_f21_asymmetric_z_faces(geom, mname, inlet, faces_z, record_property):
     stagnant columns alike, within 1e-14; and nu_scale against the
     dominant eigenvalue of the own dense static problem, s = 1/k with k the
     largest real eigenvalue of -A0^-1 B, within 1e-12 relative. A stagnant
-    column assembled with its z faces swapped (REV-77f1595-01, V1) moves
-    A0 by 1.3e-2 to 2.1e-2 relative abs-max and s by 5.0e-3 to 9.1e-3
-    relative on these three cases."""
+    column assembled with its z faces swapped moves A0 by 1.3e-2 to 2.1e-2
+    relative abs-max and s by 5.0e-3 to 9.1e-3 relative on these three
+    cases."""
     spec = dict(f2_spec(geom, mname, inlet), faces_z=faces_z)
     s2 = spec_system(spec)
     assert s2.stagnant_columns == spec['stagnant'] and spec['stagnant']
@@ -328,7 +326,7 @@ def test_f21_asymmetric_z_faces(geom, mname, inlet, faces_z, record_property):
 @pytest.mark.parametrize('geom', ['xz', 'rz'])
 def test_mixed_weights_flow_weighted(geom):
     """'mixed' weights u_j A_j/sum_k u_k A_k (x-z A = dx, r-z pi (r_(j+1)^2
-    - r_j^2)): 0 on stagnant columns, positive on flowing ones (FM4)."""
+    - r_j^2)): 0 on stagnant columns, positive on flowing ones."""
     spec, s2 = built(geom, 'msr_1g_flowing', 'mixed')
     _, _, _, _, Acol = my_metric(spec['x_edges'], geom)
     u = spec['profile']
@@ -345,7 +343,7 @@ def test_advected_omega_res_over_flowing_columns(geom, mname):
     """advected_omega_res: the minimum over the flowing columns of
     sqrt(2 lambda_min u_i eps/dz_max) (noise_sim's N5 bound), None per
     stagnant column, u_min the slowest flowing speed, the stagnant columns
-    listed; never 0 (FM7)."""
+    listed; never 0."""
     spec, s2 = built(geom, mname, 'channel')
     lam = min(float(p['lambda']) for p in spec['precursors'])
     dz = float(np.max(spec['z_widths']))
@@ -1042,10 +1040,9 @@ def test_f25_kernels(G, record_property):
 
 
 def test_f25_reference_sees_the_blanket_scale():
-    """The reference is not insensitive to the blanket's s scaling (FM11's
-    physics): the exact s with the blanket's nu_sigma_f unscaled (s on the
-    core only) differs from s by more than 2e-4 relative (4.1e-4), 4 times
-    the F2.5 (a) bound."""
+    """The reference is not insensitive to the blanket's s scaling: the exact s
+    with the blanket's nu_sigma_f unscaled (s on the core only) differs from s
+    by more than 2e-4 relative (4.1e-4), 4 times the F2.5 (a) bound."""
     cyl = cylinder(1)
     with mp.workdps(F25_DPS):
         meds, pre = f25_media(1)
@@ -1120,7 +1117,7 @@ def test_f23_limit_first_order(mname, record_property):
 
 
 # ===========================================================================
-# ring_profile and ring_cells (FM9 and the rules)
+# ring_profile and ring_cells
 # ===========================================================================
 
 def _own_ring(edges_r, ring_edges):
@@ -1132,9 +1129,9 @@ def _own_ring(edges_r, ring_edges):
 @pytest.mark.parametrize('kind', ['uniform', 'graded'])
 def test_ring_profile_and_cells_by_midpoint(kind):
     """ring_profile and ring_cells assign each column the ring holding its
-    midpoint (columns whose left edge is a ring edge included: FM9); a
-    stagnant ring takes 0.0; the media broadcast along z, new writable
-    arrays, u ignored, default scatter zero."""
+    midpoint (columns whose left edge is a ring edge included); a stagnant ring
+    takes 0.0; the media broadcast along z, new writable arrays, u ignored,
+    default scatter zero."""
     if kind == 'uniform':
         grid = fv2d.grid_rz(75.0, 100.0, 10, 3)
     else:
@@ -1237,11 +1234,11 @@ def test_ring_profile_rules():
     pytest.param([True, True, True], id='list-all-bool'),
 ])
 def test_ring_profile_refuses_bool_speeds(speeds):
-    """N10 (TASK-20261202-07 F3a; REV-cf481c3-51): a bool or np.bool_
+    """N10: a bool or np.bool_
     scalar, a bool-dtype array and a list or tuple holding any bool are
     refused naming speeds_cm_s (before, False read as a stagnant ring and
     True as 1 cm/s). Object arrays and the edges: the bool tests at the end
-    of this module (TASK-20261222-01 F4)."""
+    of this module."""
     grid = fv2d.grid_rz(75.0, 100.0, 10, 2)
     with pytest.raises(ValueError, match=r'speeds_cm_s must hold real speeds.*not bool'):
         fv2d.ring_profile(grid, RZ_RINGS, speeds)
@@ -1276,8 +1273,8 @@ def test_ring_profile_non_bool_inputs_bit_for_bit(speeds, want):
 def test_zero_speed_with_medium_refused_with_the_present_message():
     """With medium= a zero speed stays refused with the present message
     (profile must be one finite positive speed ...), not further down
-    (FM8: 'requires positive velocity'), and the message does not offer
-    the stagnant form."""
+    ('requires positive velocity'), and the message does not offer the stagnant
+    form."""
     grid = fv2d.grid_xz(30.0, 100.0, 6, 4)
     med, pre = material('msr_1g_flowing')
     for prof in (np.array(XZ_PROFILE), 0.0):
@@ -1289,13 +1286,13 @@ def test_zero_speed_with_medium_refused_with_the_present_message():
 
 def test_negative_and_nonfinite_speeds_refused():
     """Negative and non-finite speeds are refused with cells= (the message
-    naming the stagnant form and the card) and with medium=."""
+    naming the stagnant form and the documentation) and with medium=."""
     spec = f2_spec('xz', 'msr_1g_flowing', 'open', nz=4)
     med, pre = material('msr_1g_flowing')
     for bad in ((-1.0, 20, 24, 24, 20, 0), (0.0, 20, np.nan, 24, 20, 0),
                 (0.0, 20, np.inf, 24, 20, 0), -0.5):
         with pytest.raises(ValueError, match=r'each positive or exactly 0\.0 \(a stagnant '
-                                             r'column, card TASK-20261202-07 F2\)'):
+                                             r'column, docs/METHODS\.md, "Two dimensions"\)'):
             spec_system(dict(spec, profile=np.asarray(bad, dtype=float)))
         with pytest.raises(ValueError, match=r'one finite positive speed'):
             fv2d.system_2d(spec['grid'], np.asarray(bad, dtype=float), 'open', med, pre,
@@ -1305,7 +1302,7 @@ def test_negative_and_nonfinite_speeds_refused():
 @pytest.mark.parametrize('inlet', ['channel', 'mixed'])
 def test_all_stagnant_needs_open_inlet(inlet):
     """Every column stagnant: a 'channel' or 'mixed' inlet is refused
-    naming the card; 'open' builds."""
+    naming the documentation; 'open' builds."""
     spec = f2_spec('xz', 'msr_1g_flowing', inlet, nz=4)
     with pytest.raises(ValueError, match=rf'every column is stagnant .*{F2_RE}.*'
                                          rf"must be 'open', a '{inlet}' inlet"):
@@ -1327,9 +1324,9 @@ def test_cell_system_as_medium_still_refused():
 
 @pytest.mark.parametrize('geom', ['xz', 'rz'])
 def test_column_view_of_a_stagnant_column_refused(geom):
-    """column_view of a stagnant column: ValueError naming F2 (its own
-    message; FM10, where a refusal further down says 'u > 0'); flowing
-    columns still give their CellSystem."""
+    """column_view of a stagnant column: ValueError naming the stagnant column (its own
+    message; a refusal further down says 'u > 0'); flowing columns still give their
+    CellSystem."""
     spec, s2 = built(geom, 'msr_2g_flowing', 'open')
     for i in s2.stagnant_columns:
         with pytest.raises(ValueError, match=rf'^column_view: column {i} is stagnant '
@@ -1343,7 +1340,7 @@ def test_column_view_of_a_stagnant_column_refused(geom):
 @pytest.mark.parametrize('geom', ['xz', 'rz'])
 def test_block_velocity_derivative_refuses_stagnant_set(geom):
     """block_velocity_derivative with a stagnant column in its set refused
-    naming F2; a flowing set is accepted."""
+    naming the stagnant column; a flowing set is accepted."""
     spec, s2 = built(geom, 'msr_1g_flowing', 'mixed')
     st = s2.stagnant_columns[0]
     with pytest.raises(ValueError, match=rf'stagnant column\(s\) \[{st}\] \({F2_RE}\)'):
@@ -1355,7 +1352,7 @@ def test_block_velocity_derivative_refuses_stagnant_set(geom):
 
 def test_solve_source_inlet_on_stagnant_column():
     """solve(source_inlet=...): a nonzero entry on a stagnant column is
-    refused naming F2; zeros there with nonzero entries on flowing columns
+    refused naming the stagnant column; zeros there with nonzero entries on flowing columns
     are accepted, and the stagnant column's inlet row then has no
     addition."""
     spec, s2 = built('xz', 'msr_1g_flowing', 'channel')
@@ -1374,7 +1371,7 @@ def test_solve_source_inlet_on_stagnant_column():
 
 def test_advected_term_on_a_stagnant_column_refused():
     """x-z: a term with the advected axial shape on a transverse shape that
-    reaches a stagnant column is refused naming F2; on the flowing columns
+    reaches a stagnant column is refused naming the stagnant column; on the flowing columns
     only it is accepted. r-z: refused when the disk shape reaches the
     stagnant ring, accepted on the inner ring."""
     spec, s2 = built('xz', 'msr_1g_flowing', 'channel')
@@ -1400,7 +1397,7 @@ def test_advected_term_on_a_stagnant_column_refused():
 
 
 # ===========================================================================
-# TASK-20261222-01 F4 (REV-76bb37e-60): bools inside lists and object arrays
+# F4: bools inside lists and object arrays
 # ===========================================================================
 
 @functools.lru_cache(maxsize=None)
@@ -1516,7 +1513,7 @@ def _f4_forms(good, at, flag):
 
 @pytest.mark.parametrize('name', sorted(F4_VECTORS))
 def test_f4_bool_elements_refused(name):
-    """F4 (REV-76bb37e-60): one bool anywhere in a list, a tuple, an object
+    """F4: one bool anywhere in a list, a tuple, an object
     array or a bool array is refused by each input check of fv2d. Every
     element replaced is one whose float (0.0 or 1.0) is a valid value, so
     only the bool test can refuse it; the good value itself is accepted, as
@@ -1565,10 +1562,10 @@ def test_f4_bool_scalars_refused(name):
             call(v)
 
 
-def test_f4_ring_profile_review_input():
-    """The review's own call: an object array [True] on one ring gave 1 cm/s in
-    every column, [False] a stagnant ring; an object array of numbers keeps
-    giving the float array's profile bit for bit."""
+def test_f4_ring_profile_object_array():
+    """An object array [True] on one ring gave 1 cm/s in every column, [False] a
+    stagnant ring; an object array of numbers keeps giving the float array's
+    profile bit for bit."""
     grid = fv2d.grid_rz(40.0, 30.0, 4, 3)
     for flag in (True, False):
         with pytest.raises(ValueError, match=r'speeds_cm_s must hold real speeds.*not bool'):

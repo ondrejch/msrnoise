@@ -1,12 +1,12 @@
-# Noise-output example 1 (card TASK-20261003-02 P2): the stagnant seed under
-# the card's N1 conditions. Base case t1_infinite_medium_1g (msr_1g_baseline,
-# 100 cm reflecting slab, 64 cells, u = 0): one uniform absorption mode per
-# unit delta sigma_a in 1/cm (absolute; relative is the default and primary
-# unit, OD-3, but N1's closed form APSD(f) = S0 |g_uniform_1g(2 pi f)|^2 is
-# per unit delta sigma_a), one uniform 'absolute' detector without
-# electronics, white S0 one-sided per Hz, on the seed grid [1e-4, 1e3] rad/s
-# (61 log points: the base case's grid, which is the verified band). This
-# mode and detector are run_case's: K equals its g_num bit for bit (card N4).
+# Noise-output example 1: a slab at rest with an exact solution (called N1
+# here): APSD(f) = S0 |g_uniform_1g(2 pi f)|^2. Base case
+# t1_infinite_medium_1g (msr_1g_baseline, 100 cm reflecting slab, 64 cells,
+# u = 0): one uniform absorption mode per unit delta sigma_a in 1/cm
+# (absolute, as in the exact solution; the default unit of a mode is
+# relative), one uniform 'absolute' detector without electronics, white S0
+# one-sided per Hz, on the frequency grid of the base case, [1e-4, 1e3]
+# rad/s in 61 logarithmic points, where the solver is verified. Mode and
+# detector are those of run_case: K equals its g_num bit for bit.
 # YAML exponents are signed.
 name: n1_stagnant_seed_1g
 description: >-

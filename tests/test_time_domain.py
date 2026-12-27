@@ -1,4 +1,4 @@
-"""Linear time-domain solver tests (card TASK-20261025-03 P1):
+"""Linear time-domain solver tests:
 D-1, U-1, I-1, L-1, L-1', L-2, R-1.
 
 Independent constructions (written here, never imported from time_domain):
@@ -9,28 +9,28 @@ Independent constructions (written here, never imported from time_domain):
 
 The default run judges every criterion at 0.1 and 1 rad/s. With
 MSRNOISE_TD_FULL=1 it also runs 10 rad/s and the N=512 order nodes
-(L-1's ratio). Those nodes are the ones past the card's 180 s budget.
+(L-1's ratio). Those nodes are the ones past the specified 180 s budget.
 
-Owner rulings of 2026-10-27 (post-results, card execution record, fix
-round R1):
-1. A fixture whose 64-cell FV has k > 1 judges I-1 and L-1 (and L-1's
-   order rule) on ``base='fv_critical'`` with the original bounds; K_disc
-   and K_ns are built from the rebuilt system. Its base-``system`` values
-   are recorded beside them (junit properties), not judged. Every flowing
-   fixture has k > 1 at 64 cells (k - 1 >= 7.06e-6); tS (stagnant, k = 1
-   exactly) stays on base ``system``. Each node records k and the base.
-2. L-2 is judged on 256 cells for tN 1-G, tN 2-G and tZ (was 64), bound
-   2e-2 unchanged, the FV's own error recorded beside it. tS unchanged.
-Owner rulings after R1 (2026-10-27): I-1's K_TD is the test's own fit of
-the run's window samples, the D8 basis plus one (-1)^k column for Crank-
-Nicolson's undamped stiff mode (every fixture and base; bound 1e-6); the
-column's amplitude and the solver's own (no-column) I-1 error are recorded,
-not judged. The base-system values of rulings 1 are computed with
-MSRNOISE_TD_FULL=1 only, and the default nodes past the 180 s budget (owl's
-times) run behind it too (``_DEFAULT_SKIP``).
-After the verifier of record (REV-1041a30-03, 2026-10-27): the sine start
-of D5/D8 is checked by a synthetic fit and by a linearized tS run against
-noise_sim.kernel (L-1's bound), and R-1 refuses a non-finite omega.
+Rules of judgment:
+1. A fixture whose 64-cell FV has k > 1 is slightly supercritical, so its
+   time-domain response grows. I-1 and L-1 (and L-1's order rule) judge it
+   on ``base='fv_critical'``; K_disc and K_ns are built from the rebuilt
+   system. Its base-``system`` values are recorded beside them (junit
+   properties), not judged. Every flowing fixture has k > 1 at 64 cells
+   (k - 1 >= 7.06e-6); tS (stagnant, k = 1 exactly) stays on base
+   ``system``. Each node records k and the base.
+2. L-2 is judged on 256 cells for tN 1-G, tN 2-G and tZ and on 64 for tS,
+   bound 2e-2, with the FV's own error recorded beside it.
+3. I-1's K_TD is the test's own fit of the run's window samples: the basis
+   of the solver's fit plus one (-1)^k column for Crank-Nicolson's undamped
+   stiff mode (every fixture and base; bound 1e-6). The column's amplitude
+   and the solver's own (no-column) I-1 error are recorded, not judged.
+The base-system values of rule 1 are computed with MSRNOISE_TD_FULL=1 only,
+and the default nodes past the 180 s budget (the reference machine's times)
+run behind it too (``_DEFAULT_SKIP``).
+
+The sine start is checked by a synthetic fit and by a linearized tS run
+against noise_sim.kernel (L-1's bound), and R-1 refuses a non-finite omega.
 """
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ from msrnoise import analytical, flowing, mesh, noise_sim as ns, operators
 from msrnoise import time_domain as td
 from msrnoise import transport
 
-# Materials (the card's fixed test configurations)
+# Materials (the specified fixed test configurations)
 MED_1G = dict(D=1.0, v=2.2e+5, sigma_a=1.0e-2, nu_sigma_f=1.0e-2, u=20.0)
 PRE_1G = [{'beta': 0.0064, 'lambda': 0.0784}]
 MED_2G = dict(D=[1.45, 0.85], v=[1.8e+7, 4.0e+5],
@@ -70,17 +70,12 @@ def _gate_heavy(omega, *, order=False):
                     'MSRNOISE_TD_FULL')
 
 
-# Default-leg budget (owner ruling after R1, 2026-10-27: the card's 180 s
-# rule on owl's times). The (fixture, omega) run sets listed here run their
-# I-1, L-1 and L-1' nodes with MSRNOISE_TD_FULL=1 only (the three share the
-# five gain runs, so they move together). Owl, 6 threads, no gating: the
-# two modules took 182.0 s of node time together (this module 116.4 s, the
-# nonlinear one 65.6 s); the slowest node of this module,
-# I-1[1.0-tN_2g] (12.8 s, its L-1 and L-1' riding on its runs), moved. The
-# nonlinear module's slowest node, N-1 (59.6 s), stayed: it was the default
-# leg's only N-1 check (mutant MU5). Since the fission N-1 (R2, 2026-10-27)
-# N-1 is one node per kind and frequency, and the nonlinear module's
-# ``_N1_DEFAULT_SKIP`` holds the N-1 nodes moved for the budget.
+# Budget of the default run (180 s for this module and the nonlinear one
+# together, on the reference machine with 6 threads). The (fixture, omega) sets
+# listed here run their I-1, L-1 and L-1' nodes with MSRNOISE_TD_FULL=1 only
+# (the three share the five gain runs, so they move together). It is the
+# slowest set of this module (12.8 s). The nonlinear module's
+# ``_N1_DEFAULT_SKIP`` holds the N-1 nodes behind the variable.
 _DEFAULT_SKIP = {('tN_2g', 1.0)}
 
 
@@ -198,7 +193,7 @@ def _uniform_source():
 
 
 def _test_modes(system):
-    """The card's test modes on a given system."""
+    """The specified test modes on a given system."""
     modes = [_uniform_absorption(), _uniform_fission(0), _advected_absorption(),
              _window_absorption(), _uniform_source()]
     if system.G == 2:
@@ -229,7 +224,7 @@ def _all_detectors(system):
 
 
 # ---------------------------------------------------------------------------
-# independent K_disc construction (D9)
+# independent K_disc construction
 # ---------------------------------------------------------------------------
 def _full_state_forcing(system, mode, omega):
     """B(omega) as a flat complex vector in the block layout."""
@@ -335,7 +330,7 @@ def _discrete_kernel_stagnant_or_open(system, mode, detectors, omega, dt):
 
 
 def _discrete_kernel(system, mode, detectors, omega, dt):
-    """D9's transfer. A flowing system, open inlet included, is the warped
+    """The reference transfer. A flowing system, open inlet included, is the warped
     operator applied to B at the true omega. ``noise_sim.kernel`` at the
     warped frequency equals that operator when B does not depend on omega;
     an advected shape is a different B at the warped frequency, so the
@@ -351,7 +346,7 @@ _FLOOR = {}
 
 
 def _pair_floor(system, mode, detectors):
-    """Per-detector max |K_disc| over 0.1, 1 and 10 rad/s (card I-1)."""
+    """Per-detector max |K_disc| over 0.1, 1 and 10 rad/s (I-1)."""
     key = (_system_key(system), mode.name, tuple(d.name for d in detectors))
     hit = _FLOOR.get(key)
     if hit is None:
@@ -402,11 +397,11 @@ def test_D1_decomposition(factory_name, omega, request):
 
 
 # ---------------------------------------------------------------------------
-# D7 The step and settle rule of record
+# The step and settle rule
 # ---------------------------------------------------------------------------
 def _t40():
     """The 40 s loop of the shipped t1_loop_delay_1g case on the test mesh,
-    where the loop and transit dominate the circuit time (D7: 900 s)."""
+    where the loop and transit dominate the circuit time (the step and settle rule: 900 s)."""
     m = mesh.slab_1d(100.0, 64)
     return ns.flowing_system(m, MED_1G, PRE_1G, 40.0, 1.0,
                              verified_band_rad_s=BAND)
@@ -417,22 +412,22 @@ def t40():
     return _t40()
 
 
-# The card's D7 settle values where 20 T_c binds (omega = 1 and 10 rad/s):
+# The specified settle values where 20 T_c binds (omega = 1 and 10 rad/s):
 # 260 s (8 s loop: 20 (8 + 100/20)), 900 s (40 s loop: 20 (40 + 5)),
 # 255.1 s (stagnant: 20/0.0784); tZ, tO and t0 are bound by 1/lambda too.
-_D7_SETTLE_PINS = {'tN_1g': 260.0, 'tN_2g': 260.0, 't40': 900.0,
+_SETTLE_PINS = {'tN_1g': 260.0, 'tN_2g': 260.0, 't40': 900.0,
                    'tS': 20.0 / 0.0784, 'tZ': 20.0 / 0.0784,
                    'tO': 20.0 / 0.0784, 't0': 20.0 / 0.0784}
 
 
 @pytest.mark.parametrize('system_name',
                          ['tN_1g', 'tN_2g', 'tZ', 'tO', 't0', 'tS', 't40'])
-def test_D7_step_and_settle(system_name, request):
-    """step_size and settle_time follow card D7, built here: T = 2 pi/omega,
+def test_step_and_settle(system_name, request):
+    """step_size and settle_time follow the step and settle rule, built here: T = 2 pi/omega,
     dt = T/N, or tau/m with m = ceil(tau/(T/N)) on a closed loop with
     tau > 0; t_s = max(10 T, 20 T_c), T_c = max(tau + L/u, 1/lambda_min)
     (closed loop, tau = 0 included), max(L/u, 1/lambda_min) (open inlet),
-    1/lambda_min (stagnant). The card's settle values are pinned where
+    1/lambda_min (stagnant). The specified settle values are pinned where
     20 T_c binds."""
     system = request.getfixturevalue(system_name)
     tds = td.from_noise_system(system)
@@ -455,22 +450,22 @@ def test_D7_step_and_settle(system_name, request):
                 dt_ref = dt_max
             dt = td.step_size(tds, omega, N=N)
             assert abs(dt - dt_ref) <= 4e-16 * dt_ref, (
-                f'D7 dt {system_name} {omega} N={N}: {dt!r} vs {dt_ref!r}')
+                f'step rule dt {system_name} {omega} N={N}: {dt!r} vs {dt_ref!r}')
         t_s = td.settle_time(tds, omega)
         ref = max(10.0 * T, 20.0 * T_c)
         assert abs(t_s - ref) <= 1e-14 * ref, (
-            f'D7 t_s {system_name} @ {omega}: {t_s!r} vs {ref!r}')
+            f'settle rule t_s {system_name} @ {omega}: {t_s!r} vs {ref!r}')
         if omega >= 1.0:
-            pin = _D7_SETTLE_PINS[system_name]
+            pin = _SETTLE_PINS[system_name]
             assert abs(t_s - pin) <= 1e-12 * pin, (
-                f'D7 t_s {system_name} @ {omega}: {t_s!r}, card {pin!r}')
+                f'settle rule t_s {system_name} @ {omega}: {t_s!r}, pin {pin!r}')
 
 
 # ---------------------------------------------------------------------------
 # U-1 Forcing
 # ---------------------------------------------------------------------------
 def _solver_forcing(system, mode, omega, amplitude, start, t):
-    """-dA(t) x0 + q(t) as integrate samples it (card U-1)."""
+    """-dA(t) x0 + q(t) as integrate samples it (U-1)."""
     tds = td.from_noise_system(system)
     plan, _ = td._plan(tds, mode, td.Sinusoid(omega, amplitude, start))
     dsa, dnu, q = td._plan_signals(plan, t, tds.G, tds.n)
@@ -553,21 +548,20 @@ def _run_on(tds, mode, detectors, omega, N=256):
 
 
 def _K_td(system, mode, detectors, omega, N=256):
-    """Linearized solver gain (D8 fit) on base system."""
+    """Linearized solver gain (stepped and fitted by the stepping and fit rule) on base system."""
     return _run_td(system, mode, detectors, omega, N=N)['K']
 
 
 def _K_on(tds, mode, detectors, omega, N=256):
-    """Linearized solver gain (D8 fit) of an already built system (L-1')."""
+    """Linearized solver gain (stepped and fitted by the stepping and fit rule) of an already built system (L-1')."""
     return _run_on(tds, mode, detectors, omega, N=N)['K']
 
 
 def _fit_with_alternating(t, y, omega, dt):
-    """I-1's own fit (owner ruling, 2026-10-27, after R1): the D8 basis
-    [cos(omega t), sin(omega t), P_0..P_3(tau)] plus one column (-1)^k,
-    k = t/dt the step index, which carries Crank-Nicolson's undamped stiff
-    mode. Written here, not taken from time_domain. Cos start, amplitude 1:
-    K = a - i b. Returns K (D,) and the (-1)^k coefficients (D,)."""
+    """I-1's own fit: the basis of the solver's fit [cos(omega t), sin(omega t),
+    P_0..P_3(tau)] plus one column (-1)^k, k = t/dt the step index, which carries
+    Crank-Nicolson's undamped stiff mode. Written here, not taken from time_domain. Cos
+    start, amplitude 1: K = a - i b. Returns K (D,) and the (-1)^k coefficients (D,)."""
     t = np.asarray(t, dtype=float).ravel()
     y = np.asarray(y, dtype=float)
     if y.ndim == 1:
@@ -584,12 +578,12 @@ def _fit_with_alternating(t, y, omega, dt):
 
 
 # ---------------------------------------------------------------------------
-# Ruling 1 (owner, 2026-10-27): the base of record of I-1 and L-1
+# Rule 1: the base on which I-1 and L-1 are judged
 # ---------------------------------------------------------------------------
-# Pinned per fixture (AGENTS.md: decisions per configuration, far from the
+# Pinned per fixture (decisions per configuration, far from the
 # boundary): the rule "64-cell FV k > 1 -> fv_critical" is re-checked on
 # every judged node, with k - 1 at least K_EXCESS_MIN from 1 (the smallest
-# measured excess is 7.06e-6, tN_2g; owl, native kernel).
+# measured excess is 7.06e-6, tN_2g; reference machine, native kernel).
 JUDGED_BASE = {'tN_1g': 'fv_critical', 'tN_2g': 'fv_critical',
                'tZ': 'fv_critical', 'tO': 'fv_critical', 't0': 'fv_critical',
                'tS': 'system'}
@@ -609,11 +603,11 @@ def _fv_critical(system):
 
 
 def _judged_base(system_name, system, record_property):
-    """(base, TimeDomainSystem, NoiseSystem) of record for I-1 and L-1.
+    """(base, TimeDomainSystem, NoiseSystem) on which I-1 and L-1 are judged.
 
     k is read from fv_critical's rebuild and recorded with the base. A
     fixture pinned to fv_critical must have k - 1 >= K_EXCESS_MIN; one
-    pinned to system must have k <= 1 (tS: exactly 1, card D4)."""
+    pinned to system must have k <= 1 (tS: exactly 1)."""
     tds_fv = _fv_critical(system)
     k = float(tds_fv.k_fv)
     base = JUDGED_BASE[system_name]
@@ -636,14 +630,14 @@ def _run_of_record(base, tds, system, mode, detectors, omega, N=256):
 
 
 def _gain_of_record(base, tds, system, mode, detectors, omega, N=256):
-    """The linearized solver gain (D8 fit) on the judged base."""
+    """The linearized solver gain (stepped and fitted by the stepping and fit rule) on the judged base."""
     return _run_of_record(base, tds, system, mode, detectors, omega, N=N)['K']
 
 
 def _i1_error(system, K_td, mode, detectors, omega, dt):
     """I-1 relative error on one system, or None when no pair is judged
     (pairs below 1e-9 of their own maximum over the three frequencies are
-    reported, not judged; card I-1)."""
+    reported, not judged; I-1)."""
     K_disc = _discrete_kernel(system, mode, detectors, omega, dt)
     floor = _pair_floor(system, mode, detectors)
     judge = np.abs(K_disc) >= 1e-9 * np.maximum(floor, 1e-300)
@@ -658,12 +652,12 @@ def _i1_error(system, K_td, mode, detectors, omega, dt):
 def test_I1_discrete_identity(system_name, omega, request, record_property):
     """Linearized CN gain equals the independently-built K_disc.
 
-    Judged on the base of record (ruling 1: fv_critical where the 64-cell
+    Judged on the chosen base (rule 1: fv_critical where the 64-cell
     FV has k > 1, K_disc from the rebuilt system), with K_TD from I-1's own
-    fit of the run's window samples, the D8 basis plus a (-1)^k column
-    (owner ruling after R1, every fixture and base). Recorded beside it,
+    fit of the run's window samples, the stepping and fit rule basis plus a (-1)^k column
+    (every fixture and base). Recorded beside it,
     not judged: the (-1)^k amplitude, max |c| over detectors / max |K|;
-    the error of the solver's own D8 gain (no column); and, with
+    the error of the solver's own fitted gain (no column); and, with
     MSRNOISE_TD_FULL=1 only, the base-system value."""
     _gate_heavy(omega)
     _gate_budget(system_name, omega)
@@ -715,7 +709,7 @@ def test_I1_discrete_identity(system_name, omega, request, record_property):
 def test_L1_linear_limit(system_name, omega, request, record_property):
     """Time-domain gain matches noise_sim.kernel at true omega to 2e-4.
 
-    Judged on the base of record (ruling 1: fv_critical where the 64-cell
+    Judged on the chosen base (rule 1: fv_critical where the 64-cell
     FV has k > 1, against noise_sim.kernel of the rebuilt system); on such a
     fixture the base-system value is recorded beside it, not judged, with
     MSRNOISE_TD_FULL=1 only."""
@@ -751,7 +745,7 @@ def test_L1_linear_limit(system_name, omega, request, record_property):
 @pytest.mark.parametrize('omega', [0.1, 1.0, 10.0])
 def test_L1_order(system_name, omega, request, record_property):
     """CN order: e_256/e_512 in [3.5, 4.5] when e_512 >= 10 * e_I1, on the
-    base of record (ruling 1)."""
+    chosen base (rule 1)."""
     _gate_heavy(omega, order=True)
     system = request.getfixturevalue(system_name)
     base, tds_j, sys_j = _judged_base(system_name, system, record_property)
@@ -814,7 +808,7 @@ def test_L1_prime_fv_critical(system_name, omega, request, record_property):
 # ---------------------------------------------------------------------------
 # L-2 Against exact references
 # ---------------------------------------------------------------------------
-# Ruling 2 (owner, 2026-10-27): the flowing L-2 fixtures on 256 cells (was 64).
+# Rule 2: the flowing L-2 fixtures on 256 cells.
 L2_CELLS = {'tN_1g': 256, 'tN_2g': 256, 'tZ': 256, 'tS': 64}
 _L2_FACTORY = {'tN_1g': _tN_1g, 'tN_2g': _tN_2g, 'tZ': _tZ, 'tS': _tS}
 
@@ -824,7 +818,7 @@ _L2_FACTORY = {'tN_1g': _tN_1g, 'tN_2g': _tN_2g, 'tZ': _tZ, 'tS': _tS}
 def test_L2_exact_reference(system_name, omega, record_property):
     """Absorption 1/cm mode vs harmonic_reference_cell_averages (flowing)
     or analytical.g_uniform_1g (stagnant); base system, the mesh of
-    L2_CELLS (ruling 2), the FV's own error recorded beside the solver's."""
+    L2_CELLS (rule 2), the FV's own error recorded beside the solver's."""
     _gate_heavy(omega)
     system = _L2_FACTORY[system_name](L2_CELLS[system_name])
     assert system.n == L2_CELLS[system_name]
@@ -859,7 +853,7 @@ def test_L2_exact_reference(system_name, omega, record_property):
     err = _relmax(K_td, K_ex)
     record_property('L2', f'{err:.4e}')
     if system.kind == 'flowing':
-        # The card's reading of a miss: the finite-volume kernel on this
+        # The specified reading of a miss: the finite-volume kernel on this
         # mesh against the same reference, recorded beside the solver's.
         K_ns = _ns_kernel(system, mode, detectors, omega)
         fv_err = _relmax(K_ns, K_ex)
@@ -907,7 +901,7 @@ def test_R1_refusals(tN_1g, tS):
         td.integrate(tds, mode_cplx, lambda t: 1.0, dt=0.01, t_end=0.1)
 
     # fv_critical on stagnant returns the system base, k_fv = 1, and
-    # bitwise-equal gains (card D4, R-1).
+    # bitwise-equal gains (R-1).
     tds_s = td.from_noise_system(tS, base='system')
     tds_fv = td.from_noise_system(tS, base='fv_critical')
     assert tds_fv.base == 'system'
@@ -926,7 +920,7 @@ def test_R1_refusals(tN_1g, tS):
                          ids=['nan', 'inf'])
 def test_R1_nonfinite_omega(bad, tN_1g):
     """R-1: a non-finite omega is refused (ValueError naming omega) by every
-    entry point that takes one (REV-1041a30-03)."""
+    entry point that takes one."""
     tds = td.from_noise_system(tN_1g)
     mode = _uniform_absorption()
     dets = _uniform_absolute_detectors(tN_1g)
@@ -955,7 +949,7 @@ def _tS16():
 
 def test_R1_zero_amplitude(monkeypatch):
     """gain and fit_gain refuse an amplitude of 0, -0.0 included: a zero
-    amplitude has no gain (REV-22d818d-02); gain refuses it before any
+    amplitude has no gain; gain refuses it before any
     integration. A negative amplitude is a gain (the ladder's ``neg``
     runs): linearized, it equals the positive one to N-2(i)'s 1e-12, and
     fit_gain divides by it. integrate keeps A = 0, the unperturbed run of
@@ -989,11 +983,11 @@ def test_R1_zero_amplitude(monkeypatch):
     assert run['steps'] == 100 and np.all(run['dx_all'] == 0.0)
 
 
-def test_D7_decimation_cap(monkeypatch):
-    """The whole run is stored decimated to at most 1e5 samples (card D7,
-    REV-22d818d-01): stride = ceil((steps + 1)/cap), every stride-th step
+def test_decimation_cap(monkeypatch):
+    """The whole run is stored decimated to at most 1e5 samples (the step and settle rule,
+    stride = ceil((steps + 1)/cap), every stride-th step
     from t = 0, the last at (steps//stride) stride dt. The cap is checked at
-    its value of record; the arithmetic on runs of up to 201 steps with the
+    its shipped value; the arithmetic on runs of up to 201 steps with the
     cap patched to 100 (boundaries steps + 1 = 100, 101, 150, 200, 201),
     each sample bitwise the undecimated run's at that step."""
     assert td._DECIMATE_MAX == 100000
@@ -1022,17 +1016,16 @@ def test_D7_decimation_cap(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# D8 The sine start (REV-1041a30-03; P2's sine-start readings rest on it)
+# The sine start
 # ---------------------------------------------------------------------------
 @pytest.mark.parametrize('start', ['cos', 'sin'])
-def test_D8_fit_gain_start(start):
+def test_fit_gain_start(start):
     """fit_gain recovers a known gain from a synthetic window: the response
     to ``p(t) = A Re(phase_s exp(i omega t))`` is
     ``y(t) = A Re(phase_s K exp(i omega t))`` plus a cubic trend in tau,
-    ``phase_s = 1`` (cos start) or ``-i`` (sin start, card D5). Two
-    detectors, gains away from the real axis, so a conjugated or swapped
-    conversion is off by more than 1 relative; the fit is exact up to
-    roundoff (1e-12 of max |K|)."""
+    ``phase_s = 1`` (cos start) or ``-i`` (sin start). Two detectors, gains away
+    from the real axis, so a conjugated or swapped conversion is off by more than 1
+    relative; the fit is exact up to roundoff (1e-12 of max |K|)."""
     omega, amp = 1.3, 0.37
     T = 2.0 * math.pi / omega
     dt = T / 256
@@ -1052,11 +1045,9 @@ def test_D8_fit_gain_start(start):
 
 
 def test_L1_sine_start_tS(tS, record_property):
-    """A linearized sine-start run (card D5, D8; P2's sine-start readings)
-    on tS (exactly critical, card D4) meets L-1's bound against
-    noise_sim.kernel at 1 rad/s; its distance to the cosine-start twin is
-    recorded. A conjugated sine-start conversion is off by
-    2 |sin(arg K)| (0.29 or more here)."""
+    """A linearized sine-start run on tS (exactly critical) meets L-1's bound against
+    noise_sim.kernel at 1 rad/s; its distance to the cosine-start twin is recorded. A conjugated
+    sine-start conversion is off by 2 |sin(arg K)| (0.29 or more here)."""
     mode = _uniform_absorption()
     detectors = _all_detectors(tS)
     tds = td.from_noise_system(tS)

@@ -1,11 +1,10 @@
-"""Regression tests for TASK-20261002-01 P1: solver limitations M2, M3, M6,
-M8, M9, M10 (review.g1.md) and the measured null-state error estimate
-(REV-27e1ed8-01).
+"""Regression tests for solver limitations and the measured null-state error
+estimate.
 
-Each test pins behavior derived from the card and the physics, independently
+Each test pins behavior derived from the specification and the physics, independently
 of the implementation:
 
-* M3: a non-fissile reflector region (nu_sigma_f = 0, and a group with
+* A non-fissile reflector region (nu_sigma_f = 0, and a group with
   sigma_a = 0) is a valid region. The critical fundamental has a positive
   flux in every group and cell, the reflector included; production
   normalization sums nu_sigma_f(x)*phi over the LOCAL nu_sigma_f (zero in the
@@ -16,39 +15,39 @@ of the implementation:
   C_k/C_{k-1} = 1/(1 + (lambda + i*omega)*dx/u). FV, the expm reference and
   the multiple-shooting reference agree on the same source-driven problem.
   A medium with no fission anywhere has no critical fundamental.
-* M2: one salt speed. At a speed jump the conservative condition is
+* One salt speed. At a speed jump the conservative condition is
   continuity of the precursor flux u*C, which the expm reference (state
   carried continuously) does not impose: differing region speeds raise.
-* M6: with G == n_cells >= 2 a 1-D length-n array reads both as one value
+* With G == n_cells >= 2 a 1-D length-n array reads both as one value
   per group and as one per cell; it must be rejected with a request for an
   explicit (G, n) array. Unambiguous inputs keep their meaning.
-* M8: the 2-G case gate covers every group: max over groups of the
+* The 2-G case gate covers every group: max over groups of the
   per-frequency relative error |G_num,g - G_expm,g|/|G_expm,g| (absolute
   denominators); group 0 is the fast (perturbed-group) transfer function.
-* M9/M10: configuration errors surface as ConfigError at load.
-* REV-27e1ed8-01: the returned steady null state is checked against an
+* Configuration errors surface as ConfigError at load.
+* the returned steady null state is checked against an
   independent long-double (x87, eps 1.1e-19) multiple-shooting solve
   written here from the documented equations (no msrnoise numerics), at the
   long-double critical root. Accepted states must be accurate, inaccurate
   ones refused, and the estimate must bound the true error within 3x. The
   error is PER GROUP (each group relative to its own maximum after one
-  common normalization), the guard's documented metric since 84c3448: a
+  common normalization), the guard's documented metric: a
   state accurate overall but with a thermal shape error above 1e-3 of the
   thermal maximum is refused.
-* REV-05b9d3d-01: on stiff media (thermal diffusion length ~0.1 cm) the
+* on stiff media (thermal diffusion length ~0.1 cm) the
   check must not share single shooting's roundoff growth: a garbage state
   is refused by the scan and both references, against a closed-form flat
   fundamental and a long-double truth on stiffness-aware segments; accurate
   stiff states are accepted with an estimate that bounds their error.
-* REV-05b9d3d-02: the harmonic reference's dynamic solve is checked per
+* the harmonic reference's dynamic solve is checked per
   group against a complex long-double truth: refused at 1e3 rad/s on long
   slabs (and where only the thermal response, ~23x below the fast one, is
   wrong), accepted and accurate at low omega.
-* REV-bf047fb-01: the steady and harmonic checks compare cells at most
+* the steady and harmonic checks compare cells at most
   about 10 cm apart, the first and last always; a cell whose left edge
   falls one ulp below a region boundary is integrated in its own region.
 
-Comparison metrics use np.abs(ref).max() denominators (AGENTS.md).
+Comparison metrics use np.abs(ref).max() denominators.
 """
 from __future__ import annotations
 
@@ -61,10 +60,10 @@ import pytest
 from msrnoise import config, flowing, mesh, mpact, shooting
 from msrnoise.workflows import run_case
 
-# TASK-20261013-01 P7.3/F10: reviewed kernel-aware member (kernel/targeted tiers).
+# Run on two BLAS kernels (kernel_sensitive).
 pytestmark = pytest.mark.kernel_sensitive
 
-# P3a.2 margin record (TASK-20261024-02 P3a; additive only): at every
+# Margin record: at every
 # assertion comparing a computed float with a tolerance, threshold or pinned
 # value, the test records record_property('margin:<test>:<k>', value) and
 # record_property('limit:<test>:<k>', limit). k numbers the in-scope
@@ -73,14 +72,13 @@ pytestmark = pytest.mark.kernel_sensitive
 # quantity as a Python float (worst over the test's own loop); limit is the
 # constant compared with (a literal, module constant or pinned table entry);
 # where the assertion compares against a computed bound err <= tol*scale,
-# value = err/scale and limit = tol. No assertion, constant, parametrize,
-# skip/skipif or fixture-scope line changes.
+# value = err/scale and limit = tol.
 
 REPO_ROOT = Path(__file__).parents[1]
 LD = np.longdouble
 
 # Shipped 2-G material (configs/materials/msr_2g_flowing.yaml; the
-# physically ordered toy medium of TASK-20261004-01: prompt and delayed
+# physically ordered toy medium of prompt and delayed
 # neutrons born fast, removal 0 -> 1 only; test_shipped_2g_material_is_fuel
 # pins it against the YAML).
 _SCAT = [[0., 0.], [8.3e-3, 0.]]
@@ -103,9 +101,9 @@ def _rel(x, ref) -> float:
 
 def _bound(regions: list[dict], omega: float, pre=None) -> float:
     """Conditioning bound 1e3*eps*exp(sum_r kappa_r L_r) of two exact
-    double-precision solvers (TASK-20261004-01, post-results rule), kappa_r
-    = max |Re eig| of region r's system matrix (the documented equations,
-    _ld_matrix; the regions' sigma_a as given) at omega."""
+    double-precision solvers (their roundoff grows with the exponential of the
+    length), kappa_r = max |Re eig| of region r's system matrix (the documented
+    equations, _ld_matrix; the regions' sigma_a as given) at omega."""
     pre = PRE if pre is None else pre
     kl = sum(_ld_rate(_ld_matrix(r['medium'], pre, 1., omega))*(r['x1']-r['x0'])
              for r in regions)
@@ -113,7 +111,7 @@ def _bound(regions: list[dict], omega: float, pre=None) -> float:
 
 
 # ==========================================================================
-# M3: zero-fission and zero-absorption (reflector) regions
+# Zero-fission and zero-absorption (reflector) regions
 # ==========================================================================
 
 # Graphite-like reflector: no fission, no fast absorption, the fuel's
@@ -212,10 +210,10 @@ def test_m3_reflector_harmonic_reference_and_fv_dynamic_response(record_property
     # Dynamic check at the critical state, inside the case band: the FV
     # forced response (fast-group absorption forcing -phi0_fast, as in
     # run_case) against the expm harmonic reference, volume-averaged.
-    # Measured (TASK-20261004-01 medium): n = 100 -> 200, errors 1.6e-2 ->
+    # Measured (current medium): n = 100 -> 200, errors 1.6e-2 ->
     # 5.6e-3 (open inlet, 1 rad/s) and 2.0e-2 -> 1.0e-2 (8 s loop); 8.0e-3
     # -> 2.0e-3 and 6.3e-3 -> 1.5e-3 at 10 rad/s.
-    _p3a_worst_1 = 0.0
+    _worst_1 = 0.0
     for tau in (None, 8.):
         crit = flowing.critical_sigma_a(FUEL, PRE, L_R, tau, 1.,
                                         regions=_reflected())
@@ -244,9 +242,9 @@ def test_m3_reflector_harmonic_reference_and_fv_dynamic_response(record_property
         errs = np.array(errs)
         assert np.all(errs[1] < 1.5e-2), errs
         assert np.all(errs[1] < errs[0]), errs
-        _p3a_worst_1 = max(_p3a_worst_1, float(errs[1].max()))
+        _worst_1 = max(_worst_1, float(errs[1].max()))
     record_property('margin:test_m3_reflector_harmonic_reference_and_fv_dynamic_response:1',
-                    float(_p3a_worst_1))
+                    float(_worst_1))
     record_property('limit:test_m3_reflector_harmonic_reference_and_fv_dynamic_response:1',
                     float(1.5e-2))
 
@@ -257,7 +255,7 @@ def test_m3_reflector_source_driven_fv_expm_shooting(tau, omega, record_property
     # Subcritical (sigma_a x 1.2; critical is ~1.013) per-group uniform
     # source [1, 0.5]. expm (single composite) and multiple shooting are two
     # exact solvers: they agree to roundoff, gated by the conditioning bound
-    # 1e3*eps*exp(sum_r kappa_r L_r) of TASK-20261004-01 (kappa_r the
+    # 1e3*eps*exp(sum_r kappa_r L_r) (kappa_r the
     # fastest spatial rate of region r, _ld_rate of the documented system;
     # measured <= 2.0e-10 against a bound of 1.8e-7). FV is second order in
     # the diffusion and first order in the upwind precursors: measured
@@ -266,7 +264,7 @@ def test_m3_reflector_source_driven_fv_expm_shooting(tau, omega, record_property
     f = 1.2
     q = [1., .5]
     errs = []
-    _p3a_worst_1 = 0.0
+    _worst_1 = 0.0
     for n in (50, 100, 200):
         m = mesh.slab_1d(L_R, n)
         D, v, sa, nsf = _reflected_cells(n, f)
@@ -281,12 +279,12 @@ def test_m3_reflector_source_driven_fv_expm_shooting(tau, omega, record_property
             R[0]['medium'], PRE, L_R, m, omega, tau, 1., q, regions=R,
             n_segments=10)
         assert _rel(sh, ref) < _bound(R, omega)
-        _p3a_worst_1 = max(_p3a_worst_1, float(_rel(sh, ref)/_bound(R, omega)))
+        _worst_1 = max(_worst_1, float(_rel(sh, ref)/_bound(R, omega)))
         assert np.all(np.real(np.asarray(ref)) > 0)
         errs.append((_rel(pf, ref), _rel(cf, cref)))
     errs = np.array(errs)
     record_property('margin:test_m3_reflector_source_driven_fv_expm_shooting:1',
-                    float(_p3a_worst_1))
+                    float(_worst_1))
     record_property('limit:test_m3_reflector_source_driven_fv_expm_shooting:1',
                     float(1.0))
     # FV vs expm: flux 2.5e-4 to 3.2e-4 at 200 cells (orders 1.8 to 2.0),
@@ -335,19 +333,19 @@ def test_m3_one_group_reflector(record_property):
     pre = [{'beta': .0064, 'lambda': .0784}]
     regions = [dict(x0=0., x1=X_F, medium=med), dict(x0=X_F, x1=L_R, medium=refl)]
     m = mesh.slab_1d(L_R, 50)
-    _p3a_worst_1, _p3a_worst_2, _p3a_worst_3 = 0.0, 0.0, 0.0
+    _worst_1, _worst_2, _worst_3 = 0.0, 0.0, 0.0
     for tau in (None, 8.):
         st = flowing.static_reference_cell_averages(med, pre, L_R, tau, 1., m,
                                                     regions=regions)
         sa = float(st['sigma_a'])
         assert 0. < sa < .01
-        _p3a_worst_1 = max(_p3a_worst_1, float(sa))
+        _worst_1 = max(_worst_1, float(sa))
         phi = np.real(np.asarray(st['phi0']))
         assert phi.shape == (50,) and np.all(phi > 0)
         refl_cells = m.cell_centers > X_F
         prod = float(np.sum(np.where(refl_cells, 0., .01)*phi*m.cell_widths))
         assert abs(prod-1.) < 1e-12
-        _p3a_worst_2 = max(_p3a_worst_2, float(abs(prod-1.)))
+        _worst_2 = max(_worst_2, float(abs(prod-1.)))
         # Source-driven: expm vs shooting with the zero-absorption reflector.
         reg_s = [dict(x0=0., x1=X_F, medium=dict(med, sigma_a=1.2*sa)),
                  dict(x0=X_F, x1=L_R, medium=refl)]
@@ -358,12 +356,12 @@ def test_m3_one_group_reflector(record_property):
                                                     L_R, m, 0., tau, 1., 1.,
                                                     regions=reg_s, n_segments=10)
         assert _rel(sh, ref) < 1e-10
-        _p3a_worst_3 = max(_p3a_worst_3, float(_rel(sh, ref)))
-    record_property('margin:test_m3_one_group_reflector:1', float(_p3a_worst_1))
+        _worst_3 = max(_worst_3, float(_rel(sh, ref)))
+    record_property('margin:test_m3_one_group_reflector:1', float(_worst_1))
     record_property('limit:test_m3_one_group_reflector:1', float(.01))
-    record_property('margin:test_m3_one_group_reflector:2', float(_p3a_worst_2))
+    record_property('margin:test_m3_one_group_reflector:2', float(_worst_2))
     record_property('limit:test_m3_one_group_reflector:2', float(1e-12))
-    record_property('margin:test_m3_one_group_reflector:3', float(_p3a_worst_3))
+    record_property('margin:test_m3_one_group_reflector:3', float(_worst_3))
     record_property('limit:test_m3_one_group_reflector:3', float(1e-10))
 
 
@@ -445,7 +443,7 @@ def test_m3_mpact_basis_with_reflector_cells(record_property):
 
 
 # ==========================================================================
-# M2: one salt speed
+# One salt speed
 # ==========================================================================
 
 _UC = r'u\*C'
@@ -489,7 +487,7 @@ def test_m2_equal_speeds_accepted():
 
 
 # ==========================================================================
-# M6: G == n_cells
+# G == n_cells
 # ==========================================================================
 
 _AMBIG = r'ambiguous.*\(G, n\)'
@@ -565,21 +563,21 @@ def test_m6_two_groups_on_two_cells_work(record_property):
                                      source_n=_gn(q, 2))
     phi7, c7 = flowing.solve_coupled(mesh.slab_1d(10., 7), MED_2G, PRE, 0., 0.,
                                      1., source_n=q)
-    _p3a_worst_1, _p3a_worst_2 = 0.0, 0.0
+    _worst_1, _worst_2 = 0.0, 0.0
     for g in range(2):
         np.testing.assert_allclose(phi2[g], np.full(2, np.asarray(phi7[g])[0]),
                                    rtol=1e-12)
-        _p3a_worst_1 = max(_p3a_worst_1,
+        _worst_1 = max(_worst_1,
                            float(_rel(phi2[g], np.full(2, np.asarray(phi7[g])[0]))))
         np.testing.assert_allclose(phi7[g], np.full(7, np.asarray(phi7[g])[0]),
                                    rtol=1e-12)
-        _p3a_worst_2 = max(_p3a_worst_2,
+        _worst_2 = max(_worst_2,
                            float(_rel(phi7[g], np.full(7, np.asarray(phi7[g])[0]))))
     record_property('margin:test_m6_two_groups_on_two_cells_work:1',
-                    float(_p3a_worst_1))
+                    float(_worst_1))
     record_property('limit:test_m6_two_groups_on_two_cells_work:1', float(1e-12))
     record_property('margin:test_m6_two_groups_on_two_cells_work:2',
-                    float(_p3a_worst_2))
+                    float(_worst_2))
     record_property('limit:test_m6_two_groups_on_two_cells_work:2', float(1e-12))
     np.testing.assert_allclose(c2[0], np.full(2, np.asarray(c7[0])[0]), rtol=1e-12)
     record_property('margin:test_m6_two_groups_on_two_cells_work:3',
@@ -664,7 +662,7 @@ def test_m6_groups_argument():
 
 
 # ==========================================================================
-# M8: the 2-G case gates every group
+# The 2-G case gates every group
 # ==========================================================================
 
 def _small_2g_case(tmp_path: Path, n_cells: int = 128, rtol: str = '5.0e-2') -> Path:
@@ -779,7 +777,7 @@ def test_m8_gate_fails_on_thermal_group_alone(tmp_path, monkeypatch, record_prop
 
 
 # ==========================================================================
-# M9 / M10: configuration errors at load
+# Configuration errors at load
 # ==========================================================================
 
 _MAT_HEAD = ('units: {D: cm, v: cm/s, sigma_a: 1/cm, nu_sigma_f: 1/cm, u: cm/s, '
@@ -855,7 +853,7 @@ def test_m9_m10_shipped_cases_load(name):
 
 
 # ==========================================================================
-# REV-27e1ed8-01: the null-state error estimate against a long-double truth
+# the null-state error estimate against a long-double truth
 # ==========================================================================
 #
 # Truth. The steady null state of the documented ODE system (flowing module
@@ -864,7 +862,7 @@ def test_m9_m10_shipped_cases_load(name):
 #   J_g'   = (sigma_a,g + outscatter_g - (1 - sum_i beta_ig)*nu_sigma_f,g) phi_g
 #            - sum_{h != g} S[g, h] phi_h - sum_i lambda_i chi_ig C_i,
 #   C_i'   = (sum_g beta_ig nu_sigma_f,g phi_g - lambda_i C_i)/u,
-# with the prompt fission spectrum chi_p (TASK-20261004-01; medium
+# with the prompt fission spectrum chi_p (medium
 # chi_prompt, [1] for one group) the J_g' row reads
 #   J_g'   = (sigma_a,g + outscatter_g) phi_g - sum_{h != g} S[g, h] phi_h
 #            - chi_p,g sum_h (1 - sum_i beta_ih)*nu_sigma_f,h phi_h
@@ -1224,7 +1222,7 @@ def _shape_error(a, truth) -> float:
                      for g in range(a.shape[0])))
 
 
-# Material sets of the card: shipped 2-G, a 6-family 2-G set with per-family
+# Material sets of the specification: shipped 2-G, a 6-family 2-G set with per-family
 # chi, a two-zone 2-G set, a 2-G set without precursors.
 SIX = [dict(beta=[b, b], chi=c, **{'lambda': lam}) for b, lam, c in zip(
     (2.15e-4, 1.424e-3, 1.274e-3, 2.568e-3, 7.48e-4, 2.73e-4),
@@ -1290,11 +1288,10 @@ def _spy(monkeypatch, name: str) -> list:
 
 
 # (set, L, tau, r, cells, LD root start, supplied scale or None = LD root,
-#  default path). Re-derived on the TASK-20261004-01 medium (kappa = 0.166
-#  /cm: the measurable-error lengths moved from 450-500 cm to 160-165 cm).
-#  True per-group errors 1.0e-4 to 3.3e-4; one supplied double root (the
-#  165 cm 8 s scan root, 9.4e-7 off the long-double root) and one
-#  default-path (scan) root, 1.1e-7 off. Measured estimate/true 1.19-1.25.
+#  default path). With kappa = 0.166 /cm the errors are measurable at 160-165
+#  cm. True per-group errors 1.0e-4 to 3.3e-4; one supplied double root (the
+#  165 cm 8 s scan root, 9.4e-7 off the long-double root) and one default-path
+#  (scan) root, 1.1e-7 off. Measured estimate/true 1.19-1.25.
 _ESTIMATE_CASES = [
     pytest.param('shipped', 160., None, 1., 40, 1.029951976786321, None, False,
                  id='shipped-L160-open-40'),
@@ -1316,7 +1313,7 @@ _ESTIMATE_CASES = [
 @_needs_ld
 @pytest.mark.parametrize('name, length, tau, r, n, f0, scale, default',
                          _ESTIMATE_CASES)
-def test_rev27_estimate_bounds_true_error_within_3x(monkeypatch, name, length,
+def test_estimate_bounds_true_error_within_3x(monkeypatch, name, length,
                                                     tau, r, n, f0, scale,
                                                     default, record_property):
     # The estimate of the returned cell averages must be at or above their
@@ -1335,32 +1332,32 @@ def test_rev27_estimate_bounds_true_error_within_3x(monkeypatch, name, length,
     np.testing.assert_array_equal(phi2, phi)
     true = _shape_error(phi, truth.cell_averages(m))
     assert 1e-6 < true < 1e-2                       # a measurable error
-    record_property('margin:test_rev27_estimate_bounds_true_error_within_3x:1',
+    record_property('margin:test_estimate_bounds_true_error_within_3x:1',
                     float(true))
-    record_property('limit:test_rev27_estimate_bounds_true_error_within_3x:1',
+    record_property('limit:test_estimate_bounds_true_error_within_3x:1',
                     float(1e-2))
     assert true <= est <= 3.*true, (est, true)
-    record_property('margin:test_rev27_estimate_bounds_true_error_within_3x:2',
+    record_property('margin:test_estimate_bounds_true_error_within_3x:2',
                     float(est/true))
-    record_property('limit:test_rev27_estimate_bounds_true_error_within_3x:2',
+    record_property('limit:test_estimate_bounds_true_error_within_3x:2',
                     float(3.0))
 
 
 @_needs_ld
-def test_rev27_truth_is_the_positive_fundamental(record_property):
+def test_truth_is_the_positive_fundamental(record_property):
     # Sanity of the reference itself: the long-double state at its root is
     # the positive fundamental (every group flux of one sign).
-    _p3a_worst_1 = float('inf')
+    _worst_1 = float('inf')
     for name, length, tau, r, f0 in (('shipped', 160., 20., .9, 1.0303871641220366),
                                      ('zone', 165., 8., .9, 1.029198664727961)):
         _, truth = _truth(name, length, tau, r, f0)
         av = truth.cell_averages(mesh.slab_1d(length, 40))
         av = av*np.sign(av[0, 0])
         assert np.all(av > 0)
-        _p3a_worst_1 = min(_p3a_worst_1, float(np.min(av)))
-    record_property('margin:test_rev27_truth_is_the_positive_fundamental:1',
-                    float(_p3a_worst_1))
-    record_property('limit:test_rev27_truth_is_the_positive_fundamental:1',
+        _worst_1 = min(_worst_1, float(np.min(av)))
+    record_property('margin:test_truth_is_the_positive_fundamental:1',
+                    float(_worst_1))
+    record_property('limit:test_truth_is_the_positive_fundamental:1',
                     float(0.0))
 
 
@@ -1368,7 +1365,7 @@ def test_rev27_truth_is_the_positive_fundamental(record_property):
 # state). With an estimate within [1, 3]x the true per-group error, a
 # returned state is accurate in every group (true <= tol) and a refusal
 # means true > tol/3; a state with true <= tol/3 is accepted and one with
-# true > tol refused. Re-derived on the TASK-20261004-01 medium (the
+# true > tol refused. Re-derived on the current medium (the
 # in-group medium's 440-520 cm cases are gone), every case 3x or more from
 # the tolerance at its long-double root (exact double sigma_a), the
 # accepted ones in the steady check and in the harmonic check at 0.5 rad/s
@@ -1396,7 +1393,7 @@ _DECISION_CASES = [
 
 @_needs_ld
 @pytest.mark.parametrize('name, length, tau, r, n, f0', _DECISION_CASES)
-def test_rev27_decisions_follow_true_error(monkeypatch, name, length, tau, r,
+def test_decisions_follow_true_error(monkeypatch, name, length, tau, r,
                                            n, f0, record_property):
     f, truth = _truth(name, length, tau, r, f0)
     s = float(f)
@@ -1426,16 +1423,16 @@ def test_rev27_decisions_follow_true_error(monkeypatch, name, length, tau, r,
     if accepted:
         assert np.all(phi > 0)
         assert true <= _TOL, true                   # accepted => accurate
-        record_property('margin:test_rev27_decisions_follow_true_error:1',
+        record_property('margin:test_decisions_follow_true_error:1',
                         float(true))
-        record_property('limit:test_rev27_decisions_follow_true_error:1',
+        record_property('limit:test_decisions_follow_true_error:1',
                         float(_TOL))
         assert np.all(np.isfinite(np.asarray(harmonic())))
     else:
         assert true > _TOL/3, true                  # refused => inaccurate
-        record_property('margin:test_rev27_decisions_follow_true_error:2',
+        record_property('margin:test_decisions_follow_true_error:2',
                         float(true))
-        record_property('limit:test_rev27_decisions_follow_true_error:2',
+        record_property('limit:test_decisions_follow_true_error:2',
                         float(_TOL/3))
         with pytest.raises(ValueError, match='undetermined'):
             harmonic()                              # same check, same state
@@ -1450,16 +1447,16 @@ def test_rev27_decisions_follow_true_error(monkeypatch, name, length, tau, r,
 # error of the probe flux vs the long-double fundamental, for the probes
 # within 1e-5 of the long-double root (the per-group rule itself is tested
 # deterministically: test_per_group_check_refuses_injected_thermal_error).
-# TASK-20261004-01 medium: the scan returns at 150 cm (shipped and
+# Current medium: the scan returns at 150 cm (shipped and
 # 6-family, open inlet) and refuses the shipped medium at 185 cm, open
 # inlet. Measured on the SkylakeX, Haswell, Zen and SandyBridge OpenBLAS
 # kernels at 1, 2 and 4 threads, at the pinned D and with D moved by -3 to
-# +3 ulp (REV-f283edb-01): the 150 cm roots lie within 2.0e-7 of the
+# +3 ulp: the 150 cm roots lie within 2.0e-7 of the
 # long-double ones, with probe estimate/true 1.003-1.32 (SandyBridge, -2
 # ulp: 1.0034, its smallest; the [1, 3] bracket holds there but these are
 # roundoff samples, not a margin; OPENBLAS_CORETYPE=Zen selects the Haswell
 # kernel in this OpenBLAS build, so these are three distinct kernels). The
-# refusing case was 178 cm until P2 (REV-67388e8-01): there the scan refused
+# refusing case was 178 cm before: there the scan refused
 # from -3 to +3 ulp but returned a root at D +6 ulp (SkylakeX, Haswell;
 # also sigma_a +6 ulp) and D -4 ulp (SandyBridge), 2.0e-6 and 6.5e-6 off
 # the long-double root. At 185 cm (decimal root 1.030136199798578,
@@ -1472,7 +1469,7 @@ def test_rev27_decisions_follow_true_error(monkeypatch, name, length, tau, r,
 # -6..6 ulps; it is not a factor-3 decision pin (the deciding probe
 # estimates of the judged roots near the fundamental go down to 1.1e-3 over
 # those samples; the factor-3 refusal pin is 190 cm, tests/test_record_2g).
-# The first round's 160 cm (6-family) and 180 cm (no-precursor) cases
+# Earlier 160 cm (6-family) and 180 cm (no-precursor) cases
 # depended on the kernel.
 _PROBE_WINDOW = 1e-5
 
@@ -1483,16 +1480,16 @@ _PROBE_WINDOW = 1e-5
     pytest.param('shipped', 185., 1.030136199798578, False, id='shipped-L185-open'),
     pytest.param('six', 150., 1.0312772853471257, True, id='six-L150-open'),
 ])
-def test_rev27_scan_probe_estimate_bounds_true_error(monkeypatch, name, length,
+def test_scan_probe_estimate_bounds_true_error(monkeypatch, name, length,
                                                      f0, returns, record_property):
     f, truth = _truth(name, length, None, 1., f0)
     calls = _spy(monkeypatch, '_null_state_error')
     if returns:
         crit = flowing.critical_sigma_a(FUEL, _SETS[name], length, None, 1.)
         assert abs(crit[0]/float(f)-1.) < 1e-6, crit[0]/float(f)-1.
-        record_property('margin:test_rev27_scan_probe_estimate_bounds_true_error:1',
+        record_property('margin:test_scan_probe_estimate_bounds_true_error:1',
                         float(abs(crit[0]/float(f)-1.)))
-        record_property('limit:test_rev27_scan_probe_estimate_bounds_true_error:1',
+        record_property('limit:test_scan_probe_estimate_bounds_true_error:1',
                         float(1e-6))
     else:
         with pytest.raises(ValueError, match='undetermined'):
@@ -1501,24 +1498,24 @@ def test_rev27_scan_probe_estimate_bounds_true_error(monkeypatch, name, length,
             if abs(float(np.atleast_1d(args[7])[0])/float(f)-1.) < _PROBE_WINDOW]
     if returns:
         assert near                          # the returned root's own probes
-    _p3a_worst_2 = 0.0
+    _worst_2 = 0.0
     for args, est in near:
         xs, states = args[8], np.asarray(args[9])
         flux = states[:, [0, 2]]
         true = _shape_error(flux.T, truth.points(xs).T)
         assert true <= est <= 3.*true, (est, true, len(xs),
                                         float(np.atleast_1d(args[7])[0])/float(f)-1.)
-        _p3a_worst_2 = max(_p3a_worst_2, float(est/true))
+        _worst_2 = max(_worst_2, float(est/true))
     if near:
-        record_property('margin:test_rev27_scan_probe_estimate_bounds_true_error:2',
-                        float(_p3a_worst_2))
-        record_property('limit:test_rev27_scan_probe_estimate_bounds_true_error:2',
+        record_property('margin:test_scan_probe_estimate_bounds_true_error:2',
+                        float(_worst_2))
+        record_property('limit:test_scan_probe_estimate_bounds_true_error:2',
                         float(3.0))
 
 
 @_needs_ld
 @pytest.mark.parametrize('tau', [None, 8.], ids=['open', 'loop'])
-def test_rev27_one_group_control_at_1000cm(monkeypatch, tau, record_property):
+def test_one_group_control_at_1000cm(monkeypatch, tau, record_property):
     # 1-G is far inside the guard: estimate and true error are roundoff.
     med = dict(D=1., v=2.2e5, sigma_a=.01, nu_sigma_f=.01, u=20.)
     pre = [{'beta': .0064, 'lambda': .0784}]
@@ -1531,18 +1528,18 @@ def test_rev27_one_group_control_at_1000cm(monkeypatch, tau, record_property):
     truth = _LdState(reg, pre, f, tau, 1.)
     true = _shape_error(np.asarray(st['phi0'])[None, :], truth.cell_averages(m))
     assert est < 1e-9 and true < 1e-9, (est, true)
-    record_property('margin:test_rev27_one_group_control_at_1000cm:1', float(est))
-    record_property('limit:test_rev27_one_group_control_at_1000cm:1', float(1e-9))
-    record_property('margin:test_rev27_one_group_control_at_1000cm:2', float(true))
-    record_property('limit:test_rev27_one_group_control_at_1000cm:2', float(1e-9))
+    record_property('margin:test_one_group_control_at_1000cm:1', float(est))
+    record_property('limit:test_one_group_control_at_1000cm:1', float(1e-9))
+    record_property('margin:test_one_group_control_at_1000cm:2', float(true))
+    record_property('limit:test_one_group_control_at_1000cm:2', float(1e-9))
 
 
-def test_rev27_refusal_message_does_not_claim_unresolved_shape():
+def test_refusal_message_does_not_claim_unresolved_shape():
     # The estimate is a measured difference, not a proof that the shape is
     # wrong: the message reports it without claiming "the flux shape is not
     # resolved".
     # Shipped 2-G at 190 cm, open inlet, at its long-double root (estimate
-    # 3.6e-2 at 40 cells, test_rev27_decisions_follow_true_error).
+    # 3.6e-2 at 40 cells, test_decisions_follow_true_error).
     m = mesh.slab_1d(190., 32)
     sa = np.asarray(FUEL['sigma_a'])*1.0301714521656355
     with pytest.raises(ValueError, match='undetermined') as ei:
@@ -1554,7 +1551,7 @@ def test_rev27_refusal_message_does_not_claim_unresolved_shape():
 
 
 # ==========================================================================
-# REV-05b9d3d-01: stiff media (the check's segments follow the stiffness)
+# stiff media (the check's segments follow the stiffness)
 # ==========================================================================
 #
 # 2-G, thermal D 0.03-0.3 cm and Sigma_a,th ~3.1 /cm at the root: the
@@ -1562,12 +1559,12 @@ def test_rev27_refusal_message_does_not_claim_unresolved_shape():
 # shooting grows roundoff by e^10 per cm at D_th 0.03. A check on fixed
 # 10 cm segments grows it by e^102 inside one segment (and is single
 # shooting itself whenever L <= 10 cm): both solves then carry the same
-# growing-mode spike, agree, and 0d28a90 returned a "fundamental" with a
-# thermal spike of 1e8 (review case below) or estimated an accurate state's
-# error at 0.6-7 % of its size.
+# growing-mode spike, agree, and such a check returns a "fundamental" with a
+# thermal spike of 1e8 (the case below) or estimates an accurate state's error at
+# 0.6-7 % of its size.
 #
 # Truth. Without precursors the fundamental is FLAT and closed form: every
-# fission neutron is born fast (chi_prompt [1, 0], TASK-20261004-01) and the
+# fission neutron is born fast (chi_prompt [1, 0]) and the
 # only scattering is fast to thermal (S[1, 0]), so the thermal balance gives
 # phi_1/phi_0 = S[1, 0]/(sigma_a,1*f) and the fast balance
 # sigma_a,0*f + S[1, 0] = nu_sigma_f,0 + nu_sigma_f,1*phi_1/phi_0 the
@@ -1625,29 +1622,29 @@ def _stiff_truth(med: dict, pre: list[dict], length: float, f0: float):
 @_needs_ld
 @pytest.mark.parametrize('d_th, nsf_th, length', [(.03, 1e-8, 20.), (.03, 0., 10.),
                                                   (.1, 1e-8, 4.), (.03, 1e-8, 2.)])
-def test_rev05_stiff_truth_matches_closed_form(d_th, nsf_th, length, record_property):
+def test_stiff_truth_matches_closed_form(d_th, nsf_th, length, record_property):
     # The long-double truth on stiffness-aware segments reproduces the exact
     # flat fundamental, and its root the closed-form scale.
     med = _stiff(d_th, nsf_th)
     f, _, av = _stiff_truth(med, [], length, 3.137)
     assert abs(float(f)/_flat_scale(med)-1.) < 1e-15
-    record_property('margin:test_rev05_stiff_truth_matches_closed_form:1',
+    record_property('margin:test_stiff_truth_matches_closed_form:1',
                     float(abs(float(f)/_flat_scale(med)-1.)))
-    record_property('limit:test_rev05_stiff_truth_matches_closed_form:1',
+    record_property('limit:test_stiff_truth_matches_closed_form:1',
                     float(1e-15))
     assert _shape_error(av, _flat_truth(med, _STIFF_N)) < 1e-12
-    record_property('margin:test_rev05_stiff_truth_matches_closed_form:2',
+    record_property('margin:test_stiff_truth_matches_closed_form:2',
                     float(_shape_error(av, _flat_truth(med, _STIFF_N))))
-    record_property('limit:test_rev05_stiff_truth_matches_closed_form:2',
+    record_property('limit:test_stiff_truth_matches_closed_form:2',
                     float(1e-12))
 
 
-# (thermal D, thermal nu_sigma_f, precursors, L, LD root start). The review
-# case (D_th 0.03, L = 20 cm: 0d28a90 returned f = 3.137 with a thermal flux
-# rising to 1e8, estimate 2.2e-29); thermal nu_sigma_f = 0 (allowed since
-# M3) at L = 10 cm, one fixed segment; a precursor family at L = 12 cm.
+# (thermal D, thermal nu_sigma_f, precursors, L, LD root start). The first
+# case (D_th 0.03, L = 20 cm) gives single shooting f = 3.137 with a thermal flux
+# rising to 1e8; thermal nu_sigma_f = 0 (a valid region) at L = 10 cm, one fixed
+# segment; a precursor family at L = 12 cm.
 _STIFF_REFUSED = [
-    pytest.param(.03, 1e-8, False, 20., 3.137, id='review-Dth.03-L20'),
+    pytest.param(.03, 1e-8, False, 20., 3.137, id='Dth.03-L20'),
     pytest.param(.03, 0., False, 10., 3.137, id='nsf0-Dth.03-L10'),
     pytest.param(.03, 1e-4, True, 12., 3.0987294488515804, id='prec-Dth.03-L12'),
 ]
@@ -1655,7 +1652,7 @@ _STIFF_REFUSED = [
 
 @_needs_ld
 @pytest.mark.parametrize('d_th, nsf_th, prec, length, f0', _STIFF_REFUSED)
-def test_rev05_stiff_short_slab_refused(monkeypatch, d_th, nsf_th, prec, length,
+def test_stiff_short_slab_refused(monkeypatch, d_th, nsf_th, prec, length,
                                         f0, record_property):
     med, pre = _stiff(d_th, nsf_th), (STIFF_PRE if prec else [])
     f, _, truth = _stiff_truth(med, pre, length, f0)
@@ -1676,12 +1673,12 @@ def test_rev05_stiff_short_slab_refused(monkeypatch, d_th, nsf_th, prec, length,
     (args, est), = calls
     phi = np.real(np.array([np.asarray(p) for p in args[-1]]))
     assert _shape_error(phi, truth) > .1, _shape_error(phi, truth)
-    record_property('margin:test_rev05_stiff_short_slab_refused:1',
+    record_property('margin:test_stiff_short_slab_refused:1',
                     float(_shape_error(phi, truth)))
-    record_property('limit:test_rev05_stiff_short_slab_refused:1', float(.1))
+    record_property('limit:test_stiff_short_slab_refused:1', float(.1))
     assert est > _TOL
-    record_property('margin:test_rev05_stiff_short_slab_refused:2', float(est))
-    record_property('limit:test_rev05_stiff_short_slab_refused:2', float(_TOL))
+    record_property('margin:test_stiff_short_slab_refused:2', float(est))
+    record_property('limit:test_stiff_short_slab_refused:2', float(_TOL))
     with pytest.raises(ValueError, match='undetermined'):
         flowing.harmonic_reference_cell_averages(med, pre, m, 1., None, 1., 1e-6,
                                                  sigma_a=sa)
@@ -1690,9 +1687,9 @@ def test_rev05_stiff_short_slab_refused(monkeypatch, d_th, nsf_th, prec, length,
 # Accurate stiff states (the same family; segments of at most 6 e-folds give
 # 4-5 check segments where the fixed layout had one): accepted by the scan
 # and the default path, accurate in every group, and the estimate bounds the
-# true per-group error within [1, 3]x (measured 1.250; 0d28a90: 0.006-0.07x).
+# true per-group error within [1, 3]x (measured 1.250).
 _STIFF_ACCEPTED = [
-    pytest.param(.03, 1e-8, False, 2., 3.137, id='review-family-Dth.03-L2'),
+    pytest.param(.03, 1e-8, False, 2., 3.137, id='Dth.03-L2'),
     pytest.param(.1, 0., True, 5., 3.0981056089409162, id='prec-Dth.1-L5'),
     pytest.param(.3, 1e-4, True, 8., 3.0984294879933887, id='prec-Dth.3-L8'),
 ]
@@ -1700,7 +1697,7 @@ _STIFF_ACCEPTED = [
 
 @_needs_ld
 @pytest.mark.parametrize('d_th, nsf_th, prec, length, f0', _STIFF_ACCEPTED)
-def test_rev05_stiff_accurate_state_accepted(monkeypatch, d_th, nsf_th, prec,
+def test_stiff_accurate_state_accepted(monkeypatch, d_th, nsf_th, prec,
                                              length, f0, record_property):
     med, pre = _stiff(d_th, nsf_th), (STIFF_PRE if prec else [])
     f, st, truth = _stiff_truth(med, pre, length, f0)
@@ -1710,71 +1707,65 @@ def test_rev05_stiff_accurate_state_accepted(monkeypatch, d_th, nsf_th, prec,
     out = flowing.static_reference_cell_averages(med, pre, length, None, 1., m)
     phi = np.real(np.asarray(out['phi0']))
     assert abs(out['sigma_a'][0]/(.01*float(f))-1.) < 1e-9
-    record_property('margin:test_rev05_stiff_accurate_state_accepted:1',
+    record_property('margin:test_stiff_accurate_state_accepted:1',
                     float(abs(out['sigma_a'][0]/(.01*float(f))-1.)))
-    record_property('limit:test_rev05_stiff_accurate_state_accepted:1',
+    record_property('limit:test_stiff_accurate_state_accepted:1',
                     float(1e-9))
     assert np.all(phi > 0)
     true = _shape_error(phi, truth)
     est = calls[-1][1]
     assert 1e-8 < true <= _TOL/3, true
-    record_property('margin:test_rev05_stiff_accurate_state_accepted:2',
+    record_property('margin:test_stiff_accurate_state_accepted:2',
                     float(3.0*true))
-    record_property('limit:test_rev05_stiff_accurate_state_accepted:2',
+    record_property('limit:test_stiff_accurate_state_accepted:2',
                     float(_TOL))
     assert true <= est <= 3.*true, (est, true)
-    record_property('margin:test_rev05_stiff_accurate_state_accepted:3',
+    record_property('margin:test_stiff_accurate_state_accepted:3',
                     float(est/true))
-    record_property('limit:test_rev05_stiff_accurate_state_accepted:3',
+    record_property('limit:test_stiff_accurate_state_accepted:3',
                     float(3.0))
     # the scan's probe states at the returned root
     near = [(a, e) for a, e in probe
             if abs(float(np.atleast_1d(a[7])[0])/float(f)-1.) < 1e-9]
     assert near
-    _p3a_worst_4 = 0.0
+    _worst_4 = 0.0
     for a, e in near:
         flux = np.asarray(a[9])[:, [0, 2]].T
         tp = _shape_error(flux, st.points(a[8]).T)
         assert tp <= e <= 3.*tp, (e, tp)
-        _p3a_worst_4 = max(_p3a_worst_4, float(e/tp))
-    record_property('margin:test_rev05_stiff_accurate_state_accepted:4',
-                    float(_p3a_worst_4))
-    record_property('limit:test_rev05_stiff_accurate_state_accepted:4',
+        _worst_4 = max(_worst_4, float(e/tp))
+    record_property('margin:test_stiff_accurate_state_accepted:4',
+                    float(_worst_4))
+    record_property('limit:test_stiff_accurate_state_accepted:4',
                     float(3.0))
 
 
 # ==========================================================================
-# 84c3448: the steady check is per group
+# the steady check is per group
 # ==========================================================================
 #
 # A state accurate over all groups but whose thermal flux (1-29 % of the
 # fast one) is wrong by more than 1e-3 of its own maximum must be refused.
-# 0d28a90 and 9e43938 normalized by one maximum over all groups and accepted
-# the stiff states (estimates 4.0e-4 and 1.7e-5 at 9e43938) and the
-# in-group medium's two-zone 460 cm state. The TASK-20261004-01 medium has
-# no such state 3x from the tolerance: its thermal flux is ~0.47 of the
-# fast one, so its per-group and all-group errors differ by at most ~2.2x,
-# and a refusal 3x from 1e-3 (estimate >= 3e-3) is never accurate overall.
-# Its first-round replacement (two-zone, 170 cm, open inlet, 400 cells,
-# estimate 1.63e-3) flipped with one ulp of sigma_a and on the SandyBridge
-# kernel (REV-b861a6a-03) and is removed.
+# A check normalized by one maximum over all groups accepts the stiff states
+# below (estimates 4.0e-4 and 1.7e-5). The shipped medium has no such state 3x
+# from the tolerance: its thermal flux is ~0.47 of the fast one, so its
+# per-group and all-group errors differ by at most ~2.2x, and a refusal 3x from
+# 1e-3 (estimate >= 3e-3) is never accurate overall.
 #
 # The per-group rule is tested deterministically instead
-# (test_per_group_check_refuses_injected_thermal_error, REV-f283edb-01):
+# (test_per_group_check_refuses_injected_thermal_error):
 # an accurate shipped state gets a known thermal-only error, and the
 # steady, harmonic and scan-probe checks must refuse it although one
 # maximum over all groups would accept it. The two stiff states below are
-# kept as EXACT-DOUBLE REGRESSION PINS of real per-group refusals (the
-# states 0d28a90 / 9e43938 accepted): their errors are roundoff samples.
-# At these doubles they hold on the SkylakeX, Haswell, Zen and SandyBridge
-# OpenBLAS kernels at 1 and 4 threads (estimate; true per-group; all-group
-# error): stiff-Dth.3-L10 4.2e-2, 3.4e-2, 3.2e-4 (SandyBridge 2.5e-2,
-# 2.0e-2, 1.9e-4); stiff-Dth.03-L3 3.7e-3, 3.0e-3, 2.9e-5 (SandyBridge
-# 2.0e-3, 1.6e-3, 1.5e-5). They are NOT robust to ulp changes of sigma_a
-# (1-3 ulp move the estimates 6-180x and some states are then accepted:
-# REV-f283edb-01) and may need re-deriving on another BLAS. The round-1
-# stiff-Dth.05-L4 pin is removed: a third roundoff sample adds nothing to
-# the deterministic test.
+# kept as EXACT-DOUBLE REGRESSION PINS of real per-group refusals (states that
+# a check over all groups accepts): their errors are roundoff samples. At these
+# doubles they hold on the SkylakeX, Haswell, Zen and SandyBridge OpenBLAS
+# kernels at 1 and 4 threads (estimate; true per-group; all-group error):
+# stiff-Dth.3-L10 4.2e-2, 3.4e-2, 3.2e-4 (SandyBridge 2.5e-2, 2.0e-2, 1.9e-4);
+# stiff-Dth.03-L3 3.7e-3, 3.0e-3, 2.9e-5 (SandyBridge 2.0e-3, 1.6e-3, 1.5e-5).
+# They are NOT robust to ulp changes of sigma_a (1-3 ulp move the estimates
+# 6-180x and some states are then accepted) and may need re-deriving on another
+# BLAS.
 _PER_GROUP_CASES = [
     pytest.param('stiff', 10., .3, 0., 20, 3.137, id='stiff-Dth.3-L10'),
     pytest.param('stiff', 3., .03, 1e-8, 20, 3.137, id='stiff-Dth.03-L3'),
@@ -1816,7 +1807,7 @@ def test_steady_check_is_per_group(monkeypatch, name, length, a, b, n, f0, recor
                                                  sigma_a=sa, regions=reg)
 
 
-# Deterministic per-group rule (REV-f283edb-01). The accurate shipped state
+# Deterministic per-group rule. The accurate shipped state
 # (60 cm, open inlet, 24 cells, its long-double critical scale; unperturbed
 # estimates: steady 5e-13 to 1.2e-11, harmonic at 1 rad/s 8.6e-11 to
 # 9.8e-10, scan probe 2.6e-12 to 2.0e-11, over the kernels and ulp changes
@@ -1827,7 +1818,7 @@ def test_steady_check_is_per_group(monkeypatch, name, length, a, b, n, f0, recor
 # roundoff (measured within 9.3e-7 relative; asserted to 1e-3) on the
 # SkylakeX, Haswell, Zen and SandyBridge OpenBLAS kernels at 1 and 4
 # threads and with sigma_a or D moved by -3 to +3 ulp; the
-# same error relative to ONE maximum over all groups, the pre-84c3448
+# same error relative to ONE maximum over all groups, the former
 # rule, is 1.25*eps*max|thermal|/max|fast| = 7.0e-4 (thermal/fast 0.47:
 # accepted). Half that error (eps = 6e-4) is accepted by the per-group
 # check too (7.5e-4): the check measures the error, it does not refuse
@@ -1909,14 +1900,14 @@ def test_per_group_check_refuses_injected_thermal_error(monkeypatch, kind, recor
 
 
 # ==========================================================================
-# REV-05b9d3d-02: the harmonic reference's dynamic solve is checked
+# the harmonic reference's dynamic solve is checked
 # ==========================================================================
 #
 # Shipped 2-G, open inlet, 40 cells. The dynamic single-shooting solve grows
 # roundoff like exp(max Re kappa(omega)*L), and the thermal rate grows like
 # sqrt(omega/(2 v D)): on the in-group medium the 1e3 rad/s response was
-# wrong by 4e5 at L = 400 cm (no check before 9e43938; only a
-# LinAlgWarning). The TASK-20261004-01 medium (thermal v 4e5 cm/s, D 0.85
+# wrong by 4e5 at L = 400 cm (only a LinAlgWarning told so). The shipped medium
+# (thermal v 4e5 cm/s, D 0.85
 # cm) keeps the thermal rate below the steady one up to ~1e4 rad/s, so its
 # harmonic estimate follows the steady one to 1e3 rad/s (accepted to
 # ~160 cm, as the steady state); the dynamic rate dominates at 1e5 rad/s
@@ -1949,25 +1940,25 @@ def _harm_case(length: float, n: int = 40):
 
 @_needs_ld
 @pytest.mark.filterwarnings('ignore::scipy.linalg.LinAlgWarning')
-def test_rev05_harmonic_truth_matches_reference_where_well_conditioned(record_property):
+def test_harmonic_truth_matches_reference_where_well_conditioned(record_property):
     # Validates the long-double harmonic truth against the reference where
     # single shooting is well conditioned (L = 60 cm: kappa*L ~ 10 at 1-1e3
     # rad/s): agreement to 1e-8 (measured <= 1.7e-10) at 1-1e3 rad/s.
     ref, truth = _harm_case(60.)
-    _p3a_worst_1 = 0.0
+    _worst_1 = 0.0
     for omega in (1., 100., 1e3):
         assert _response_error(ref(omega), truth(omega))[0] < 1e-8
-        _p3a_worst_1 = max(_p3a_worst_1,
+        _worst_1 = max(_worst_1,
                            float(_response_error(ref(omega), truth(omega))[0]))
-    record_property('margin:test_rev05_harmonic_truth_matches_reference_where_well_conditioned:1',
-                    float(_p3a_worst_1))
-    record_property('limit:test_rev05_harmonic_truth_matches_reference_where_well_conditioned:1',
+    record_property('margin:test_harmonic_truth_matches_reference_where_well_conditioned:1',
+                    float(_worst_1))
+    record_property('limit:test_harmonic_truth_matches_reference_where_well_conditioned:1',
                     float(1e-8))
 
 
 @_needs_ld
 @pytest.mark.filterwarnings('ignore::scipy.linalg.LinAlgWarning')
-def test_rev05_harmonic_long_slab_refused_at_high_omega(monkeypatch, record_property):
+def test_harmonic_long_slab_refused_at_high_omega(monkeypatch, record_property):
     # The shipped 100 cm slab: its steady state is accepted (estimate
     # 3.9e-9); the 1e5 rad/s response is not.
     ref, truth = _harm_case(100.)
@@ -1978,42 +1969,42 @@ def test_rev05_harmonic_long_slab_refused_at_high_omega(monkeypatch, record_prop
     calls = _spy(monkeypatch, '_harmonic_error')
     # Low omega on the same slab: accepted and accurate in every group
     # (measured 9.6e-8, 4.1e-8, 1.8e-8), estimate within [1, 3]x.
-    _p3a_worst_1, _p3a_worst_2 = 0.0, 0.0
+    _worst_1, _worst_2 = 0.0, 0.0
     for omega in (1., 10., 100.):
         pg, _ = _response_error(ref(omega), truth(omega))
         est = calls[-1][1]
         assert pg <= _TOL/3, (omega, pg)
         assert pg <= est <= 3.*pg, (omega, est, pg)
-        _p3a_worst_1 = max(_p3a_worst_1, float(3.0*pg))
-        _p3a_worst_2 = max(_p3a_worst_2, float(est/pg))
-    record_property('margin:test_rev05_harmonic_long_slab_refused_at_high_omega:1',
-                    float(_p3a_worst_1))
-    record_property('limit:test_rev05_harmonic_long_slab_refused_at_high_omega:1',
+        _worst_1 = max(_worst_1, float(3.0*pg))
+        _worst_2 = max(_worst_2, float(est/pg))
+    record_property('margin:test_harmonic_long_slab_refused_at_high_omega:1',
+                    float(_worst_1))
+    record_property('limit:test_harmonic_long_slab_refused_at_high_omega:1',
                     float(_TOL))
-    record_property('margin:test_rev05_harmonic_long_slab_refused_at_high_omega:2',
-                    float(_p3a_worst_2))
-    record_property('limit:test_rev05_harmonic_long_slab_refused_at_high_omega:2',
+    record_property('margin:test_harmonic_long_slab_refused_at_high_omega:2',
+                    float(_worst_2))
+    record_property('limit:test_harmonic_long_slab_refused_at_high_omega:2',
                     float(3.0))
     # The refused response is wrong by orders of magnitude (measured 1.4e4).
     monkeypatch.setattr(flowing, '_NULL_TOL', np.inf)
     pg, _ = _response_error(ref(_W_HIGH), truth(_W_HIGH))
     est = calls[-1][1]
     assert pg > 1e2, pg
-    record_property('margin:test_rev05_harmonic_long_slab_refused_at_high_omega:3',
+    record_property('margin:test_harmonic_long_slab_refused_at_high_omega:3',
                     float(pg))
-    record_property('limit:test_rev05_harmonic_long_slab_refused_at_high_omega:3',
+    record_property('limit:test_harmonic_long_slab_refused_at_high_omega:3',
                     float(1e2))
     assert pg <= est <= 3.*pg, (est, pg)
-    record_property('margin:test_rev05_harmonic_long_slab_refused_at_high_omega:4',
+    record_property('margin:test_harmonic_long_slab_refused_at_high_omega:4',
                     float(est/pg))
-    record_property('limit:test_rev05_harmonic_long_slab_refused_at_high_omega:4',
+    record_property('limit:test_harmonic_long_slab_refused_at_high_omega:4',
                     float(3.0))
 
 
 @_needs_ld
 @pytest.mark.filterwarnings('ignore::scipy.linalg.LinAlgWarning')
 @pytest.mark.parametrize('length', [61., 70.])
-def test_rev05_harmonic_check_is_per_group(monkeypatch, length, record_property):
+def test_harmonic_check_is_per_group(monkeypatch, length, record_property):
     ref, truth = _harm_case(length)
     with pytest.raises(ValueError,
                        match=r'harmonic response at omega = 100000 rad/s is '
@@ -2023,39 +2014,39 @@ def test_rev05_harmonic_check_is_per_group(monkeypatch, length, record_property)
     calls = _spy(monkeypatch, '_harmonic_error')
     av = ref(10.)                                       # low omega: accepted
     assert _response_error(av, truth(10.))[0] < 1e-6
-    record_property('margin:test_rev05_harmonic_check_is_per_group:1',
+    record_property('margin:test_harmonic_check_is_per_group:1',
                     float(_response_error(av, truth(10.))[0]))
-    record_property('limit:test_rev05_harmonic_check_is_per_group:1',
+    record_property('limit:test_harmonic_check_is_per_group:1',
                     float(1e-6))
     monkeypatch.setattr(flowing, '_NULL_TOL', np.inf)
     t = truth(_W_HIGH)
     assert np.abs(t[1]).max() < .05*np.abs(t[0]).max()  # thermal ~30x below
-    record_property('margin:test_rev05_harmonic_check_is_per_group:2',
+    record_property('margin:test_harmonic_check_is_per_group:2',
                     float(np.abs(t[1]).max()/np.abs(t[0]).max()))
-    record_property('limit:test_rev05_harmonic_check_is_per_group:2',
+    record_property('limit:test_harmonic_check_is_per_group:2',
                     float(.05))
     pg, al = _response_error(ref(_W_HIGH), t)
     est = calls[-1][1]
     assert pg > 2.*_TOL, pg                     # estimate >= 3e-3 (pinned)
-    record_property('margin:test_rev05_harmonic_check_is_per_group:3',
+    record_property('margin:test_harmonic_check_is_per_group:3',
                     float(pg))
-    record_property('limit:test_rev05_harmonic_check_is_per_group:3',
+    record_property('limit:test_harmonic_check_is_per_group:3',
                     float(2.0*_TOL))
     assert est >= 3.*_TOL, est
-    record_property('margin:test_rev05_harmonic_check_is_per_group:4',
+    record_property('margin:test_harmonic_check_is_per_group:4',
                     float(est))
-    record_property('limit:test_rev05_harmonic_check_is_per_group:4',
+    record_property('limit:test_harmonic_check_is_per_group:4',
                     float(3.0*_TOL))
     assert pg <= est <= 3.*pg, (est, pg)
-    record_property('margin:test_rev05_harmonic_check_is_per_group:5',
+    record_property('margin:test_harmonic_check_is_per_group:5',
                     float(est/pg))
-    record_property('limit:test_rev05_harmonic_check_is_per_group:5',
+    record_property('limit:test_harmonic_check_is_per_group:5',
                     float(3.0))
     if length == 61.:
         assert al < _TOL/3, al                  # all-group: 1.1e-4
-        record_property('margin:test_rev05_harmonic_check_is_per_group:6',
+        record_property('margin:test_harmonic_check_is_per_group:6',
                         float(3.0*al))
-        record_property('limit:test_rev05_harmonic_check_is_per_group:6',
+        record_property('limit:test_harmonic_check_is_per_group:6',
                         float(_TOL))
 
 
@@ -2063,7 +2054,7 @@ def test_rev05_harmonic_check_is_per_group(monkeypatch, length, record_property)
 # The check gives up (inf estimate) and says so
 # ==========================================================================
 
-def test_rev05_layout_give_up_refused_with_named_inf_estimate(monkeypatch, record_property):
+def test_layout_give_up_refused_with_named_inf_estimate(monkeypatch, record_property):
     # More than _MS_MAX_SEGS segments: no check, estimate inf, refused, and
     # the message says the estimate could not be computed (not a measured
     # error). Shipped 2-G, L = 100 cm: 10 segments of 10 cm.
@@ -2076,9 +2067,9 @@ def test_rev05_layout_give_up_refused_with_named_inf_estimate(monkeypatch, recor
         flowing.static_reference_cell_averages(FUEL, PRE, 100., None, 1., m,
                                                sigma_a=sa)
     assert calls[-1][1] == np.inf
-    record_property('margin:test_rev05_layout_give_up_refused_with_named_inf_estimate:1',
+    record_property('margin:test_layout_give_up_refused_with_named_inf_estimate:1',
                     float(calls[-1][1]))
-    record_property('limit:test_rev05_layout_give_up_refused_with_named_inf_estimate:1',
+    record_property('limit:test_layout_give_up_refused_with_named_inf_estimate:1',
                     float(np.inf))
     msg = str(ei.value)
     assert 'inf (not computable' in msg and 'over 3 segments' in msg
@@ -2086,10 +2077,10 @@ def test_rev05_layout_give_up_refused_with_named_inf_estimate(monkeypatch, recor
         flowing.critical_sigma_a(FUEL, PRE, 100., None, 1.)
 
 
-def test_rev05_harmonic_layout_give_up_named(monkeypatch, record_property):
+def test_harmonic_layout_give_up_named(monkeypatch, record_property):
     # L = 20 cm: the steady layout is 2 segments (10 cm cap); at 3e5 rad/s
     # the thermal rate (sqrt(omega/(2 v D)) ~0.66 /cm on the
-    # TASK-20261004-01 medium) cuts the dynamic one to 3 (6 e-folds each).
+    # current medium) cuts the dynamic one to 3 (6 e-folds each).
     # With at most 2 the steady check runs and the harmonic one cannot:
     # refused with the inf estimate named.
     m = mesh.slab_1d(20., 20)
@@ -2106,15 +2097,15 @@ def test_rev05_harmonic_layout_give_up_named(monkeypatch, record_property):
         flowing.harmonic_reference_cell_averages(FUEL, PRE, m, 3e5, None, 1., 1.,
                                                  sigma_a=sa)
     assert calls[-1][1] == np.inf
-    record_property('margin:test_rev05_harmonic_layout_give_up_named:1',
+    record_property('margin:test_harmonic_layout_give_up_named:1',
                     float(calls[-1][1]))
-    record_property('limit:test_rev05_harmonic_layout_give_up_named:1',
+    record_property('limit:test_harmonic_layout_give_up_named:1',
                     float(np.inf))
     assert 'inf (not computable' in str(ei.value)
 
 
 # ==========================================================================
-# REV-bf047fb-01: which cells the checks compare, and in which region
+# which cells the checks compare, and in which region
 # ==========================================================================
 #
 # Documented: cells about 10 cm apart, always the first and the last. A
@@ -2142,34 +2133,32 @@ def _offset_estimates(fn, args, vals, n: int, width: int) -> list[float]:
 # ~1.25e-2) are what the check sees. Measured unperturbed estimates (1 and
 # 4 threads): steady 6.4e-12 / 8.0e-12 (24 / 22 cells; SandyBridge 3.2e-12
 # / 3.5e-12), harmonic at 1 rad/s 8.7e-11 (SkylakeX), 6.27e-10 (Haswell,
-# Zen), 6.28e-10 (SandyBridge): >= 1.6e3x below 1e-6. (The first round
-# required 1e-10 and quoted 1.2e-12 for the harmonic estimate, which does
-# not reproduce: REV-b861a6a-02.)
+# Zen), 6.28e-10 (SandyBridge): >= 1.6e3x below 1e-6.
 _EST0_MAX = 1e-3*_TOL
 
 
 @pytest.mark.parametrize('n', [24, 22])
-def test_revbf_steady_check_compares_cells_10cm_apart(monkeypatch, n, record_property):
+def test_steady_check_compares_cells_10cm_apart(monkeypatch, n, record_property):
     m = mesh.slab_1d(60., n)
     sa = np.asarray(FUEL['sigma_a'])*_HARM_F0[60.]
     calls = _spy(monkeypatch, '_cell_average_error')
     flowing.static_reference_cell_averages(FUEL, PRE, 60., None, 1., m, sigma_a=sa)
     (args, est0), = calls
     assert est0 < _EST0_MAX, est0
-    record_property('margin:test_revbf_steady_check_compares_cells_10cm_apart:1',
+    record_property('margin:test_steady_check_compares_cells_10cm_apart:1',
                     float(est0))
-    record_property('limit:test_revbf_steady_check_compares_cells_10cm_apart:1',
+    record_property('limit:test_steady_check_compares_cells_10cm_apart:1',
                     float(_EST0_MAX))
     width = int(np.ceil(10./m.cell_widths[0]))+1
     ests = _offset_estimates(flowing._cell_average_error, args, args[-1], n, width)
     assert min(ests) > _TOL, int(np.argmin(ests))
-    record_property('margin:test_revbf_steady_check_compares_cells_10cm_apart:2',
+    record_property('margin:test_steady_check_compares_cells_10cm_apart:2',
                     float(min(ests)))
-    record_property('limit:test_revbf_steady_check_compares_cells_10cm_apart:2',
+    record_property('limit:test_steady_check_compares_cells_10cm_apart:2',
                     float(_TOL))
 
 
-def test_revbf_harmonic_check_compares_cells_10cm_apart(monkeypatch, record_property):
+def test_harmonic_check_compares_cells_10cm_apart(monkeypatch, record_property):
     m = mesh.slab_1d(60., 24)
     sa = np.asarray(FUEL['sigma_a'])*_HARM_F0[60.]
     calls = _spy(monkeypatch, '_harmonic_error')
@@ -2177,20 +2166,20 @@ def test_revbf_harmonic_check_compares_cells_10cm_apart(monkeypatch, record_prop
                                              sigma_a=sa)
     (args, est0), = calls
     assert est0 < _EST0_MAX, est0
-    record_property('margin:test_revbf_harmonic_check_compares_cells_10cm_apart:1',
+    record_property('margin:test_harmonic_check_compares_cells_10cm_apart:1',
                     float(est0))
-    record_property('limit:test_revbf_harmonic_check_compares_cells_10cm_apart:1',
+    record_property('limit:test_harmonic_check_compares_cells_10cm_apart:1',
                     float(_EST0_MAX))
     ests = _offset_estimates(flowing._harmonic_error, args, args[-1], 24, 5)
     assert min(ests) > _TOL, int(np.argmin(ests))
-    record_property('margin:test_revbf_harmonic_check_compares_cells_10cm_apart:2',
+    record_property('margin:test_harmonic_check_compares_cells_10cm_apart:2',
                     float(min(ests)))
-    record_property('limit:test_revbf_harmonic_check_compares_cells_10cm_apart:2',
+    record_property('limit:test_harmonic_check_compares_cells_10cm_apart:2',
                     float(_TOL))
 
 
 @_needs_ld
-def test_revbf_cell_edge_one_ulp_below_region_boundary(monkeypatch, record_property):
+def test_cell_edge_one_ulp_below_region_boundary(monkeypatch, record_property):
     # Fuel [0, 30], reflector [30, 90], 21 cells: cell 7's left edge
     # (7.5*90/21 - 45/21) is 30 - 3.6e-15, one ulp below the boundary
     # (non-binary-fraction edges), and the cell is compared (cells about
@@ -2202,9 +2191,9 @@ def test_revbf_cell_edge_one_ulp_below_region_boundary(monkeypatch, record_prope
     m = mesh.slab_1d(L, n)
     left = m.cell_centers-m.cell_widths/2
     assert left[7] < xb < left[7]+1e-12
-    record_property('margin:test_revbf_cell_edge_one_ulp_below_region_boundary:1',
+    record_property('margin:test_cell_edge_one_ulp_below_region_boundary:1',
                     float(xb-left[7]))
-    record_property('limit:test_revbf_cell_edge_one_ulp_below_region_boundary:1',
+    record_property('limit:test_cell_edge_one_ulp_below_region_boundary:1',
                     float(1e-12))
     reg = [(0., xb, FUEL), (xb, L, REFL)]
     regions = [dict(x0=x0, x1=x1, medium=med) for x0, x1, med in reg]
@@ -2215,14 +2204,14 @@ def test_revbf_cell_edge_one_ulp_below_region_boundary(monkeypatch, record_prope
     st = flowing.static_reference_cell_averages(FUEL, PRE, L, None, 1., m,
                                                 sigma_a=sa, regions=regions)
     assert calls[-1][1] < 1e-9                          # measured 1.2e-13
-    record_property('margin:test_revbf_cell_edge_one_ulp_below_region_boundary:2',
+    record_property('margin:test_cell_edge_one_ulp_below_region_boundary:2',
                     float(calls[-1][1]))
-    record_property('limit:test_revbf_cell_edge_one_ulp_below_region_boundary:2',
+    record_property('limit:test_cell_edge_one_ulp_below_region_boundary:2',
                     float(1e-9))
     assert _shape_error(np.asarray(st['phi0']), truth) < 1e-9
-    record_property('margin:test_revbf_cell_edge_one_ulp_below_region_boundary:3',
+    record_property('margin:test_cell_edge_one_ulp_below_region_boundary:3',
                     float(_shape_error(np.asarray(st['phi0']), truth)))
-    record_property('limit:test_revbf_cell_edge_one_ulp_below_region_boundary:3',
+    record_property('limit:test_cell_edge_one_ulp_below_region_boundary:3',
                     float(1e-9))
     av = flowing.harmonic_reference_cell_averages(FUEL, PRE, m, 1., None, 1., 1.,
                                                   sigma_a=sa, regions=regions)

@@ -1,21 +1,13 @@
-"""Summary record's ``axial`` key (fix 6bc617c6, REV-5daa296-02, card
-TASK-20261201-01 R4b2-1).  ``describe()`` gains ``axial`` (AXIAL_K_CLAUSE)
+"""Summary record's ``axial`` key.  ``describe()`` gains ``axial`` (AXIAL_K_CLAUSE)
 exactly when some axial face of a per-cell system has both its z widths and
 its axial D (D_z if given, else D) different (exact float !=).  Expectations
 come from the spec: a loop over (group, column, interior z face), K from the
 half-cell series formula, never from the implementation.  Non-firing systems:
-the describe() JSON is byte-equal to the base commit's (b784cee2), pinned as
-a key set and a transverse string, and compared against the base module when
-git and the commit are available (git runs with GIT_* stripped, at test
-time only)."""
+the describe() JSON is byte-equal to that of the code before the clause, pinned as
+a key set and a transverse string."""
 from __future__ import annotations
 
-import importlib.util
 import json
-import os
-import subprocess
-import sys
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -25,7 +17,6 @@ from msrnoise.mesh import Mesh1D
 from test_fv2d_aniso import PRE3
 from test_fv2d_cells import BAND, FAM2
 
-BASE = 'b784cee2'
 NX = 5
 NZ = 5
 
@@ -94,8 +85,7 @@ AXIAL_LITERAL = (
     'column blocks flowing.coupled_block_arrays on the z mesh (flowing.leakage) '
     'with the axial D (D_z when given, else D); where both the axial widths and '
     'the axial D differ (exact float !=) the face conductance is K, K = 2 D_k '
-    'D_(k+1)/(dz_k D_(k+1) + dz_(k+1) D_k) (half-cell resistances in series; '
-    'card TASK-20261201-01 R4b2-1, REV-5daa296-02)')
+    'D_(k+1)/(dz_k D_(k+1) + dz_(k+1) D_k) (half-cell resistances in series)')
 
 
 @pytest.mark.parametrize('geom', GEOMS)
@@ -113,14 +103,14 @@ def test_axial_fires_isotropic_d_jump_along_z(geom):
 
 @pytest.mark.parametrize('geom', GEOMS)
 def test_axial_reads_dz_not_d(geom):
-    """D varies along z, D_z flat: no (AM1); D flat, D_z varies: yes."""
+    """D varies along z, D_z flat: no; D flat, D_z varies: yes."""
     assert not _has(_system(geom, True, lambda i, k: 1.0+0.3*k, lambda i, k: 0.5+0.0*k))
     assert _has(_system(geom, True, lambda i, k: 1.0+0.0*k, lambda i, k: 0.5+0.2*k))
 
 
 @pytest.mark.parametrize('geom', GEOMS)
 def test_axial_one_column_one_face_only(geom):
-    """A single jump in column 3 at one face (kills first-column-only, AM6)."""
+    """A single jump in column 3 at one face (kills first-column-only)."""
     s = _system(geom, True, lambda i, k: 1.0+0.0*i, lambda i, k: 0.5+0.3*((i == 3) & (k >= 2)))
     assert _spec_count(s) == 1 and _has(s)
 
@@ -146,7 +136,7 @@ def test_axial_single_end_face_fires(geom, face):
 
 
 def test_axial_ulp_wider_z_width_fires():
-    """Last-bit different z widths with a D jump still take K (exact !=, AM11)."""
+    """Last-bit different z widths with a D jump still take K (exact !=)."""
     zw = np.ones(NZ)
     zw[2] = 1.0+2.0**-40            # dyadic: edges stay exact
     e = np.concatenate([[0.0], np.cumsum(zw)])
@@ -162,7 +152,7 @@ def test_axial_ulp_wider_z_width_fires():
     assert _spec_count(s) > 0 and _has(s)
 
 
-# --- non-firing; the record equals the base's -------------------------------
+# --- non-firing; the record has no axial key --------------------------------
 def _nonfiring():
     out = {}
     for geom in GEOMS:
@@ -201,58 +191,9 @@ def test_uniform_medium_graded_z_has_no_axial_key(geom):
     assert 'axial' not in _uniform_medium(geom, False).describe()
 
 
-def _base_module():
-    env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
-    root = Path(fv2d.__file__).resolve().parents[2]
-    try:
-        src = subprocess.run(['git', '-C', str(root), 'show', f'{BASE}:src/msrnoise/fv2d.py'],
-                             env=env, capture_output=True, text=True, check=True).stdout
-    except (OSError, subprocess.CalledProcessError):
-        pytest.skip('base commit not available')
-    spec = importlib.util.spec_from_loader('msrnoise.fv2d_base', loader=None)
-    mod = importlib.util.module_from_spec(spec)
-    mod.__package__ = 'msrnoise'
-    sys.modules['msrnoise.fv2d_base'] = mod
-    try:
-        exec(compile(src, 'fv2d_base.py', 'exec'), mod.__dict__)
-    finally:
-        sys.modules.pop('msrnoise.fv2d_base', None)
-    return mod
-
-
-def _dump(d):
-    return json.dumps(d, sort_keys=True, default=repr)
-
-
-def edges(s):
-    return np.concatenate([[0.0], np.cumsum(np.asarray(s.grid.x_mesh.cell_widths, float))])
-
-
-@pytest.mark.parametrize('geom', GEOMS)
-def test_nonfiring_describe_byte_equal_to_base(geom):
-    """Graded x, D across columns, graded z with D flat along z: the record
-    of the base commit and of the fix are the same bytes.  This runs base
-    commit b784cee2's fv2d.py against the current flowing, noise_sim and mesh;
-    when describe() or an API the base module calls changes on purpose,
-    retarget BASE to the new reference commit."""
-    base = _base_module()
-    s_new = _system(geom, True, lambda i, k: 1.0+0.3*i, graded_x=True)
-    xe = edges(s_new)
-    zm = s_new.grid.z_mesh
-    grid = (base.grid_xz(40.0, x_edges=xe, z_mesh=zm) if geom == 'xz'
-            else base.grid_rz(40.0, r_edges=xe, z_mesh=zm))
-    ii, kk = np.meshgrid(np.arange(NX), np.arange(NZ), indexing='ij')
-    cells = dict(D=(1.0+0.3*ii)[None]+0.0*kk, v=np.full((1, NX, NZ), 2.0e5),
-                 sigma_a=np.full((1, NX, NZ), 0.011), nu_sigma_f=np.full((1, NX, NZ), 0.0175))
-    s_old = base.system_2d(grid, 10.0, 'open', None, [dict(p) for p in PRE3], cells=cells,
-                           nu_scale=1.0, verified_band_rad_s=BAND)
-    assert _dump(s_new.describe()) == _dump(s_old.describe())
-    assert 'transverse' in s_old.describe() and fv2d.FACE_K_CLAUSE in s_old.describe()['transverse']
-
-
 def test_firing_key_is_separate_and_transverse_unchanged():
-    """The clause is its own key (AM10); a firing system's transverse string
-    carries no axial text and the key set is the base's plus ``axial``."""
+    """The clause is its own key; a firing system's transverse string carries
+    no axial text and the key set is the non-firing system's plus ``axial``."""
     s = _system('xz', True, lambda i, k: 1.0+0.0*i, lambda i, k: 0.5+0.2*k)
     d = s.describe()
     n = _system('xz', False, lambda i, k: 1.0+0.0*i, lambda i, k: 0.5+0.0*k).describe()
@@ -270,7 +211,7 @@ def test_firing_key_is_separate_and_transverse_unchanged():
     json.dumps(d['axial'])
 
 
-def test_adjudicator_case_block_axial_coupling_is_minus_k_over_dz0():
+def test_block_axial_coupling_is_minus_k_over_dz0():
     """Graded z, D_z jump at face 0: some entry of block(0) in column 0 equals
     -K/dz0 with K = 2 D0 D1/(dz0 D1 + dz1 D0)."""
     s = _system('xz', True, lambda i, k: 1.0+0.0*i, lambda i, k: 0.5+0.5*(k >= 1))

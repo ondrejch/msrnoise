@@ -1,7 +1,7 @@
-"""T1 ladder rung 3: 2-G semi-analytical (multiple-shooting) reference.
+"""2-G semi-analytical (multiple-shooting) reference.
 
 Cross-verification triangle at machine precision (shooting vs flowing expm,
-REVIEW.md 5.3 std conventions J = -D phi' vs the flowing J = +D phi' state),
+std conventions J = -D phi' vs the flowing J = +D phi' state),
 FV discretization checks against both, and the multi-group critical dynamic
 reference (whose phi_g component extraction and fundamental-mode root
 selection are only pinned by these comparisons).
@@ -14,8 +14,8 @@ from msrnoise import mesh as mesh_mod
 L, TAU, U = 100., 8., 20.
 MED1 = dict(D=1., v=2.2e5, sigma_a=.011, nu_sigma_f=.01, u=U)
 PRE1 = [{'beta': .0064, 'lambda': .0784}]
-# chi_prompt: the prompt fission spectrum (required for G >= 2,
-# TASK-20261004-01), every prompt fission neutron born fast. MG is
+# chi_prompt: the prompt fission spectrum (required for G >= 2),
+# every prompt fission neutron born fast. MG is
 # subcritical (critical sigma_a scale 0.926; sigma_a = 1.6 x MGC's, whose
 # critical scale is 1.48: the old in-group .0065/.024 would be supercritical).
 MG = dict(D=[1., 4.], v=[2.2e5, 1.1e4], sigma_a=[.008, .0304],
@@ -114,7 +114,7 @@ class ShootingVsFvTests(unittest.TestCase):
 
 
 class SegmentsAndRegionsTests(unittest.TestCase):
-    """REV-d32f9e2-200: 50 cells of 2 cm. The default is 8 segments of 7, 7 and six times 6
+    """50 cells of 2 cm. The default is 8 segments of 7, 7 and six times 6
     cells, with ends at 14, 28, 40, 52, 64, 76, 88 and 100 cm."""
     CELL = 'mesh cells must align with region boundaries'
 

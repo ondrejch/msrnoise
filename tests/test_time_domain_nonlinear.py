@@ -1,37 +1,35 @@
-"""Nonlinear and manufactured-solution tests (card TASK-20261025-03 P1):
+"""Nonlinear and manufactured-solution tests:
 M-1, N-1, N-2.
 
 Independent constructions (written here, never imported from time_domain):
 * the manufactured solution Phi_c(x) f(t) and its exact extra_source, with
   M, the loop coefficient and dA(t) built from the system's medium and
-  precursors (card D1, D3, D5), A0 from flowing.coupled_block at omega = 0,
+  precursors (semi-discrete system and perturbation), A0 from flowing.coupled_block at omega = 0,
   open inlet (D-1 ties the solver's A0 to it bit for bit);
-* dA (card D5) as a dense matrix, compared entry by entry with the solver's
+* dA as a dense matrix, compared entry by entry with the solver's
   ``perturb_matrix`` (the bilinear term of every nonlinear run);
 * the two-equation stagnant ODE integrated by scipy.integrate.solve_ivp, for
   a relative absorption and a relative fission perturbation;
-* the gain-fit estimator of D8.
+* the gain-fit estimator of the stepping and fit rule.
 
 The default run judges N-1 on the fission perturbation at 0.1 rad/s.
 MSRNOISE_TD_FULL=1 adds the absorption perturbation at 0.1 rad/s, both
 kinds at 1 and 10 rad/s, the N-1 order nodes (N=512) and the 2-group
 manufactured solution (``_N1_DEFAULT_SKIP`` and the skip marks name them).
-Those nodes are past the card's 180 s budget (owl's times).
+Those nodes are past the specified 180 s budget (the reference machine's times).
 
-Owner ruling 3 of 2026-10-27 (post-results, card execution record, fix
-round R1): the 2-G fixture's backward-Euler order band [0.9, 1.1] is judged
-on the pairs (512, 1024) and (1024, 2048) (was (64, 128) and (128, 256));
-Crank-Nicolson, and the 1-G fixture's two schemes, are unchanged.
+The 2-G fixture's backward-Euler order band [0.9, 1.1] is judged on the
+pairs (512, 1024) and (1024, 2048), where the scheme is first order (on
+(64, 128) it is still pre-asymptotic). Crank-Nicolson, and the 1-G fixture's
+two schemes, are judged on (64, 128) and (128, 256).
 
-Owner ruling "Add fission N-1" (2026-10-27, after the verifier of record,
-REV-1041a30-02): N-1 also runs a uniform relative fission perturbation on
-tS against the two-equation ODE with fission perturbed in both places
-(prompt ``(1 - beta) nu_sigma_f (1 + p)``, births ``beta nu_sigma_f
-(1 + p)``), with N-1's bound 2e-4, amplitudes, frequencies and order rule.
-Before, N-1 ran the absorption perturbation only.
+N-1 runs a uniform relative absorption and a uniform relative fission
+perturbation on tS, each against the two-equation ODE; fission is perturbed
+in both places (prompt ``(1 - beta) nu_sigma_f (1 + p)``, births ``beta
+nu_sigma_f (1 + p)``), with the bound 2e-4 for both.
 
-REV-1041a30-01 (2026-10-27): M-1's manufactured source no longer takes
-``M``, ``A0``, the loop coefficient or ``perturb_matrix`` from the solver.
+M-1's manufactured source takes none of ``M``, ``A0``, the loop coefficient
+and ``perturb_matrix`` from the solver.
 """
 from __future__ import annotations
 
@@ -102,7 +100,7 @@ def tS():
 
 
 # ---------------------------------------------------------------------------
-# Independent pieces of the semi-discrete system (card D1, D3, D5)
+# Independent pieces of the semi-discrete system (semi-discrete system and perturbation)
 # ---------------------------------------------------------------------------
 def _group_data(system):
     """(v (G,), chi_prompt (G,), beta (C, G)) of the system's medium and
@@ -124,7 +122,7 @@ def _group_data(system):
 
 
 def _dA_dense(system, dsa, dnu):
-    """dA of card D5 as a dense (n(G+C), n(G+C)) matrix, in the block
+    """dA of the perturbation matrix as a dense (n(G+C), n(G+C)) matrix, in the block
     layout (phi_1..phi_G, C_1..C_C, n cells each). ``dsa``, ``dnu``: (G, n)
     per-cell deltas of sigma_a and nu_sigma_f. Absorption: ``+dsa_g`` on the
     group's own flux diagonal; fission of group h: the prompt part
@@ -149,7 +147,7 @@ def _dA_dense(system, dsa, dnu):
 
 
 def _mass_diagonal(system):
-    """The diagonal of M (card F3): 1/v_g on group g's rows, 1 on every
+    """The diagonal of M (F3): 1/v_g on group g's rows, 1 on every
     precursor row."""
     n, C = system.n, system.C
     v, _, _ = _group_data(system)
@@ -158,7 +156,7 @@ def _mass_diagonal(system):
 
 
 def _A0_flowing(system):
-    """A0 (card D1): the real part of flowing.coupled_block at omega = 0,
+    """A0: the real part of flowing.coupled_block at omega = 0,
     open inlet (its imaginary part is exactly 0)."""
     a = flowing.coupled_block(system.mesh, system.medium,
                               list(system.precursors), 0.0, None, 1.0,
@@ -169,7 +167,7 @@ def _A0_flowing(system):
 
 
 def _loop_coefficients(system):
-    """(rows, cols, coeff) of the delayed loop (card D1, F2): family i's
+    """(rows, cols, coeff) of the delayed loop (F2): family i's
     inlet row gets ``-(u/dx_0) r exp(-lambda_i tau)`` times the last cell's
     precursor deviation at t - tau."""
     n, G = system.n, system.G
@@ -189,7 +187,7 @@ def _tX_2g_two_families(n=32):
     delayed fractions differ by group (B_0 = 7.4e-3, B_1 = 5.0e-3) and a
     prompt spectrum with both groups nonzero, so that the fissioning
     group's B_h and the receiving group's chi_g cannot be swapped unseen
-    (the card's 2-G fixture has equal fractions and chi_prompt [1, 0])."""
+    (the specified 2-G fixture has equal fractions and chi_prompt [1, 0])."""
     med = dict(MED_2G, chi_prompt=[0.95, 0.05])
     pre = [{'beta': [6.4e-3, 3.0e-3], 'chi': [1.0, 0.0], 'lambda': 0.0784},
            {'beta': [1.0e-3, 2.0e-3], 'chi': [0.9, 0.1], 'lambda': 1.2}]
@@ -203,9 +201,9 @@ def tX():
 
 
 @pytest.mark.parametrize('name', ['tZ', 'tN_2g_looped', 'tS', 'tX'])
-def test_dA_matches_D5_construction(name, request):
+def test_dA_matches_the_construction(name, request):
     """The solver's dA (``perturb_matrix``, the bilinear term of every
-    nonlinear run) equals the card's D5 construction written here, entry by
+    nonlinear run) equals the specified construction of the perturbation matrix, written here, entry by
     entry, for random per-cell deltas of sigma_a and nu_sigma_f in every
     group (4 eps of the largest entry; the matrices are built from the same
     products). A dropped birth term, full fission on the neutron rows, the
@@ -223,7 +221,7 @@ def test_dA_matches_D5_construction(name, request):
     err = float(np.abs(got - ref).max())
     eps = np.finfo(float).eps
     assert err <= 4 * eps * np.abs(ref).max(), \
-        f'dA differs from D5 ({name}): {err:.3e} of {np.abs(ref).max():.3e}'
+        f'dA differs from the specified matrix ({name}): {err:.3e} of {np.abs(ref).max():.3e}'
 
 
 # ---------------------------------------------------------------------------
@@ -231,7 +229,7 @@ def test_dA_matches_D5_construction(name, request):
 # ---------------------------------------------------------------------------
 def _manufactured_extra_source(system, dx_m_fn, dx_m_deriv_fn, omega, amp):
     """extra_source(t) = M dx_m' + A0 dx_m + L[dx_m] + dA(t)(x0 + dx_m),
-    every piece built here (REV-1041a30-01): M, the loop coefficient and dA
+    every piece built here: M, the loop coefficient and dA
     from the system's medium and precursors, A0 from
     flowing.coupled_block, x0's flux part the system's phi0. The mode is
     M-1's combined uniform relative absorption plus fission of group 0 at
@@ -322,9 +320,9 @@ def _run_mms(system, n=32, scheme='cn', ms=(32, 64, 128, 256)):
 
     extra = _manufactured_extra_source(system, dx_m, dx_m_deriv, omega_p,
                                        amp)
-    # dt = tau/m on the loop cases; the card's m are 32, 64, 128 and 256,
+    # dt = tau/m on the loop cases; the specified m are 32, 64, 128 and 256,
     # and the 2-G backward-Euler control runs m = 512, 1024 and 2048
-    # (ruling 3, owner 2026-10-27).
+    # (M1_2G_BE_MS).
     tau = system.loop_time_s
     results = []
     for m in ms:
@@ -357,10 +355,9 @@ def _record_mms(record_property, label, errors):
         record_property(f'{label}_order({m1},{m2})', f'{o:.4f}')
 
 
-# Ruling 3 (owner, 2026-10-27, post-results): the 2-G fixture's
-# backward-Euler band [0.9, 1.1] is judged on the pairs (512, 1024) and
-# (1024, 2048), where it is first order; on (64, 128) it was still
-# pre-asymptotic (1.619). Crank-Nicolson keeps the card's pairs, and the 1-G
+# The 2-G fixture's backward-Euler band [0.9, 1.1] is judged on the pairs (512,
+# 1024) and (1024, 2048), where it is first order; on (64, 128) it was still
+# pre-asymptotic (1.619). Crank-Nicolson keeps the specified pairs, and the 1-G
 # fixture keeps both.
 M1_2G_BE_MS = (512, 1024, 2048)
 
@@ -404,7 +401,7 @@ def test_M1_manufactured_1g(tZ, record_property):
 # N-1 Nonlinear against independent ODE
 # ---------------------------------------------------------------------------
 def _fit_gain_independent(t, y, omega, amplitude, start='cos'):
-    """D8 estimator written independently in the test."""
+    """The stepping and fit rule estimator written independently in the test."""
     t = np.asarray(t, dtype=float).ravel()
     y = np.asarray(y, dtype=float).ravel()
     tau = 2.0 * (t - t[0]) / (t[-1] - t[0]) - 1.0
@@ -424,8 +421,8 @@ def _fit_gain_independent(t, y, omega, amplitude, start='cos'):
 def _ode_gain(system, omega, amplitude, t_win, kind='absorption'):
     """Integrate the two-equation stagnant ODE and fit on ``t_win``.
 
-    ``t_win`` is the solver's own D7 window, so both gains use one set of
-    sample times (card N-1). The settle is max(10 T, 20/lambda), not 10 T.
+    ``t_win`` is the solver's own the step and settle rule window, so both gains use one set of
+    sample times (N-1). The settle is max(10 T, 20/lambda), not 10 T.
     ``kind`` is the perturbed coefficient, ``p(t) = amplitude cos(omega t)``
     relative: ``'absorption'`` takes sigma_a (1 + p); ``'fission'`` takes
     nu_sigma_f (1 + p) in both places it acts, the prompt production
@@ -474,8 +471,8 @@ N1_AMPLITUDES = (0.32, 0.08, 0.02, 0.005)
 
 
 def _n1_mode(kind):
-    """N-1's mode: uniform relative absorption (card N-1) or uniform
-    relative fission (owner ruling "Add fission N-1", 2026-10-27), group
+    """N-1's mode: uniform relative absorption (N-1) or uniform
+    relative fission (added later), group
     0."""
     if kind == 'absorption':
         return ns.absorption_mode('A', shape=ns.uniform(), groups=0,
@@ -493,15 +490,12 @@ def _td_run_stagnant(system, mode, omega, amplitude, N=256, linear=False):
                    amplitude, N=N, linear=linear, start='cos', scheme='cn')
 
 
-# Default-leg budget (card: 180 s for the two modules together, on owl's
-# times, owner ruling after R1). With the fission N-1 added the default leg
-# took 259.2 s on owl (6 threads, both modules alone, run r2-default-noskip,
-# load 10-17), so the slowest default nodes run with MSRNOISE_TD_FULL=1 only
-# (owner budget rule), slowest first: N-1[1.0-absorption] (43.9 s),
-# N-1[1.0-fission] (38.1 s) and N-1[0.1-absorption] (30.1 s); with the first
-# two only the leg still took 198.2 s (load 12-19). The default leg keeps
-# N-1[0.1-fission], which also exercises the bilinear term's fission
-# entries (and MU5, the dropped dA dx, is killed there and by M-1 1-G).
+# Budget of the default run (180 s for this module and the linear one together,
+# on the reference machine with 6 threads): the slowest N-1 nodes, N-1[1.0-absorption]
+# (43.9 s), N-1[1.0-fission] (38.1 s) and N-1[0.1-absorption] (30.1 s), run with
+# MSRNOISE_TD_FULL=1 only. The default run keeps N-1[0.1-fission], which also
+# exercises the bilinear term's fission entries (a dropped dA dx fails there and
+# in the 1-G case of M-1).
 _N1_DEFAULT_SKIP = {('absorption', 1.0), ('fission', 1.0),
                     ('absorption', 0.1)}
 

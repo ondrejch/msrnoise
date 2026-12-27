@@ -1,8 +1,8 @@
-"""msrnoise.density_void, card TASK-20261211-02 phase DV1: salt expansion
+"""msrnoise.density_void: salt expansion
 with leakage and removal in the feedback kernel.
 
-Criteria of the card (DE-0 to DE-8), each against a reference written in
-tests/density_void_exact.py from the card (D1-D3), never from
+Criteria (DE-0 to DE-8), each against a reference written in
+tests/density_void_exact.py from the specification (leakage, law, and thermal rows), never from
 msrnoise.density_void:
 
 * DE-0 zero identities: SaltExpansion(0.0, S-mix) against
@@ -14,7 +14,7 @@ msrnoise.density_void:
        (<= 1e-8), homogeneity L'(D)[D] = L(D) - L_bc (<= 4e-15), a smooth
        non-uniform base D (as (a));
 * DE-2 B_T's salt columns against [A(+1 K in node j) - A(-1 K)] x0/2 of
-       flowing.coupled_block_arrays with the D2 law: nodes 1 <= 1e-10,
+       flowing.coupled_block_arrays with the expansion law: nodes 1 <= 1e-10,
        nodes 4 and 'cells' <= 1e-6 of the column's largest entry; graphite
        columns exactly zero; the precursor rows of dA exactly zero;
 * DE-3 uniform-temperature reactivity against the stretched medium's exact
@@ -24,17 +24,17 @@ msrnoise.density_void:
 * DE-4 (a) FX-D: the closed loop at nodes 1 against the exact loop algebra
        on F6 columns plus shooting responses for the leakage (and removal)
        parts, FX-1's rule (2e-2 where R_c est <= 2e-3, at least 100 judged
-       group values); (b) RT-1's three rules with S-mix;
+       group values); (b) the three rules of tests/test_feedback_routes.py with S-mix;
 * DE-5 removal: B_T's salt column equals minus RemovalTerm's forcing within
        8.9e-16 of its largest entry;
 * DE-6 refusals; DE-7 stagnant systems (leakage part exactly zero, analytic
        reactivity); DE-8 the reactivity split, reported.
 
-Additions of the test author (each named in its docstring): B_T against an
-exact (step-free) reference of the D2 law at 1e-12 on every node choice
+Additions of the test (each named in its docstring): B_T against an
+exact (step-free) reference of the expansion law at 1e-12 on every node choice
 (DE-2x), a per-group share set on tN2 (S-mix2; kills a scatter share read
 by the destination group), a 2-G system with self-scatter (the removal
-derivative's diagonal stays zero), the channel arrays against the D2
+derivative's diagonal stays zero), the channel arrays against the expansion law
 formulas byte for byte, the kernel record's D and scatter keys (also with a
 thermal window and attached cells), DE-2 on tZ2 at nodes 4 and 'cells' (a
 right zero-flux face outside node 0), the leakage derivative on robin faces
@@ -45,7 +45,7 @@ Default leg: DE-0 on tZ 64, tN2 32 and C2; DE-3 with tZ2's exact alpha
 pinned (recomputed in the full leg); DE-4a on tZ 512 at omega 0.1, 1 and
 10 rad/s with r_T 1; DE-4b on tZ and tN2 at 16 cells, nodes 1. The full
 leg (MSRNOISE_DV_FULL=1, cluster: about 2 min) adds DE-0 on C1-C4 and both
-node choices everywhere, DE-3's tZ2 recomputation, DE-4a as the card
+node choices everywhere, DE-3's tZ2 recomputation, DE-4a as the specification
 states it (tZ 512 and tZ2 256, FX_OMEGA, r_T 0 and 1) and DE-4b with nodes
 'cells'.
 """
@@ -66,13 +66,13 @@ import density_void_exact as dx
 import feedback_exact as fx
 
 FULL = os.environ.get('MSRNOISE_DV_FULL') == '1'
-full_only = pytest.mark.skipif(not FULL, reason='MSRNOISE_DV_FULL=1 (cluster leg)')
+full_only = pytest.mark.skipif(not FULL, reason='opt-in: MSRNOISE_DV_FULL=1')
 
 BV = dx.BETA_V
 EPS = fx.EPS
 OMEGAS = (1e-4, 1e-2, 1.0, 1e2)
 FX_OMEGA = (1e-4, 1e-3, 1e-2, 0.1, 0.5, 1.0, 10.0, 100.0, 1000.0)
-# card DE-3 pins (exact doubles): tZ2's exact alpha from the stretched medium, k0
+# DE-3 pins (exact doubles): tZ2's exact alpha from the stretched medium, k0
 # (recomputed by test_de3_tz2_exact_pin in the full leg, 7 s per critical solve)
 TZ2_ALPHA_EX = -6.91213304473706e-05
 S_MIX2 = {'sigma_a': [0.8, 0.6], 'nu_sigma_f': [1.0, 0.7], 'D': [0.9, 0.5],
@@ -180,7 +180,7 @@ def test_de0b_zero_expansion_equals_zero_production(key, nodes):
 @pytest.mark.parametrize('key', [('tZ', 64), ('tN2', 32), 'C1'], ids=_id)
 def test_de0b_zero_channel_arrays_are_plus_zero(key):
     """DE-0(b), addition: the zero channel's arrays are +0.0 (no sign bit),
-    of the shapes the card states: derivatives (2, G) each,
+    of the shapes the specification states: derivatives (2, G) each,
     leakage_derivatives (2, G), removal_derivatives (2, G, G)."""
     s = dx.system_by_key(key)
     z = expansion(dx.S_MIX, 0.0)
@@ -225,7 +225,7 @@ def test_de0c_no_leakage_no_removal_equals_density_channels(key):
 
 
 # ===========================================================================
-# D2 arrays (addition) and the kernel record
+# Law arrays (addition) and the kernel record
 # ===========================================================================
 
 def self_scatter_system(n=32):
@@ -239,9 +239,9 @@ def self_scatter_system(n=32):
 
 
 @pytest.mark.parametrize('which', ['tN2-mix', 'tN2-mix2', 'tN2s-mix2', 'tZ-mix', 'C3-mix2'])
-def test_d2_channel_arrays_against_the_law(which):
+def test_law_channel_arrays_against_the_law(which):
     """Addition: derivatives, leakage_derivatives, removal_derivatives byte
-    for byte against D2 written here (-beta_V s_a,g sigma_a,g, -beta_V s_f,g
+    for byte against the expansion law written here (-beta_V s_a,g sigma_a,g, -beta_V s_f,g
     nu_sigma_f,g, +beta_V s_D,g D_g, -beta_V s_S,h scatter[g, h] for g != h,
     the diagonal and row 1 (graphite) +0.0), on the critical values. tN2s
     has self-scatter (its diagonal stays zero); S-mix2 has per-group shares
@@ -267,7 +267,7 @@ def test_d2_channel_arrays_against_the_law(which):
     assert same_bits(e.removal_derivatives(s), want)
 
 
-def test_d2_kernel_and_reactivity_records_carry_d_and_scatter():
+def test_law_kernel_and_reactivity_records_carry_d_and_scatter():
     """Addition: the kernel record's channel derivatives gain D and scatter
     (salt rows the law's, graphite rows zero) for a SaltExpansion only, and
     reactivity_coefficients' record the same; ProductionChannels' records
@@ -281,7 +281,7 @@ def test_d2_kernel_and_reactivity_records_carry_d_and_scatter():
     assert cd['D']['salt'] == e.leakage_derivatives(s)[0].tolist()
     assert cd['D']['graphite'] == [0.0, 0.0]
     assert cd['scatter']['salt'] == e.removal_derivatives(s)[0].tolist()
-    # fix round 2 (MN3): the layout note belongs to the windowed record only
+    # the layout note belongs to the windowed record only
     assert set(cd) == {'sigma_a', 'nu_sigma_f', 'D', 'scatter'}
     rc = fb.reactivity_coefficients(s, model(s, e))
     assert rc['record']['channel_derivatives_per_cm_K']['D'] == e.leakage_derivatives(s).tolist()
@@ -315,8 +315,8 @@ def window_thermal(system, channels, nodes):
 @pytest.mark.parametrize('key, sk', [(('tZ', 64), 'mix'), (('tN2', 32), 'mix2')],
                          ids=['tZ64-mix', 'tN232-mix2'])
 @pytest.mark.parametrize('nodes', [1, 'cells'])
-def test_d2_window_records_carry_d_and_scatter(key, sk, nodes):
-    """Addition (fix of REV-0a6416f-01): with a thermal window (25, 75) cm
+def test_law_window_records_carry_d_and_scatter(key, sk, nodes):
+    """Addition: with a thermal window (25, 75) cm
     and attached cells, the per-cell (masked) channel record of the kernel
     (augmented_block's and kernel's derived record) and of
     reactivity_coefficients carry D and scatter as {salt, graphite}: salt
@@ -363,8 +363,8 @@ def test_d2_window_records_carry_d_and_scatter(key, sk, nodes):
 @pytest.mark.parametrize('key, sk', [(('tZ', 64), 'mix'), (('tN2', 32), 'mix2')],
                          ids=['tZ64-mix', 'tN232-mix2'])
 @pytest.mark.parametrize('nodes', [1, 'cells'])
-def test_d2_window_reactivity_equals_no_window(key, sk, nodes):
-    """Addition (fix of REV-930db22-01, kills W5: the D and scatter moves
+def test_law_window_reactivity_equals_no_window(key, sk, nodes):
+    """Addition (kills W5: the D and scatter moves
     skipped when a window has attached cells). A uniform +-1 K is a static
     perturbation: the heat transport and the window do not enter k. The
     window changes only where the graphite channel acts, and a
@@ -484,7 +484,7 @@ def test_de1_robin_faces_and_gamma_checks():
 @pytest.mark.parametrize('faces', [('Vacuum', 'reflecting'), ('reflecting', 'zeroflux'),
                                    ('periodic', 'periodic')], ids=lambda f: f'{f[0]}-{f[1]}')
 def test_de1_unknown_face_name_refused(faces):
-    """Addition (REV-3e24731-02): an unknown face name on either side
+    """Addition: an unknown face name on either side
     raises ValueError naming the boundary, as flowing.leakage refuses it
     (never read as reflecting)."""
     mesh = slab_1d(dx.L_CM, 16)
@@ -505,7 +505,7 @@ def _de2_params():
         for nodes in (1, 4, 'cells'):
             out.append(pytest.param(key, nodes, 'mix', id=f'{_id(key)}-{nodes}-mix'))
     # tZ2 (zero-flux faces at both ends) at several nodes: the right face's term lands
-    # in the last node's column (REV-3e24731-01; at nodes 1 node[0] == node[-1])
+    # in the last node's column (at nodes 1 node[0] == node[-1])
     for nodes in (4, 'cells'):
         out.append(pytest.param(('tZ2', 64), nodes, 'mix', id=f'tZ264-{nodes}-mix'))
     for nodes in (1, 4):
@@ -529,7 +529,7 @@ def _de2_case(key, nodes, sk):
 @pytest.mark.parametrize('key, nodes, sk', _de2_params())
 def test_de2_bt_against_block_central_difference(key, nodes, sk, record_property):
     """DE-2: column (salt, j) of B_T against [A(+1 K in node j) - A(-1 K in
-    node j)] x0/2, A = flowing.coupled_block_arrays with the D2 law's
+    node j)] x0/2, A = flowing.coupled_block_arrays with the expansion law's
     per-cell arrays at omega 1 rad/s: nodes 1 <= 1e-10, nodes 4 and 'cells'
     <= 1e-6 of the column's largest entry; graphite columns exactly zero.
     Additions: S-mix2 (per-group shares) on tN2, the self-scatter tN2s, tZg
@@ -554,7 +554,7 @@ def test_de2_bt_against_block_central_difference(key, nodes, sk, record_property
 @pytest.mark.parametrize('key, nodes, sk', _de2_params())
 def test_de2x_bt_against_exact_reference(key, nodes, sk, record_property):
     """DE-2x (addition): B_T's salt columns against the step-free reference
-    of the D2 law (cross sections by the block's affine dependence, leakage
+    of the expansion law (cross sections by the block's affine dependence, leakage
     by the bracket form of dK) within 1e-12 of each column's largest entry,
     and the precursor rows equal to the law's fission births (they carry no
     leakage and no removal: with nu_sigma_f share 0 they are exactly 0)."""
@@ -572,7 +572,7 @@ def test_de2x_bt_against_exact_reference(key, nodes, sk, record_property):
 
 @pytest.mark.parametrize('key', [('tZ', 64), ('tN2', 32)], ids=_id)
 def test_de2_precursor_rows_carry_no_leakage_or_removal(key):
-    """DE-2 (the card's 'neutron rows only'): with sigma_a and nu_sigma_f
+    """DE-2 (the specified 'neutron rows only'): with sigma_a and nu_sigma_f
     shares 0 the salt columns of B_T are zero on every precursor row, and
     the precursor columns of dA (the law at +1 K minus at -1 K) are zero."""
     s = dx.system_by_key(key)
@@ -607,8 +607,8 @@ def test_de3_reactivity_against_stretched_exact(key, record_property):
     """DE-3: reactivity_coefficients with SaltExpansion(2.0e-4, S-one)
     against alpha_ex = k0 (1/k(-1 K) - 1/k(+1 K))/2 of the stretched medium
     (flowing.critical_nu_sigma_f on rho L at rho u): |alpha_FV/alpha_ex - 1|
-    within the card's bound per mesh. The graphite channel is exactly 0.
-    Margins (owl): tZ 2.98x, 2.83x, 2.94x; tZ2 2.78x, 3.11x: the errors are
+    within the specified bound per mesh. The graphite channel is exactly 0.
+    Margins (reference machine): tZ 2.98x, 2.83x, 2.94x; tZ2 2.78x, 3.11x: the errors are
     the FV discretization (O(dx^2)), not roundoff."""
     s = dx.system_by_key(key)
     r = fb.reactivity_coefficients(s, model(s, expansion(dx.S_ONE)))
@@ -621,7 +621,7 @@ def test_de3_reactivity_against_stretched_exact(key, record_property):
 
 
 def test_de3_tz_exact_value():
-    """DE-3 reference (the card's probe): tZ's exact alpha -9.9040597957e-6
+    """DE-3 reference (the specified probe): tZ's exact alpha -9.9040597957e-6
     /K, to 1e-10 relative (the critical search's tolerance is 1e-13 on
     nu_sigma_f, the coefficient's step 2e-4)."""
     a = _alpha_ex('tZ')
@@ -631,8 +631,8 @@ def test_de3_tz_exact_value():
 @full_only
 def test_de3_tz2_exact_pin():
     """DE-3 (full leg): the pinned tZ2 alpha_ex recomputed from the stretched
-    medium (three 2-G critical solves, about 21 s on owl), within 1e-8
-    relative of the pin (and of the card's probe -6.9121330447e-5)."""
+    medium (three 2-G critical solves, about 21 s on the reference machine), within 1e-8
+    relative of the pin (and of the specified probe -6.9121330447e-5)."""
     a = dx.alpha_exact(dx.tZ2(64))
     assert abs(a['alpha']/TZ2_ALPHA_EX-1.0) <= 1e-8
     assert abs(a['alpha']/-6.9121330447e-5-1.0) <= 1e-10
@@ -661,7 +661,7 @@ def test_de3a_stretch_identity(key, rho, record_property):
 
 
 # ===========================================================================
-# DE-4a FX-D, DE-4b RT-1
+# DE-4a FX-D, DE-4b comparison of the routes
 # ===========================================================================
 
 def fx_modes(system):
@@ -683,7 +683,7 @@ def _fxd(key, omegas, r_values, record_property):
             for k, w in enumerate(omegas):
                 for m, mode in enumerate(('abs', 'fis', 'inlet')):
                     ex = dx.fxd_exact(key, w, BV, sh, r, mode)
-                    # the card: the shooting route's sign and unit calibrated on the
+                    # the specification: the shooting route's sign and unit calibrated on the
                     # absorption column (reported; a sign or factor mismatch stops)
                     assert abs(ex['c']+1.0) <= 1e-3, ex['c']
                     K = kr['K'][k, :, m]
@@ -703,7 +703,7 @@ def _fxd(key, omegas, r_values, record_property):
 def test_de4a_fxd_default_tz512():
     """DE-4a, default leg: FX-D on tZ 512, nodes 1, r_T 1, omega 0.1, 1 and
     10 rad/s, modes abs, fis, inlet, channels S-one and leakage-only;
-    FX-1's rule (2e-2 where R_c est <= 2e-3). Worst on owl 4.4e-3 (margin
+    FX-1's rule (2e-2 where R_c est <= 2e-3). Worst on the reference machine 4.4e-3 (margin
     4.5x), an FV discretization error."""
     worst, judged = _fxd(('tZ', 512), (0.1, 1.0, 10.0), (1.0,), lambda *a: None)
     assert judged >= 18
@@ -712,10 +712,10 @@ def test_de4a_fxd_default_tz512():
 
 @full_only
 @pytest.mark.parametrize('key', [('tZ', 512), ('tZ2', 256)], ids=_id)
-def test_de4a_fxd_card(key, record_property):
-    """DE-4a as the card states it (full leg): tZ 512 and tZ2 256, nodes 1,
+def test_de4a_fxd_spec(key, record_property):
+    """DE-4a as the specification states it (full leg): tZ 512 and tZ2 256, nodes 1,
     r_T 0 and 1, FX_OMEGA, modes abs, fis, inlet, channels S-one and
-    leakage-only, at least 100 judged group values. Worst on owl: tZ 512
+    leakage-only, at least 100 judged group values. Worst on the reference machine: tZ 512
     7.1e-3 (2.8x), tZ2 256 1.62e-2 (1.24x, omega 0.5 rad/s), the FV
     discretization error of the 2-G closed loop at 256 cells."""
     worst, judged = _fxd(key, FX_OMEGA, (0.0, 1.0), record_property)
@@ -767,11 +767,11 @@ def _route_b_bound(p, m):
 
 @pytest.mark.parametrize('name, nodes', _rt_configs())
 def test_de4b_rt1_three_rules(name, nodes, record_property):
-    """DE-4b: RT-1's three rules on tZ and tN2 at 16 cells, r_T 0.5,
+    """DE-4b: the three rules of tests/test_feedback_routes.py on tZ and tN2 at 16 cells, r_T 0.5,
     RT_OMEGA, S-mix, the fixture modes (inlet on flowing) and detectors:
     route A against the 50-digit route C (state and kernel forms, 10
     kappa_1 eps), route B assembled here with the expansion's columns built
-    from the D2 law (density_void_exact.route_b_expansion) and the module's
+    from the expansion law (density_void_exact.route_b_expansion) and the module's
     route 'loop' under route B's bound."""
     c = _rt_case(name, nodes)
     N = c['N']
@@ -847,7 +847,7 @@ def test_de8_reactivity_split_reported(key, record_property):
     removal (scatter); the parts add up to the whole within 1e-6 of the
     largest part (linear in beta_V up to the second-order terms of the
     central difference; tN2's whole, 4.1e-10 /K, is a near-cancellation of
-    parts of order 1e-5); tZ's two parts are nearly equal (the card's probe:
+    parts of order 1e-5); tZ's two parts are nearly equal (the specified probe:
     -4.952e-6 each), the 1-G removal part is exactly 0 and the 2-G leakage
     and removal parts are nonzero (2-G tZ2), the leakage part negative
     (expansion raises D)."""
@@ -873,7 +873,7 @@ def test_de3_reactivity_moves_d_and_scatter_not_xs_only():
     """Addition (kills a k_of that ignores D or scatter): on tZ2 64 the
     leakage-only and the removal-only coefficients are not zero and differ
     from each other; on the reflecting tN2 the leakage-only coefficient is
-    small (the card's 4.1e-10 /K at 256 cells, judged only in order: below
+    small (the specified 4.1e-10 /K at 256 cells, judged only in order: below
     1e-8) and the removal-only one is not."""
     s = dx.tZ2(64)
     a_leak = fb.reactivity_coefficients(s, model(s, expansion(dx.S_LEAK)))['alpha_salt_per_K']
@@ -970,10 +970,8 @@ def test_de6_cell_system_refused():
 
 
 def test_de6_at_power_solve_accepts_expansion():
-    """DE-6, retargeted at DV4 (card TASK-20261211-02 DV4 lifts the DV1
-    refusal; its intent, at_power's handling of a SaltExpansion model, is
-    kept): at_power.solve with a SaltExpansion(2.0e-4, S-mix) model at 8 MW
-    returns a state with per-cell D and scatter, D the D2 law at the stored
+    """DE-6, at_power's handling of a SaltExpansion model: at_power.solve with a SaltExpansion(2.0e-4, S-mix) model at 8 MW
+    returns a state with per-cell D and scatter, D the expansion law at the stored
     node salt temperatures (D_ref (1 + beta_V s_D T_j), within the Picard
     tolerance), and its record carries 'D_scatter'."""
     from msrnoise import at_power
@@ -989,7 +987,7 @@ def test_de6_at_power_solve_accepts_expansion():
 
 
 def test_de6_at_power_kernel_refuses_a_state_without_its_d_law():
-    """DE-6, retargeted at DV4: at_power.kernel on the state of production
+    """DE-6: at_power.kernel on the state of production
     channels whose model is replaced by a SaltExpansion
     (dataclasses.replace; nonzero temperatures, no per-cell D) raises
     ValueError naming the cause (the state lacks the per-cell D and scatter
@@ -1012,7 +1010,7 @@ def test_de6_at_power_kernel_refuses_a_state_without_its_d_law():
 
 def test_de6_time_domain_refuses_expansion():
     """DE-6: time_domain.from_noise_system with a SaltExpansion model raises
-    ValueError naming salt expansion (OQ-6); with production channels it
+    ValueError naming salt expansion; with production channels it
     builds."""
     from msrnoise import time_domain
     s = dx.system_by_key(('tZ', 32))
@@ -1023,7 +1021,7 @@ def test_de6_time_domain_refuses_expansion():
 
 def test_de6_feedback_model_accepts_expansion_only_among_new_objects():
     """DE-6 (the API): FeedbackModel accepts SaltExpansion, and still refuses
-    any other object; describe() names the form and the card."""
+    any other object; describe() names the form and the specification."""
     s = dx.system_by_key(('tZ', 32))
     e = expansion(dx.S_MIX)
     m = model(s, e)
@@ -1031,7 +1029,7 @@ def test_de6_feedback_model_accepts_expansion_only_among_new_objects():
     d = e.describe()
     assert d['form'] == 'expansion' and d['beta_V_per_K'] == BV
     assert d['shares'] == {'sigma_a': 0.8, 'nu_sigma_f': 1.0, 'D': 0.9, 'scatter': 0.7}
-    assert 'TASK-20261211-02' in d['card']
+    assert d['card'] == 'docs/METHODS.md, "Salt expansion"'
     with pytest.raises(ValueError):
         fb.FeedbackModel(thermal(s), object())
     d2 = dv.SaltExpansion(BV, {'sigma_a': 0.5}).describe()

@@ -3,7 +3,6 @@ key: suzuki-shimazu-2008-jnst45
 citation: N. Suzuki and Y. Shimazu, Reactivity-Initiated-Accident Analysis without Scram of a Molten Salt Reactor, Journal of Nuclear Science and Technology 45(6) (2008) 575-581
 doi: 10.1080/18811248.2008.9711881
 kind: journal
-file: lit:pazsit/Reactivity Initiated Accident Analysis without Scram of a Molten Salt Reactor.pdf
 pages: 8
 relevance: low
 topics: [msr-kinetics, point-kinetics, delayed-neutrons]
@@ -69,7 +68,7 @@ Table 2 (p. 577), delayed neutron constants:
 | 5 | 1.57349e-4 | 1.23167e+0 |
 | 6 | 9.61766e-5 | 3.13831e+0 |
 
-Their sum is 2.7965e-3 (writer's sum, not of record). The paper calls
+Their sum is 2.7965e-3 (our sum). The paper calls
 them core-averaged kinetic parameters from CITATION (p. 577); whether
 they are adjoint-weighted is not stated.
 
@@ -80,8 +79,8 @@ they are adjoint-weighted is not stated.
 - Table 5 (p. 579): temperature 0.07, xenon 0.10, entrained gas 0.02,
   fuel circulation 0.04%dk/k (sum 0.23, p. 579).
 - Transit times: core 28.5 s, external loop 8.1 s (p. 579); bias
-  `rho_0` = 0.04%dk/k. Writer's recomputation from Table 2 with eq.
-  (3): 0.0398%dk/k (scratch, not of record).
+  `rho_0` = 0.04%dk/k. Our recomputation from Table 2 with eq.
+  (3): 0.0398%dk/k (our check).
 - Table 1 (p. 576): 350 MWth, 150 MWe; core radius/height 2.0/4.0 m;
   graphite 70 vol%; heat exchanger and loop data; primary loop length
   7.2 m at 1.2 m/s; salt LiF-BeF2-ThF4-UF4 with 16.0, 12.0 and
@@ -116,8 +115,7 @@ feedback.
   `transport.precursor_operator` with a single cell of length `L`
   gives `(lambda + s + (u/L)(1 - H)) C`, `H = r exp(-(lambda + s)
   tau)`, which is the frequency-domain precursor line above with
-  `r = 1`, `tau = tau_L`, `L/u = tau_C` (writer's observation from the
-  code at base `cb88993`). More cells give the distributed balance
+  `r = 1`, `tau = tau_L`, `L/u = tau_C` (our observation from the code). More cells give the distributed balance
   `(lambda + s) C + u dC/dx` that msrnoise solves.
 
 ## Cautions
@@ -126,12 +124,12 @@ feedback.
   Reactor" has no value, "Total Volume" shows 15.7 m^3, "Flow Rate"
   20.2 m^3 and "Temperature Inlet/Outlet" 0.55 m^3/s and 840 K/980 K.
   Read as: volume in reactor 15.7 m^3, total volume 20.2 m^3, flow rate
-  0.55 m^3/s, 840/980 K. Writer's check, not of record: 28.5 s x 0.55
+  0.55 m^3/s, 840/980 K. Our check: 28.5 s x 0.55
   m^3/s = 15.7 m^3 and 8.1 s x 0.55 m^3/s = 4.5 m^3 (15.7 + 4.5 =
   20.2), consistent with the transit times quoted as volume over flow
   rate (p. 579).
 - Table 4: the dollar values imply a delayed fraction of 0.289% for
-  one rod and 0.279-0.280% for two and three (writer's ratios); the
+  one rod and 0.279-0.280% for two and three (our ratios); the
   Table 2 sum is 0.280%. The one-rod row is inconsistent.
 - Two equations are numbered (3) (pp. 578 and 579).
 - The text gives the void coefficient as 0.091 dk/k/%void (p. 579)

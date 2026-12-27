@@ -1,7 +1,7 @@
-"""API of the noise-output front end, P1 (card TASK-20261003-02):
+"""API of the noise-output front end:
 NoiseSystem constructors, Shape factories, Term / Mode / Detector
 validation and refusals, amplitude units, the electronics display and unit
-records, the spectral-layer builders and refusals, and a TFM-C kernel
+records, the spectral-layer builders and refusals, and a transient fission matrix kernel
 through spectra.detector_spectra.
 
 Expected values are derived here (cell overlaps, Gaussian and advected
@@ -221,14 +221,14 @@ def test_shape_validation():
     assert ns.explicit(np.ones(3)+1j).describe()['complex'] is True
 
 
-# Z1 (card TASK-20261025-01 P2, owner decision B77): an explicit shape with
+# Z1: an explicit shape with
 # no nonzero value is a zero-forcing shape, refused at construction. +0.0,
 # -0.0 and 0j are zero; no tolerance, so a subnormal entry is nonzero.
-B77_N = 512
-_Z1_ZEROS = [('zeros', np.zeros(B77_N)),
-             ('complex_zeros', np.zeros(B77_N, dtype=complex)),
-             ('negative_zeros', np.full(B77_N, -0.0)),
-             ('complex_negative_zeros', np.full(B77_N, complex(-0.0, -0.0))),
+ZERO_N = 512
+_Z1_ZEROS = [('zeros', np.zeros(ZERO_N)),
+             ('complex_zeros', np.zeros(ZERO_N, dtype=complex)),
+             ('negative_zeros', np.full(ZERO_N, -0.0)),
+             ('complex_negative_zeros', np.full(ZERO_N, complex(-0.0, -0.0))),
              ('one_cell', np.zeros(1)),
              ('int_list', [0]*7)]
 
@@ -236,7 +236,7 @@ _Z1_ZEROS = [('zeros', np.zeros(B77_N)),
 @pytest.mark.parametrize('values', [v for _, v in _Z1_ZEROS], ids=[i for i, _ in _Z1_ZEROS])
 def test_explicit_shape_of_zeros_is_refused(values):
     """Z1: ns.explicit and the Shape constructor itself raise ValueError
-    whose message contains 'explicit shape' and 'zero' (P2-R3: substrings,
+    whose message contains 'explicit shape' and 'zero' (substrings,
     not the whole message)."""
     for build in (lambda: ns.explicit(values), lambda: ns.Shape('explicit', values=values)):
         with pytest.raises(ValueError) as exc:
@@ -246,7 +246,7 @@ def test_explicit_shape_of_zeros_is_refused(values):
 
 
 def test_explicit_shape_finiteness_check_keeps_precedence():
-    """Z1 runs after the existing explicit check: an empty, a 2-D or a
+    """The zero-shape refusal runs after the existing explicit check: an empty, a 2-D or a
     non-finite array that is otherwise zero gets the old message, not the
     zero-forcing one."""
     for bad in (np.array([]), np.zeros((2, 2)), np.array([0.0, np.nan]),
@@ -258,16 +258,16 @@ def test_explicit_shape_finiteness_check_keeps_precedence():
 
 
 def _one_subnormal():
-    v = np.zeros(B77_N)
+    v = np.zeros(ZERO_N)
     v[137] = 5e-324                       # the smallest subnormal double
     return v
 
 
 _Z1_ACCEPTED = [('one_subnormal', _one_subnormal()),
-                ('imaginary_only', np.zeros(B77_N) + 1e-3j),
-                ('complex_real_only', np.ones(B77_N) + 0j),
-                ('one_negative_entry', np.r_[np.zeros(B77_N-1), -2.5]),
-                ('all_subnormal_1e-310', np.full(B77_N, 1.0e-310))]
+                ('imaginary_only', np.zeros(ZERO_N) + 1e-3j),
+                ('complex_real_only', np.ones(ZERO_N) + 0j),
+                ('one_negative_entry', np.r_[np.zeros(ZERO_N-1), -2.5]),
+                ('all_subnormal_1e-310', np.full(ZERO_N, 1.0e-310))]
 
 
 @pytest.mark.parametrize('values', [v for _, v in _Z1_ACCEPTED],
@@ -442,7 +442,7 @@ NON_DYADIC = [(100.0, 11), (100.0, 7), (1.0, 3), (37.3, 13), (0.9, 9)]
 
 @pytest.mark.parametrize('length,n', NON_DYADIC+[(100.0, 512), (100.0, 64)])
 def test_point_detector_on_interior_faces(length, n):
-    """REV-a7f570d-04: a point typed on an interior face belongs to the cell
+    """A point typed on an interior face belongs to the cell
     on its right on any mesh, for every spelling of the face (k L/n,
     k (L/n), (k/n) L, the decimal to 17, 15 or 13 significant digits, one
     ulp either side): all within 1e-12 L of the face. A point 1e-9 L off a
@@ -469,11 +469,11 @@ def test_point_detector_on_interior_faces(length, n):
 
 @pytest.mark.parametrize('length,n', NON_DYADIC)
 def test_window_over_the_whole_slab_is_uniform_bit_for_bit_on_non_dyadic_meshes(length, n):
-    """REV-93b7536-01 (V21): the window [0, L] detector equals the uniform
-    detector bit for bit, and the window shape [0, L] is all ones, also on
-    meshes whose cell edges are not dyadic (the contained-cell branch gives
-    each cell its exact width); a window typed on interior faces has unit
-    fractions inside and at most roundoff outside."""
+    """The window [0, L] detector equals the uniform detector bit for bit, and
+    the window shape [0, L] is all ones, also on meshes whose cell edges are
+    not dyadic (the contained-cell branch gives each cell its exact width); a
+    window typed on interior faces has unit fractions inside and at most
+    roundoff outside."""
     med = dict(D=1.0, v=2.2e5, sigma_a=1e-2, nu_sigma_f=1e-2, u=0.0)
     s = ns.stagnant_system(slab_1d(length, n), med, [{'beta': 0.0064, 'lambda': 0.0784}],
                            verified_band_rad_s=(1e-3, 1e3))
@@ -584,11 +584,11 @@ def test_kernel_record_and_refusals(flow1):
 
 
 def test_library_kernel_of_a_zero_forcing_mode_is_zero_without_an_error(flow1):
-    """OQ-5 default (card TASK-20261025-01 P2): the zero-forcing refusal is
+    """The default: the zero-forcing refusal is
     run_noise's only. The library still solves R2's mode (two uniform
     relative absorption terms, coefficients 1.0 and -1.0, which cancel
     exactly) and R3's (a gaussian at 200 cm, width 1 cm, exactly 0.0 at
-    every cell center of the 100 cm slab) on the card's grid and
+    every cell center of the 100 cm slab) on the specified grid and
     detectors: no error, K == 0 exactly, and the forcing exactly zero."""
     omega = np.geomspace(1.0e-2, 1.0e+3, 11)
     x = (np.arange(512) + 0.5)*(100.0/512)
@@ -676,7 +676,7 @@ def test_apsd_coherence_phase_helpers():
 
 
 def test_phase_range_on_the_negative_real_axis():
-    """REV-a7f570d-03: arg S_ij is np.angle, range [-pi, pi]: on the
+    """arg S_ij is np.angle, range [-pi, pi]: on the
     negative real axis +pi or -pi by the sign of the zero imaginary part;
     the Hermitian partner of an entry at +pi is -pi. The documented range
     says [-pi, pi]."""
@@ -692,10 +692,9 @@ def test_phase_range_on_the_negative_real_axis():
 
 
 def test_csd_checks_use_the_documented_1e_12_tolerance():
-    """REV-93b7536-01 (V19): check_csd (and the builders that use it) holds
-    Hermitian symmetry and positive semidefiniteness to rtol 1e-12, atol
-    1e-12 max|S|: a defect of 1e-14 relative passes, one of 1e-9 is
-    refused."""
+    """check_csd (and the builders that use it) holds Hermitian symmetry and
+    positive semidefiniteness to rtol 1e-12, atol 1e-12 max|S|: a defect of
+    1e-14 relative passes, one of 1e-9 is refused."""
     f = np.array([1.0])
     a = np.array([[2.0, 0.5+0.1j], [0.5-0.1j, 1.0]])
     for defect, ok in ((2e-14, True), (2e-9, False)):
@@ -768,7 +767,7 @@ def test_conventions_record():
 
 
 def test_propagate_csd_unchanged_contract():
-    """propagate_csd (imported by TFM-C) keeps S_y = K S_q K^H + S_e and its
+    """propagate_csd (imported by the transient fission matrix code) keeps S_y = K S_q K^H + S_e and its
     refusals."""
     rng = np.random.default_rng(3)
     k = rng.normal(size=(4, 3, 2))+1j*rng.normal(size=(4, 3, 2))
@@ -782,10 +781,10 @@ def test_propagate_csd_unchanged_contract():
         spectra.propagate_csd(k, -q)
 
 
-# ------------------------------------------------------------ TFM-C kernel
+# ------------------------------------------------------------ transient fission matrix kernel
 
 def test_tfm_c_kernel_through_detector_spectra():
-    """A TFM-C kernel K[omega, detector, mode] (the manufactured exact-kernel
+    """A transient fission matrix kernel K[omega, detector, mode] (the manufactured exact-kernel
     TFM of a small stagnant 1-G slab) passes through detector_spectra as a
     plain array: S_y = K S_q K^H (computed here), Hermitian PSD, f_hz =
     omega/(2 pi), and an electronics detector's APSD ratio is
@@ -817,7 +816,7 @@ def test_tfm_c_kernel_through_detector_spectra():
     assert np.nanmax(out['coherence']) <= 1+1e-12
 
 
-# ---- TASK-20261222-01 F4 (REV-75d63c6-60): a bool is no frequency, corner or band edge
+# ---- a bool is no frequency, corner or band edge
 
 def _bool_forms(good, at, flag=True):
     """The list ``good`` with element ``at`` a bool, in each container, and an
@@ -896,3 +895,62 @@ def test_f4_holds_bool(value, want):
     """The one test behind these refusals: a bool of either kind at any depth
     of a rectangular nesting, never an int, a float or a text."""
     assert spectra._holds_bool(value) is want
+
+
+# ---- a bool is no density and no level
+
+LEVELS = {         # call on a 1-D list of three values, and the name in the message
+    'to_one_sided_per_hz': (spectra.to_one_sided_per_hz, 'density'),
+    'to_one_sided_per_hz two-sided': (
+        lambda v: spectra.to_one_sided_per_hz(v, per='rad/s', sides='two'), 'density'),
+    'white_csd': (lambda v: spectra.white_csd([1.0, 2.0], v), 'white level'),
+    'lowpass_csd': (lambda v: spectra.lowpass_csd([1.0, 2.0], v, 3.0), 'low-pass level'),
+    'explicit_csd': (lambda v: spectra.explicit_csd([1.0, 2.0, 3.0], v), 'explicit CSD'),
+    'white_detector_noise': (lambda v: spectra.white_detector_noise([1.0, 2.0], v),
+                             'detector noise levels'),
+}
+
+
+@pytest.mark.parametrize('name', sorted(LEVELS))
+def test_bool_in_a_density_or_level_refused(name):
+    """A bool at the first or the last place of a list, a tuple or an object
+    array, and an all-bool array, is refused under the function's own name (a
+    cast reads it as 1 or 0); 1.0 and 0.0 at that place are accepted, with the
+    same bits from an array, a list and an object array."""
+    call, what = LEVELS[name]
+    for good, at, flag in (([1.0, 0.5, 2.5], 0, True), ([0.25, 2.0, 0.0], 2, False)):
+        want = call(np.array(good))
+        for same in (good, tuple(good), np.array(good, dtype=object)):
+            got = call(same)
+            assert got.dtype == want.dtype and got.tobytes() == want.tobytes()
+        for v in _bool_forms(good, at, flag):
+            with pytest.raises(ValueError, match=f'^{what} must hold numbers, not bool values'):
+                call(v)
+
+
+@pytest.mark.parametrize('name', ['to_one_sided_per_hz', 'white_csd', 'lowpass_csd',
+                                  'white_detector_noise'])
+@pytest.mark.parametrize('value', [True, False, np.True_, np.False_, np.array(True),
+                                   np.array(False, dtype=object), [True], [np.True_]])
+def test_bool_scalar_level_refused(name, value):
+    call, what = LEVELS[name]
+    with pytest.raises(ValueError, match=f'^{what} must hold numbers, not bool values'):
+        call(value)
+    assert np.array_equal(call(1), call(1.0))
+
+
+@pytest.mark.parametrize('flag', [True, np.True_])
+def test_bool_inside_a_level_matrix_refused(flag):
+    """In a real and in a complex Hermitian matrix, as a nested list, where
+    numpy gives the mixed list a numeric dtype."""
+    for m, good in (([[flag, 0.5], [0.5, 2.0]], [[1.0, 0.5], [0.5, 2.0]]),
+                    ([[2.0, 0.5j], [-0.5j, flag]], [[2.0, 0.5j], [-0.5j, 1.0]])):
+        assert np.asarray(m).dtype != bool
+        for call, what in (
+                (lambda v: spectra.white_csd([1.0], v), 'white level'),
+                (lambda v: spectra.lowpass_csd([1.0], v, 3.0), 'low-pass level'),
+                (lambda v: spectra.explicit_csd([1.0], [v]), 'explicit CSD'),
+                (spectra.to_one_sided_per_hz, 'density')):
+            assert np.all(np.isfinite(call(good)))
+            with pytest.raises(ValueError, match=f'^{what} must hold numbers, not bool values'):
+                call(m)

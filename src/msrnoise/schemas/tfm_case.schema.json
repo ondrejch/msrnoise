@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "tfm_case.schema.json",
-  "title": "TFM-C case (python -m msrnoise.workflows.run_tfm)",
-  "description": "A transient-fission-matrix kernel case: K[omega, detector, mode] of a manufactured 1-G FV TFM (source.kind = manufactured) or of pinned TFM-B eigenvalue exports (source.kind = exports); an exports case may add the TFM-C V6 identity gates (verification.identity) and the P5 reported diagnostics (reporting); operator.flow makes the fuel flow (TASK-20261012-04 P6: the manufactured flowing slab, or a flow network on a TFM-MSRE export); operator.delayed_columns replaces the delayed-born columns of a TFM-MSRE exports case by a delayed-column kernel set (TASK-20261012-04 P7b). Rules the schema cannot state are enforced by msrnoise.config.load_tfm_case.",
+  "title": "TFM kernel case (python -m msrnoise.workflows.run_tfm)",
+  "description": "A transient-fission-matrix kernel case: K[omega, detector, mode] of a manufactured 1-G FV TFM (source.kind = manufactured) or of pinned eigenvalue exports (source.kind = exports); an exports case may add identity checks (verification.identity) and the reported diagnostics (reporting); operator.flow makes the fuel flow (the manufactured flowing slab, or a flow network on an export with fuel salt); operator.delayed_columns replaces the delayed-born columns of an exports case with fuel salt by a delayed-column kernel set. Rules the schema cannot state are enforced by msrnoise.config.load_tfm_case.",
   "type": "object",
   "required": [
     "name",
@@ -140,13 +140,13 @@
             "path": {
               "type": "string",
               "minLength": 1,
-              "description": "An owner-ruling waiver record (JSON, kind 'msre gate waiver'), relative to the case file's directory unless absolute."
+              "description": "A JSON file (key kind: 'msre gate waiver'), relative to the case file's directory unless absolute."
             },
             "sha256": {
               "$ref": "#/$defs/sha256"
             }
           },
-          "description": "Opt-in (owner 2026-11-22, TASK-20261012-04 P11c): an owner-ruling record that names this gate record by its sha256 and waives the failed gate R4_lambda only; the run is then caveated. Absent: every required gate must pass."
+          "description": "Optional: a file that names this record by its sha256 and the one failed check of it that is accepted (R4_lambda); the results then carry a caveat. Absent: every required check must pass. Read by the optional module that reads the record; refused without that module."
         }
       }
     },
@@ -190,7 +190,7 @@
           "enum": [
             "prompt"
           ],
-          "description": "TASK-20261121-03 P1c: the kernel(s) apply to the prompt-born group only (fixed-source runs on prompt-born sources); the binned forms are skipped on the other born groups. Required under born_kernels resolved."
+          "description": "The kernel(s) apply to the prompt-born group only (fixed-source runs on prompt-born sources); the binned forms are skipped on the other born groups. Required under born_kernels resolved."
         }
       }
     },
@@ -226,21 +226,21 @@
             "own",
             "common"
           ],
-          "description": "TASK-20261121-03 P1c (diagnostic SD-1): 'own' (default: each kernel, and the pooled kernel, on the elements it samples) or 'common' (every kernel of the set, the pooled one and its leave-one-out and half pools included, restricted to the elements sampled by all of them; the others take the policy's fallback)."
+          "description": "'own' (default: each kernel, and the pooled kernel, on the elements it samples) or 'common' (every kernel of the set, the pooled one and its leave-one-out and half pools included, restricted to the elements sampled by all of them; the others take the policy's fallback)."
         },
         "kernel_term": {
           "enum": [
             "spread",
             "jackknife"
           ],
-          "description": "TASK-20261121-03 P1c (owner OQ-5): the kernel term of the band, 'spread' (default, TFM-C P7b3: sqrt(sum |Kbar_kappa - mean|^2 / (n (n - 1)))) or 'jackknife' (sqrt((n - 1)/n sum_j |K_(-j) - mean_j K_(-j)|^2), K_(-j) the replica mean with the pooled kernel without kernel j; at least 3 kernels), with the KT-2 halves statistic reported. source.fixed_source only."
+          "description": "The kernel term of the band, 'spread' (default: sqrt(sum |Kbar_kappa - mean|^2 / (n (n - 1)))) or 'jackknife' (sqrt((n - 1)/n sum_j |K_(-j) - mean_j K_(-j)|^2), K_(-j) the replica mean with the pooled kernel without kernel j; at least 3 kernels), with a statistic from the two halves of the set reported. source.fixed_source only."
         },
         "sources": {
           "enum": [
             "shared",
             "independent"
           ],
-          "description": "TASK-20261121-03 P5t (owner OQ-55): 'shared' (default when absent: the kernels share one source.h5, checked at binding) or 'independent' (each kernel on its own source: every kernel's source sha256 must equal its pin in source_sha256 and the pins be pairwise different). On source.fixed_source independent needs kernel_term jackknife and source_sha256; on reporting.cross_mesh.fixed_source it is accepted only when source.fixed_source is independent with jackknife and the same number of kernels, and cross-mesh kernel i must be primary kernel i's run (statepoint and source sha256) on the cross mesh."
+          "description": "'shared' (default when absent: the kernels share one source.h5, checked at binding) or 'independent' (each kernel on its own source: every kernel's source sha256 must equal its pin in source_sha256 and the pins be pairwise different). On source.fixed_source independent needs kernel_term jackknife and source_sha256; on reporting.cross_mesh.fixed_source it is accepted only when source.fixed_source is independent with jackknife and the same number of kernels, and cross-mesh kernel i must be primary kernel i's run (statepoint and source sha256) on the cross mesh."
         },
         "source_sha256": {
           "type": "object",
@@ -251,7 +251,7 @@
           "additionalProperties": {
             "$ref": "#/$defs/sha256"
           },
-          "description": "TASK-20261121-03 P5t: {kernel id: source.h5 sha256}, one pin per kernel of the set (sources independent only)."
+          "description": "{kernel id: source.h5 sha256}, one pin per kernel of the set (sources independent only)."
         }
       }
     },
@@ -303,11 +303,11 @@
           "analysis"
         ]
       },
-      "description": "TFM-C V6 identity gates (exports sources only; failure exits 1). Defaults are the card's preregistered values.",
+      "description": "Identity checks (exports sources only; failure exits 1).",
       "properties": {
         "gate_record": {
           "$ref": "#/$defs/id",
-          "description": "id of the pinned TFM-B gates_v2 record whose analysis/analysis.json holds each replica's resolved parameters (P3 convention) per mesh and grouping."
+          "description": "id of the pinned gate record whose analysis/analysis.json holds each replica's resolved parameters per mesh and grouping."
         },
         "analysis": {
           "type": "object",
@@ -320,13 +320,13 @@
             "path": {
               "type": "string",
               "minLength": 1,
-              "description": "analysis.json of a tools/tfm_b_p3.py analyze run, relative to the case file's directory unless absolute."
+              "description": "analysis.json of an eigenvalue replica set, relative to the case file's directory unless absolute."
             },
             "sha256": {
               "$ref": "#/$defs/sha256"
             }
           },
-          "description": "TASK-20261121-03 P5t (owner OQ-54): a pinned tools/tfm_b_p3.py analyze result (kind 'analysis', phase 'TFM-B P3') whose replicas[].resolved hold each replica's resolved parameters; the identity reference only (no gate is judged from it and it links no build). Exactly one of gate_record and analysis."
+          "description": "A pinned analysis of an eigenvalue replica set (kind 'analysis') whose replicas[].resolved hold each replica's resolved parameters; the identity reference only (no check is judged from it and it links no build). Exactly one of gate_record and analysis."
         },
         "parameters_rtol": {
           "$ref": "#/$defs/positive",
@@ -367,7 +367,7 @@
           "properties": {
             "rtol": {
               "$ref": "#/$defs/positive",
-              "description": "|Lambda_c^op/(k Lambda_TFM) - 1| on every operator with eigenvalue-moment kernels (card: 1e-6 on A, 1e-4 on R1)."
+              "description": "|Lambda_c^op/(k Lambda_TFM) - 1| on every operator with eigenvalue-moment kernels (TRIGA: 1e-6 on mesh A, 1e-4 on R1)."
             },
             "eigen_variant": {
               "$ref": "#/$defs/id",
@@ -393,7 +393,7 @@
             },
             "omega_max": {
               "$ref": "#/$defs/positive",
-              "description": "[rad/s] the gated band omega <= omega_max (default 10)"
+              "description": "[rad/s] the judged band omega <= omega_max (default 10)"
             },
             "rtol": {
               "$ref": "#/$defs/positive",
@@ -466,14 +466,14 @@
         },
         "no_kernel_share_max": {
           "$ref": "#/$defs/positive",
-          "description": "the P1 no-kernel production share of the fixed-source binding (default 1e-3)"
+          "description": "the no-kernel production share of the fixed-source binding (default 1e-3)"
         }
       }
     },
     "reporting": {
       "type": "object",
       "additionalProperties": false,
-      "description": "TFM-C P5 reported diagnostics of an exports case (never gated, except the discrepancy register with require_registered).",
+      "description": "Reported diagnostics of an exports case (never judged, except the discrepancy register with require_registered).",
       "properties": {
         "statistics": {
           "type": "object",
@@ -503,10 +503,10 @@
                   "description": "the systematic term |pooled - mean| enters the band at every omega strictly above this value [rad/s]"
                 }
               },
-              "description": "Uncertainty band of the replica mean (the point estimate), per point and per detector/mode: half-width = k_stat se + |pooled - mean| (the pooled-matrix estimate's departure, added linearly as a systematic term) for omega > pooled_bias_above_rad_s, k_stat se below. Needs pooled_estimate. Reported only: no gate, candidate or claim band uses it."
+              "description": "Uncertainty band of the replica mean (the point estimate), per point and per detector/mode: half-width = k_stat se + |pooled - mean| (the pooled-matrix estimate's departure, added linearly as a systematic term) for omega > pooled_bias_above_rad_s, k_stat se below. Needs pooled_estimate. Reported only: no check, candidate or claim band uses it."
             }
           },
-          "description": "P4 replica statistics of the primary (needs >= 2 replicas): pooled-matrix estimate with its bias flag and the leave-one-out jackknife (both default true), and optionally the uncertainty band with the pooled-vs-mean systematic term."
+          "description": "Replica statistics of the primary (needs >= 2 replicas): pooled-matrix estimate with its bias flag and the leave-one-out jackknife (both default true), and optionally the uncertainty band with the pooled-vs-mean systematic term."
         },
         "pk": {
           "type": "object",
@@ -609,7 +609,7 @@
               "$ref": "#/$defs/positive"
             }
           },
-          "description": "OD-3: claim K(omega) only where the cross-mesh spread is below these bounds (needs cross_mesh)."
+          "description": "Claim K(omega) only where the cross-mesh spread is below these bounds (needs cross_mesh)."
         },
         "spatial": {
           "type": "object",
@@ -689,7 +689,7 @@
               "description": "[lower, upper] edges of RAPID's overflow time bin [s] (two increasing positive numbers; PNE 176:105391 Table 4: [1e-3, 1] s): the overflow-bin sensitivity of l_eff (bins located by value). Optional: without it the sensitivity is not computed."
             }
           },
-          "description": "TFM-C P8 WP5 comparability (reported only): RAPID-comparable scalars (k_p, k_d, the prompt-method beta, l_eff, l_eff/k_p, -beta/Lambda) per replica and on the pooled-matrix primary, and the RAPID-slow variant of the primary (prompt-born columns lagged by 1/(1 + s l_eff), delayed-born columns instantaneous) on these modes and detectors, with its informative band. Needs a pooled, critical, delayed_kernel element primary; no absorption mode or detector and no production_kinetics detector among them."
+          "description": "Comparison with RAPID (reported only): RAPID-comparable scalars (k_p, k_d, the prompt-method beta, l_eff, l_eff/k_p, -beta/Lambda) per replica and on the pooled-matrix primary, and the RAPID-slow variant of the primary (prompt-born columns lagged by 1/(1 + s l_eff), delayed-born columns instantaneous) on these modes and detectors, with its informative band. Needs a pooled, critical, delayed_kernel element primary; no absorption mode or detector and no production_kinetics detector among them."
         }
       }
     },
@@ -737,18 +737,18 @@
           "items": {
             "$ref": "#/$defs/pinned"
           },
-          "description": "TFM-B eigenvalue exports; sha256 is the export's npz sha256 (the open_artifact pin)."
+          "description": "Eigenvalue exports of tools/tfm_openmc.py (or of another exporter that an optional module reads); sha256 is the export's npz sha256 (the open_artifact pin)."
         },
         "fixed_source": {
           "$ref": "#/$defs/pinned_fixed_source",
-          "description": "Fixed-source kernel (TFM-B fixed-source check or TFM-C fixed-source kernel) bound to the replicas (binned kernel forms), or a kernel replica set; sha256 is the npz sha256 of each kernel."
+          "description": "Fixed-source kernel bound to the replicas (binned kernel forms), or a kernel replica set; sha256 is the npz sha256 of each kernel."
         },
         "gate_records": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/pinned_gate_record"
           },
-          "description": "TFM-B gates_v2 records for build linkage; sha256 is the record manifest's sha256."
+          "description": "Records that link the OpenMC builds of the runs, only for exports that an optional module reads; refused without that module. sha256 is the record manifest's sha256."
         },
         "compare_h5": {
           "type": "boolean"
@@ -767,13 +767,13 @@
             "path": {
               "type": "string",
               "minLength": 1,
-              "description": "The redacted build record of the cluster build of record (JSON), relative to the case file's directory unless absolute."
+              "description": "A JSON file that describes a build of OpenMC on a cluster, relative to the case file's directory unless absolute."
             },
             "sha256": {
               "$ref": "#/$defs/sha256"
             }
           },
-          "description": "TASK-20261121-03 P4t: the redacted cluster build record, required to bind a fixed-source kernel of the cluster build of record (a CE version-2 kernel whose manifest build_record is null); sha256 must be the package pin (msrnoise.tfm.readers.TFM_C_NECLUSTER_BUILD_RECORD_SHA256). Applied to source.fixed_source (single and set) and reporting.cross_mesh.fixed_source; refused when neither is given or no opened kernel takes the cluster path."
+          "description": "The build record that a fixed-source kernel from a cluster needs when its manifest has a null build_record. An optional module reads such kernels and knows the one sha256 that is accepted; refused without that module, when no fixed-source kernel is given (source.fixed_source, single or set, or reporting.cross_mesh.fixed_source), and when no given kernel needs it."
         }
       }
     },
@@ -831,7 +831,7 @@
             "independent",
             "resolved"
           ],
-          "description": "TASK-20261121-03 P1c: 'independent' (the default without the key: every born group's columns share the (dest, born) element kernel, the stated born-type independence assumption) or 'resolved' (born-group element kernels F_i^(h) from the born-type moment tallies of tally sets p3bt / full-bt; a fixed-source binding must declare born: prompt; grouping blind is identical to independent). Rules the schema cannot state are enforced by msrnoise.config.load_tfm_case."
+          "description": "'independent' (the default without the key: every born group's columns share the (dest, born) element kernel, the stated born-type independence assumption) or 'resolved' (born-group element kernels F_i^(h) from the moment tallies by born type; a fixed-source binding must declare born: prompt; grouping blind is identical to independent). Rules the schema cannot state are enforced by msrnoise.config.load_tfm_case."
         }
       }
     },
@@ -842,7 +842,7 @@
         "replicas"
       ],
       "additionalProperties": false,
-      "description": "Replaced delayed-born columns (TASK-20261012-04 P7b, W3; msrnoise.tfm.validate.bind_delayed_columns): TFM-MSRE P7 delayed-column kernels of independent uniform-in-fuel fixed-source runs (one, or a set of at least two; the pooled kernel is the point kernel) replace the delayed-born columns of the pooled grouping and their time kernels, for every production type. Exports sources (TFM-MSRE exports) only. Rules the schema cannot state are enforced by msrnoise.config.load_tfm_case.",
+      "description": "Replaced delayed-born columns (msrnoise.tfm.validate.bind_delayed_columns): delayed-column kernels of independent uniform-in-fuel fixed-source runs (one, or a set of at least two; the pooled kernel is the point kernel) replace the delayed-born columns of the pooled grouping and their time kernels, for every production type. Exports sources with fuel salt only. Rules the schema cannot state are enforced by msrnoise.config.load_tfm_case.",
       "properties": {
         "id": {
           "$ref": "#/$defs/id"
@@ -850,7 +850,7 @@
         "mesh": {
           "type": "string",
           "minLength": 1,
-          "description": "The operator's mesh (default: source.mesh for the primary and the variants, reporting.cross_mesh.mesh for the cross-mesh operator); another value is refused. On a mesh other than the kernels' source mesh C2 the columns are the salt-volume-weighted aggregation of the C2 columns (owner Q33)."
+          "description": "The operator's mesh (default: source.mesh for the primary and the variants, reporting.cross_mesh.mesh for the cross-mesh operator); another value is refused. On a mesh other than the kernels' source mesh the columns are the salt-volume-weighted aggregation of those on the source mesh."
         },
         "replicas": {
           "type": "array",
@@ -858,12 +858,12 @@
           "items": {
             "$ref": "#/$defs/pinned"
           },
-          "description": "The delayed-column kernels (tfm_msre.py delayed-columns export directories; sha256 is each kernel's npz sha256)."
+          "description": "The delayed-column kernels (export directories of fixed-source column runs; sha256 is each kernel's npz sha256)."
         }
       }
     },
     "flow": {
-      "description": "Flowing fuel (TASK-20261012-04 P6; msrnoise.tfm.flow): the precursors made in a bin are carried by a prescribed flow network and emit through E_f(s) instead of H_f(s) (the prompt block unchanged). A manufactured source takes the 1-G FV slab's own network (manufactured_flow); an exports source a network on the mesh bins built from a pinned TFM-MSRE volume record (exports_flow). Rules the schema cannot state are enforced by msrnoise.config.load_tfm_case (e.g. grouping blind refused, the structure of an explicit network). A block with loop_time_s is validated as manufactured_flow, any other as exports_flow (if/then, so a refusal names the offending key).",
+      "description": "Flowing fuel (msrnoise.tfm.flow): the precursors made in a bin are carried by a prescribed flow network and emit through E_f(s) instead of H_f(s) (the prompt block unchanged). A manufactured source takes the 1-G FV slab's own network (manufactured_flow); an exports source a network on the mesh bins built from the volumes in the exports, or from a pinned volume record, which is not part of the public release (exports_flow). Rules the schema cannot state are enforced by msrnoise.config.load_tfm_case (e.g. grouping blind refused, the structure of an explicit network). A block with loop_time_s is validated as manufactured_flow, any other as exports_flow (if/then, so a refusal names the offending key).",
       "type": "object",
       "if": {
         "required": [
@@ -883,7 +883,7 @@
         "loop_time_s"
       ],
       "additionalProperties": false,
-      "description": "The flowing manufactured 1-G FV slab (msrnoise.tfm.manufactured.ManufacturedFlowTFM, transport mixed_cells: the upwind precursor scheme of msrnoise.flowing.coupled_block, so the FV reference gate is an identity): the salt moves at the material's speed u > 0 through the cells; the outlet returns through a loop that is a pure delay, or leaves the model.",
+      "description": "The flowing manufactured 1-G FV slab (msrnoise.tfm.manufactured.ManufacturedFlowTFM, transport mixed_cells: the upwind precursor scheme of msrnoise.flowing.coupled_block, so the FV reference comparison is an identity): the salt moves at the material's speed u > 0 through the cells; the outlet returns through a loop that is a pure delay, or leaves the model.",
       "properties": {
         "loop_time_s": {
           "type": [
@@ -904,14 +904,14 @@
     "exports_flow": {
       "type": "object",
       "required": [
-        "volume_record",
         "network"
       ],
       "additionalProperties": false,
-      "description": "A flow network on the bins of a TFM-MSRE export's mesh. The salt volume per bin is V_salt_eq = V_11 + phi_32 V_32 of the pinned volume record (owner Q20, 2026-10-14); a bin is fueled when V_salt_eq > 1e-9 x its geometric volume (card def. D2 as amended), and only fueled bins carry salt in the network.",
+      "description": "A flow network on the bins of the mesh of an export with fuel salt. The salt volume per bin, V_salt_eq, is salt_eq_volume_cm3 of the exports of tools/tfm_openmc.py; leave volume_record out for them. Exports of other exporters need volume_record (V_salt_eq = V_11 + phi_32 V_32 of that record); only an optional module reads them and the record; a bin is fueled when V_salt_eq > 1e-9 x its geometric volume, and only fueled bins carry salt in the network.",
       "properties": {
         "volume_record": {
           "type": "object",
+          "description": "Only for exports that an optional module reads: a file of salt volumes per bin. Refused without that module.",
           "required": [
             "path",
             "sha256"
@@ -921,7 +921,7 @@
             "path": {
               "type": "string",
               "minLength": 1,
-              "description": "the TFM-MSRE P1 volume record (volume_record.json, or its directory), relative to the case file's directory unless absolute"
+              "description": "the volume record of the MSRE meshes (volume_record.json, or its directory), relative to the case file's directory unless absolute"
             },
             "sha256": {
               "$ref": "#/$defs/sha256",
@@ -1001,7 +1001,7 @@
         "tau_circuit_s"
       ],
       "additionalProperties": false,
-      "description": "The default MSRE network of card def. D6 (msrnoise.tfm.flow.msre_network) on the source mesh's layout (C2 or C1): one plug channel per core ring (+z, every ring with the core transit time), a plug downcomer (-z), the two heads as one compartment each, and the loop closing the circuit (tau_L = tau_circuit - in-model times). Give the core transit time tau_core_s or the volumetric flow rate flow_rate_cm3_s (then tau_core = V_core/Q).",
+      "description": "The default MSRE network (msrnoise.tfm.flow.msre_network) on the source mesh's layout (C2 or C1): one plug channel per core ring (+z, every ring with the core transit time), a plug downcomer (-z), the two heads as one compartment each, and the loop closing the circuit (tau_L = tau_circuit - in-model times). Give the core transit time tau_core_s or the volumetric flow rate flow_rate_cm3_s (then tau_core = V_core/Q).",
       "properties": {
         "kind": {
           "const": "msre"

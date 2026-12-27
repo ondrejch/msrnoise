@@ -1,50 +1,49 @@
-"""Independent references for card TASK-20261201-01 R4a1 (per-cell systems,
-``noise_sim.CellSystem``) and R4a2 (the thermal window of
-``feedback.ThermalModel``): a test helper, not a test module.
+"""Independent references for per-cell systems (``noise_sim.CellSystem``) and
+the thermal window of ``feedback.ThermalModel``: a test helper, not a test
+module.
 
-Written from the card (D1, D2) and the documented equations of
-msrnoise.feedback (its module docstring, D1-D6), never from its code: no
+Written from the specification (node and window rules) and the documented equations of
+msrnoise.feedback (its module docstring), never from its code: no
 msrnoise module is imported here. The FV neutron and precursor block comes
-from ``tests/fv_percell_ref.blocks`` (the test author's dense per-cell
-assembly of TASK-20261015-01 P4a); everything else is written here:
+from ``tests/fv_percell_ref.blocks`` (the test's own dense per-cell
+assembly of the static comparison); everything else is written here:
 
-* the node map (D1 of FEEDBACK; with a window, D2 of the card): node edges
+* the node map (as the docstring of msrnoise.feedback defines it; with a window, the specified window rule): node edges
   on cell faces, node j holds the cells whose centres lie in [x_j,
   x_j+1]; with a window [a, b] the cells below a belong to node 0 and the
   cells above b to the last node; l_j the summed widths of the cells
   inside [a, b] of node j, w_j = l_j / sum_k l_k;
-* the attachment of the cells outside the window (card R4a2f, D2 as
-  amended under OQ-14 (a)): an attached cell's whole fission power
+* the attachment of the cells outside the window (the salt attachment rule): an attached cell's whole fission power
   (neutron part, channel part, a mode's direct part) goes to its end
   node's salt at P0 per unit power fraction (rate form P0/(w_j M_f)), no
   share to graphite; its graphite channel is zero and its salt channel
-  reads the end node's T. ``attachment='r4a2'`` keeps R4a2's rule (the
+  reads the end node's T. ``attachment='end_node'`` keeps the simpler window rule (the
   attached cells split by gamma and both channels read the end node), for
   the tests that show the reference sees the difference;
-* the production channels per cell (D4): dnu_sigma_f,g,i = nu_sigma_f,g,i
+* the production channels per cell: dnu_sigma_f,g,i = nu_sigma_f,g,i
   (alpha_s T_j + alpha_g Gamma_j), j the node of cell i (alpha_g only
-  inside the window, R4a2f); their forcing on
+  inside the window, salt attachment); their forcing on
   the neutron rows chi_p,g,i sum_h (1 - beta_h) dnu_h,i phi0_h,i and on
   the precursor rows sum_h beta_kh dnu_h,i phi0_h,i;
-* the power (D2): dP_j/P0 = (1/Pi0) sum_{i in N_j} sum_g [nu_g,i dphi_g,i
+* the power: dP_j/P0 = (1/Pi0) sum_{i in N_j} sum_g [nu_g,i dphi_g,i
   + dnu_g,i phi0_g,i] dx_i, Pi0 = sum_i sum_g nu_g,i phi0_g,i dx_i;
-* the thermal rows (D3) in rate form (salt rows divided by w_j M_f,
+* the thermal rows in rate form (salt rows divided by w_j M_f,
   graphite rows by w_j M_g), Wc = M_f u_h / W (W = b - a with a window,
   else L), loop T_-1 = r_T exp(-s tau) T_last + dT_in;
-* the closed loop (D6), z = (dx, T, Gamma), assembled dense;
+* the closed loop, z = (dx, T, Gamma), assembled dense;
 * the mode right-hand sides (noise_sim's module docstring: absorption
   -delta shape phi0_g, fission as the channels, a source, the inlet
   temperature) and the detector functionals (uniform, window, point);
-* the jump reference R-J of card R4a2f CF-3 (``jump_closed_loop``): no node
+* the jump reference R-J of the salt attachment CF-3 (``jump_closed_loop``): no node
   map for the attached cells; one thermal node per window cell (upwind,
-  D3), the below cells' power raising node 0's inflow (Wc T_in = Wc r_T
+  the thermal rows), the below cells' power raising node 0's inflow (Wc T_in = Wc r_T
   exp(-s tau) T_out + P0 p_below), the above cells' power raising the
   outlet (T_out = T_last + P0 p_above/Wc), the below cells' salt channel
   reading T_0 and the above cells' T_out, no graphite outside the window;
 * a high-precision solve of the assembled double system: LAPACK LU in
   double, residuals in numpy ``clongdouble`` (64-bit significand on x86-64)
   and the iterate kept in ``clongdouble``, so its error is far below the
-  10 kappa_1 eps of NRH 41; kappa_1 from the dense double inverse.
+  10 kappa_1 eps of the near-critical roundoff rule; kappa_1 from the dense double inverse.
 """
 from __future__ import annotations
 
@@ -54,7 +53,7 @@ import scipy.linalg as sla
 import fv_percell_ref as R
 
 EPS = 2.0**-52
-C_KAPPA = 10.0                      # NRH 41: C kappa_1 eps, C = 10
+C_KAPPA = 10.0                      # the near-critical roundoff rule: C kappa_1 eps, C = 10
 
 
 # ===========================================================================
@@ -74,8 +73,8 @@ def overlap_fraction(widths, x_lo: float, x_hi: float) -> np.ndarray:
 
 
 def node_map(widths, edges, window=None) -> dict:
-    """The node of every cell, the node lengths and weights (D1; with a
-    window [a, b], D2: cells below a in node 0, above b in the last
+    """The node of every cell, the node lengths and weights (with a
+    window [a, b]: cells below a in node 0, above b in the last
     node). edges: node edges in cm (from 0 to L, or from a to b)."""
     w = np.asarray(widths, dtype=float)
     x = R.centres(w)
@@ -167,16 +166,16 @@ def mode_rhs(sd: dict, mode: tuple) -> dict:
 
 
 def augmented(sd: dict, th: dict, omega: float, *, attachment: str = 'salt') -> dict:
-    """The dense closed-loop system of D6 at omega, rate form.
+    """The dense closed-loop system of the closed loop at omega, rate form.
 
     th: P0, Mf, Mg, hA, gamma, r_T, u_h, tau (loop time of the heat; None
     for an open inlet), edges, window (None or (a, b)), alpha_s, alpha_g.
-    attachment: 'salt' (card R4a2f: the attached cells' power in the end
-    node's salt, no graphite channel outside the window) or 'r4a2' (the
-    superseded R4a2 rule). Returns Z, the node map, Wc, the power rows (q,
+    attachment: 'salt' (salt attachment: the attached cells' power in the end
+    node's salt, no graphite channel outside the window) or 'end_node' (the
+    simpler window rule, kept to show the difference). Returns Z, the node map, Wc, the power rows (q,
     n_T x M: the node's whole fission power fraction; q_w, q_a: its window
     and attached cells' parts) and the rate-form scale of each thermal row."""
-    if attachment not in ('salt', 'r4a2'):
+    if attachment not in ('salt', 'end_node'):
         raise ValueError(attachment)
     phi0 = np.asarray(sd['phi0'], dtype=float)
     G, n = phi0.shape
@@ -246,7 +245,7 @@ def augmented_rhs(sd: dict, th: dict, aug: dict, mode: tuple) -> tuple[np.ndarra
 
 
 # ===========================================================================
-# the jump reference R-J (card R4a2f CF-3): no node map for attached cells
+# the jump reference R-J (salt attachment, CF-3): no node map for attached cells
 # ===========================================================================
 
 def window_faces(widths, window) -> tuple[int, int]:
@@ -263,8 +262,8 @@ def window_faces(widths, window) -> tuple[int, int]:
 
 
 def jump_closed_loop(sd: dict, th: dict, omega: float) -> dict:
-    """The dense closed loop of FEEDBACK D1-D6 with one thermal node per
-    window cell and one algebraic outlet unknown T_out (card R4a2f CF-3).
+    """The dense closed loop of the msrnoise.feedback definitions with one thermal node per
+    window cell and one algebraic outlet unknown T_out (salt attachment, CF-3).
 
     th as augmented (edges unused: the nodes are the window cells). z =
     (dx (N), T_0..T_{nW-1}, Gamma_0..Gamma_{nW-1}, T_out). Rows (physical,

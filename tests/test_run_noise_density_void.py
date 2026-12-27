@@ -1,6 +1,6 @@
-"""run_noise with density and void feedback (card TASK-20261211-02, phase DV5).
+"""run_noise with density and void feedback.
 
-Written from the card (DV5, RN-0 to RN-3; AC-2's table; D2-D7) and the
+Written from the specification (the YAML forms, RN-0 to RN-3; the effect table; the design) and the
 committed loader, schema and workflow; the references are built here from
 ``msrnoise.density_void`` and ``msrnoise.feedback`` directly.
 
@@ -19,7 +19,7 @@ committed loader, schema and workflow; the references are built here from
   bare ``expansion`` and a bare ``void`` form, ``density`` as a set part,
   and a pressure mode on a stagnant base: each equals a direct kernel call
   bit for bit.
-* RN-2: AC-2's rows 1, 3, 4, 7, 8, 10 (refused part), 12 and ``pressure``
+* RN-2: the effect table's rows 1, 3, 4, 7, 8, 10 (refused part), 12 and ``pressure``
   without ``void_law`` raise ``ConfigError`` at ``config.load_noise_sim``
   (and exit 2 through ``run_noise.main``); rows 2, 5, 6, 9, 10 (pressure),
   11, 13 load; an unknown effect, an ``effect`` without a feedback block, a
@@ -29,13 +29,13 @@ committed loader, schema and workflow; the references are built here from
   hashed only when given (absent: the resolved block has no such key, and
   the shipped configs keep their hashes), and given they change both
   hashes.
-* The implementer's judgment calls, tested as implemented: ``density`` is
+* Choices of the implementation, tested as implemented: ``density`` is
   accepted as a set part; ``void`` is a top-level channel form; a pressure
   mode carries its own ``salt_share_*`` keys and is accepted on a stagnant
   base; the new keys are hashed only when given.
 * ``build_modes`` wraps an effect-tagged mode as ``AttributedMode`` and the
   forcing record unwraps it.
-* PL2-D6 DV-a (REV-70f9a37-53): with an accounting record the
+* DV-a: with an accounting record the
   applicability keeps APPLICABILITY_DENSITY_VOID's keys and values but its
   summary names only "salt expansion" (a role-feedback effect of form
   ``expansion``) and "void" (form ``void``) held by the feedback channels:
@@ -45,9 +45,8 @@ committed loader, schema and workflow; the references are built here from
   (``void.gas_mass``, ``salt_temperature.density``) or only a pressure mode
   (a driver), and a zero void part (alpha0 = 0, no effect) give
   APPLICABILITY_FEEDBACK's summary; ``feedback_limits`` and ``accounting``
-  stay the constant's in every case. ``test_bare_expansion_form`` pinned
-  the superseded state (the constant whole) and is retargeted to the
-  salt-expansion summary. The summary texts are written here as literals.
+  stay the constant's in every case. ``test_bare_expansion_form`` pins
+  the salt-expansion summary. The summary texts are written here as literals.
 """
 import copy
 import json
@@ -189,7 +188,7 @@ def _omega(d):
 
 KEYS = ('K', 'K_open', 'dT_salt', 'dT_graphite', 'power')
 
-# PL2-D6 DV-a: the applicability summaries, written here (card criteria (1)-(4))
+# DV-a: the applicability summaries, written here (criteria (1)-(4))
 _TAIL = ' (closed loop); ideal in-core detectors; not watts'
 SUM_FEEDBACK = 'temperature reactivity feedback' + _TAIL
 SUM_EXPANSION = 'temperature reactivity feedback with salt expansion' + _TAIL
@@ -281,7 +280,7 @@ def test_rn1_example_manifest_accounting_modes_law_applicability(example):
     assert man['feedback']['config']['void_law'] == LAW
     assert man['applicability'] == run_noise.APPLICABILITY_DENSITY_VOID
     assert man['applicability'] != run_noise.APPLICABILITY_FEEDBACK
-    # PL2-D6 DV-a criterion (1): the example names both, the constant's text byte for byte
+    # DV-a criterion (1): the example names both, the constant's text byte for byte
     assert man['applicability']['summary'] == SUM_BOTH
     assert run_noise.APPLICABILITY_DENSITY_VOID['summary'] == SUM_BOTH
     assert run_noise.APPLICABILITY_FEEDBACK['summary'] == SUM_FEEDBACK
@@ -313,7 +312,7 @@ def test_rn1_pressure_unit_text_in_the_arrays(example):
 
 
 def test_fallback_solves_an_attributed_mode_omega_by_omega(tmp_path, monkeypatch):
-    """MR13b: compute_kernel's fallback reads .advected of the wrapped mode."""
+    """compute_kernel's fallback reads .advected of the wrapped mode."""
     d = _doc(_prod('salt_temperature.spectral'),
              modes=[dict(name='G', effect='void.gas_mass',
                          terms=[dict(kind='absorption', shape=dict(kind='advected'))])],
@@ -338,7 +337,7 @@ def test_fallback_solves_an_attributed_mode_omega_by_omega(tmp_path, monkeypatch
 # --------------------------------------------- small-grid direct identities
 
 def test_pressure_shares_are_the_modes_own_not_the_void_parts(tmp_path):
-    """MR11: the pressure mode's shares differ from the void part's."""
+    """The pressure mode's shares differ from the void part's."""
     p_sh = dict(sigma_a=0.3, nu_sigma_f=0.6, D=0.5, scatter=0.2)
     d = _doc(_set(_prod('salt_temperature.spectral'), _exp(), _void()),
              modes=[INLET, dict(name='P', kind='pressure',
@@ -359,7 +358,7 @@ def test_pressure_shares_are_the_modes_own_not_the_void_parts(tmp_path):
 
 
 def test_void_law_argument_order(tmp_path):
-    """MR9: distinct alpha0, T and beta_V reach ideal_gas_void_law in order."""
+    """Distinct alpha0, T and beta_V reach ideal_gas_void_law in order."""
     law_cfg = dict(mean_void_fraction=2.0e-2, gas_temperature_K=700.0, beta_V_per_K=3.0e-4)
     d = _doc(_set(_prod('salt_temperature.spectral'), _void()), law=law_cfg,
              modes=[INLET, dict(name='P', kind='pressure', **SH_KEYS), A_MODE])
@@ -379,7 +378,7 @@ def test_void_law_argument_order(tmp_path):
 
 
 def test_share_defaults_are_one_and_sigma_a_alone_suffices(tmp_path):
-    """MR10: expansion and void with only salt_share_sigma_a resolve the rest to 1.0."""
+    """Expansion and void with only salt_share_sigma_a resolve the rest to 1.0."""
     d = _doc(_set(_prod('salt_temperature.spectral'),
                   dict(form='expansion', beta_V_per_K=BETA_V, salt_share_sigma_a=0.8),
                   dict(form='void', salt_share_sigma_a=0.8)),
@@ -406,7 +405,7 @@ def test_share_defaults_are_one_and_sigma_a_alone_suffices(tmp_path):
 
 
 def test_set_part_order_is_kept(tmp_path):
-    """MR8: parts in YAML order, in the resolved config, the built object and the record."""
+    """Parts in YAML order, in the resolved config, the built object and the record."""
     parts = [_void(), _prod('salt_temperature.spectral'), _exp()]
     d = _doc(_set(*parts))
     case = _load(tmp_path, d)
@@ -438,14 +437,14 @@ def test_bare_expansion_form(tmp_path):
                                  _omega(d)))
     acc = r['man']['feedback']['kernel_record']['accounting']['effects']
     assert acc['salt_temperature.density']['form'] == 'expansion'
-    # retargeted (PL2-D6 DV-a criterion (2)): the summary names salt expansion only,
-    # the other keys stay APPLICABILITY_DENSITY_VOID's (was: the constant whole)
+    # DV-a criterion (2): the summary names salt expansion only,
+    # the other keys stay APPLICABILITY_DENSITY_VOID's (not the constant whole)
     _check_applicability(r['man']['applicability'], SUM_EXPANSION)
     assert r['man']['applicability'] != run_noise.APPLICABILITY_DENSITY_VOID
 
 
 def test_top_level_void_form_judgment_call(tmp_path):
-    """The implementer's call: 'void' is accepted as a top-level channel form."""
+    """'void' is accepted as a top-level channel form."""
     d = _doc(_void())
     rc, out = _run(tmp_path, d)
     assert rc == 0
@@ -454,12 +453,12 @@ def test_top_level_void_form_judgment_call(tmp_path):
                                  _omega(d)))
     assert r['man']['feedback']['kernel_record']['accounting']['effects'][
         'void.temperature'] == dict(role='feedback', part=0, form='void')
-    # PL2-D6 DV-a criterion (3): a bare void names void only
+    # DV-a criterion (3): a bare void names void only
     _check_applicability(r['man']['applicability'], SUM_VOID)
 
 
 def test_density_as_a_set_part_judgment_call(tmp_path):
-    """The implementer's call: 'density' (feedback.density_channels on the critical
+    """'density' (feedback.density_channels on the critical
     system, a DerivativeChannels of effect salt_temperature) is accepted as a set part.
     Beside a void part it runs and equals the direct kernel; beside a spectral
     production part it is refused (rule A: the density form carries the total)."""
@@ -475,14 +474,14 @@ def test_density_as_a_set_part_judgment_call(tmp_path):
 
 
 def test_density_part_beside_total_production_is_refused(tmp_path):
-    """Rule A with a density part (AC-2 row 4, Dn form)."""
+    """Rule A with a density part (table row 4, derivative form)."""
     dens = dict(form='density', beta_V_per_K=BETA_V, salt_share_sigma_a=1.0)
     with pytest.raises(config.ConfigError):
         _load(tmp_path, _doc(_set(_prod(), dens), law=None))
 
 
 def test_pressure_mode_with_own_shares_on_a_stagnant_base(tmp_path):
-    """The implementer's call: a pressure mode (own salt_share_* keys) is accepted on a
+    """A pressure mode (own salt_share_* keys) is accepted on a
     stagnant base with a sink; its column equals the direct kernel's."""
     p_sh = dict(sigma_a=0.6, nu_sigma_f=0.9, D=0.4, scatter=1.0)
     d = _doc(_set(_prod('salt_temperature.spectral'), _exp()),
@@ -504,7 +503,7 @@ def test_pressure_mode_with_own_shares_on_a_stagnant_base(tmp_path):
     _check_equal(_read(out)['z'], kr)
 
 
-# --------------------------------------- PL2-D6 DV-a: the applicability summary
+# --------------------------------------- DV-a: the applicability summary
 
 LAW_ZERO = dict(LAW, mean_void_fraction=0.0)     # c_T = 0.0: the void part carries no effect
 P_MODE = dict(name='P', kind='pressure', **SH_KEYS)
@@ -527,7 +526,7 @@ DVA_CASES = [
     ('set-zero-production-void-pressure', _set(_prod(a_s=0.0, a_g=0.0), _void()),
      [P_MODE, A_MODE], LAW, SUM_VOID, {'void'}),
     ('set-expansion-void', _set(_exp(), _void()), None, LAW, SUM_BOTH, {'expansion', 'void'}),
-    # REV-47f0472-01: more than four effects (VM10) with a summary naming expansion only
+    # More than four effects with a summary naming expansion only
     ('set-spectral-expansion-pressure-gas-mass',
      _set(_prod('salt_temperature.spectral'), _exp()),
      [P_MODE, A_MODE, dict(name='G', effect='void.gas_mass', terms=[dict(kind='absorption')])],
@@ -539,21 +538,20 @@ DVA_CASES = [
                          [c[1:] for c in DVA_CASES], ids=[c[0] for c in DVA_CASES])
 def test_dva_summary_names_only_the_held_expansion_and_void(tmp_path, channels, modes, law,
                                                            summary, forms):
-    """PL2-D6 DV-a criteria (2)-(5) (REV-70f9a37-53): every case writes an
+    """DV-a criteria (2)-(5): every case writes an
     accounting record, and its applicability is APPLICABILITY_DENSITY_VOID
     with the summary naming only the salt expansion and void that a
     role-feedback effect carries. A prescribed mode (attributed to
     void.gas_mass or salt_temperature.density) or a pressure driver names
-    nothing, nor does a void part with c_T = 0.0. Kills MD6-1 (the constant
-    summary), MD6-2 (form void counted as expansion), MD6-3 (roles driver
-    or prescribed name void), MD6-7 (keyed on the effect-name prefix), and
-    the test author's TM-3 (the empty case falls back to the density-void
-    summary), TM-4 (only the summary of APPLICABILITY_FEEDBACK kept) and
-    TM-6 (the summary from the channel classes, holds_expansion/holds_void,
-    blind to a zero part). The last case holds five effects (graphite and
-    spectral production, the expansion, a pressure driver and a void.gas_mass
-    prescribed mode) and names expansion only: kills the verifier's VM10
-    (the constant whole above four effects; REV-47f0472-01)."""
+    nothing, nor does a void part with c_T = 0.0. Catches these errors: the
+    constant summary; form void counted as expansion; roles driver or
+    prescribed name void; keyed on the effect-name prefix; the empty case falls
+    back to the density-void summary; only the summary of
+    APPLICABILITY_FEEDBACK kept; the summary from the channel classes,
+    holds_expansion/holds_void, blind to a zero part. The last case holds five
+    effects (graphite and spectral production, the expansion, a pressure driver
+    and a void.gas_mass prescribed mode) and names expansion only, so a
+    constant summary above four effects fails."""
     d = _doc(channels, modes=modes, law=law)
     rc, out = _run(tmp_path, d)
     assert rc == 0
@@ -566,7 +564,7 @@ def test_dva_summary_names_only_the_held_expansion_and_void(tmp_path, channels, 
 
 
 def test_dva_applicability_without_accounting_is_unchanged(tmp_path):
-    """PL2-D6 DV-a: a production channel alone (no accounting record) keeps
+    """DV-a: a production channel alone (no accounting record) keeps
     APPLICABILITY_FEEDBACK whole."""
     d = _doc(_prod(), law=None)
     rc, out = _run(tmp_path, d)
@@ -579,7 +577,7 @@ def test_dva_applicability_without_accounting_is_unchanged(tmp_path):
 # ------------------------------------------------- build_modes, forcing record
 
 def test_build_modes_attributes_and_builds_pressure(tmp_path):
-    """MR14 and the kind pressure branch."""
+    """Attributed modes, and the kind 'pressure'."""
     d = _doc(_set(_prod('salt_temperature.spectral'), _exp(), _void()),
              modes=[INLET, dict(name='P', kind='pressure', **SH_KEYS),
                     dict(name='G', effect='void.gas_mass', terms=[dict(kind='absorption')]),
@@ -603,7 +601,7 @@ def test_build_modes_attributes_and_builds_pressure(tmp_path):
 
 
 def test_forcing_record_unwraps_an_attributed_mode(tmp_path):
-    """MR13: mode_forcing_record and compute_kernel take an AttributedMode."""
+    """mode_forcing_record and compute_kernel take an AttributedMode."""
     d = _doc(_prod('salt_temperature.spectral'),
              modes=[dict(name='G', effect='void.gas_mass', terms=[dict(kind='absorption')])],
              law=None)
@@ -645,11 +643,11 @@ def _m(effect=None, name='m'):
     return d
 
 
-def test_row1_total_production_beside_expansion_refused_rule_a(tmp_path):      # MR1
+def test_row1_total_production_beside_expansion_refused_rule_a(tmp_path):
     _refused(tmp_path, _doc(_set(_prod(), _exp()), law=None), 'salt_temperature')
 
 
-def test_row2_spectral_production_beside_expansion_accepted(tmp_path):         # MR2
+def test_row2_spectral_production_beside_expansion_accepted(tmp_path):
     case = _load(tmp_path, _doc(_set(_prod('salt_temperature.spectral'), _exp()), law=None))
     assert case['feedback']['channels']['parts'][0]['salt_effect'] == 'salt_temperature.spectral'
 
@@ -674,7 +672,7 @@ def test_row6_expansion_and_void_accepted(tmp_path):
     _load(tmp_path, _doc(_set(_prod('salt_temperature.spectral'), _exp(), _void())))
 
 
-def test_row7_mode_attributed_to_a_carried_effect_refused_rule_b(tmp_path):    # MR3
+def test_row7_mode_attributed_to_a_carried_effect_refused_rule_b(tmp_path):
     _refused(tmp_path, _doc(_exp(), modes=[_m('salt_temperature.density')], law=None),
              'twice|already')
 
@@ -695,7 +693,7 @@ def test_row10_void_part_with_a_void_temperature_mode_refused(tmp_path):
 
 
 def test_row10_pressure_driver_and_a_void_pressure_mode_refused(tmp_path):
-    """Rule B for drivers (owner 2026-12-14): a pressure mode and a mode attributed to
+    """Rule B for drivers: a pressure mode and a mode attributed to
     void.pressure."""
     _refused(tmp_path, _doc(_void(), modes=[dict(name='P', kind='pressure', **SH_KEYS),
                                              _m('void.pressure')]))
@@ -706,7 +704,7 @@ def test_row11_zero_production_with_any_effect_mode_accepted(tmp_path):
 
 
 @pytest.mark.parametrize('bad', ['salt', 'salt_temperature.', 'Void', 'void.pressure.x'])
-def test_row12_unknown_effect_refused(tmp_path, bad):                          # MR6
+def test_row12_unknown_effect_refused(tmp_path, bad):
     _refused(tmp_path, _doc(_prod(), modes=[_m(bad)], law=None), 'unknown effect|effect')
 
 
@@ -716,13 +714,13 @@ def test_row13_inlet_mode_and_untagged_mode_accepted(tmp_path):
     assert 'effect' not in case['modes'][1]
 
 
-def test_effect_without_a_feedback_block_refused(tmp_path):                    # MR7
+def test_effect_without_a_feedback_block_refused(tmp_path):
     d = _doc(_prod(), modes=[_m('void.gas_mass')], law=None)
     del d['feedback']
     _refused(tmp_path, d, 'feedback')
 
 
-def test_pressure_without_void_law_refused(tmp_path):                          # MR4
+def test_pressure_without_void_law_refused(tmp_path):
     d = _doc(_set(_prod('salt_temperature.spectral'), _exp()), law=None,
              modes=[dict(name='P', kind='pressure', **SH_KEYS)])
     _refused(tmp_path, d, 'void_law')
@@ -730,13 +728,13 @@ def test_pressure_without_void_law_refused(tmp_path):                          #
     _refused(tmp_path, d2, 'void_law')
 
 
-def test_pressure_without_a_feedback_block_refused(tmp_path):                  # MR4
+def test_pressure_without_a_feedback_block_refused(tmp_path):
     d = _doc(_prod(), modes=[dict(name='P', kind='pressure', **SH_KEYS)])
     del d['feedback']
     _refused(tmp_path, d, 'feedback')
 
 
-def test_void_part_without_void_law_refused(tmp_path):                         # MR5
+def test_void_part_without_void_law_refused(tmp_path):
     _refused(tmp_path, _doc(_void(), law=None), 'void_law')
     _refused(tmp_path, _doc(_set(_prod('salt_temperature.spectral'), _void()), law=None),
              'void_law')
@@ -793,7 +791,7 @@ def test_derivative_part_with_salt_effect_beside_expansion(tmp_path):          #
 
 # ------------------------------------------------------------ hashing
 
-def test_new_keys_are_hashed_only_when_given(tmp_path):                        # MR12
+def test_new_keys_are_hashed_only_when_given(tmp_path):
     base = _doc(_prod(), law=None)
     case = _load(tmp_path, base)
     ch = case['feedback']['channels']

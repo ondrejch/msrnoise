@@ -1,5 +1,4 @@
-"""Linear velocity modes of the time-domain solver (card TASK-20261025-03
-P4a): V-U1, V-I1, V-L1, V-L2, V-E1, V-R1.
+"""Linear velocity modes of the time-domain solver: V-U1, V-I1, V-L1, V-L2, V-E1, V-R1.
 
 Independent constructions (written here, never taken from time_domain):
 * the steady precursors C0 by the first-order upwind recursion of the FV
@@ -17,37 +16,35 @@ Independent constructions (written here, never taken from time_domain):
 * the exact reference flowing.propagating_reference_cell_averages(
   forcing={'u': 1.0}, k=..., velocity_form=, loop_transit=).
 
-Criteria as fixed by the card and the owner's rulings of 2026-11-20
-(post-results):
+Criteria:
 * V-U1 B equals the test's own velocity_forcing_fv call bit for bit (on the
   solver's C0; C0 itself is judged against the recursion within 1e-12 of
   max|C0|), and at t_j = j T/16, j = 0..16, forcing_at equals A Re(phase_s B
   exp(i omega t_j)) within 1e-14 A max|B|, cos and sin starts.
 * V-I1 |K_TD - K_disc| / |K_disc| <= 1e-6, K_TD the test's own fit of the
-  run's window samples with the (-1)^k column (as P1's I-1).
-* V-L1 (ruling) 2e-4 against K_FV at N = 512 time steps per period, with the
+  run's window samples with the (-1)^k column (as in the linear time-domain tests).
+* V-L1: 2e-4 against K_FV at N = 512 time steps per period, with the
   order ratio e_256/e_512 in [3.5, 4.5] where resolved (e_512 >= 10 e_I1,
-  P1's rule).
-* V-E1 (ruling) at k = 0, 'modulated', the advective and conservative gains
+  the rule of those tests).
+* V-E1: at k = 0, 'modulated', the advective and conservative gains
   agree within 1e-12 relative.
-* V-L2 (ruling), 256 to 2048 cells, base system, tN 1-G and tZ, the two
+* V-L2: 256 to 2048 cells, base system, tN 1-G and tZ, the two
   modulated modes at k = 0 and the default at k = omega/u: (i) the FV error
   against the exact reference falls at first order, each doubling's ratio in
   [1.6, 2.4], where resolved; (ii) the time-domain solver tracks its FV
   within 1e-3 on 256 cells. The 256-cell errors against the reference are
   recorded, not judged.
-  "Where resolved" (test author's reading, reported): the upwind FV damps a
-  salt-carried pattern by about exp(-omega^2 dx L/(2 u^2)) (NRH 43); a
-  doubling ladder is in its first-order range only where that exponent at
-  256 cells, eps_256, is at most RESOLVED_EPS = 0.1. A k = 0 velocity mode
-  forces precursors that the salt carries at omega/u as well, so the rule
-  applies to k = 0 too: at 10 rad/s (eps_256 = 4.9) neither the k = 0 nor
-  the advected ladder is first order (tZ k = 0: ratios 1.06, 1.21, 1.44),
-  and those ratios are recorded, not judged. At 1 rad/s (eps_256 = 0.049)
-  every case is judged.
-* V-R1 the refusals of D-P4.2 and of velocity_forcing_fv; since P4b the
+  "Where resolved": the upwind FV damps a salt-carried pattern by about
+  exp(-omega^2 dx L/(2 u^2)); a doubling ladder is in its first-order range
+  only where that exponent at 256 cells, eps_256, is at most RESOLVED_EPS =
+  0.1. A k = 0 velocity mode forces precursors that the salt carries at omega/u
+  as well, so the rule applies to k = 0 too: at 10 rad/s (eps_256 = 4.9)
+  neither the k = 0 nor the advected ladder is first order (tZ k = 0: ratios
+  1.06, 1.21, 1.44), and those ratios are recorded, not judged. At 1 rad/s
+  (eps_256 = 0.049) every case is judged.
+* V-R1 the refusals of the velocity mode and of velocity_forcing_fv; later the
   circuit-wide mode (k = 0.0, 'modulated') is accepted with linear=False on
-  the fluid clock (tests/test_time_domain_flow.py has P4b's criteria).
+  the fluid clock (tests/test_time_domain_flow.py has the fluid-clock criteria).
 
 Default run: every criterion at 1 rad/s; V-U1, C0 and the discrete-kernel
 identity at 1 and 10 rad/s. MSRNOISE_TD_FULL=1 adds the 10 rad/s runs
@@ -67,7 +64,7 @@ from msrnoise import flowing, mesh, noise_sim as ns, perturbations, transport
 from msrnoise import surrogate
 from msrnoise import time_domain as td
 
-# Materials: the card's fixtures tN (1-G, 2-G) and tZ of P1
+# Materials: the specification's fixtures tN (1-G, 2-G) and tZ of the linear time-domain tests
 MED_1G = dict(D=1.0, v=2.2e+5, sigma_a=1.0e-2, nu_sigma_f=1.0e-2, u=20.0)
 PRE_1G = [{'beta': 0.0064, 'lambda': 0.0784}]
 MED_2G = dict(D=[1.45, 0.85], v=[1.8e+7, 4.0e+5],
@@ -80,16 +77,16 @@ LENGTH = 100.0
 
 TOL_U1 = 1e-14          # V-U1, of A max|B|
 TOL_C0 = 1e-12          # C0 against the recursion, of max|C0|
-TOL_DK = 1e-11          # discrete_kernel against the own K_disc (test author)
+TOL_DK = 1e-11          # discrete_kernel against the own K_disc
 TOL_I1 = 1e-6           # V-I1
-TOL_L1 = 2e-4           # V-L1 at N = 512 (ruling 2026-11-20)
+TOL_L1 = 2e-4           # V-L1 at N = 512
 ORDER_L1 = (3.5, 4.5)
-TOL_E1 = 1e-12          # V-E1 (ruling 2026-11-20)
-ORDER_L2 = (1.6, 2.4)   # V-L2 (i), first order (ruling 2026-11-20)
+TOL_E1 = 1e-12          # V-E1
+ORDER_L2 = (1.6, 2.4)   # V-L2 (i), first order
 TOL_L2_TRACK = 1e-3     # V-L2 (ii)
 RESOLVED_EPS = 0.1
 L2_CELLS = (256, 512, 1024, 2048)
-K_EXCESS_MIN = 1e-6     # P1 ruling 1: every flowing fixture has k_FV - 1 >= 7.06e-6
+K_EXCESS_MIN = 1e-6     # every flowing fixture has k_FV - 1 >= 7.06e-6
 
 
 def _full() -> bool:
@@ -140,7 +137,7 @@ FIXTURES = ('tN_1g', 'tN_2g', 'tZ')
 MEDIUM = {'tN_1g': MED_1G, 'tN_2g': MED_2G, 'tZ': MED_1G}
 PRECURSORS = {'tN_1g': PRE_1G, 'tN_2g': PRE_2G, 'tZ': PRE_1G}
 
-# the card's modes: the four combinations at k = omega/u, the two modulated
+# the specification's modes: the four combinations at k = omega/u, the two modulated
 # ones at k = 0
 MODES = {
     'adv_adve_unm': td.VelocityMode('advected', 'advective', 'unmodulated'),
@@ -150,7 +147,7 @@ MODES = {
     'k0_adve_mod': td.VelocityMode(0.0, 'advective', 'modulated'),
     'k0_cons_mod': td.VelocityMode(0.0, 'conservative', 'modulated'),
 }
-# V-U1 adds a given finite k (taken as given, D-P4.1)
+# V-U1 adds a given finite k (taken as given, by definition)
 EXTRA_MODES = {'k003_cons_unm': td.VelocityMode(0.03, 'conservative',
                                                 'unmodulated')}
 L2_MODES = ('k0_adve_mod', 'k0_cons_mod', 'adv_adve_unm')
@@ -167,8 +164,7 @@ def _system(name, n=64):
 
 
 def _tds(name, base='fv_critical', n=64):
-    """The solver's system: fv_critical for V-U1, V-I1, V-L1, V-E1 (P1 ruling
-    1, every flowing fixture has k_FV > 1 at 64 cells), system for V-L2."""
+    """The solver's system: fv_critical for V-U1, V-I1, V-L1, V-E1 (every flowing fixture has k_FV > 1 at 64 cells), system for V-L2."""
     key = (name, base, n)
     if key not in _TDS:
         t = td.from_noise_system(_system(name, n), base=base)
@@ -330,7 +326,7 @@ def _K_FV(name, tds, own, dets, omega):
 
 
 def _fit_with_alternating(t, y, omega, dt):
-    """P1's I-1 fit: [cos, sin, P_0..P_3(tau), (-1)^k]; cos start, A = 1:
+    """The linear tests' fit: [cos, sin, P_0..P_3(tau), (-1)^k]; cos start, A = 1:
     K = a - i b."""
     t = np.asarray(t, dtype=float).ravel()
     y = np.asarray(y, dtype=float)
@@ -474,7 +470,7 @@ def test_discrete_kernel_matches_own(name, omega, record_property):
 @pytest.mark.parametrize('omega', [1.0, 10.0])
 def test_VI1_VL1_VE1(name, omega, record_property):
     """V-I1 (N = 256, own fit with the (-1)^k column), V-L1 (N = 512 against
-    K_FV, ruling) with its order ratio where resolved, V-E1 (k = 0,
+    K_FV) with its order ratio where resolved, V-E1 (k = 0,
     'modulated': advective vs conservative within 1e-12, at N = 256 and
     512 and on the discrete kernel)."""
     _gate_full(omega)
@@ -561,7 +557,7 @@ def _K_ref(name, n, mode, omega):
 @pytest.mark.parametrize('name', ['tN_1g', 'tZ'])
 @pytest.mark.parametrize('omega', [1.0, 10.0])
 def test_VL2(name, omega, record_property):
-    """V-L2 (ruling 2026-11-20): (i) the FV error against the exact
+    """V-L2: (i) the FV error against the exact
     reference falls at first order 256 -> 2048 cells where resolved; (ii)
     the solver tracks its FV within 1e-3 on 256 cells. Recorded: the
     256-cell errors of the solver and the FV against the reference, and the
@@ -574,7 +570,7 @@ def test_VL2(name, omega, record_property):
     for mname in L2_MODES:
         mode = MODES[mname]
         errs = []
-        errs_x = []      # NRH 31: FV driven by the reference's own source
+        errs_x = []      # FV driven by the reference's own source
         for n in L2_CELLS:
             tds = _tds(name, 'system', n)
             own = _own_forcing(name, tds, mode, omega, _c0(name, tds))
@@ -704,15 +700,15 @@ def test_VR1_general_law():
 @pytest.mark.parametrize('mname', ['adv_adve_unm', 'adv_cons_mod'])
 def test_VR1_nonlinear_refused(mname):
     """linear=False is refused for every velocity mode but the circuit-wide
-    k = 0 'modulated' one (card P4b, OQ-20); the message names the missing
-    consistent state (BENCHMARKS D3). The defaults of integrate and gain are
-    linear=False. (Retargeted for P4b: k0_adve_mod moved to
+    k = 0 'modulated' one; the message names the missing
+    consistent state (of the benchmark notes). The defaults of integrate and gain are
+    linear=False. (For the fluid clock, k0_adve_mod is tested in
     test_VR1_circuit_wide_nonlinear_on_fluid_clock.)"""
     tds = _tds('tZ')
     mode = MODES[mname]
     dets = _abs_detectors(1)
     dt = td.step_size(tds, 1.0, N=16)
-    msg = 'consistent nonlinear 1-D state.*D3'
+    msg = 'no consistent nonlinear 1-D state'
     with pytest.raises(ValueError, match=msg):
         td.integrate(tds, mode, td.Sinusoid(1.0, 1.0), dt=dt, t_end=4 * dt,
                      linear=False)
@@ -726,7 +722,7 @@ def test_VR1_nonlinear_refused(mname):
 
 @pytest.mark.parametrize('mname', ['k0_adve_mod', 'k0_cons_mod'])
 def test_VR1_circuit_wide_nonlinear_on_fluid_clock(mname):
-    """Card P4b (D-P4.3, D-P4.5): the circuit-wide mode with linear=False is
+    """The circuit-wide mode with linear=False is
     the fluid-clock run. dt= is refused there, N or m is required, and gain
     (default linear=False) runs it."""
     tds = _tds('tZ')
@@ -793,7 +789,7 @@ def test_VR1_not_a_velocity_mode_or_system():
 
 
 def test_mode_k_rules():
-    """D-P4.1: 'advected' is omega/u at the true omega; a finite number is
+    """'advected' is omega/u at the true omega; a finite number is
     taken as given (an int becomes its float); k = 0.0 with 'modulated' is
     the circuit-wide change, nothing else is."""
     m = td.VelocityMode(3)
@@ -810,7 +806,7 @@ def test_mode_k_rules():
 
 
 def test_VU1_nonuniform_mesh_inlet_row():
-    """REV-f89414e-02: on a non-uniform mesh (8 narrow cells at the inlet,
+    """on a non-uniform mesh (8 narrow cells at the inlet,
     then wide ones) the q_in row is u/dx_0, the first cell's width: B,
     b_C and source_inlet equal the test's own call bit for bit, the row is
     far from u/dx_last, and discrete_kernel solves the block with that B."""
@@ -855,7 +851,7 @@ def test_run_record_and_amplitude():
     y1, y2 = np.asarray(r1['dx_all']), np.asarray(r2['dx_all'])
     assert np.abs(y1).max() > 0
     assert _relmax(y2, 0.37 * y1) <= 1e-12
-    # a negative amplitude flips the response (REV-f89414e-01): the linear
+    # a negative amplitude flips the response: the linear
     # run is odd in the amplitude, so A = -1 gives exactly -(A = +1)
     r3 = td.integrate(tds, mode, td.Sinusoid(1.0, -1.0), dt=dt, t_end=200 * dt,
                       linear=True, detectors=dets)

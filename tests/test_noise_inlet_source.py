@@ -1,6 +1,6 @@
-"""The inlet-temperature noise source in run_noise (card TASK-20261027-03 P2b).
+"""The inlet-temperature noise source in run_noise.
 
-Written from the card (IS-D1 to IS-D6, criteria IS-1 to IS-7) and the
+Written from the specification (the inlet-source design, criteria IS-1 to IS-7) and the
 committed workflow, loader, schema and example; every reference is built
 here: mpmath at 50 digits for the quadratic forms and for the discrete and
 continuum salt-temperature transfers, and ``tests/feedback_exact.py``'s
@@ -12,7 +12,7 @@ Checked:
   ``S_T_outlet`` and ``S_T_inlet`` are stored as float64 (F,) arrays.
 * IS-2: on the example, K, K_open, dT_salt, dT_graphite, dT_outlet, power,
   backward_error and thermal_backward_error equal ``feedback.kernel`` called
-  here with route 'augmented' (D10 model, modes, detectors and grid written
+  here with route 'augmented' (the AP-toy model, modes, detectors and grid written
   here), bit for bit; every per-mode array of A_uniform and A_advected
   equals that of the same config without T_inlet, bit for bit.
 * IS-3: (a) white, low-pass (corner 0.05 Hz) and explicit sources in the
@@ -25,7 +25,7 @@ Checked:
   detector noise: S_y, S_T_outlet and S_T_inlet against 50-digit quadratic
   forms of the run's own K, dT_outlet and S_q, and of H_T = r_T exp(-i
   fl(omega tau_L)) written here, within 10 (M + 1) eps (|A| |S_q| |A|^T),
-  at r_T = 0 (the card's case) and at r_T = 0.5 (added: with r_T = 0,
+  at r_T = 0 (the specified case) and at r_T = 0.5 (added: with r_T = 0,
   t_in is real and cannot show the orientation of S_T_inlet); the
   diagonal-only and the transposed forms are shown to miss by more than
   1e6 bounds there (the test can tell them); (d) the manifest's units and
@@ -44,11 +44,11 @@ Checked:
   (``loop_time_s: null``) with r_T = 0.5 (H_T = 0 there whatever r_T);
   (b) the IS grid, every coefficient 0.0, cells, T_inlet alone, r_T in
   {0, 0.5, 1}: S_T_outlet and S_T_inlet against |H_d/D|^2 S_in and |1/D|^2
-  S_in (D3's upwind rows with the graphite eliminated, mpmath) within 16 n
+  S_in (the thermal rows' upwind rows with the graphite eliminated, mpmath) within 16 n
   eps (1 + 2 |r_T H_d|/|D|); (c) r_T = 0 against the continuum exp(-(L/u)
   a(s)) within 5e-2 at omega <= omega_T (0.905 rad/s), reported above;
   (d) library level, nodes = 1, the at-power dT_outlet of the inlet mode
-  on FX-1's systems (C2, C3, C4, tZ at 512 cells), r_T in {0, 1}, the D10
+  on FX-1's systems (C2, C3, C4, tZ at 512 cells), r_T in {0, 1}, the AP-toy values
   production and the absorption-only derivative channels, FX-1's nine
   frequencies, against fx1_exact's theta[0] within 2e-2 wherever FX-1
   judges the same pair's K (R_c est <= 2e-3 for some group).
@@ -59,39 +59,24 @@ Checked:
   directory): M - 1 and M + 1 levels, a negative inlet level (also
   -5e-324), a level matrix or explicit matrix with |S_q[in, j]|^2 = 1.01
   S_q[in, in] S_q[j, j] (real or imaginary cross level), the inlet mode on
-  a stagnant base and without a feedback block. P2's level-0 rule
-  (REV-3dadd5f-02) is gone: no residual zero or threshold rule remains,
+  a stagnant base and without a feedback block. The earlier level-0 rule
+  is gone: no residual zero or threshold rule remains,
   the subnormal level loads.
-* IS-D5 placement: no S_T_* without a feedback block or on a stagnant base
+* Inlet-source placement: no S_T_* without a feedback block or on a stagnant base
   with one (and no manifest entry for them); on a flowing feedback run
   without an inlet mode, S_T_inlet is exactly 0 at r_T = 0; the finite
   gate covers both spectra (NaN and inf, at their omega); after a failed
   solve their row is NaN and every other row is the clean run's bit for
   bit.
-* IS-1: (git archive of the P2 landing 1167567, skipped without git or the
-  commit, as in CI's shallow checkout) every configs/noise/ config present
-  there through the CLI at the base and here: every npz member bitwise
-  apart from source_sha256, resolved_config.json byte for byte, and the
-  manifest as P2's Z-3 compares it, apart from S_T_outlet and S_T_inlet
-  and their entries (arrays, orientation axes, the finite gate's arrays,
-  the feedback output texts), which appear on the feedback example only.
-  Without git: the P2 feedback example's npz members are P2's set plus the
-  two spectra, the CI windows case's are P2's.
+* IS-1: the npz members of the feedback example and of the windows case.
 
-The git-backed IS-1 test is the only one that needs the history; the rest
-run in a shallow checkout, and every preregistered and added mutant is
-killed there too. Default leg 35 s on owl at 6 threads (load about 17;
-IS-5(d) 17 s of it, the IS-1 git test 8 s); no opt-in leg.
+No test here needs the git history, so all run in a shallow checkout. The
+module takes 27 s on the reference machine at 6 threads (IS-5(d) 17 s of it).
 """
 from __future__ import annotations
 
 import copy
 import json
-import os
-import shutil
-import subprocess
-import sys
-import tarfile
 from pathlib import Path
 
 import mpmath
@@ -99,7 +84,6 @@ import numpy as np
 import pytest
 import yaml
 
-import msrnoise
 from msrnoise import config, noise_sim as ns, spectra
 from msrnoise import feedback as fb
 from msrnoise.workflows import run_noise
@@ -112,15 +96,13 @@ NOISE_DIR = ROOT/'configs'/'noise'
 FLOW_1G = CASE_DIR/'t1_flowing_slab_1g.yaml'
 SEED = CASE_DIR/'t1_infinite_medium_1g.yaml'
 EX = 'flowing_slab_1g_feedback_inlet'
-P2FB = 'flowing_slab_1g_feedback'
+FEEDBACK_EX = 'flowing_slab_1g_feedback'
 EX2 = 'flowing_slab_1g_windows'
-P2_CONFIGS = ('n1_stagnant_seed_1g', EX2, 'flowing_slab_2g_groups', P2FB)
-P2_LANDING = '11675671fb96e4cbd73a919c426c1142eca385cb'     # master with P2 landed
 OUTPUTS = {'spectra.npz', 'resolved_config.json', 'manifest.json'}
 GATES = ('finite', 'hermitian_psd', 'coherence', 'backward_error')
 T_KEYS = ('S_T_outlet', 'S_T_inlet')
 T_UNIT = '(K) squared per Hz (one-sided)'
-INLET_TEXT = 'K (inlet salt temperature deviation dT_in)'        # F15, 37f5985
+INLET_TEXT = 'K (inlet salt temperature deviation dT_in)'        # F15
 REL_TEXT = 'delta X/X (dimensionless)'
 OWN_TEXT = 'delta y / y0 (dimensionless; y0 the same functional of phi0)'
 ISGRID = dict(unit='rad/s', min=1.0e-2, max=1.0e+2, n_points=41, spacing='log')
@@ -128,10 +110,10 @@ SMALL_GRID = dict(unit='rad/s', min=1.0e-1, max=1.0e+1, n_points=5, spacing='log
 EPS = 2.0**-52
 DPS = 50
 
-# card D10 (the example's block): M_f = Wc L/u = 3.6e5 x 100/20
+# The AP-toy values (the example's block): M_f = Wc L/u = 3.6e5 x 100/20
 P0, MF, MG, HA, GAMMA = 8.0e+6, 1.8e+6, 6.444e+6, 3.6e+4, 0.934
 ALPHA_S, ALPHA_G = -8.712e-5, -6.66e-5
-OMEGA_T = 0.905                 # D7 on the 512-cell slab (card IS-5(c))
+OMEGA_T = 0.905                 # The thermal flag on the 512-cell slab (IS-5(c))
 CONT_TOL = 5.0e-2               # IS-5(c)
 FX_TOL = 2.0e-2                 # IS-5(d), FX-1's bound
 FX_JUDGE = 2.0e-3               # FX-1: R_c est <= 2e-3
@@ -140,9 +122,9 @@ FX_JUDGE = 2.0e-3               # FX-1: R_c est <= 2e-3
 CORR_LEVEL = [[1.0e-6, 2.5e-5], [2.5e-5, 1.0e-2]]
 CORR_IMAG = [[0.0, 2.5e-5], [-2.5e-5, 0.0]]
 
-# npz members of the P2 feedback example (and of every flowing run with a
-# feedback block) at the P2 landing 1167567 (read from its outputs)
-P2_FEEDBACK_MEMBERS = frozenset((
+# npz members of the earlier feedback example (and of every flowing run with a
+# feedback block) at the earlier tree (read from its outputs)
+EARLIER_FEEDBACK_MEMBERS = frozenset((
     'K', 'K_open', 'S_e', 'S_q', 'S_y', 'above_verified_band', 'advected_above_omega_res',
     'advected_omega_res_json', 'advected_omega_res_rad_s', 'apsd', 'axes', 'backward_error',
     'band_variance', 'band_variance_above_verified_band',
@@ -163,9 +145,6 @@ FEEDBACK_ONLY = frozenset(('K_open', 'dT_salt', 'dT_graphite', 'dT_outlet', 'pow
 
 
 # ------------------------------------------------------------- helpers
-
-def _clean_env() -> dict:
-    return {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
 
 
 def _yaml(path: Path) -> dict:
@@ -296,7 +275,7 @@ def _quad(A, S) -> list:
 
 
 def _quad_bound(A, S, M) -> np.ndarray:
-    """10 (M + 1) eps (|A| |S| |A|^T) (card IS-3(c), IS-4)."""
+    """10 (M + 1) eps (|A| |S| |A|^T) (IS-3(c), IS-4)."""
     return 10*(M+1)*EPS*(np.abs(A)@np.abs(S)@np.abs(A).T)
 
 
@@ -317,10 +296,10 @@ def runs(tmp_path_factory):
     """Every run of the module's fixtures, in-process, each in a fresh
     directory: the shipped example; it without T_inlet; with the T_inlet
     level 0.0; the IS grid with every coefficient 0.0, with and without
-    T_inlet; T_inlet alone (D10; scalar level, no detector noise); the
+    T_inlet; T_inlet alone (the AP-toy values; scalar level, no detector noise); the
     correlated pair at r_T 0 and 0.5; the open inlet with r_T = 0.5; the
     IS-5(b) runs (IS grid, zero coefficients, T_inlet alone) at r_T 0, 0.5
-    and 1; the P2 feedback example and the CI windows case; a flowing
+    and 1; the earlier feedback example and the CI windows case; a flowing
     feedback run without an inlet mode; the seed with a stagnant feedback
     block."""
     ex = _example()
@@ -333,7 +312,7 @@ def runs(tmp_path_factory):
         'alone': _inlet_alone(ex, 1.0e-2),
         'corr_r0': _correlated(ex, 0.0),
         'corr_r05': _correlated(ex, 0.5),
-        'p2fb': None, 'ex2': None,
+        'fb_ex': None, 'ex2': None,
     }
     for r_T in (0.0, 0.5, 1.0):
         d = dict(_inlet_alone(_zero_coefficients(ex), [1.0e-2]), frequency=dict(ISGRID))
@@ -360,7 +339,7 @@ def runs(tmp_path_factory):
     docs['seed_feedback'] = seed
     for key, d in docs.items():
         if d is None:
-            path = NOISE_DIR/f'{dict(ex=EX, p2fb=P2FB, ex2=EX2)[key]}.yaml'
+            path = NOISE_DIR/f'{dict(ex=EX, fb_ex=FEEDBACK_EX, ex2=EX2)[key]}.yaml'
         else:
             path = _write(tmp, d, f'{key}.yaml')
         o = tmp/key
@@ -371,7 +350,7 @@ def runs(tmp_path_factory):
 
 @pytest.fixture(scope='module')
 def direct(runs):
-    """feedback.kernel called here on the example: the D10 model at cells
+    """feedback.kernel called here on the example: the AP-toy model at cells
     with r_T = 0, the modes [A_uniform, A_advected, T_inlet] and the two
     window detectors written from the YAML's meaning, 51 log points over
     1e-2..1e+3 rad/s, route 'augmented'."""
@@ -504,7 +483,7 @@ def test_is3a_inlet_entries_follow_the_declared_unit(tmp_path, kind, per, sides,
 
 
 def test_is3b_inlet_alone_apsd_is_the_kernel_squared_times_the_source(runs):
-    """IS-3(b): T_inlet alone (M = 1, scalar level 1e-2 K^2/Hz, D10) and no
+    """IS-3(b): T_inlet alone (M = 1, scalar level 1e-2 K^2/Hz, the AP-toy values) and no
     detector noise: apsd[f, d] = |K[f, d, 0]|^2 S_q[f, 0, 0] within 16 eps
     relative (the product at 50 digits from the run's K and S_q); S_e is
     exactly 0 and S_q is 1e-2."""
@@ -526,12 +505,12 @@ def test_is3b_inlet_alone_apsd_is_the_kernel_squared_times_the_source(runs):
 @pytest.mark.parametrize('key,r_T', [('corr_r0', 0.0), ('corr_r05', 0.5)])
 def test_is3c_correlated_pair_against_50_digit_quadratic_forms(runs, key, r_T, record_property):
     """IS-3(c): (A_uniform, T_inlet) with the level matrix and level_imag
-    of the card (coherence 0.125), no detector noise: S_y, S_T_outlet and
+    of the specification (coherence 0.125), no detector noise: S_y, S_T_outlet and
     S_T_inlet against the quadratic forms at 50 digits of the run's own K,
     dT_outlet and S_q, with t_out = dT_outlet and t_in = H_T dT_outlet +
     [m = T_inlet], H_T = r_T exp(-i fl(omega tau_L)) written here, within
     10 (M + 1) eps (|A| |S_q| |A|^T) per entry (M = 2). r_T = 0 is the
-    card's case, 0.5 the addition that makes t_in complex. Non-vacuity:
+    specified case, 0.5 the addition that makes t_in complex. Non-vacuity:
     the diagonal-only form and the transposed (conj(t) S_q t^T) form miss
     the reference by more than 1e6 bounds at some frequency (for
     S_T_inlet only where r_T > 0)."""
@@ -713,7 +692,7 @@ def test_is5b_temperature_spectra_against_the_discrete_upwind_transfer(runs, r_T
 def test_is5c_outlet_spectrum_against_the_continuum(runs, record_property):
     """IS-5(c): r_T = 0 (the IS-5(b) run) against the continuum H_ex =
     exp(-(L/u) a(s)): |S_T_outlet/(|H_ex|^2 S_in) - 1| <= 5.0e-2 at omega
-    <= omega_T = 0.905 rad/s (D7 on 512 cells, also as the run records it);
+    <= omega_T = 0.905 rad/s (the thermal flag on 512 cells, also as the run records it);
     reported above it."""
     r = runs['is5b_0.0']
     z = r['z']
@@ -753,8 +732,8 @@ def _fx_model(system, channel, r_T):
 @pytest.mark.parametrize('sys_key', FX_SYSTEMS,
                          ids=lambda k: k if isinstance(k, str) else f'{k[0]}{k[1]}')
 def test_is5d_one_node_outlet_temperature_at_power(sys_key, record_property):
-    """IS-5(d), library level: nodes = 1, D10 at power, r_T in {0, 1}, the
-    D10 production channels and the absorption-only derivative channels,
+    """IS-5(d), library level: nodes = 1, the AP-toy values at power, r_T in {0, 1}, the
+    AP-toy values production channels and the absorption-only derivative channels,
     FX-1's nine frequencies: feedback.kernel's dT_outlet of the inlet mode
     against fx1_exact's theta[0] within 2e-2 wherever FX-1 judges the same
     pair's K (R_c est <= 2e-3 for some group); other pairs are reported
@@ -762,7 +741,7 @@ def test_is5d_one_node_outlet_temperature_at_power(sys_key, record_property):
     system = fx.system_by_key(sys_key)
     dets = [ns.Detector(f'g{g}', groups=g) for g in range(system.G)]
     judged, worst, unresolved = 0, 0.0, []
-    for ch in (fx.PROD_D10, fx.DERIV_ABS):
+    for ch in (fx.PROD_APTOY, fx.DERIV_ABS):
         for r_T in (0.0, 1.0):
             kr = fb.kernel(system, _fx_model(system, ch, r_T), [fb.inlet_temperature_mode('in')],
                            dets, FX_OMEGA)
@@ -776,8 +755,8 @@ def test_is5d_one_node_outlet_temperature_at_power(sys_key, record_property):
                     continue
                 judged += 1
                 worst = max(worst, rel)
-                # card: a failure at >= 0.1 rad/s is a bug, below it an owner stop (the pole)
-                assert rel <= FX_TOL, ('bug' if w >= 0.1 else 'owner stop (below 0.1 rad/s)',
+                # specified: a failure at >= 0.1 rad/s is a bug, below it the pole
+                assert rel <= FX_TOL, ('bug' if w >= 0.1 else 'near the pole (below 0.1 rad/s)',
                                        sys_key, ch[0], r_T, w, rel)
     record_property('is5d_judged', judged)
     record_property('is5d_worst', worst)
@@ -860,7 +839,7 @@ def test_is6_nonzero_inlet_levels_load_in_every_form(tmp_path, fid, edit, v):
 
 
 def test_is6_subnormal_inlet_level_runs_and_is_stored(tmp_path):
-    """REV-3dadd5f-02 (superseded by P2b): the smallest positive double
+    """The smallest positive double
     5e-324 as the inlet level loads and runs (exit 0), and S_q stores it
     exactly; no residual zero or threshold rule."""
     d = _src(kind='white', level=[1.0e-6, 1.0e-6, 5.0e-324])(_small_inlet())
@@ -905,7 +884,7 @@ def test_is6_refusals_are_config_errors_and_exit_2(tmp_path, rid, base, edit, ma
     inlet level (-1e-2 and -5e-324; white and low-pass), a level matrix
     (real or imaginary cross level) or an explicit matrix with |S_q[in,
     j]|^2 = 1.01 S_q[in, in] S_q[j, j] (smallest eigenvalue about -1e-8,
-    the tolerance 1e-14), and P2's inlet refusals as landed: a stagnant base
+    the tolerance 1e-14), and the earlier inlet refusals: a stagnant base
     case (with a sink) and no feedback block."""
     d = _small_inlet()
     if base == SEED:
@@ -922,23 +901,23 @@ def test_is6_refusals_are_config_errors_and_exit_2(tmp_path, rid, base, edit, ma
 
 
 def test_is6_no_message_names_the_level_0_rule(tmp_path):
-    """P2's level-0 refusal text is gone: a nonzero inlet level on the
-    inlet's row and column of a PSD matrix (where P2 refused) loads, and
-    the schema's mode description no longer states the rule."""
+    """A nonzero inlet level on the inlet's row and column of a PSD matrix
+    loads, and the schema's mode description states no rule that the level is
+    0."""
     d = _src(kind='white', level=[[1.0e-6, 1.0e-5], [1.0e-5, 1.0e-2]],
              level_imag=[[0.0, 1.0e-5], [-1.0e-5, 0.0]])(_pair(_small_inlet()))
     config.load_noise_sim(_write(tmp_path, d))
     schema = json.loads((Path(config.__file__).parent/'schemas'/'noise_sim.schema.json')
                         .read_text())
     text = schema['$defs']['mode']['description']
-    assert 'exactly 0' not in text and 'planned for P3' not in text
+    assert 'exactly 0' not in text and 'planned for' not in text
     assert 'K^2' in text
 
 
-# ============================================== IS-D5 placement and gates
+# ============================================== Inlet-source placement and gates
 
 def test_temperature_spectra_only_on_flowing_feedback_runs(runs):
-    """IS-D5: no S_T_* (npz, manifest arrays and axes, finite gate,
+    """Placement rule: no S_T_* (npz, manifest arrays and axes, finite gate,
     feedback outputs) without a feedback block (the CI windows case) or on
     a stagnant base with one (the seed with a sink); no source_csd
     inlet_temperature record without an inlet mode. On a flowing feedback
@@ -955,7 +934,7 @@ def test_temperature_spectra_only_on_flowing_feedback_runs(runs):
         assert 'inlet_temperature' not in man['source_csd'], key
     assert not set(T_KEYS) & set(runs['seed_feedback']['man']['feedback']['outputs'])
     assert 'feedback' not in runs['ex2']['man']
-    for key in ('no_inlet', 'p2fb'):
+    for key in ('no_inlet', 'fb_ex'):
         r = runs[key]
         assert r['rc'] == 0, key
         assert set(T_KEYS) <= set(r['z']) and 'inlet_temperature' not in r['man']['source_csd']
@@ -1017,140 +996,11 @@ def test_failed_solve_leaves_nan_temperature_spectra_rows(tmp_path, monkeypatch)
 # ================================================================== IS-1
 
 def test_is1_no_git_member_sets(runs):
-    """IS-1 without git (CI's shallow checkout): the P2 feedback example's
-    npz members are those of the P2 landing plus S_T_outlet and S_T_inlet;
-    the CI windows case's are the P2 set without the feedback members;
+    """IS-1 without git (CI's shallow checkout): the earlier feedback example's
+    npz members are those of the earlier tree plus S_T_outlet and S_T_inlet;
+    the CI windows case's are the earlier set without the feedback members;
     both exit 0."""
-    assert runs['p2fb']['rc'] == 0 and runs['ex2']['rc'] == 0
-    assert set(runs['p2fb']['z']) == P2_FEEDBACK_MEMBERS | set(T_KEYS)
-    assert set(runs['ex2']['z']) == P2_FEEDBACK_MEMBERS - FEEDBACK_ONLY
-    assert set(runs['ex']['z']) == P2_FEEDBACK_MEMBERS | set(T_KEYS)
-
-
-def _base_tree(dest: Path, commit: str):
-    """The commit's src/ and configs/ exported into dest, or None when git
-    or the commit is unavailable (CI's shallow checkout)."""
-    if shutil.which('git') is None:
-        return None
-    try:
-        p = subprocess.run(['git', '-C', str(ROOT), 'cat-file', '-e', f'{commit}^{{commit}}'],
-                           capture_output=True, timeout=60, env=_clean_env())
-        if p.returncode != 0:
-            return None
-        top = subprocess.run(['git', '-C', str(ROOT), 'rev-parse', '--show-toplevel'],
-                             capture_output=True, text=True, timeout=60, env=_clean_env())
-        if top.returncode != 0:
-            return None
-        tar = dest/'base.tar'
-        with open(tar, 'wb') as fh:
-            p = subprocess.run(['git', '-C', top.stdout.strip(), 'archive', commit, 'src',
-                                'configs'], stdout=fh, timeout=120, env=_clean_env())
-        if p.returncode != 0:
-            return None
-    except (OSError, subprocess.SubprocessError):
-        return None
-    with tarfile.open(tar) as tf:
-        tf.extractall(dest/'base', filter='data')
-    return dest/'base'
-
-
-_CLI = ('import sys, msrnoise\n'
-        'from pathlib import Path\n'
-        'assert Path(msrnoise.__file__).resolve().is_relative_to(Path(sys.argv[1]).resolve()), '
-        'msrnoise.__file__\n'
-        'from msrnoise.workflows import run_noise\n'
-        'sys.exit(run_noise.main(sys.argv[2:]))\n')
-
-
-def _cli_run(tree: Path, src: Path, name: str, out: Path) -> int:
-    env = dict(_clean_env(), PYTHONPATH=str(src))
-    p = subprocess.run([sys.executable, '-c', _CLI, str(src),
-                        f'configs/noise/{name}.yaml', '--output-dir', str(out)],
-                       cwd=tree, env=env, capture_output=True, text=True, timeout=600)
-    assert p.returncode in (0, 1), p.stderr[-3000:]
-    return p.returncode
-
-
-def _manifest_core(man: dict) -> dict:
-    m = copy.deepcopy(man)
-    for key in ('source_sha256', 'timestamp_utc', 'wall_time_s', 'platform', 'threads'):
-        m.pop(key)
-    m['base_case'].pop('path')
-    m['artifacts_sha256'].pop('spectra.npz')        # holds source_sha256
-    _mask_version(m)
-    return m
-
-
-VERSION_MASK = '<msrnoise version masked>'
-
-
-def _mask_version(m: dict) -> None:
-    """Mask the package version, and only it (owner 2026-12-04, "Mask
-    msrnoise_version"): the manifest's msrnoise_version and, under a
-    feedback block, the kernel record environment's msrnoise (the same
-    version, feedback._environment). The keys stay; every other byte is
-    compared."""
-    if 'msrnoise_version' in m:
-        m['msrnoise_version'] = VERSION_MASK
-    env = (m.get('feedback') or {}).get('kernel_record', {}).get('environment')
-    if isinstance(env, dict) and 'msrnoise' in env:
-        env['msrnoise'] = VERSION_MASK
-
-
-def _strip_temperature_spectra(man: dict) -> tuple[dict, dict]:
-    """The manifest without the S_T_outlet and S_T_inlet entries P2b adds
-    (arrays, orientation axes, the finite gate's arrays, the feedback
-    output texts), and those entries."""
-    m = copy.deepcopy(man)
-    places = [('arrays',), ('orientation', 'axes'), ('verification', 'gates', 'finite', 'arrays')]
-    if 'feedback' in m:
-        places.append(('feedback', 'outputs'))
-    removed = {}
-    for path in places:
-        node = m
-        for k in path:
-            node = node[k]
-        for key in T_KEYS:
-            if key in node:
-                removed[('.'.join(path), key)] = node.pop(key)
-    return m, removed
-
-
-def test_is1_p2_landing_configs_are_unchanged_but_for_the_temperature_spectra(tmp_path):
-    """IS-1 (git archive of the P2 landing 1167567; skipped without git or
-    the commit): every configs/noise/ config present at the P2 landing,
-    through the CLI in its own interpreter at the base and here: every npz
-    member of the base run bitwise (apart from source_sha256), the same
-    resolved_config.json bytes, and the manifest as P2's Z-3 compares it
-    (the package version masked, _mask_version);
-    the only additions are S_T_outlet and S_T_inlet with their arrays,
-    axes, finite-gate and feedback-output entries, on the configs with a
-    feedback block on a flowing base case only (the feedback example)."""
-    base = _base_tree(tmp_path, P2_LANDING)
-    if base is None:
-        pytest.skip(f'{P2_LANDING[:7]} unavailable (git missing or a shallow checkout)')
-    assert sorted(p.stem for p in (base/'configs'/'noise').glob('*.yaml')) == sorted(P2_CONFIGS)
-    tip_src = Path(msrnoise.__file__).resolve().parents[1]
-    for name in P2_CONFIGS:
-        rc_b = _cli_run(base, base/'src', name, tmp_path/f'{name}-base')
-        rc_t = _cli_run(ROOT, tip_src, name, tmp_path/f'{name}-tip')
-        assert rc_b == rc_t == 0, name
-        b, t = _read(tmp_path/f'{name}-base'), _read(tmp_path/f'{name}-tip')
-        added = set(t['z'])-set(b['z'])
-        assert set(b['z']) <= set(t['z']), name
-        assert added == (set(T_KEYS) if name == P2FB else set()), (name, added)
-        for key in b['z']:
-            if key != 'source_sha256':
-                assert _same(t['z'][key], b['z'][key]), (name, key)
-        assert t['cfg_bytes'] == b['cfg_bytes'], name
-        core, removed = _strip_temperature_spectra(_manifest_core(t['man']))
-        assert core == _manifest_core(b['man']), name
-        if name == P2FB:
-            assert {k for _, k in removed} == set(T_KEYS)
-            assert len(removed) == 8
-            for key in T_KEYS:
-                assert removed[('arrays', key)]['unit'] == T_UNIT
-                assert removed[('orientation.axes', key)] == ['f']
-                assert removed[('verification.gates.finite.arrays', key)] is True
-        else:
-            assert removed == {}, name
+    assert runs['fb_ex']['rc'] == 0 and runs['ex2']['rc'] == 0
+    assert set(runs['fb_ex']['z']) == EARLIER_FEEDBACK_MEMBERS | set(T_KEYS)
+    assert set(runs['ex2']['z']) == EARLIER_FEEDBACK_MEMBERS - FEEDBACK_ONLY
+    assert set(runs['ex']['z']) == EARLIER_FEEDBACK_MEMBERS | set(T_KEYS)

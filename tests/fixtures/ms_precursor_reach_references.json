@@ -1,9 +1,9 @@
 {
  "meta": {
-  "generator": "tests/fixtures/make_ms_precursor_reach_references.py",
-  "command": "TMPDIR=<scratch> .venv/bin/python -I tests/fixtures/make_ms_precursor_reach_references.py --scratch <scratch>",
-  "tree_head": "e8b57fe93cb4c58534e0a17befb8161b0a1db207",
-  "base_sha": "f8169b5",
+  "generator": "tests/fixtures/make_ms_precursor_reach_references.py (not part of this release)",
+  "command": "TMPDIR=<scratch> .venv/bin/python -I tests/fixtures/make_ms_precursor_reach_references.py --scratch <scratch> (not part of this release)",
+  "tree_head": "the tree with the reach guard on the precursors",
+  "base_sha": "the tree before the reach guard",
   "n_cells": 60,
   "n_points": 31,
   "mpmath": "1.4.1",
@@ -51,7 +51,7 @@
     }
    ]
   },
-  "P7": {
+  "LONG-s021": {
    "system": "thorium",
    "loop": 40000.0,
    "u": 10000000000.0,
@@ -73,7 +73,7 @@
     }
    ]
   },
-  "P8": {
+  "SHORT-one": {
    "system": "thorium",
    "loop": 400.0,
    "u": 200000000.0,
@@ -8589,7 +8589,7 @@
     ]
    }
   },
-  "P7": {
+  "LONG-s021": {
    "critical_sigma_a": {
     "type": "tuple",
     "components": [
@@ -8631,7 +8631,7 @@
     ]
    }
   },
-  "P8": {
+  "SHORT-one": {
    "critical_sigma_a": {
     "type": "tuple",
     "components": [

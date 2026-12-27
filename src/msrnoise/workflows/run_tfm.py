@@ -1,5 +1,5 @@
 """``python -m msrnoise.workflows.run_tfm <case.yaml> --output-dir <fresh>``: a
-TFM-C kernel case (TASK-20261002-02 P3).
+transient-fission-matrix (TFM) kernel case.
 
 The case (``schemas/tfm_case.schema.json``, :func:`msrnoise.config.
 load_tfm_case`) names a source, a frequency grid, an operator configuration
@@ -18,83 +18,84 @@ gates. The run writes ``K[omega, detector, mode]`` (rad/s,
   the kernel-form report's assertions (``verification.kernel_forms``,
   :func:`msrnoise.tfm.manufactured.kernel_form_report`); every TFM and FV
   solve's componentwise backward error <= ``max_backward_error``.
-* ``source.kind: exports`` -- pinned TFM-B eigenvalue exports (P1 checks,
+* ``source.kind: exports`` -- pinned eigenvalue exports (checked when opened,
   replica set, optional fixed-source binding with its fallback sensitivity
   and gate records; the binding's mesh is ``fixed_source.mesh``, default the
   source mesh), one operator per replica (a replica set through
   :func:`msrnoise.tfm.replica_kernels`): ``K[replica, omega, detector,
   mode]``. Gate: the backward error. With ``verification.identity`` the
-  TFM-C V6 identity gates and with ``reporting`` the P5 reported
-  diagnostics (replica statistics, PK, systematics, cross mesh and the OD-3
+  identity gates and with ``reporting`` the reported
+  diagnostics (replica statistics, PK, systematics, cross mesh and the
   claim band, spatial kernels, static products, the discrepancy register;
-  :mod:`msrnoise.workflows.tfm_exports`). TFM-C P7b3: a binding may be a
+  :mod:`msrnoise.workflows.tfm_exports`). A binding may be a
   kernel replica set (``fixed_source.replicas``; the pooled kernel is the
   point kernel; with a binned primary on the source mesh the primary is
   also evaluated with each kernel alone, npz ``kernel_set_K``, and the band
   carries the kernel term), and ``reporting.cross_mesh.fixed_source`` binds
   a kernel (or set) on the cross mesh for the cross-mesh operator only.
-  TFM-C P8a: with ``reporting.wp5`` (WP5 comparability, reported only) the
+  With ``reporting.wp5`` (scalars comparable to the RAPID code, reported only) the
   primary of every replica is also evaluated by :mod:`msrnoise.tfm.wp5`
   (RAPID-comparable scalars, the RAPID-slow flavors on the wp5 modes and
   detectors, identities W1-W5, the informative band, the overflow-bin
   sensitivity), and the primary's pooled-matrix operator is forwarded to the
   evaluator for the pooled scalars; npz ``wp5_*``, manifest
-  ``reporting.wp5``. A broken WP5 identity exits 2; the WP5 solves stay out
+  ``reporting.wp5``. A broken identity of these exits 2; their solves stay out
   of the ``backward_error`` gate, and every other output is unchanged.
-* ``operator.flow`` (TASK-20261012-04 P6; a case without it runs as before,
-  bit for bit) -- flowing fuel: the precursors are carried by a flow network
+* ``operator.flow`` (optional) -- flowing fuel: the precursors are carried by a flow network
   (:mod:`msrnoise.tfm.flow`, ``E_f(s)`` instead of ``H_f(s)``). On a
   manufactured source the flowing 1-G FV slab
-  (:class:`msrnoise.tfm.manufactured.ManufacturedFlowTFM`, mixed_cells: the
-  V9 case) is gated against ``flowing.coupled_block`` like V5. On an exports
-  source (TFM-MSRE exports only) the network is built on the mesh bins from
-  the pinned volume record (V_salt_eq, the 1e-9 fueled-bin threshold; card
-  def. D6 ``msre``, ``stagnant`` or ``explicit``); with
-  ``verification.identity`` the V6 identity gates are computed on the
+  (:class:`msrnoise.tfm.manufactured.ManufacturedFlowTFM`, mixed_cells) is
+  gated against ``flowing.coupled_block``. On an exports
+  source (fuel-salt exports, e.g. those of
+  tools/tfm_openmc.py) the network (``msre``, ``stagnant`` or ``explicit``)
+  is built on the mesh bins from the pinned volume record (V_salt_eq, the
+  1e-9 fueled-bin threshold), or, without
+  ``volume_record``, from the volumes that the exports of
+  tools/tfm_openmc.py carry (:func:`_export_volumes`); with
+  ``verification.identity`` the identity gates are computed on the
   case's static operators (:func:`_flow_static_twin`; npz ``static_fuel_*``,
   manifest ``reporting.static_fuel``), and the flowing operators (npz ``K``,
   every replica, the pooled and leave-one-out estimates, the flowing cross
   mesh) carry ``flow_residue_delay``, ``flow_residue_flight``,
   ``flow_additivity`` and the ``backward_error`` gate over every solve; the
   flow records (k_static, k_flow, drho_circ, beta^op flowing and static, the
-  FL1 conservation, the no-column share) go to the manifest ``flow`` block
-  and npz ``flow_*``; applicability ``msr_flowing_fuel_model`` (card D9).
-* ``operator.delayed_columns`` (TASK-20261012-04 P7b, card W3; a case
-  without it runs as before, bit for bit) -- replaced delayed-born columns
-  on TFM-MSRE exports: the pinned delayed-column kernels (TFM-MSRE P7, D10)
+  precursor conservation, the no-column share) go to the manifest ``flow`` block
+  and npz ``flow_*``; applicability ``msr_flowing_fuel_model``.
+* ``operator.delayed_columns`` (optional) -- replaced delayed-born columns
+  on fuel-salt (MSRE) exports: the pinned delayed-column kernels
   are opened once per set and bound per mesh
   (:func:`msrnoise.tfm.validate.bind_delayed_columns`: the pooled per-birth
   columns on C2, their salt-volume-weighted aggregation on C1), and every
   operator with a set takes them (grouping pooled; a variant with ``null``
-  has eigen columns). With ``verification.identity`` the V6 identity gates
+  has eigen columns). With ``verification.identity`` the identity gates
   are computed on the eigen-column operators (:func:`_flow_static_twin`;
   npz ``eigen_columns_*``, manifest ``reporting.eigen_columns``; a flowing
-  case: ``static_fuel_*`` as P6), and the operators with replaced columns
+  case: ``static_fuel_*`` as above), and the operators with replaced columns
   carry ``delayed_columns_residue_delay``, ``delayed_columns_residue_flight``,
-  ``delayed_columns_additivity`` (a flowing case: the P6 flow gates) and the
+  ``delayed_columns_additivity`` (a flowing case: the flow gates) and the
   ``backward_error`` gate over every solve. A set of two or more kernels
   also evaluates the primary with each kernel alone (npz ``kernel_set_K``;
   the band's kernel term). Records: manifest ``delayed_columns`` (sets,
   bindings, born histories, per operator the replaced-state and new-state
   birth shares) and npz ``delayed_columns_*``.
-* applicability (card TASK-20261012-04 D9, P4): a static exports case is
+* applicability: a static exports case is
   labeled by its replicas' producer (:func:`msrnoise.workflows.tfm_exports.
-  applicability`): ``msr_static_fuel_workflow_verification`` on TFM-MSRE
+  applicability`): ``msr_static_fuel_workflow_verification`` on fuel-salt (MSRE)
   exports, ``solid_fuel_workflow_verification`` on every other producer
-  (TRIGA included, as before), on the npz, the manifest, the reporting
+  (TRIGA included), on the npz, the manifest, the reporting
   records and every operator record.
 
-* TASK-20261121-03 P1c (every key optional; without them a case runs as
-  before, bit for bit): ``operator.born_kernels`` (and on variants and the
+* further optional keys: ``operator.born_kernels`` (and on variants and the
   cross-mesh operator) ``independent`` | ``resolved`` (born-group element
-  kernels from the born-type moment tallies of tally sets ``p3bt`` /
-  ``full-bt``; :data:`msrnoise.tfm.BORN_KERNELS_DEFINITION`); the
+  kernels from the born-type moment tallies of the exports;
+  :data:`msrnoise.tfm.BORN_KERNELS_DEFINITION`); the
   fixed-source binding's ``born: prompt`` (required under ``resolved``),
   ``support: own | common`` (a kernel set restricted to the elements every
-  kernel samples, diagnostic SD-1) and ``kernel_term: spread | jackknife``
+  kernel samples, a diagnostic) and ``kernel_term: spread | jackknife``
   (the band's kernel term; jackknife over the leave-one-kernel-out pooled
-  kernels, n >= 3, npz ``kernel_set_loo_K``, with the KT-2 halves statistic,
-  npz ``kernel_set_half_K``, ``kt2_fraction``, ``kt2_meets``, manifest
+  kernels, n >= 3, npz ``kernel_set_loo_K``, with the comparison of half
+  pools, a reported value with its ceiling and no test, npz
+  ``kernel_set_half_K``, ``kt2_fraction``, ``kt2_meets``, manifest
   ``reporting.kernel_set.kt2_halves``). Replica chunking: ``--chunk i/N``
   writes chunk i's partial state (``tfm_chunk.pkl``, ``chunk_manifest.json``;
   the replicas ``numpy.array_split(range(R), N)[i]``, chunk 0 also the
@@ -112,8 +113,7 @@ Exit codes: 0 pass, 1 verification failure (outputs written,
 refusal, numerical or I/O error, or any other error, an unexpected exception
 type included; nothing is published). A failure while printing the summary
 after the outputs are written is reported on stderr (``tfm case summary
-failed: <Type>: <message>``) and leaves the code 0 or 1 (TASK-20261011-01
-B92).
+failed: <Type>: <message>``) and leaves the code 0 or 1.
 """
 from __future__ import annotations
 
@@ -136,6 +136,7 @@ from .. import __version__, config, noise
 from .. import tfm
 from ..tfm import manufactured as mf
 from ..tfm.layout import TFMDataError
+from ..tfm.uncertainty import _worse, _worst_of
 from ..tfm.validate import _jsonable
 from .run_case import _source_hash
 
@@ -145,7 +146,7 @@ THREAD_VARS = ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS')
 APPLICABILITY = {'manufactured': mf.APPLICABILITY,
                  'exports': 'solid_fuel_workflow_verification'}
 PRIMARY = config.TFM_PRIMARY_LABEL       # the operator block's label; variants by their id
-CROSS_MESH = config.TFM_CROSS_MESH_LABEL  # the cross-mesh operator's flow-network label (P6)
+CROSS_MESH = config.TFM_CROSS_MESH_LABEL  # the cross-mesh operator's flow-network label
 
 
 # ------------------------------------------------------------- environment
@@ -180,8 +181,7 @@ def _git_env() -> dict:
     os.environ without its GIT_* variables (an exported GIT_DIR,
     GIT_WORK_TREE, GIT_INDEX_FILE or GIT_COMMON_DIR would override ``-C``
     and misrecord the checkout), except GIT_CEILING_DIRECTORIES, which can
-    only stop the repository search, never redirect it (TASK-20261011-01
-    B95; the rule of ``tools/tfm_provenance.py``, owner Q-H3-1)."""
+    only stop the repository search, never redirect it."""
     return {k: v for k, v in os.environ.items()
             if not k.startswith('GIT_') or k == 'GIT_CEILING_DIRECTORIES'}
 
@@ -192,9 +192,9 @@ def repo_state() -> dict:
     file). git runs read-only: ``--no-optional-locks`` (``git status`` takes
     no index lock) and :func:`_git_env`. ``head`` is ``None``, with a
     ``note``, when ``git rev-parse HEAD`` fails, e.g. in a repository
-    without commits (TASK-20261011-01 B127; git then echoes ``HEAD`` with
+    without commits (git then echoes ``HEAD`` with
     exit 128). ``dirty`` is ``None``, also with a ``note``, when its
-    ``git status`` call fails (B147): a failed status must not read as a
+    ``git status`` call fails: a failed status must not read as a
     clean checkout. The counts that call feeds are ``None`` too."""
     here = Path(__file__).resolve()
     root = here.parents[3]
@@ -308,7 +308,7 @@ def _operator_configs(case) -> list:
 
 
 def _bk(oc) -> dict:
-    """The born_kernels keyword of an operator configuration (TASK-20261121-03 P1c): empty
+    """The born_kernels keyword of an operator configuration: empty
     for the default 'independent', so every default call is the call it was."""
     v = oc.get('born_kernels', 'independent')
     return {} if v == 'independent' else {'born_kernels': v}
@@ -359,7 +359,7 @@ def _op_summary(op) -> dict:
 
 def _run_manufactured(case, omega) -> dict:
     src = case['source']
-    flow = case['operator'].get('flow')              # P6: the flowing slab (V9)
+    flow = case['operator'].get('flow')              # the flowing slab
     if flow is None:
         model = mf.from_config(src['material']['config'], src['geometry']['config'])
     else:
@@ -388,7 +388,7 @@ def _run_manufactured(case, omega) -> dict:
         _store(arrays, _array_key('backward_error', label), resp.backward_error)
         summ = _op_summary(op)
         summ['record']['applicability'] = mf.APPLICABILITY
-        if 'flow' in summ['record']:              # P6: code verification, not the MSR model
+        if 'flow' in summ['record']:              # code verification, not the MSR model
             summ['record']['flow']['applicability'] = mf.APPLICABILITY
             flow_rows[label] = [_flow_row('manufactured', summ)]
         summ.update(config=oc, solve=_solve_record(resp, mode_pairs, det_pairs))
@@ -405,13 +405,13 @@ def _run_manufactured(case, omega) -> dict:
         if exact:
             gated[label] = cmp_['max_rel']
             _store(arrays, _array_key('rel_err_fv', label), cmp_['pointwise'])
-        be_max = max(be_max, float(resp.backward_error.max()))
+        be_max = _worse(be_max, resp.backward_error.max())
         ops[label] = summ
     gates = {}
     rtol = ver['fv_reference']['rtol']
-    worst = max(gated.values()) if gated else None
-    # the FV reference the case solves (REV-6be94b0-01): the stagnant block of V5,
-    # or the flowing block with the loop or open inlet (V9, operator.flow)
+    worst = _worst_of(gated.values()) if gated else None
+    # the FV reference the case solves: the stagnant block,
+    # or the flowing block with the loop or open inlet (operator.flow)
     fv_block = ('operators.noise_block (nu_sigma_f/k' if flow is None else
                 'flowing.coupled_block (nu_sigma_f/k_flow; the upwind precursor scheme with '
                 'the loop or open inlet')
@@ -470,7 +470,7 @@ def _run_manufactured(case, omega) -> dict:
                           'k_over_sum_M_minus_1': prim['k_over_sum_M_minus_1'],
                           'k_exact': model.k}],
                fallback_sensitivity='not applicable: no fixed-source binding (manufactured)')
-    if flow is not None:                          # P6: the flow records (V9)
+    if flow is not None:                          # the flow records
         inputs['flow'] = dict(flow, transport='mixed_cells', u_cm_s=model.u,
                               network_fingerprint=model.network.fingerprint())
         _flow_arrays(arrays, flow_rows)
@@ -481,16 +481,16 @@ def _run_manufactured(case, omega) -> dict:
                        'fv_reference': 'flowing.coupled_block (nu_sigma_f/k_flow; the upwind '
                                        'precursor scheme with the loop or open inlet): the TFM '
                                        'with mixed_cells precursor transport is the same '
-                                       'discrete system (the V9a identity)'}
+                                       'discrete system'}
     return out
 
 
 def _cluster_build_record(case, inputs) -> str | None:
-    """TASK-20261121-03 P4t: the resolved path of ``source.cluster_build_record`` (None when
+    """The resolved path of ``source.cluster_build_record`` (None when
     absent; then nothing is recorded). Given, it is recorded as
     ``inputs['cluster_build_record']`` {path, sha256}, and refused (ConfigError, exit 2)
-    unless a kernel of ``source.fixed_source`` or ``reporting.cross_mesh.fixed_source`` takes
-    the cluster path (:func:`msrnoise.tfm.validate.takes_cluster_path`), checked before any
+    unless a kernel of ``source.fixed_source`` or ``reporting.cross_mesh.fixed_source`` needs
+    it (:func:`msrnoise.tfm.validate.takes_cluster_path`), checked before any
     kernel is bound."""
     from ..tfm import validate
     cbr = case['source'].get('cluster_build_record')
@@ -503,14 +503,14 @@ def _cluster_build_record(case, inputs) -> str | None:
     if not any(validate.takes_cluster_path(p) for p in paths):
         raise config.ConfigError('source.cluster_build_record is given, but no kernel of '
                                  'source.fixed_source or reporting.cross_mesh.fixed_source '
-                                 'takes the cluster path (a CE version-2 kernel whose manifest '
-                                 'build_record is null)')
+                                 'needs it (only a kernel from a cluster whose manifest has a '
+                                 'null build_record does, and an optional module reads it)')
     inputs['cluster_build_record'] = {'path': cbr['path'], 'sha256': cbr['sha256']}
     return cbr['resolved_path']
 
 
 def _set_sources(fs, ids, sub=None) -> dict:
-    """TASK-20261121-03 P5t (owner OQ-55): the ``sources`` keywords of
+    """The ``sources`` keywords of
     :func:`msrnoise.tfm.validate.bind_fixed_source_set` for a resolved kernel set (``sub``:
     the kernel indices of a jackknife pool, which gets the subset of the pins); empty for a
     shared-source set (the call as before)."""
@@ -529,21 +529,21 @@ def _open_binding(fs, datasets, gates_in, mesh, *, pools: bool = False, cbr=None
     """Open and bind a resolved fixed-source binding on ``mesh``: one pinned
     kernel (:func:`msrnoise.tfm.validate.bind_fixed_source`) or a kernel
     replica set (``replicas``; :func:`msrnoise.tfm.validate.
-    bind_fixed_source_set`, TFM-C P7b3). Returns (binding, record): record()
+    bind_fixed_source_set`). Returns (binding, record): record()
     gives the manifest ``inputs`` entry, called after the fallback
     sensitivity is recorded in the binding.
 
-    TASK-20261121-03 P1c: the binding's options (``born``; ``support``
+    The binding's options (``born``; ``support``
     'common', the elements every kernel of the set samples) are set on the
     binding and its members. With ``pools`` and ``kernel_term`` jackknife,
     ``binding.jackknife_pools`` = {'loo': [(id, binding)], 'halves': [(id,
     binding)], 'splits': [(H1 id, H2 id)], 'records'}: the pooled kernels of
     the set without one kernel and of every half (even n), bound to the same
     replicas with the same options (their no-kernel share recorded, not
-    refused, as the members'). ``cbr`` (TASK-20261121-03 P4t): the resolved
+    refused, as the members'). ``cbr``: the resolved
     ``source.cluster_build_record`` path, passed to every kernel opened here
     (``open_artifact(..., cluster_build_record=)``; read by a cluster kernel only).
-    TASK-20261121-03 P5t: a set with ``sources`` independent is bound with its source
+    A set with ``sources`` independent is bound with its source
     pins (each jackknife pool with its kernels' pins); ``same_runs`` (the primary set's
     kernels; a cross-mesh set on independent sources) requires kernel i to be primary
     kernel i's run."""
@@ -603,7 +603,7 @@ def _open_binding(fs, datasets, gates_in, mesh, *, pools: bool = False, cbr=None
                     pair.append(pid)
                 splits.append(tuple(pair))
         recs = {pid: {'kernels': list(b.member_ids), 'pooled_kernel': b.kernel.describe(),
-                      'no_kernel_share_max': max(b.no_kernel_share.values())
+                      'no_kernel_share_max': _worst_of(b.no_kernel_share.values())
                       if b.no_kernel_share else None}
                 for pid, b in loo + halves}
         binding.jackknife_pools = {'loo': loo, 'halves': halves, 'splits': splits,
@@ -618,10 +618,10 @@ def _open_binding(fs, datasets, gates_in, mesh, *, pools: bool = False, cbr=None
                'binding': binding.record.to_dict(),
                'members': {kid: m.record.to_dict()
                            for kid, m in zip(binding.member_ids, binding.members)}}
-        for key in ('born', 'support', 'kernel_term'):     # TASK-20261121-03 P1c
+        for key in ('born', 'support', 'kernel_term'):
             if key in fs:
                 out[key] = fs[key]
-        for key in ('sources', 'source_sha256'):            # TASK-20261121-03 P5t
+        for key in ('sources', 'source_sha256'):
             if key in fs:
                 out[key] = fs[key]
         if support is not None:
@@ -647,15 +647,15 @@ def _has_binned_form(policy: str) -> bool:
 
 def _kernel_set_kernels(case, omega, datasets, mesh, modes, dets, binding, p5, *,
                         select=None, extra=None) -> dict:
-    """The primary with each kernel of a source-mesh kernel set alone (TFM-C
-    P7b3): the operator configuration of the primary, every replica (as the
+    """The primary with each kernel of a source-mesh kernel set alone:
+    the operator configuration of the primary, every replica (as the
     primary: shape_source and pooled shapes from the eigenvalue moments),
     the kernel's own per-kernel binding. Each operator is fed to
-    ``p5.on_replica(..., kernel=id)`` (reported per-kernel V6 rows, never
+    ``p5.on_replica(..., kernel=id)`` (reported per-kernel identity rows, never
     gated). Returns {'ids', 'set_id', 'K' (kernel, replica, omega, det, mode),
     'records', 'backward_error_max'}.
 
-    TASK-20261121-03 P1c: ``select`` (replica chunking) evaluates the
+    ``select`` (replica chunking) evaluates the
     replicas of those indices only; ``extra`` = {'loo': [(id, binding)],
     'halves': [(id, binding)]}, the pooled kernels without one kernel and of
     each half (kernel_term jackknife), evaluated the same way without the
@@ -699,11 +699,11 @@ def _kernel_set_kernels(case, omega, datasets, mesh, modes, dets, binding, p5, *
     for kid, member in zip(binding.member_ids, binding.members):
         ks, bes = sweep(member, kid, True)
         ks_all.append(np.array(ks))
-        be_all = max([be_all] + bes)
+        be_all = _worst_of([be_all] + bes)
         recs[kid] = {'kernel': member.kernel.label,
                      'npz_sha256': (member.kernel.files.get('npz') or {}).get('sha256'),
                      'no_kernel_share': dict(member.no_kernel_share),
-                     'backward_error_max': max(bes) if bes else None}
+                     'backward_error_max': _worst_of(bes) if bes else None}
     out = {'ids': list(binding.member_ids), 'set_id': binding.record.subject.get('set_id'),
            'K': np.array(ks_all), 'records': recs, 'backward_error_max': be_all}
     for key in ('loo', 'halves'):
@@ -714,7 +714,7 @@ def _kernel_set_kernels(case, omega, datasets, mesh, modes, dets, binding, p5, *
         for pid, b in pools:
             ks, bes = sweep(b, pid, False)
             kk.append(np.array(ks))
-            be_all = max([be_all] + bes)
+            be_all = _worst_of([be_all] + bes)
         name = 'loo' if key == 'loo' else 'half'
         out[f'{name}_K'] = np.array(kk)
         out[f'{name}_ids'] = [pid for pid, _ in pools]
@@ -724,14 +724,14 @@ def _kernel_set_kernels(case, omega, datasets, mesh, modes, dets, binding, p5, *
 
 def _open_exports(case) -> tuple:
     """(datasets, gate records, inputs record, replica labels) of an
-    exports case: the pinned replicas opened (P1 checks), the gate records
+    exports case: the pinned replicas opened and checked, the gate records
     verified, the replica set checked."""
     from ..tfm import validate
     src = case['source']
     datasets = [validate.open_artifact(r['resolved_path'], pin=r['sha256'],
                                        compare_h5=src['compare_h5']) for r in src['replicas']]
     gates_in = [validate.load_gate_record(g['resolved_path'], g['sha256'])
-                if 'waiver' not in g else      # owner 2026-11-22: opt-in R4 waiver
+                if 'waiver' not in g else      # one failed check of the record is accepted
                 validate.load_gate_record(g['resolved_path'], g['sha256'], waiver=g['waiver'])
                 for g in src['gate_records']]
     inputs = {'replicas': [], 'gate_records': [], 'fixed_source': None}
@@ -751,7 +751,7 @@ def _open_exports(case) -> tuple:
     inputs['replica_set'] = (validate.check_replicas(datasets, gate_records=gates_in).to_dict()
                              if len(datasets) > 1 else 'single replica')
     ia = case.get('identity_analysis')
-    if ia is not None:                    # TASK-20261121-03 P5t (owner OQ-54)
+    if ia is not None:                    # the caller's own analysis of the identities
         from ..tfm import verification as vf
         doc = vf.identity_analysis(ia['resolved_path'], ia['sha256'])
         vf.check_analysis_replicas(doc, datasets)
@@ -764,7 +764,7 @@ def _open_exports(case) -> tuple:
 
 
 def chunk_indices(n_replicas: int, chunk) -> list | None:
-    """The replica indices of chunk ``(i, N)`` (TASK-20261121-03 P1c): contiguous blocks
+    """The replica indices of chunk ``(i, N)``: contiguous blocks
     in replica order, ``numpy.array_split(range(R), N)[i]``; None (every replica) without a
     chunk."""
     if chunk is None:
@@ -783,7 +783,7 @@ def _merge_fallback(parts) -> dict:
         per.update(part['per_replica'])
     worst = 0.0
     for row in per.values():
-        worst = max(worst, row['max_rel'])
+        worst = _worse(worst, row['max_rel'])
     out['per_replica'] = per
     out['k_omega_sensitivity_to_exponential'] = worst
     return out
@@ -818,7 +818,7 @@ def _merge_rk(parts):
                           first.modes, np.concatenate([r.K for r in full]), k_pool,
                           np.concatenate([r.K_loo for r in full]) if loo else None, scalars,
                           dict(first.config), recs,
-                          max(r.backward_error_max for r in parts))
+                          _worst_of(r.backward_error_max for r in parts))
 
 
 def _pooled_only(datasets, mesh, omega, modes, dets, oc, src, binding, on_op):
@@ -847,14 +847,14 @@ def _merge_kset(parts) -> dict:
     for kid in out['ids']:
         rows = [k['records'][kid] for k in parts]
         bes = [r['backward_error_max'] for r in rows if r['backward_error_max'] is not None]
-        recs[kid] = dict(rows[0], backward_error_max=max(bes))
+        recs[kid] = dict(rows[0], backward_error_max=_worst_of(bes))
     out['records'] = recs
-    out['backward_error_max'] = max(k['backward_error_max'] for k in parts)
+    out['backward_error_max'] = _worst_of(k['backward_error_max'] for k in parts)
     return out
 
 
 def _run_exports(case, omega, chunk=None, partials=None) -> dict:
-    """An exports case. TASK-20261121-03 P1c replica chunking: ``chunk`` = (i, N) runs the
+    """An exports case. Replica chunking: ``chunk`` = (i, N) runs the
     replica work of chunk i only (:func:`chunk_indices`; chunk 0 also the pooled-matrix
     estimate) and returns the chunk's partial state (``{'chunk_state': ...}``) instead of
     a result; ``partials`` (the states of chunks 0..N-1, in order) merges them into the
@@ -867,9 +867,9 @@ def _run_exports(case, omega, chunk=None, partials=None) -> dict:
             raise config.ConfigError('replica chunking (--chunk, --merge) supports static '
                                      'exports cases without operator.flow and '
                                      'operator.delayed_columns')
-    if 'flow' in case['operator']:        # TASK-20261012-04 P6: flowing fuel
+    if 'flow' in case['operator']:        # flowing fuel
         return _run_exports_flow(case, omega)
-    if 'delayed_columns' in case['operator']:     # TASK-20261012-04 P7b: replaced columns
+    if 'delayed_columns' in case['operator']:     # replaced columns
         return _run_exports_dc(case, omega)
     src = case['source']
     mesh = src['mesh']
@@ -879,7 +879,7 @@ def _run_exports(case, omega, chunk=None, partials=None) -> dict:
     merging = partials is not None
     pooled_here = chunk is None or int(chunk[0]) == 0      # the pooled chunk is chunk 0
     state = {'labels': list(labels), 'select': sel, 'per_label': {}}
-    # card TASK-20261012-04 D9 (P4): the static label by producer (TFM-MSRE exports:
+    # the static label by producer (fuel-salt MSRE exports:
     # msr_static_fuel_workflow_verification; every other producer, TRIGA included:
     # solid_fuel_workflow_verification), on the npz, the manifest and every
     # operator record (the operator's own record names the solid-fuel label)
@@ -909,10 +909,10 @@ def _run_exports(case, omega, chunk=None, partials=None) -> dict:
     cross_binding = None
     cm = rep.get('cross_mesh')
     if cm is not None and cm.get('fixed_source') is not None:
-        # TFM-C P7b3: the cross binding, on the cross mesh, for the cross-mesh
+        # the cross binding, on the cross mesh, for the cross-mesh
         # operator only (never the primary, the variants or the kernel check)
         cop = cm['operator']
-        same = None                       # TASK-20261121-03 P5t: the primary set's runs
+        same = None                       # the primary set's runs
         if cm['fixed_source'].get('sources') == 'independent':
             same = [m.kernel for m in binding.members]
         cross_binding, cx_record = _open_binding(cm['fixed_source'], datasets, gates_in,
@@ -946,7 +946,7 @@ def _run_exports(case, omega, chunk=None, partials=None) -> dict:
         p5 = ExportsEvaluation(case, omega, mode_pairs, det_pairs, datasets, gates_in, binding,
                                cross_binding=cross_binding)
     stats_cfg = rep.get('statistics')
-    wp5_on = p5 is not None and rep.get('wp5') is not None      # TFM-C P8a
+    wp5_on = p5 is not None and rep.get('wp5') is not None
     arrays, ops, be_max = {}, {}, 0.0
     replicas, k_by_label, stats_rk = [], {}, None
     for label, oc in _operator_configs(case):
@@ -956,7 +956,7 @@ def _run_exports(case, omega, chunk=None, partials=None) -> dict:
         def on_op(kind, rlabel, op, resp, ds, label=label, oc=oc, ks=ks, bes=bes, per=per):
             if kind != 'replica':
                 if wp5_on and kind == 'pooled' and label == PRIMARY:
-                    p5.on_pooled(op)          # the WP5 pooled scalars (reporting.wp5 only)
+                    p5.on_pooled(op)          # the pooled scalars of reporting.wp5
                 return
             ks.append(resp.K)
             bes.append(resp.backward_error)
@@ -996,7 +996,7 @@ def _run_exports(case, omega, chunk=None, partials=None) -> dict:
                     pooled_estimate=bool(want_pool and pooled_here),
                     loo=bool(want_stats and stats_cfg['loo']), on_operator=on_op, select=sel)
             if rk is not None:
-                be_max = max(be_max, rk.backward_error_max)
+                be_max = _worse(be_max, rk.backward_error_max)
             if want_stats:
                 stats_rk = rk
         elif sel is None or 0 in sel:
@@ -1009,7 +1009,7 @@ def _run_exports(case, omega, chunk=None, partials=None) -> dict:
                                 absorption_kernel=oc['absorption_kernel'], **_bk(oc))
             on_op('replica', ds.label, op, tfm.solve(op, omega, modes, dets), ds)
             del op
-        be_max = max([be_max] + [float(b.max()) for b in bes])
+        be_max = _worst_of([be_max] + [float(b.max()) for b in bes])
         if chunk is not None:
             state['per_label'][label] = {'ks': ks, 'bes': bes, 'per': per,
                                          'rk': rk if want_stats else None}
@@ -1021,7 +1021,7 @@ def _run_exports(case, omega, chunk=None, partials=None) -> dict:
     if merging:
         for pt in partials:
             replicas.extend(pt['replicas'])
-        be_max = max([be_max] + [pt['be_max'] for pt in partials])
+        be_max = _worst_of([be_max] + [pt['be_max'] for pt in partials])
     if chunk is None:
         arrays['replica_labels'] = np.array([ds.label for ds in datasets])
         arrays['k'] = np.array([r['k'] for r in replicas])
@@ -1030,8 +1030,8 @@ def _run_exports(case, omega, chunk=None, partials=None) -> dict:
     kset = None
     if binding is not None and binding.is_kernel_set and bmesh == mesh \
             and _has_binned_form(case['operator']['kernel_policy']):
-        # TFM-C P7b3: the primary with each kernel of the set alone (the band's
-        # kernel term, the per-kernel V6 values); P1c: and with the jackknife pools
+        # the primary with each kernel of the set alone (the band's
+        # kernel term, the per-kernel identity values), and with the jackknife pools
         jp = getattr(binding, 'jackknife_pools', None)
         extra = None if jp is None else {'loo': jp['loo'], 'halves': jp['halves']}
         if merging:
@@ -1042,7 +1042,7 @@ def _run_exports(case, omega, chunk=None, partials=None) -> dict:
         if jp is not None:
             kset['splits'] = list(jp['splits'])
             kset['term_record_name'] = 'jackknife'
-        be_max = max(be_max, kset['backward_error_max'])
+        be_max = _worse(be_max, kset['backward_error_max'])
         if chunk is None:
             _store(arrays, 'kernel_set_K', kset['K'])
             _store(arrays, 'kernel_set_ids', np.array(kset['ids']))
@@ -1070,7 +1070,7 @@ def _run_exports(case, omega, chunk=None, partials=None) -> dict:
                 absorption_kernel=cop['absorption_kernel'], pooled_estimate=False, loo=False,
                 **_bk(cop), select=sel)
         if cross is not None:
-            be_max = max(be_max, cross.backward_error_max)
+            be_max = _worse(be_max, cross.backward_error_max)
     if chunk is not None:          # a chunk: its partial state, nothing finished
         state.update(replicas=replicas, be_max=be_max, kset=kset, cross=cross,
                      p5=None if p5 is None else p5.state())
@@ -1091,7 +1091,7 @@ def _run_exports(case, omega, chunk=None, partials=None) -> dict:
                         kernel_set=kset)
         kc_be = p5.prim['kc_records'] + p5.prim.get('spatial_be', []) + p5.kernel_kc_be
         if kc_be:
-            gates['backward_error']['max'] = max(gates['backward_error']['max'], max(kc_be))
+            gates['backward_error']['max'] = _worst_of([be_max] + kc_be)
             gates['backward_error']['pass'] = gates['backward_error']['max'] <= mbe
             gates['backward_error']['definition'] += ('; the kernel-check and spatial solves '
                                                       'included')
@@ -1105,26 +1105,30 @@ def _run_exports(case, omega, chunk=None, partials=None) -> dict:
                 reporting=reporting, applicability=appl)
 
 
-# ------------------------------------------- flowing fuel (TASK-20261012-04 P6)
+# ------------------------------------------- flowing fuel
 
 FLOW_RECORD_DEFINITION = (
     "per operator label and replica: k_static and k_flow (the Perron roots of the static K0 and "
-    "of K_flow(0) of the same columns), drho_circ_pcm = (1/k_flow - 1/k_static) x 1e5 (card D7, "
-    "positive is a loss), beta^op flowing psi^T E_f(0) G_f x0 / k and static psi^T G_f x0 / k "
-    "on their own Perron pairs (card D8), the FL1 conservation defect max |sum_d' E_f(0)[d', d] "
+    "of K_flow(0) of the same columns), drho_circ_pcm = (1/k_flow - 1/k_static) x 1e5 "
+    "(positive is a loss), beta^op flowing psi^T E_f(0) G_f x0 / k and static psi^T G_f x0 / k "
+    "on their own Perron pairs, the precursor conservation defect max |sum_d' E_f(0)[d', d] "
     "+ L_f(d) - 1| over the families and network bins with min E_f(0), the no-column share "
     "(steady delayed emission into bins without a delayed-born state over the in-model steady "
     "delayed emission; refused above no_column_share_max) and the out-of-model share")
 FLOW_ARRAY_KEYS = ('k_static', 'k_flow', 'drho_circ_pcm', 'beta_op_flow', 'beta_op_static',
                    'no_column_share', 'out_of_model_share', 'conservation_max_abs_defect',
                    'min_E0')
-VOLUME_RECORD_KIND = 'msre volume record'        # tools/tfm_msre.py volumes (card D10)
-VOLUME_RECORD_PHASE = 'TFM-MSRE P1'
-NEAR_THRESHOLD_MAX = 1e-6     # card addendum 2026-10-14 sec. 4: tau < V_f/V_bin <= 1e-6 listed
+VOLUME_RECORD_KIND = 'msre volume record'        # the kind stored in a volume record
+NEAR_THRESHOLD_MAX = 1e-6     # bins with threshold < V_f/V_bin <= 1e-6 are listed
 VOLUME_RULE = ('salt volume per bin V_f = V_salt_eq = V_11 + phi_32 V_32 of the volume record '
-               '(owner Q20, 2026-10-14: the basket salt counts from P6 on); a bin is fueled when '
-               'V_f > 1e-9 x its geometric volume (card def. D2 as amended, addendum 2026-10-14 '
-               'sec. 4); the network volumes are V_f on the fueled bins and 0 elsewhere')
+               '(the salt in the sample basket counts); a bin is fueled when '
+               'V_f > 1e-9 x its geometric volume; the network volumes are V_f on the fueled '
+               'bins and 0 elsewhere')
+EXPORT_VOLUME_RULE = (
+    'salt volume per bin V_f = salt_eq_volume_cm3 of the exports (fuel salt, with the sample '
+    'basket counted at its salt fraction), the same in every replica; a bin is fueled when '
+    'V_f > 1e-9 x its bin_volume_cm3, and these bins must be the fueled_bins of the exports; '
+    'the network volumes are V_f on the fueled bins and 0 elsewhere')
 
 
 def _flow_row(replica, summ) -> dict:
@@ -1154,22 +1158,28 @@ def _flow_arrays(arrays, flow_rows) -> None:
 
 def _require_fuel_salt(datasets) -> None:
     """A flow network moves precursors with the fuel salt: refused
-    (ConfigError) unless every replica is a TFM-MSRE (cylindrical-mesh)
+    (ConfigError) unless every replica is a fuel-salt MSRE (cylindrical-mesh)
     export, e.g. on a solid-fuel TRIGA export."""
     from ..tfm import readers
     bad = [f'{ds.label} ({ds.producer.label})' for ds in datasets
-           if ds.producer not in readers.CYL_PRODUCERS]
+           if not readers.rules_of(ds.producer).fuel_salt(ds)]
     if bad:
-        raise config.ConfigError(f'operator.flow needs fuel-salt (TFM-MSRE) exports; refused on '
+        raise config.ConfigError(f'operator.flow needs fuel-salt (MSRE) exports; refused on '
                                  f'{bad}: precursors of a solid fuel do not move')
 
 
 def _load_volume_record(path, pin) -> dict:
-    """The pinned TFM-MSRE volume record (``volume_record.json`` or its
+    """The pinned MSRE volume record (``volume_record.json`` or its
     directory) and its ``volumes.npz``: refused (ConfigError) unless the
-    file's sha256 is the pin, its kind and phase are the P1 record's
-    (:data:`VOLUME_RECORD_KIND`, :data:`VOLUME_RECORD_PHASE`), it passed,
-    and the npz's sha256 is the one it records."""
+    file's sha256 is the pin, its kind and phase are those of a volume record
+    (:data:`VOLUME_RECORD_KIND`, :data:`msrnoise.tfm.readers.VOLUME_RECORD_PHASE`),
+    it passed, and the npz's sha256 is the one it records. Without an optional
+    module every volume record is refused."""
+    from ..tfm import readers
+    if readers.VOLUME_RECORD_PHASE is None:
+        raise config.ConfigError(f'volume record {path}: this package reads no volume record. '
+                                 'Remove the key volume_record from the case: the salt volumes '
+                                 'then come from the exports of tools/tfm_openmc.py')
     p = Path(path)
     f = p / 'volume_record.json' if p.is_dir() else p
     raw = f.read_bytes()
@@ -1177,10 +1187,11 @@ def _load_volume_record(path, pin) -> dict:
     if got != pin:
         raise config.ConfigError(f'volume record {f}: sha256 {got} differs from the pin {pin}')
     rec = json.loads(raw)
-    if rec.get('kind') != VOLUME_RECORD_KIND or rec.get('phase') != VOLUME_RECORD_PHASE:
+    if rec.get('kind') != VOLUME_RECORD_KIND or \
+            rec.get('phase') != readers.VOLUME_RECORD_PHASE:
         raise config.ConfigError(f'volume record {f}: kind {rec.get("kind")!r}, phase '
                                  f'{rec.get("phase")!r}; expected {VOLUME_RECORD_KIND!r}, '
-                                 f'{VOLUME_RECORD_PHASE!r}')
+                                 f'{readers.VOLUME_RECORD_PHASE!r}')
     if rec.get('pass') is not True:
         raise config.ConfigError(f'volume record {f}: its checks did not pass')
     npz = rec.get('volumes_npz') or {}
@@ -1197,14 +1208,81 @@ def _load_volume_record(path, pin) -> dict:
 
 def _check_volume_pins(datasets, vr) -> None:
     """Every replica export records the case's volume record (its json and
-    npz sha256); a mismatched pin is refused (ConfigError)."""
+    npz sha256; an export of tools/tfm_openmc.py names the npz only); a
+    mismatched pin is refused (ConfigError)."""
+    from ..tfm import openmc_export, readers
     for ds in datasets:
-        m = (ds.manifest or {}).get('volume_record') or {}
-        got = (m.get('sha256'), (m.get('npz') or {}).get('sha256'))
-        if got != (vr['sha256'], vr['npz_sha256']):
+        got = readers.rules_of(ds.producer).volume_pins(ds)
+        want = (None if openmc_export.is_export(ds.manifest) else vr['sha256'], vr['npz_sha256'])
+        if got != want:
             raise config.ConfigError(f'{ds.label}: the export records volume record {got[0]} '
                                      f'(npz {got[1]}), the case pins {vr["sha256"]} (npz '
                                      f'{vr["npz_sha256"]}): mismatched volume pin')
+
+
+def _require_volumes(case) -> None:
+    """A flow block without a volume record needs exports that carry the
+    volumes (:attr:`msrnoise.tfm.readers.Rules.carries_flow_volumes`), told by
+    their manifests before any export is opened; other exports are refused
+    with the words of the schema, which asks for the record."""
+    from ..tfm import readers
+    paths = case.get('flow_without_volume_record')
+    if paths and not all(
+            readers.rules_of(readers.lookup_producer(readers.read_manifest(
+                r['resolved_path'])[1])).carries_flow_volumes for r in case['source']['replicas']):
+        raise config.ConfigError('tfm_case validation failed: ' + '; '.join(
+            f"{p}: 'volume_record' is a required property" for p in paths[:5]))
+
+
+def _export_volumes(datasets, mesh) -> dict:
+    """The volumes per bin of ``mesh`` from the exports (:meth:`msrnoise.tfm.
+    readers.Rules.flow_volumes`): refused (ConfigError) unless every replica
+    holds the same, bit for bit."""
+    from ..tfm import readers
+    got = [readers.rules_of(ds.producer).flow_volumes(ds, mesh) for ds in datasets]
+    for ds, g in zip(datasets[1:], got[1:]):
+        odd = [n for n, a in got[0]['arrays'].items() if not np.array_equal(a, g['arrays'][n])]
+        if odd:
+            raise config.ConfigError(f'{ds.label}: {", ".join(odd)} on mesh {mesh} differ from '
+                                     f'those of {datasets[0].label}: replicas of one set hold '
+                                     f'the same volumes')
+    return got[0]
+
+
+def _network_volumes(v_f, v_bin, v_salt, what) -> tuple:
+    """(network volumes, fueled mask, bins near the threshold). A volume that is
+    not finite is refused (ConfigError; ``what`` names the source): NaN is above
+    no threshold, so the bin would count as one without salt."""
+    from ..tfm import readers
+    bad = np.flatnonzero(~(np.isfinite(v_f) & np.isfinite(v_bin) & np.isfinite(v_salt))).tolist()
+    if bad:
+        raise config.ConfigError(f'{what}: salt or bin volumes that are not finite in the '
+                                 f'bins {bad}')
+    fueled = v_f > readers.FUELED_TAU * v_bin
+    return (np.where(fueled, v_f, 0.0), fueled,
+            np.flatnonzero(fueled & (v_f <= NEAR_THRESHOLD_MAX * v_bin)))
+
+
+def _flow_volumes_of_exports(ev, ds, mesh) -> tuple:
+    """:func:`_flow_volumes` with the volumes ``ev`` of the exports
+    (:data:`EXPORT_VOLUME_RULE`)."""
+    from ..tfm import readers
+    a = ev['arrays']
+    vol, fueled, near = _network_volumes(a['salt_eq_volume'], a['bin_volume'], a['salt_volume'],
+                                         f'{ds.label}: mesh {mesh}')
+    differ = np.flatnonzero(fueled != (a['fueled_bins'] != 0)).tolist()
+    if differ:
+        raise config.ConfigError(f'{ds.label}: mesh {mesh}: the bins with salt_eq_volume_cm3 > '
+                                 f'{readers.FUELED_TAU:g} x bin_volume_cm3 are not the '
+                                 f'fueled_bins of the export: they differ in the bins {differ}')
+    salt = float(a['salt_volume'][fueled].sum())
+    return vol, fueled, {
+        'rule': EXPORT_VOLUME_RULE, 'fueled_tau': readers.FUELED_TAU,
+        'n_fueled': int(fueled.sum()), 'n_bins': int(fueled.size),
+        'near_threshold_bins': near.tolist(), 'near_threshold_max': NEAR_THRESHOLD_MAX,
+        'fueled_equals_export_fueled_bins': True,
+        'salt_eq_total_cm3': float(vol.sum()), 'salt_total_cm3': salt,
+        'basket_salt_share': float((vol.sum() - salt) / vol.sum())}
 
 
 def _flow_volumes(vr, ds, mesh) -> tuple:
@@ -1227,11 +1305,10 @@ def _flow_volumes(vr, ds, mesh) -> tuple:
     if v_f.shape != (lay.n_bins,) or v_bin.shape != (lay.n_bins,):
         raise config.ConfigError(f'volume record {vr["path"]}: mesh {mesh} volumes are not '
                                  f'({lay.n_bins},)')
-    tau = readers.TFM_MSRE_FUELED_TAU
-    fueled = v_f > tau * v_bin
-    vol = np.where(fueled, v_f, 0.0)
-    near = np.flatnonzero(fueled & (v_f <= NEAR_THRESHOLD_MAX * v_bin))
+    tau = readers.FUELED_TAU
     v11 = np.asarray(a[keys['V11']], dtype=float)
+    vol, fueled, near = _network_volumes(v_f, v_bin, v11,
+                                         f'volume record {vr["path"]}: mesh {mesh}')
     rec_fueled = sorted((vr['record'].get('fueled_bins') or {}).get(mesh, []))
     exp_fueled = (np.flatnonzero(np.asarray(ds.load('fueled_bins', mesh))).tolist()
                   if ds.has('fueled_bins', mesh) else None)
@@ -1264,24 +1341,42 @@ def _check_msre_layout(vr, mesh, lay) -> None:
                                  f'from the msre network layout {dict(lay)}')
 
 
+def _check_exports_msre_layout(ev, ds, mesh, lay) -> None:
+    """The msre builder's layout against a mesh whose volumes come from the
+    exports (ConfigError): its numbers of bins, and the mark of the exporter
+    that it is the mesh of this key. The builder itself refuses salt in the
+    can and core or downcomer bins without salt."""
+    dims, want = tuple(ds.meshes[mesh].dims), (lay['nr'], 1, lay['nz'])
+    if dims != want or not ev['mesh_as_defined']:
+        raise config.ConfigError(f'{ds.label}: mesh {mesh} with (nr, nphi, nz) = {dims}, '
+                                 f'as_defined {ev["mesh_as_defined"]}, is not the mesh of the '
+                                 f'msre network layout {dict(lay)}')
+
+
 def _flow_network(spec, vr, ds, mesh, label) -> tuple:
     """(FlowNetwork, record) of a resolved exports flow spec on ``mesh``:
     ``msre`` (:func:`msrnoise.tfm.flow.msre_network` on the layout of the
     mesh key; a flow rate Q gives tau_core = V_core/Q), ``stagnant`` (every
     fueled bin) or ``explicit`` (every region bin fueled, else ConfigError);
-    volumes by :func:`_flow_volumes`."""
+    volumes by :func:`_flow_volumes`. ``vr``: the volume record of
+    :func:`_load_volume_record`, or the volumes of :func:`_export_volumes`."""
     from ..tfm import flow as tflow
-    vol, fueled, vinfo = _flow_volumes(vr, ds, mesh)
+    pinned = 'record' in vr
+    vol, fueled, vinfo = (_flow_volumes if pinned else _flow_volumes_of_exports)(vr, ds, mesh)
     net = spec['network']
     n = vol.size
-    info = {'kind': net['kind'], 'mesh': mesh, 'spec': dict(net), 'volumes': vinfo,
-            'volume_record': {'sha256': vr['sha256'], 'npz_sha256': vr['npz_sha256']}}
+    info = {'kind': net['kind'], 'mesh': mesh, 'spec': dict(net), 'volumes': vinfo}
+    info.update({'volume_record': {'sha256': vr['sha256'], 'npz_sha256': vr['npz_sha256']}}
+                if pinned else {'volumes_from': 'exports'})
     if net['kind'] == 'msre':
         if mesh not in tflow.MSRE_LAYOUTS:
             raise config.ConfigError(f'{label}: the msre network knows the meshes '
                                      f'{sorted(tflow.MSRE_LAYOUTS)}, not {mesh!r}')
         lay = tflow.MSRE_LAYOUTS[mesh]
-        _check_msre_layout(vr, mesh, lay)
+        if pinned:
+            _check_msre_layout(vr, mesh, lay)
+        else:
+            _check_exports_msre_layout(vr, ds, mesh, lay)
         tau_core = net.get('tau_core_s')
         if tau_core is None:            # Q given: tau_core = V_core/Q (msre_network's V_core)
             nr, nz = lay['nr'], lay['nz']
@@ -1327,8 +1422,7 @@ def _flow_replica_kernels(datasets, mesh, omega, modes, detectors, network, *, g
     no fixed-source binding): the same pool, shape moments, build order and
     records, plus the network fingerprint in ``config['flow']``. Used for
     flowing operators only (the static cases keep ``tfm.replica_kernels``);
-    ``replica_kernels`` has no ``flow`` argument and lies outside P6's
-    paths. TASK-20261012-04 P7b: ``delayed_columns`` (a
+    ``replica_kernels`` has no ``flow`` argument. ``delayed_columns`` (a
     :class:`msrnoise.tfm.operator.DelayedColumns`, the same for every
     operator) replaces the delayed-born columns of every operator, with
     ``config['delayed_columns']`` its label; ``network`` None is a static
@@ -1348,7 +1442,7 @@ def _flow_replica_kernels(datasets, mesh, omega, modes, detectors, network, *, g
     w = check_omega(omega)
     op_kw = dict(grouping=grouping, normalization=normalization, kernel_policy=kernel_policy,
                  delayed_kernel=delayed_kernel, absorption_kernel=absorption_kernel)
-    if born_kernels != 'independent':           # TASK-20261121-03 P1c
+    if born_kernels != 'independent':
         op_kw['born_kernels'] = born_kernels
     bk_in = born_inputs(born_kernels, grouping)
 
@@ -1384,7 +1478,7 @@ def _flow_replica_kernels(datasets, mesh, omega, modes, detectors, network, *, g
         k_rep.append(resp.K)
         sc_rep.append(operator_scalars(op))
         recs['replicas'][ds.label] = _op_record(op, resp)
-        be = max(be, float(resp.backward_error.max()))
+        be = _worse(be, resp.backward_error.max())
         if on_operator is not None:
             on_operator('replica', ds.label, op, resp, ds)
         del op
@@ -1401,7 +1495,7 @@ def _flow_replica_kernels(datasets, mesh, omega, modes, detectors, network, *, g
             k_loo.append(resp_l.K)
             sc_loo.append(operator_scalars(op_l))
             recs['loo'][ds.label] = _op_record(op_l, resp_l)
-            be = max(be, float(resp_l.backward_error.max()))
+            be = _worse(be, resp_l.backward_error.max())
             if on_operator is not None:
                 on_operator('loo', ds.label, op_l, resp_l, None)
             del op_l
@@ -1412,7 +1506,7 @@ def _flow_replica_kernels(datasets, mesh, omega, modes, detectors, network, *, g
         k_pool = resp_p.K
         sc_pool = operator_scalars(op_p)
         recs['pooled'] = _op_record(op_p, resp_p)
-        be = max(be, float(resp_p.backward_error.max()))
+        be = _worse(be, resp_p.backward_error.max())
         if on_operator is not None:
             on_operator('pooled', None, op_p, resp_p, None)
     names = list(sc_rep[0])
@@ -1428,7 +1522,7 @@ def _flow_replica_kernels(datasets, mesh, omega, modes, detectors, network, *, g
                                  'delayed production; the same flow network',
                loo_definition='pooled-matrix estimate without replica j (leave-one-out pooled '
                               'shapes); the same flow network')
-    if delayed_columns is not None:          # P7b: the same replaced columns everywhere
+    if delayed_columns is not None:          # the same replaced columns everywhere
         cfg['delayed_columns'] = delayed_columns.label
         for key in ('pooled_definition', 'loo_definition'):
             cfg[key] = cfg[key].replace('the same flow network',
@@ -1440,8 +1534,8 @@ def _flow_replica_kernels(datasets, mesh, omega, modes, detectors, network, *, g
 
 def _flow_static_twin(case, omega, datasets, gates_in, mesh, labels, *,
                       prefix: str = 'static_fuel') -> dict:
-    """The V6 identity gates of a flowing exports case on its static
-    operators (card P6 W2): every operator label's configuration without
+    """The identity gates of a flowing exports case on its static
+    operators: every operator label's configuration without
     its flow, built and solved exactly as the case without the flow keys
     builds its replica operators (``tfm.replica_kernels`` / ``build_operator``,
     own mode and detector objects), fed to an identity-only
@@ -1449,12 +1543,12 @@ def _flow_static_twin(case, omega, datasets, gates_in, mesh, labels, *,
     reporting), so its identity rows are those of the flow-free case bit
     for bit. Labels whose configurations without the flow are equal (a
     variant that changes only ``flow``) share one static operator and solve
-    per replica (REV-6be94b0-03): each replica's operator is evaluated for
+    per replica: each replica's operator is evaluated for
     every label of its group in label order, and the evaluation's rows keep
     the label order of the case. Returns {'arrays' (npz ``static_fuel_*``),
-    'gates', 'records', 'backward_error_max'}. TASK-20261012-04 P7b: the
+    'gates', 'records', 'backward_error_max'}. The
     configurations lose ``delayed_columns`` too (eigen columns), so a case
-    with replaced delayed-born columns gets the V6 identity rows of the case
+    with replaced delayed-born columns gets the identity rows of the case
     without the key; ``prefix`` names its npz arrays (``eigen_columns`` for
     a static case with the key)."""
     from ..tfm.operator import build_operator
@@ -1500,7 +1594,7 @@ def _flow_static_twin(case, omega, datasets, gates_in, mesh, labels, *,
                 absorption_kernel=oc['absorption_kernel'],
                 **_bk(oc), pooled_estimate=False, loo=False,
                 on_operator=on_op)
-            be = max(be, rk.backward_error_max)
+            be = _worse(be, rk.backward_error_max)
         else:
             ds = datasets[0]
             op = build_operator(ds, mesh, grouping=oc['grouping'],
@@ -1512,7 +1606,7 @@ def _flow_static_twin(case, omega, datasets, gates_in, mesh, labels, *,
             on_op('replica', ds.label, op, tfm.solve(op, omega, modes, dets), ds)
             del op
     for label, _ in configs:
-        be = max([be] + [float(b.max()) for b in bes[label]])
+        be = _worst_of([be] + [float(b.max()) for b in bes[label]])
         k_by_label[label] = np.array(ks[label])
         _store(arrays, _array_key(f'{prefix}_K', label), np.array(ks[label]))
         _store(arrays, _array_key(f'{prefix}_backward_error', label), np.array(bes[label]))
@@ -1520,16 +1614,16 @@ def _flow_static_twin(case, omega, datasets, gates_in, mesh, labels, *,
     fin = p5.finish(k_by_label, labels=labels)
     if 'delayed_columns' not in case['operator']:
         definition = (
-            'the V6 identity gates of the case\'s static operators (every operator label without '
+            'the identity gates of the case\'s static operators (every operator label without '
             'its flow; eigenvalue columns): built and solved as the case without the flow keys '
             'builds its replica operators, so these identity rows equal that case\'s bit for bit; '
             'labels whose configurations without the flow are equal share one static operator per '
             'replica; npz static_fuel_K[_variant_<id>] [replica, omega, detector, mode] and '
             'static_fuel_k (the primary\'s Perron roots, equal to the flowing operators\' '
             'k_static)')
-    else:                                  # P7b: the eigen-column twin
+    else:                                  # the eigen-column twin
         definition = (
-            f'the V6 identity gates of the case\'s eigen-column operators (every operator label '
+            f'the identity gates of the case\'s eigen-column operators (every operator label '
             f'without its delayed-column set{" and its flow" if "flow" in case["operator"] else ""}'
             f'; eigenvalue columns, static fuel): built and solved as the case without these keys '
             f'builds its replica operators, so these identity rows equal that case\'s bit for bit; '
@@ -1542,12 +1636,13 @@ def _flow_static_twin(case, omega, datasets, gates_in, mesh, labels, *,
 
 
 def _run_exports_flow(case, omega) -> dict:
-    """An exports case with ``operator.flow`` (module docstring; card P6 W2):
-    the networks from the pinned volume record, the static operators' V6
+    """An exports case with ``operator.flow`` (module docstring):
+    the networks from the pinned volume record or from the volumes in the
+    exports, the static operators'
     identity gates (:func:`_flow_static_twin`, with verification.identity),
     then the flowing operators (primary, variants, the pooled and
     leave-one-out estimates for the statistics, the flowing cross mesh) with
-    the flow gates and the reporting. TASK-20261012-04 P7b: with
+    the flow gates and the reporting. With
     ``operator.delayed_columns`` every operator with a set takes its
     replaced delayed-born columns (the twin loses them), the primary of a set
     of two or more is evaluated with each kernel alone (the kernel term), and
@@ -1557,6 +1652,7 @@ def _run_exports_flow(case, omega) -> dict:
     from .tfm_exports import ExportsEvaluation
     src = case['source']
     mesh = src['mesh']
+    _require_volumes(case)
     datasets, gates_in, inputs, labels = _open_exports(case)
     _require_fuel_salt(datasets)
     rep = case.get('reporting') or {}
@@ -1568,17 +1664,24 @@ def _run_exports_flow(case, omega) -> dict:
             raise RuntimeError(f'variant id {CROSS_MESH!r} collides with the cross-mesh '
                                'operator\'s flow-network label')
         specs.append((CROSS_MESH, cm['operator']['flow'], cm['mesh']))
-    vrs, nets, net_recs, cache = {}, {}, {}, {}
+    vrs, evs, nets, net_recs, cache = {}, {}, {}, {}, {}
+    from_exports = []                     # labels whose flow names no volume record
     for label, spec, m in specs:
-        pin = spec['volume_record']['sha256']
-        if pin not in vrs:
+        pin = spec['volume_record']['sha256'] if 'volume_record' in spec else None
+        if pin is None:
+            from_exports.append(label)
+            if m not in evs:
+                evs[m] = _export_volumes(datasets, m)
+        elif pin not in vrs:
             vrs[pin] = _load_volume_record(case['flow_volume_records'][label], pin)
             _check_volume_pins(datasets, vrs[pin])
         key = (json.dumps(spec['network'], sort_keys=True), pin, m)
         if key not in cache:
-            cache[key] = _flow_network(spec, vrs[pin], datasets[0], m, label)
+            cache[key] = _flow_network(spec, evs[m] if pin is None else vrs[pin], datasets[0],
+                                       m, label)
         nets[label], net_recs[label] = cache[key]
-    dcols = 'delayed_columns' in case['operator']        # P7b: replaced columns
+    volume_rule = VOLUME_RULE if vrs else EXPORT_VOLUME_RULE
+    dcols = 'delayed_columns' in case['operator']        # replaced columns
     bindings = {}
     if dcols:
         bindings, inputs['delayed_columns'] = _bind_dc_sets(case, datasets)
@@ -1588,7 +1691,13 @@ def _run_exports_flow(case, omega) -> dict:
         'networks': {label: {'kind': r['kind'], 'mesh': r['mesh'],
                              'fingerprint': r['network']['fingerprint']}
                      for label, r in net_recs.items()},
-        'network_records': 'manifest flow.networks', 'volume_rule': VOLUME_RULE}
+        'network_records': 'manifest flow.networks', 'volume_rule': volume_rule}
+    if from_exports:
+        inputs['flow']['volumes_from_exports'] = {
+            'operators': from_exports, 'rule': EXPORT_VOLUME_RULE,
+            'meshes': {m: {'arrays': list(ev['arrays']), 'volumes_file': ev['source']}
+                       for m, ev in evs.items()},
+            'replicas': {ds.label: r['sha256'] for ds, r in zip(datasets, src['replicas'])}}
     mode_pairs, det_pairs = build_modes(case), build_detectors(case)
     modes = [m for _, m in mode_pairs]
     dets = [d for _, d in det_pairs]
@@ -1598,7 +1707,7 @@ def _run_exports_flow(case, omega) -> dict:
         static = _flow_static_twin(case, omega, datasets, gates_in, mesh, labels)
         for key, val in static['arrays'].items():
             _store(arrays, key, val)
-        be_max = max(be_max, static['backward_error_max'])
+        be_max = _worse(be_max, static['backward_error_max'])
     p5 = ExportsEvaluation(case, omega, mode_pairs, det_pairs, datasets, gates_in, None,
                            flow=True)
     stats_cfg = rep.get('statistics')
@@ -1638,7 +1747,7 @@ def _run_exports_flow(case, omega) -> dict:
                 datasets, mesh, omega, modes, dets, nets[label], shape_source=oc['shape_source'],
                 pooled_estimate=bool(want_stats and stats_cfg['pooled_estimate']),
                 loo=bool(want_stats and stats_cfg['loo']), on_operator=on_op, **dc_kw, **kw)
-            be_max = max(be_max, rk.backward_error_max)
+            be_max = _worse(be_max, rk.backward_error_max)
             if want_stats:
                 stats_rk = rk
         else:
@@ -1647,7 +1756,7 @@ def _run_exports_flow(case, omega) -> dict:
                                 **dc_kw, **kw)
             on_op('replica', ds.label, op, tfm.solve(op, omega, modes, dets), ds)
             del op
-        be_max = max([be_max] + [float(b.max()) for b in bes])
+        be_max = _worst_of([be_max] + [float(b.max()) for b in bes])
         k_by_label[label] = np.array(ks)
         _store(arrays, _array_key('K', label), np.array(ks))      # [replica, omega, det, mode]
         _store(arrays, _array_key('backward_error', label), np.array(bes))
@@ -1667,7 +1776,7 @@ def _run_exports_flow(case, omega) -> dict:
         if pb.is_kernel_set:
             kset = _dc_kernel_set(case, omega, datasets, mesh, modes, dets, pb,
                                   network=nets[PRIMARY])
-            be_max = max(be_max, kset['backward_error_max'])
+            be_max = _worse(be_max, kset['backward_error_max'])
             _store(arrays, 'kernel_set_K', kset['K'])
             _store(arrays, 'kernel_set_ids', np.array(kset['ids']))
     cross = None
@@ -1683,12 +1792,12 @@ def _run_exports_flow(case, omega) -> dict:
             **_bk(cop),
             pooled_estimate=False, loo=False,
             **({'delayed_columns': _dc_columns_of(cop, bindings, cm['mesh'])} if dcols else {}))
-        be_max = max(be_max, cross.backward_error_max)
+        be_max = _worse(be_max, cross.backward_error_max)
     mbe = case['verification']['max_backward_error']
     gates = {'backward_error': {
         'pass': be_max <= mbe, 'max': be_max, 'limit': mbe,
         'definition': 'componentwise backward error of every solve: the static operators of '
-                      'the V6 identity gates (every replica, primary and variants, when '
+                      'the identity gates (every replica, primary and variants, when '
                       'verification.identity is given) and the flowing operators (every '
                       'replica, primary and variants, and the pooled, leave-one-out and '
                       'cross-mesh operators when computed)'}}
@@ -1697,7 +1806,7 @@ def _run_exports_flow(case, omega) -> dict:
     fin = p5.finish(k_by_label, stats_rk=stats_rk, cross=cross, labels=labels, kernel_set=kset)
     sp_be = p5.prim.get('spatial_be', [])
     if sp_be:
-        gates['backward_error']['max'] = max(gates['backward_error']['max'], max(sp_be))
+        gates['backward_error']['max'] = _worst_of([be_max] + sp_be)
         gates['backward_error']['pass'] = gates['backward_error']['max'] <= mbe
         gates['backward_error']['definition'] += '; the spatial solves included'
     if static is not None:
@@ -1711,8 +1820,8 @@ def _run_exports_flow(case, omega) -> dict:
     flow_rec = {'applicability': FLOW_APPLICABILITY, 'networks': net_recs,
                 'per_operator': flow_rows, 'definition': FLOW_RECORD_DEFINITION,
                 'approximations': [dict(a) for a in FLOW_APPROXIMATIONS],
-                'volume_rule': VOLUME_RULE,
-                'static_operators': ('the V6 identity gates on the static operators (reporting.'
+                'volume_rule': volume_rule,
+                'static_operators': ('the identity gates on the static operators (reporting.'
                                      'static_fuel; npz static_fuel_*)' if static is not None else
                                      'not computed (no verification.identity)'),
                 'arrays': {f'flow_{k}': '(replica,) per operator label (_variant_<id>)'
@@ -1729,10 +1838,10 @@ def _run_exports_flow(case, omega) -> dict:
     return out
 
 
-# --------------------------- replaced delayed-born columns (TASK-20261012-04 P7b)
+# --------------------------- replaced delayed-born columns
 
 DC_RECORD_DEFINITION = (
-    'replaced delayed-born columns (card W3): per binding (set id and mesh) the kernels, their '
+    'replaced delayed-born columns: per binding (set id and mesh) the kernels, their '
     'checks (msrnoise.tfm.validate.bind_delayed_columns) and the pooled born histories per bin; '
     'per operator label with a set and replica: the share of steady births in the replaced '
     '(delayed-born) states (sum x0 = 1), the share in states the eigen operator lacks, the eigen '
@@ -1743,14 +1852,14 @@ DC_ARRAY_KEYS = ('replaced_state_birth_share', 'new_state_birth_share',
 
 
 def _require_dc_salt(datasets) -> None:
-    """Delayed-column kernels replace the delayed-born columns of TFM-MSRE
-    (fuel-salt) exports: refused (ConfigError) on any other producer, e.g. a
-    solid-fuel TRIGA export (card W3.4 (i))."""
+    """Delayed-column kernels replace the delayed-born columns of
+    fuel-salt (MSRE) exports: refused (ConfigError) on any other producer, e.g. a
+    solid-fuel TRIGA export."""
     from ..tfm import readers
     bad = [f'{ds.label} ({ds.producer.label})' for ds in datasets
-           if ds.producer not in readers.CYL_PRODUCERS]
+           if not readers.rules_of(ds.producer).fuel_salt(ds)]
     if bad:
-        raise config.ConfigError(f'operator.delayed_columns needs fuel-salt (TFM-MSRE) exports; '
+        raise config.ConfigError(f'operator.delayed_columns needs fuel-salt (MSRE) exports; '
                                  f'refused on {bad}')
 
 
@@ -1772,7 +1881,7 @@ def _dc_needs(case) -> list:
 
 
 def _bind_dc_sets(case, datasets) -> tuple:
-    """Open every pinned delayed-column set once (P1 checks, pins) and bind
+    """Open every pinned delayed-column set once (checked against its pins) and bind
     it on each mesh that uses it (:func:`msrnoise.tfm.validate.
     bind_delayed_columns`). Returns ({(set id, mesh): binding}, the manifest
     ``inputs.delayed_columns`` record)."""
@@ -1827,15 +1936,15 @@ def _dc_arrays(arrays, dc_rows) -> None:
 
 
 def _dc_kernel_set(case, omega, datasets, mesh, modes, dets, binding, network=None) -> dict:
-    """The primary with each kernel of its delayed-column set alone (card
-    4.2, kernel term): the primary's configuration (pooled shapes from the
+    """The primary with each kernel of its delayed-column set alone
+    (the kernel term): the primary's configuration (pooled shapes from the
     eigenvalue moments as the primary, its flow network when it flows),
     every replica, the kernel's own columns. Returns {'ids', 'set_id', 'K'
     (kernel, replica, omega, det, mode), 'records' (per kernel: per replica
     k, beta^op, Lambda_c^op and the shares), 'backward_error_max',
     'term_record'}."""
     from ..tfm.operator import build_operator
-    from .tfm_exports import DC_KERNEL_TERM
+    from .tfm_exports import dc_kernel_term
     src = case['source']
     oc = dict(case['operator'])
     kw = dict(grouping=oc['grouping'], normalization=oc['normalization'],
@@ -1865,11 +1974,12 @@ def _dc_kernel_set(case, omega, datasets, mesh, modes, dets, binding, network=No
             on_op('replica', ds.label, op, tfm.solve(op, omega, modes, dets), ds)
             del op
         ks_all.append(np.array(ks))
-        be_all = max([be_all] + bes)
+        be_all = _worst_of([be_all] + bes)
         recs[kid] = {'kernel': kern.label, 'npz_sha256': (kern.files.get('npz') or {}).get('sha256'),
-                     'columns': cols.label, 'per_replica': rows, 'backward_error_max': max(bes)}
+                     'columns': cols.label, 'per_replica': rows,
+                     'backward_error_max': _worst_of(bes)}
     return {'ids': list(binding.ids), 'set_id': binding.set_id, 'K': np.array(ks_all),
-            'records': recs, 'backward_error_max': be_all, 'term_record': DC_KERNEL_TERM,
+            'records': recs, 'backward_error_max': be_all, 'term_record': dc_kernel_term(datasets),
             'kind': 'delayed-column kernel set'}
 
 
@@ -1881,10 +1991,10 @@ def _dc_record(case, bind_rec, dc_rows, kset, applicability) -> dict:
                                  else {'set_id': oc['delayed_columns']['id'],
                                        'mesh': oc['delayed_columns']['mesh']})
                          for label, oc in _operator_configs(case)},
-           'grouping': 'pooled only (owner Q35); a variant with delayed_columns null has eigen '
+           'grouping': 'pooled only; a variant with delayed_columns null has eigen '
                        'columns',
            'kernels': 'replaced elements: the operator\'s eigenvalue-moment form from the '
-                      'columns\' own moments (owner Q34), the same for every replica',
+                      'columns\' own moments, the same for every replica',
            'arrays': {f'delayed_columns_{k}': '(replica,) per operator label with a set '
                                               '(_variant_<id>)' for k in DC_ARRAY_KEYS}}
     cm = (case.get('reporting') or {}).get('cross_mesh')
@@ -1903,8 +2013,8 @@ def _dc_record(case, bind_rec, dc_rows, kset, applicability) -> dict:
 
 
 def _run_exports_dc(case, omega) -> dict:
-    """A static exports case with ``operator.delayed_columns`` (card W3;
-    module docstring): the sets bound per mesh, the V6 identity gates on the
+    """A static exports case with ``operator.delayed_columns``
+    (module docstring): the sets bound per mesh, the identity gates on the
     eigen-column operators (:func:`_flow_static_twin`, prefix
     ``eigen_columns``, with verification.identity), then the operators
     (primary with its set, variants with theirs or eigen columns, the pooled
@@ -1931,7 +2041,7 @@ def _run_exports_dc(case, omega) -> dict:
                                  prefix='eigen_columns')
         for key, val in twin['arrays'].items():
             _store(arrays, key, val)
-        be_max = max(be_max, twin['backward_error_max'])
+        be_max = _worse(be_max, twin['backward_error_max'])
     p5 = ExportsEvaluation(case, omega, mode_pairs, det_pairs, datasets, gates_in, None,
                            delayed_columns=True)
     stats_cfg = rep.get('statistics')
@@ -1973,7 +2083,7 @@ def _run_exports_dc(case, omega) -> dict:
                                            shape_source=oc['shape_source'],
                                            pooled_estimate=pooled, loo=loo, on_operator=on_op,
                                            delayed_columns=cols, **kw)
-            be_max = max(be_max, rk.backward_error_max)
+            be_max = _worse(be_max, rk.backward_error_max)
             if want_stats:
                 stats_rk = rk
         else:
@@ -1982,7 +2092,7 @@ def _run_exports_dc(case, omega) -> dict:
                                 **kw)
             on_op('replica', ds.label, op, tfm.solve(op, omega, modes, dets), ds)
             del op
-        be_max = max([be_max] + [float(b.max()) for b in bes])
+        be_max = _worst_of([be_max] + [float(b.max()) for b in bes])
         k_by_label[label] = np.array(ks)
         _store(arrays, _array_key('K', label), np.array(ks))      # [replica, omega, det, mode]
         _store(arrays, _array_key('backward_error', label), np.array(bes))
@@ -1999,7 +2109,7 @@ def _run_exports_dc(case, omega) -> dict:
     kset = None
     if pb.is_kernel_set:
         kset = _dc_kernel_set(case, omega, datasets, mesh, modes, dets, pb)
-        be_max = max(be_max, kset['backward_error_max'])
+        be_max = _worse(be_max, kset['backward_error_max'])
         _store(arrays, 'kernel_set_K', kset['K'])
         _store(arrays, 'kernel_set_ids', np.array(kset['ids']))
     cross = None
@@ -2015,19 +2125,19 @@ def _run_exports_dc(case, omega) -> dict:
             **_bk(cop),
             pooled_estimate=False, loo=False,
             delayed_columns=_dc_columns_of(cop, bindings, cm['mesh']))
-        be_max = max(be_max, cross.backward_error_max)
+        be_max = _worse(be_max, cross.backward_error_max)
     mbe = case['verification']['max_backward_error']
     gates = {'backward_error': {
         'pass': be_max <= mbe, 'max': be_max, 'limit': mbe,
         'definition': 'componentwise backward error of every solve: the eigen-column operators '
-                      'of the V6 identity gates (every replica, primary and variants, when '
+                      'of the identity gates (every replica, primary and variants, when '
                       'verification.identity is given) and the operators of the case (every '
                       'replica, primary and variants, the pooled, leave-one-out, per-kernel and '
                       'cross-mesh operators when computed)'}}
     fin = p5.finish(k_by_label, stats_rk=stats_rk, cross=cross, labels=labels, kernel_set=kset)
     sp_be = p5.prim.get('spatial_be', [])
     if sp_be:
-        gates['backward_error']['max'] = max(gates['backward_error']['max'], max(sp_be))
+        gates['backward_error']['max'] = _worst_of([be_max] + sp_be)
         gates['backward_error']['pass'] = gates['backward_error']['max'] <= mbe
         gates['backward_error']['definition'] += '; the spatial solves included'
     if twin is not None:
@@ -2061,7 +2171,7 @@ def _check_register(case) -> None:
 
 def run(case_path, *, chunk=None, merge=None) -> dict:
     """Load, validate and run a TFM case; returns the result for
-    :func:`write_outputs`. TASK-20261121-03 P1c: ``chunk`` = (i, N) returns a
+    :func:`write_outputs`. ``chunk`` = (i, N) returns a
     chunk's partial result (``result['chunk_state']``, :func:`write_chunk`);
     ``merge`` = the chunk output directories (:func:`load_chunks`) returns the
     result of the unchunked run from them."""
@@ -2192,17 +2302,17 @@ def write_outputs(result: dict, output_dir=None) -> Path:
         waivers = [dict(g['waiver'], gate_record_id=g['id'])
                    for g in ((result.get('inputs') or {}).get('gate_records') or [])
                    if isinstance(g, dict) and 'waiver' in g]
-        if waivers:           # owner 2026-11-22: a gate waiver makes the run caveated
+        if waivers:           # a waiver of a gate record makes the run caveated
             manifest['gate_record_waivers'] = waivers
             manifest['caveated'] = True
-        if result.get('flow') is not None:        # TASK-20261012-04 P6: flowing fuel
+        if result.get('flow') is not None:        # flowing fuel
             manifest['flow'] = result['flow']
-        if result.get('delayed_columns') is not None:     # P7b: replaced delayed-born columns
+        if result.get('delayed_columns') is not None:     # replaced delayed-born columns
             manifest['delayed_columns'] = result['delayed_columns']
-        if result.get('chunks') is not None:     # TASK-20261121-03 P1c: merged from chunks
+        if result.get('chunks') is not None:     # merged from chunks
             manifest['chunks'] = result['chunks']
         bk = case['operator'].get('born_kernels', 'independent')
-        if bk != 'independent':                   # P1c: as the primary's operators record it
+        if bk != 'independent':                   # as the primary's operators record it
             blind = case['operator']['grouping'] == 'blind'
             if not blind:                         # the assumption is not made
                 manifest['born_type_independence_assumption'] = None
@@ -2220,7 +2330,7 @@ def write_outputs(result: dict, output_dir=None) -> Path:
     return manifest_path
 
 
-# ------------------------------------------- replica chunking (TASK-20261121-03 P1c)
+# ------------------------------------------- replica chunking
 
 CHUNK_STATE = 'tfm_chunk.pkl'
 CHUNK_MANIFEST = 'chunk_manifest.json'
@@ -2275,9 +2385,9 @@ def _manufactured_merge(case, partials) -> dict:
 
 
 def chunk_numerics() -> dict:
-    """The numerics a chunk ran on (REV-99a37a1-03): numpy's OpenBLAS runtime kernel
+    """The numerics a chunk ran on: numpy's OpenBLAS runtime kernel
     (:func:`msrnoise.synthesis._blas_kernel`), the thread variables, the effective thread
-    pools (:func:`_effective_threadpools`, TASK-20261124-02 E4), the machine and the
+    pools (:func:`_effective_threadpools`), the machine and the
     numpy and scipy versions. A merge refuses chunks that differ in any of them: the
     merged arrays equal an unchunked run's only on one kernel."""
     import scipy
@@ -2291,7 +2401,7 @@ def chunk_numerics() -> dict:
 
 
 def _effective_threadpools():
-    """The effective thread pools of the process (TASK-20261124-02 E4, OQ-5: unset thread
+    """The effective thread pools of the process (unset thread
     variables leave the count to the machine) as ``{'route': ..., 'pools': [...]}``, the
     pools sorted:
 
@@ -2480,8 +2590,8 @@ def load_chunks(case, dirs) -> tuple:
     for m, spath, got, d in rows:
         with spath.open('rb') as fh:
             states.append(pickle.load(fh))
-    record = {'n_chunks': n, 'definition': 'merged from replica chunks (TASK-20261121-03 '
-                                          'P1c): every array equals the unchunked run\'s on '
+    record = {'n_chunks': n, 'definition': 'merged from replica chunks: '
+                                          'every array equals the unchunked run\'s on '
                                           'the chunks\' kernel',
               'chunk_numerics': rows[0][0]['numerics'], 'merge_numerics': chunk_numerics(),
               'trust': 'the chunk states are pickles, unpickled by the merge: merge only '
@@ -2507,14 +2617,15 @@ def _print_summary(result: dict, manifest) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog='python -m msrnoise.workflows.run_tfm',
-        description='TFM-C kernel case: K[omega, detector, mode] with its verification gates '
+        description='Transient fission matrix (TFM) kernel case: the noise kernel '
+                    'K[omega, detector, mode] with its verification checks '
                     '(exit 0 pass, 1 verification failure, 2 invalid execution)')
     parser.add_argument('case_yaml')
     parser.add_argument('--output-dir', help='fresh output directory (existing artifacts are '
                                              'never overwritten)')
     grp = parser.add_mutually_exclusive_group()
     grp.add_argument('--chunk', metavar='i/N',
-                     help='replica chunk i of N (TASK-20261121-03 P1c): write the chunk\'s '
+                     help='replica chunk i of N: write the chunk\'s '
                           'partial state (tfm_chunk.pkl, chunk_manifest.json) into the fresh '
                           '--output-dir (required); chunk 0 also holds the pooled-matrix '
                           'estimate; exit 0 written, 2 invalid')

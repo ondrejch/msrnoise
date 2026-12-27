@@ -1,44 +1,40 @@
-"""Card TASK-20261201-01 R4b2-1: the interior-face conductance of
+"""The interior-face conductance of
 ``flowing.leakage`` and ``fv2d._transverse_bands`` where both the cell
-widths and D differ, checks B2-1-0 (i), B2-1-2, B2-1-3, B2-1-4 and the
-kill tests of B2-1-5.
+widths and D differ.
 
-The rule (card, "Design"): at the face between cells i and i + 1, when
+The rule: at the face between cells i and i + 1, when
 ``dx[i] != dx[i+1] and D[i] != D[i+1]`` (exact float), the conductance is
 K = 2 D_i D_(i+1)/(dx_i D_(i+1) + dx_(i+1) D_i) (two half-cell resistances
 in series), leakage K/dx_i on row i and K/dx_(i+1) on row i + 1, fv2d
 K A_f/V_i and K A_f/V_(i+1); otherwise the harmonic mean over the centre
-distance, token for token the base cef97dcf.
+distance, token for token as before this rule.
 
-References are the test author's, never the implementer's drivers:
+References are derived in the tests, never from the code under test:
 
 * the old rule: ``face_rule_ref.old_leakage`` and ``old_transverse_bands``,
   transcriptions of the base functions, patched in for the "base" legs
-  (their bitwise agreement with the base: the 2ee6378 digests of
+  (their bitwise agreement with the base: the digests stored in
   ``tests/test_flow_percell_scatter.py`` and a scratch check against an
-  export of cef97dcf);
+  export of the code before this rule);
 * dense assemblies with the new rule: ``fv_percell_ref.leakage_dense`` and
   ``blocks`` (``face_conductance``), ``test_fv2d_cells.my_transverse``,
   ``my_dense``, ``test_fv2d_aniso.my_dense_aniso``;
 * B2-1-2: the closed-form cell averages of the two-region slab (cosh/sinh
   per region, flux and current continuity at 40 cm, phi = 0 on both faces,
   integrated analytically) in mpmath at 40 digits;
-* B2-1-3 (a'') (the setup of record under the owner's "investigate and
-  fix", 2026-12-09; record 00runs/spacetime/2026-12-09/r4b2-1-b213r): B1-4's
-  radial two-region Bessel determinant with axial term 0 (reflecting z
-  faces, n_z = 2) at 40 digits; B2-1-3 (b'): B2-0-3 (c)'s two-layer slab
-  condition (``test_fv2d_aniso.f_c``) at 40 digits.
+* B2-1-3 (a'') B1-4's radial two-region Bessel determinant with axial term 0
+  (reflecting z faces, n_z = 2) at 40 digits; B2-1-3 (b'): B2-0-3 (c)'s
+  two-layer slab condition (``test_fv2d_aniso.f_c``) at 40 digits.
 
-Windows (preregistered): head p of the three finest in [1.8, 2.2] (B2-1-2:
-log2(e(160, 80)/e(320, 160))) and the Richardson k within 1e-6 relative of
-the exact k; base (old rule) p <= 1.3.
+Windows: with the rule, p of the three finest in [1.8, 2.2] (B2-1-2: log2(e(160,
+80)/e(320, 160))) and the Richardson k within 1e-6 relative of the exact k; with
+the old rule p <= 1.3.
 
-Kill tests (default suite, no 00runs/ data): MC1-MC15 of the implementer
-(MC15 as redefined: ``_series_face_count`` judges axial row 0 only; MC1
-also per file) and the test author's own: TC1 the branch divides K by the
-centre distance (K/c_i), TC2 the fv2d branch takes the face area A_i of
-the low side, TC3 the condition on D alone, TC4 the summary count on the
-axial widths.
+Among the errors these tests catch: ``_series_face_count`` judges axial
+row 0 only; the branch divides K by the centre distance (K/c_i); the fv2d
+branch takes the face area A_i of the low side; the condition is on D
+alone; the summary counts on the axial widths. No stored run records are
+read.
 """
 from __future__ import annotations
 
@@ -170,10 +166,9 @@ def test_b210_cases_cover_every_face_kind():
 
 def test_b210_leakage_unit_level_against_the_old_rule():
     """B2-1-0 (i), leakage: 200 cases x 16 face pairs; non-firing entries
-    bitwise the old rule's (MC1, MC11), firing faces K/dx_i and
-    K/dx_(i+1) bitwise with the card's K (MC2, MC3, MC10), the zero-flux
-    half-cell term 2 D_b/dx_b^2 (MC9), and the new rule's dense operator
-    within 1e-14 relative abs-max."""
+    bitwise the old rule's, firing faces K/dx_i and K/dx_(i+1) bitwise with the
+    specified K, the zero-flux half-cell term 2 D_b/dx_b^2, and the new rule's
+    dense operator within 1e-14 relative abs-max."""
     stats = dict(moved=0, firing=0, worst=0.0)
     for j, (w, D, _) in enumerate(CASES_1D):
         mesh = mesh_from_widths(w)
@@ -206,8 +201,8 @@ def test_b210_leakage_unit_level_against_the_old_rule():
 def test_b210_transverse_unit_level_against_the_old_rule():
     """B2-1-0 (i), transverse_operator: 200 dyadic cases, x-z and r-z, r-z
     orders 0 and 2, every face pair; non-firing entries bitwise the old
-    rule's, firing faces K A_f/V_i and K A_f/V_(i+1) bitwise (MC6, MC7,
-    MC12), the dense operator (my_transverse) within 1e-14."""
+    rule's, firing faces K A_f/V_i and K A_f/V_(i+1) bitwise, the dense
+    operator (my_transverse) within 1e-14."""
     stats = dict(moved=0, firing=0, worst=0.0)
     for j, (w, D, _) in enumerate(CASES_2D):
         for geom in ('xz', 'rz'):
@@ -243,7 +238,7 @@ def test_b210_transverse_unit_level_against_the_old_rule():
 
 def test_b214_xz_transverse_equals_leakage_bitwise():
     """x-z transverse_operator is flowing.leakage on the transverse mesh bit
-    for bit on every dyadic case (graded, D jumps; MC5, MC5')."""
+    for bit on every dyadic case (graded, D jumps)."""
     n_fire = 0
     for w, D, _ in CASES_2D:
         grid = grid_of(w, 'xz')
@@ -269,7 +264,7 @@ def _sym_and_rowsum(L, V, reflecting: bool, worst):
 def test_b214_symmetry_and_row_sums(record_property):
     """V L symmetric within 1e-15 relative abs-max (leakage V = dx; fv2d V
     the transverse volumes), a reflecting operator's row sums within
-    1e-15 max|L| of 0 (r-z order 0: the axis has area 0); MC10."""
+    1e-15 max|L| of 0 (r-z order 0: the axis has area 0)."""
     worst = dict(sym=0.0, rowsum=0.0)
     for w, D, _ in CASES_1D:
         mesh = mesh_from_widths(w)
@@ -304,8 +299,8 @@ def _ulp_pairs():
 def test_b214_ulp_width_difference_takes_k():
     """A face whose widths differ by one ulp of the edge 2.0 at a D jump
     takes K bitwise, in leakage and in fv2d (x-z and r-z), and K differs
-    from the old form there for some D pairs (MC4: np.isclose would keep
-    the old form)."""
+    from the old form there for some D pairs (np.isclose would keep the old
+    form)."""
     e = np.array([0.0, 1.0, np.nextafter(2.0, 3.0), 3.5])
     grid_x = fv2d.grid_xz(float(e[-1]), 5.0, x_edges=e, nz=2)
     grid_r = fv2d.grid_rz(float(e[-1]), 5.0, r_edges=e, nz=2)
@@ -389,7 +384,7 @@ def test_b214_dense_blocks_on_graded_z(name, geom, inlet, record_property):
 
 
 # ===========================================================================
-# the summary clause (MC8, MC13, MC14, MC15)
+# the summary clause
 # ===========================================================================
 
 def _clause_system(Dfun, graded_x=True, aniso=None, geom='xz', nx=5, nz=4):
@@ -420,10 +415,9 @@ def _has_clause(s2) -> bool:
 def test_summary_clause_follows_the_transverse_faces(geom):
     """The summary record's ``transverse`` string carries the K clause iff
     some transverse face of the system takes K: graded edges with a D jump
-    across columns (yes, MC13), graded edges with D varying only along z
-    (no: axial faces are not transverse; MC8), uniform edges with D jumps
-    (no), a uniform medium on graded edges (no), a jump in axial row 2
-    only (yes; MC15)."""
+    across columns (yes), graded edges with D varying only along z (no: axial
+    faces are not transverse), uniform edges with D jumps (no), a uniform
+    medium on graded edges (no), a jump in axial row 2 only (yes)."""
     assert _has_clause(_clause_system(lambda i, k: 1.0+0.3*i+0.1*k, geom=geom))
     assert not _has_clause(_clause_system(lambda i, k: 1.0+0.0*i+0.2*k, geom=geom))
     assert not _has_clause(_clause_system(lambda i, k: 1.0+0.3*i, graded_x=False, geom=geom))
@@ -437,9 +431,9 @@ def test_summary_clause_follows_the_transverse_faces(geom):
 
 
 def test_summary_clause_reads_the_transverse_d():
-    """Anisotropic media: the clause follows D (transverse), never D_z
-    (MC14): D jumping across columns with D_z uniform carries it; D
-    uniform across columns with D_z jumping does not."""
+    """Anisotropic media: the clause follows D (transverse), never D_z: D jumping across
+    columns with D_z uniform carries it; D uniform across columns with D_z jumping does
+    not."""
     assert _has_clause(_clause_system(lambda i, k: 1.0+0.3*i, aniso=lambda i, k: 0.5+0.0*i))
     assert not _has_clause(_clause_system(lambda i, k: 1.0+0.0*i,
                                           aniso=lambda i, k: 0.5+0.2*i))
@@ -468,7 +462,7 @@ def _clause_system_2g(D0fun, D1fun, geom='xz', nx=5, nz=4):
 
 
 def _my_firing_faces(s2, g) -> int:
-    """Test author's count of group g's firing transverse faces: a loop over
+    """The test's own count of group g's firing transverse faces: a loop over
     (face i, row k), widths from the grid's edges, D from the system's
     cells (exact float !=)."""
     w = np.diff(edges_of(s2.grid.x_mesh))
@@ -480,12 +474,11 @@ def _my_firing_faces(s2, g) -> int:
 
 @pytest.mark.parametrize('geom', ['xz', 'rz'])
 def test_summary_clause_two_groups(geom):
-    """REV-3d096a7-01 (verifier's O5: ``_series_face_count`` judges group 0
-    only): with G = 2 the clause and the count follow every group. Group 0
-    uniform and group 1 jumping across columns (in rows 1 and 3 only):
-    clause present, count = group 1's firing faces (> 0); the mirror, group 0
-    jumping and group 1 uniform: clause present, count = group 0's; both
-    uniform across columns (z variation only): no clause, count 0."""
+    """With G = 2 the clause and the count follow every group. Group 0 uniform
+    and group 1 jumping across columns (in rows 1 and 3 only): clause present,
+    count = group 1's firing faces (> 0); the mirror, group 0 jumping and group
+    1 uniform: clause present, count = group 0's; both uniform across columns
+    (z variation only): no clause, count 0."""
     rows = lambda k: (k % 2 == 1)                                    # noqa: E731
     s_hi = _clause_system_2g(lambda i, k: 1.4+0.0*i+0.1*k,
                              lambda i, k: 0.4+0.07*i*rows(k), geom=geom)
@@ -506,9 +499,9 @@ def test_summary_clause_two_groups(geom):
 
 
 def test_rows_decide_per_row():
-    """_transverse_cells: each axial row takes its own decision (MC15 of the
-    implementer's list as first written): a jump in row 2 only moves row 2's
-    entries away from the old rule and leaves rows 0, 1, 3 bitwise."""
+    """_transverse_cells: each axial row takes its own decision: a jump in row
+    2 only moves row 2's entries away from the old rule and leaves rows 0, 1, 3
+    bitwise."""
     s_new = _clause_system(lambda i, k: 1.0+0.3*i*(k == 2))
     T = s_new.removal_block().toarray()
     nx, nz, F = 5, 4, 2
@@ -605,7 +598,7 @@ def b212_base():
 
 def test_b212_graded_order_at_head(b212_head, record_property):
     """B2-1-2: graded (h2 = 3 h1), p = log2(e(160, 80)/e(320, 160)) in
-    [1.8, 2.2] (MC2, MC3, MC5, MC9)."""
+    [1.8, 2.2]."""
     e = b212_head
     ps = [math.log2(e[i]/e[i+1]) for i in range(len(e)-1)]
     record_property('b212_errors_head', e)
@@ -655,8 +648,8 @@ def test_b212_graded_equal_d_bitwise(monkeypatch):
 
 def test_b212_reference_against_the_expm_route():
     """The closed form against flowing.steady_source_cell_averages with
-    regions (the card's expm reference) on the finest graded mesh, 1e-8
-    relative abs-max (observed 1.43e-9 on owl: the expm route's own
+    regions (the specified expm reference) on the finest graded mesh, 1e-8
+    relative abs-max (observed 1.43e-9 on the reference machine: the expm route's own
     roundoff grows toward the far zero-flux face, about exp(k L) eps; 1.6e-7
     relative in the last cell even for one uniform region; the FV errors
     judged above are 1.6e-4 and larger)."""
@@ -679,7 +672,7 @@ def test_b212_reference_against_the_expm_route():
 
 NC_A = (40, 80, 160, 320)
 N_B = (20, 40, 80, 160)
-K_A_RECORD = 1.53679009422514881           # r4b2-1-b213r NOTES (40 digits there)
+K_A_RECORD = 1.53679009422514881           # recorded at 40 digits
 
 
 def _a_buckling(k):
@@ -791,8 +784,7 @@ def test_b213_exact_k_of_record(exact_k, record_property):
 @pytest.mark.parametrize('case', ['a', 'b'])
 def test_b213_head_order_and_richardson(case, exact_k, record_property):
     """B2-1-3 (a'') radial and (b') axial at head: p of the three finest in
-    [1.8, 2.2], Richardson k within 1e-6 relative of the exact k (MC2,
-    MC3, MC5, MC5', MC6, MC7, MC12)."""
+    [1.8, 2.2], Richardson k within 1e-6 relative of the exact k."""
     ks = _ks(case, old=False)
     kx = exact_k[case]
     p = _order(ks)
@@ -801,15 +793,15 @@ def test_b213_head_order_and_richardson(case, exact_k, record_property):
     record_property(f'b213{case}_p', p)
     record_property(f'b213{case}_p_coarse', math.log2((ks[0]-ks[1])/(ks[1]-ks[2])))
     record_property(f'b213{case}_kR_rel', kr/kx-1.0)
-    record_property(f'b213{case}_kR_p2_rel', (ks[3]+(ks[3]-ks[2])/3.0)/kx-1.0)
+    record_property(f'b213{case}_kR_order2_rel', (ks[3]+(ks[3]-ks[2])/3.0)/kx-1.0)
     assert 1.8 <= p <= 2.2, p
     assert abs(kr/kx-1.0) <= 1e-6, kr/kx-1.0
 
 
 @pytest.mark.parametrize('case', ['a', 'b'])
 def test_b213_old_rule_is_first_order(case, record_property):
-    """B2-1-3 at the base (the old rule patched in): p <= 1.3 (the
-    redesigned (a'') and (b') discriminate)."""
+    """B2-1-3 at the base (the old rule patched in): p <= 1.3, so (a'') and
+    (b') tell the two rules apart."""
     ks = _ks(case, old=True)
     p = _order(ks)
     record_property(f'b213{case}_p_base', p)

@@ -1,48 +1,46 @@
-"""TASK-20261003-01 P4c-U: the exact infinite-fuel-speed path msrnoise.uinf
-(feat a46fb84; card addendum "P4c addendum - the u = infinity method after
-P4b", U.4, gates U2-U8, mutants UM1-UM17 and the implementer's IM1-IM20).
+"""The exact infinite-fuel-speed path msrnoise.uinf
+(the u = infinity
+method), checks U2-U8.
 
 References, all independent of the module under test:
 * U2: the lecture's B2 closed forms in msrnoise.literature
   (b2_critical_nu_sigma_f, b2_static_state, b2_green,
   no_recirculation_uinf_nu_sigma_f, no_recirculation_uinf_state), live;
-* U3, U5 and the mutant cases: the test author's decimal truths
-  tests/exact_uinf.py (mpmath, 160 digits; the closed-form transfer of the
-  neutron equation with a uniform delayed source, the exact particular
-  solution of the propagating forcing; no augmented state, no multiple
-  shooting), read from tests/fixtures/uinf_references.json (generator
+* U3 and U5: the test's decimal truths tests/exact_uinf.py (mpmath, 160 digits;
+  the closed-form transfer of the neutron equation with a uniform delayed
+  source, the exact particular solution of the propagating forcing; no
+  augmented state, no multiple shooting), read from
+  tests/fixtures/uinf_references.json (generator
   tests/fixtures/make_uinf_references.py, system python3 with mpmath);
-  cross-checked there against the P4b test author's u = infinity closed
-  form (ms_2g_references.json, uinf/F: 3e-41 to 6e-41) and the P1 40-digit
-  B2 root, and by ODE residuals, quadrature and a 200-digit rerun;
-* U4: the finite-u multiple-shooting path of msrnoise.flowing (P4b), the
-  card's preregistered bands (msrnoise-internal);
+  cross-checked there against the u = infinity closed form
+  (ms_2g_references.json, uinf/F: 3e-41 to 6e-41) and the 40-digit B2 root, and
+  by ODE residuals, quadrature and a 200-digit rerun;
+* U4: the finite-u multiple-shooting path of msrnoise.flowing, within fixed
+  bands;
 * U7: the same path on the prompt-only medium nu_sigma_f'_h =
   (1 - beta_h) nu_sigma_f_h, written with (1 - beta_h) rounded first, as
-  the card states, and precursors = [].
+  the specification states, and precursors = [].
 
-The media (S021 = Jonsson & Pazsit, ANE 38:1238 (2011), Table 1; the P4b
+The media (S021 = Jonsson & Pazsit, ANE 38:1238 (2011), Table 1; the
 transcription in tests/exact_ms_2g.py): S021 base nu_sigma_f (0, 0.01),
 (0, 0.1), (0, 1.0) for thorium, BWR, fast, so the critical factor s is
 0.44, 0.90, 0.58 (never 1: a factor applied twice or not at all shows);
 R2, a two-group slab with fission in both groups, upscatter, a prompt
 spectrum (0.75, 0.25) unlike either family's chi, two families of
-different beta per group and lambda, D != 1, faces zero_flux | reflecting
-(UM5, IM6, IM9 and the face rows); E2, a reflecting slab whose flat energy
-mode at the factor 12 has a fast flux of one sign and a thermal flux of
-the other (UM10).
+different beta per group and lambda, D != 1, faces zero_flux | reflecting; E2,
+a reflecting slab whose flat energy mode at the factor 12 has a fast flux of
+one sign and a thermal flux of the other.
 
 Metrics are per component, max|got - truth| / max|truth| (abs-max
-denominators, AGENTS.md); the measured values quoted in the docstrings are
-the worse of owl's native SkylakeX and OPENBLAS_CORETYPE=Haswell kernels
-at a46fb84 (6 OpenBLAS threads). The default suite runs every gate at CI
-size (about 20 s on owl, loaded); MSRNOISE_P4CU_FULL=1 adds U4's critical
+denominators); the measured values quoted in the docstrings are
+the worse of the reference machine's native SkylakeX and OPENBLAS_CORETYPE=Haswell kernels
+(6 OpenBLAS threads). The default suite runs every gate at CI
+size (about 20 s on the reference machine, loaded); MSRNOISE_UINF_FULL=1 adds U4's critical
 nu_sigma_f outer root on the three S021 systems, U4's propagation on all
 systems and frequencies (17-21 s per system), and the regeneration of the
 fixture (about 2 min; when a python with mpmath is found). MSRNOISE_UINF_COST=1
-opt-in enables the U8 wall-clock bounds, which flake under host load (B151).
-Nothing here needs 00runs/ data. Mutants and the tests that kill them: the P4c-U test
-author's report; the estimate refusals monkeypatch msrnoise.uinf's own
+opt-in enables the U8 wall-clock bounds, which flake under host load.
+Nothing here needs stored run records. The estimate refusals monkeypatch msrnoise.uinf's own
 _shape_discrepancy / _component_discrepancy.
 """
 from __future__ import annotations
@@ -65,10 +63,10 @@ from msrnoise.mesh import slab_1d
 
 import exact_ms_2g as ms2g
 
-# TASK-20261013-01 P7.3/F10: reviewed kernel-aware member (kernel/targeted tiers).
+# Run on two BLAS kernels (kernel_sensitive).
 pytestmark = pytest.mark.kernel_sensitive
 
-# P3a.2 margin record (TASK-20261024-02 P3a; additive only): at every
+# Margin record: at every
 # assertion comparing a computed float with a tolerance, threshold or pinned
 # value, the test records record_property('margin:<test>:<k>', value) and
 # record_property('limit:<test>:<k>', limit). k numbers the in-scope
@@ -76,18 +74,16 @@ pytestmark = pytest.mark.kernel_sensitive
 # compared quantity as a Python float (worst over the test's own loop);
 # limit is the constant compared with (a literal, module constant or pinned
 # table entry); where the assertion compares against a computed bound
-# err <= tol*scale, value = err/scale and limit = tol. No assertion,
-# constant, parametrize, skip/skipif or fixture-scope line changes. The two
-# wall-clock assertions of test_u8_cost are excluded (handoff section 3,
-# item 8).
+# err <= tol*scale, value = err/scale and limit = tol. The two
+# wall-clock assertions of test_u8_cost are not recorded.
 
 FIXTURE = Path(__file__).parent/'fixtures'/'uinf_references.json'
 TRUTH = json.loads(FIXTURE.read_text())
-FULL = os.environ.get('MSRNOISE_P4CU_FULL') == '1'
-full_only = pytest.mark.skipif(not FULL, reason='opt-in: MSRNOISE_P4CU_FULL=1')
+FULL = os.environ.get('MSRNOISE_UINF_FULL') == '1'
+full_only = pytest.mark.skipif(not FULL, reason='opt-in: MSRNOISE_UINF_FULL=1')
 UINF_COST = os.environ.get('MSRNOISE_UINF_COST') == '1'
 uinf_cost_only = pytest.mark.skipif(not UINF_COST,
-    reason='U8 wall-clock bounds: opt-in (MSRNOISE_UINF_COST=1); wall time flakes under host load (B151)')
+    reason='U8 wall-clock bounds: opt-in (MSRNOISE_UINF_COST=1); wall time flakes under host load')
 
 ZF = dict(left='zero_flux', right='zero_flux')
 SYSTEMS = ms2g.SYSTEMS
@@ -187,37 +183,37 @@ def _r2_med(nsf) -> dict:
 # ==========================================================================
 
 def test_truths_cross_checks(record_property):
-    """The decimal truths agree with the P4b test author's u = infinity
-    closed form (ms_2g_references.json, uinf/F; 3e-41..6e-41), the P1
+    """The decimal truths agree with the u = infinity
+    closed form (ms_2g_references.json, uinf/F; 3e-41..6e-41), the
     40-digit B2 root (1.1e-17, that value being a double), the open-inlet
     closed form (5e-54); the ODE and current residuals (numerical
     differentiation, ~1e-150), the jump [J_group] = -1, the closure by
     quadrature (~1e-58 at 60 digits), and the 200-digit rerun (<= 1e-47)."""
-    _p3a_worst_1 = 0.0
+    _worst_1 = 0.0
     for name in SYSTEMS:
-        assert TRUTH['s021'][name]['p4b_uinf_F_rel'] < 1e-35
-        _p3a_worst_1 = max(_p3a_worst_1,
-                           float(TRUTH['s021'][name]['p4b_uinf_F_rel']))
-    record_property('margin:test_truths_cross_checks:1', float(_p3a_worst_1))
+        assert TRUTH['s021'][name]['closed_form_F_rel'] < 1e-35
+        _worst_1 = max(_worst_1,
+                           float(TRUTH['s021'][name]['closed_form_F_rel']))
+    record_property('margin:test_truths_cross_checks:1', float(_worst_1))
     record_property('limit:test_truths_cross_checks:1', float(1e-35))
     lec = TRUTH['lecture']
-    assert lec['p1_rel'] < 1e-16 and lec['open_closed_form_rel'] < 1e-40
-    record_property('margin:test_truths_cross_checks:2', float(lec['p1_rel']))
+    assert lec['closed_form_root_rel'] < 1e-16 and lec['open_closed_form_rel'] < 1e-40
+    record_property('margin:test_truths_cross_checks:2', float(lec['closed_form_root_rel']))
     record_property('limit:test_truths_cross_checks:2', float(1e-16))
     record_property('margin:test_truths_cross_checks:3',
                     float(lec['open_closed_form_rel']))
     record_property('limit:test_truths_cross_checks:3', float(1e-40))
-    _p3a_worst_4, _p3a_worst_5 = 0.0, 0.0
+    _worst_4, _worst_5 = 0.0, 0.0
     for chk in (TRUTH['s021']['thorium']['checks'], TRUTH['r2']['checks']):
         for key in ('steady_ode', 'steady_current', 'point_ode', 'point_current',
                     'prop_ode', 'prop_current'):
             assert chk[key] < 1e-100, key
-            _p3a_worst_4 = max(_p3a_worst_4, float(chk[key]))
+            _worst_4 = max(_worst_4, float(chk[key]))
         assert chk['point_closure_quad'] < 1e-40
-        _p3a_worst_5 = max(_p3a_worst_5, float(chk['point_closure_quad']))
-    record_property('margin:test_truths_cross_checks:4', float(_p3a_worst_4))
+        _worst_5 = max(_worst_5, float(chk['point_closure_quad']))
+    record_property('margin:test_truths_cross_checks:4', float(_worst_4))
     record_property('limit:test_truths_cross_checks:4', float(1e-100))
-    record_property('margin:test_truths_cross_checks:5', float(_p3a_worst_5))
+    record_property('margin:test_truths_cross_checks:5', float(_worst_5))
     record_property('limit:test_truths_cross_checks:5', float(1e-40))
     jth = TRUTH['s021']['thorium']['checks']['point_jump']   # source group 0
     assert abs(complex(*jth[0])+1) < 1e-30 and abs(complex(*jth[1])) < 1e-30
@@ -234,14 +230,14 @@ def test_truths_cross_checks(record_property):
                     float(max(TRUTH['s021']['thorium']['dps200'].values())))
     record_property('limit:test_truths_cross_checks:8', float(1e-40))
     # the S021 fundamentals are positive, the next roots have negative lobes
-    _p3a_worst_9 = 0.0
+    _worst_9 = 0.0
     for name in SYSTEMS:
         r = TRUTH['s021'][name]['roots']
         assert r[0]['positive'] and not r[1]['positive']
         assert min(lo for lo, _ in r[1]['lobes']) < -0.5
-        _p3a_worst_9 = min(_p3a_worst_9, float(min(lo for lo, _ in r[1]['lobes'])))
+        _worst_9 = min(_worst_9, float(min(lo for lo, _ in r[1]['lobes'])))
         assert float(r[1]['factor']) > float(r[0]['factor'])
-    record_property('margin:test_truths_cross_checks:9', float(_p3a_worst_9))
+    record_property('margin:test_truths_cross_checks:9', float(_worst_9))
     record_property('limit:test_truths_cross_checks:9', float(-0.5))
 
 
@@ -314,7 +310,7 @@ def test_u2_green_matches_b2(x0, record_property):
     D = 0.33) too (measured 1.9e-14)."""
     nsf = uinf.critical_nu_sigma_f(_lec(0.01), LEC_PRE, LEC['H'], LEC['L'], **ZF)
     v = _lec_v(nsf)
-    _p3a_worst_1, _p3a_worst_2 = 0.0, 0.0
+    _worst_1, _worst_2 = 0.0, 0.0
     for w in (1e-2, 1.0, 1e2, 1e3):
         for form in ('D', 'grad2'):
             g = uinf.green_function(_lec(nsf, v), LEC_PRE, LEC['H'], LEC['L'], X31_LEC, x0, w,
@@ -323,11 +319,11 @@ def test_u2_green_matches_b2(x0, record_property):
                                       v=v, form=form, **_b2())
             assert _rel(g['phi'], ref) <= 1e-10, (w, form)
             assert 0 < g['error_estimate'] <= 1e-6
-            _p3a_worst_1 = max(_p3a_worst_1, float(_rel(g['phi'], ref)))
-            _p3a_worst_2 = max(_p3a_worst_2, float(g['error_estimate']))
-    record_property('margin:test_u2_green_matches_b2:1', float(_p3a_worst_1))
+            _worst_1 = max(_worst_1, float(_rel(g['phi'], ref)))
+            _worst_2 = max(_worst_2, float(g['error_estimate']))
+    record_property('margin:test_u2_green_matches_b2:1', float(_worst_1))
     record_property('limit:test_u2_green_matches_b2:1', float(1e-10))
-    record_property('margin:test_u2_green_matches_b2:2', float(_p3a_worst_2))
+    record_property('margin:test_u2_green_matches_b2:2', float(_worst_2))
     record_property('limit:test_u2_green_matches_b2:2', float(1e-6))
 
 
@@ -391,19 +387,19 @@ def test_u3_static_state(name, record_property):
     rec = TRUTH['s021'][name]['static']
     s, nsf = _crit(name)
     assert st['nu_sigma_f_factor'] == s and st['nu_sigma_f'][1] == nsf
-    _p3a_worst_1, _p3a_worst_2, _p3a_worst_3 = 0.0, 0.0, 0.0
+    _worst_1, _worst_2, _worst_3 = 0.0, 0.0, 0.0
     for g in range(2):
         assert _rel(st['phi_x'][g], rec['phi'][g]) <= 1e-9, g
         assert _rel(st['J_x'][g], rec['J'][g]) <= 1e-9, g
         assert _rel(st['phi0'][g], rec['cells'][g]) <= 1e-9, g
-        _p3a_worst_1 = max(_p3a_worst_1, float(_rel(st['phi_x'][g], rec['phi'][g])))
-        _p3a_worst_2 = max(_p3a_worst_2, float(_rel(st['J_x'][g], rec['J'][g])))
-        _p3a_worst_3 = max(_p3a_worst_3, float(_rel(st['phi0'][g], rec['cells'][g])))
-    record_property('margin:test_u3_static_state:1', float(_p3a_worst_1))
+        _worst_1 = max(_worst_1, float(_rel(st['phi_x'][g], rec['phi'][g])))
+        _worst_2 = max(_worst_2, float(_rel(st['J_x'][g], rec['J'][g])))
+        _worst_3 = max(_worst_3, float(_rel(st['phi0'][g], rec['cells'][g])))
+    record_property('margin:test_u3_static_state:1', float(_worst_1))
     record_property('limit:test_u3_static_state:1', float(1e-9))
-    record_property('margin:test_u3_static_state:2', float(_p3a_worst_2))
+    record_property('margin:test_u3_static_state:2', float(_worst_2))
     record_property('limit:test_u3_static_state:2', float(1e-9))
-    record_property('margin:test_u3_static_state:3', float(_p3a_worst_3))
+    record_property('margin:test_u3_static_state:3', float(_worst_3))
     record_property('limit:test_u3_static_state:3', float(1e-9))
     assert abs(st['C0'][0]/rec['C0'][0]-1) <= 1e-9
     record_property('margin:test_u3_static_state:4',
@@ -439,8 +435,8 @@ def test_u3_point_sources(name, record_property):
     H, xs = _H(name), _pts(name)
     D = ms2g.doubles(name)
     Dg = (D['D1'], D['D2'])
-    _p3a_worst_2, _p3a_worst_3, _p3a_worst_4 = 0.0, 0.0, 0.0
-    _p3a_worst_5, _p3a_worst_6 = 0.0, 0.0
+    _worst_2, _worst_3, _worst_4 = 0.0, 0.0, 0.0
+    _worst_5, _worst_6 = 0.0, 0.0
     for g in (0, 1):
         for w in PS_OMEGAS:
             r = uinf.point_source_response(_med(name, nsf), _pre(name), H, LOOP, xs, H/2, w,
@@ -449,15 +445,15 @@ def test_u3_point_sources(name, record_property):
             for h in range(2):
                 assert _rel(r['phi'][h], _cplx(t['phi'][h])) <= 1e-8, (g, w, h)
                 assert _rel(r['J'][h], _cplx(t['J'][h])) <= 1e-8, (g, w, h)
-                _p3a_worst_2 = max(_p3a_worst_2, float(_rel(r['phi'][h], _cplx(t['phi'][h]))))
-                _p3a_worst_3 = max(_p3a_worst_3, float(_rel(r['J'][h], _cplx(t['J'][h]))))
+                _worst_2 = max(_worst_2, float(_rel(r['phi'][h], _cplx(t['phi'][h]))))
+                _worst_3 = max(_worst_3, float(_rel(r['J'][h], _cplx(t['J'][h]))))
             assert _rel(r['C'][0], _cplx(t['C'])) <= 1e-8, (g, w)
             assert _rel(r['C'][0], np.full(31, r['C'][0][0])) <= 1e-10    # uniform
             assert 0 < r['error_estimate'] <= 1e-6
-            _p3a_worst_4 = max(_p3a_worst_4, float(_rel(r['C'][0], _cplx(t['C']))))
-            _p3a_worst_5 = max(_p3a_worst_5,
+            _worst_4 = max(_worst_4, float(_rel(r['C'][0], _cplx(t['C']))))
+            _worst_5 = max(_worst_5,
                                float(_rel(r['C'][0], np.full(31, r['C'][0][0]))))
-            _p3a_worst_6 = max(_p3a_worst_6, float(r['error_estimate']))
+            _worst_6 = max(_worst_6, float(r['error_estimate']))
             if w in (1e-3, 1e4):
                 gd = uinf.green_function(_med(name, nsf), _pre(name), H, LOOP, xs, H/2, w,
                                          form='D', group=g, **ZF)
@@ -466,15 +462,15 @@ def test_u3_point_sources(name, record_property):
                 assert np.array_equal(gd['phi'], -r['phi'])
                 assert np.array_equal(gd['C'], -r['C'])
                 assert np.array_equal(g2['phi'], -Dg[g]*r['phi'])
-    record_property('margin:test_u3_point_sources:2', float(_p3a_worst_2))
+    record_property('margin:test_u3_point_sources:2', float(_worst_2))
     record_property('limit:test_u3_point_sources:2', float(1e-8))
-    record_property('margin:test_u3_point_sources:3', float(_p3a_worst_3))
+    record_property('margin:test_u3_point_sources:3', float(_worst_3))
     record_property('limit:test_u3_point_sources:3', float(1e-8))
-    record_property('margin:test_u3_point_sources:4', float(_p3a_worst_4))
+    record_property('margin:test_u3_point_sources:4', float(_worst_4))
     record_property('limit:test_u3_point_sources:4', float(1e-8))
-    record_property('margin:test_u3_point_sources:5', float(_p3a_worst_5))
+    record_property('margin:test_u3_point_sources:5', float(_worst_5))
     record_property('limit:test_u3_point_sources:5', float(1e-10))
-    record_property('margin:test_u3_point_sources:6', float(_p3a_worst_6))
+    record_property('margin:test_u3_point_sources:6', float(_worst_6))
     record_property('limit:test_u3_point_sources:6', float(1e-6))
 
 
@@ -489,8 +485,8 @@ def test_u3_propagating_sigma_a2(name, record_property):
     rec = TRUTH['s021'][name]['propagating']
     H, xs = _H(name), _pts(name)
     m = slab_1d(H, 60)
-    _p3a_worst_1, _p3a_worst_2, _p3a_worst_3 = 0.0, 0.0, 0.0
-    _p3a_worst_4, _p3a_worst_5 = 0.0, 0.0
+    _worst_1, _worst_2, _worst_3 = 0.0, 0.0, 0.0
+    _worst_4, _worst_5 = 0.0, 0.0
     for w in PROP_OMEGAS:
         t = rec[repr(w)]
         k = w/UP[name]
@@ -501,24 +497,24 @@ def test_u3_propagating_sigma_a2(name, record_property):
         for g in range(2):
             assert _rel(r['phi_x'][g], _cplx(t['phi'][g])) <= 1e-8, (w, g)
             assert _rel(r['phi'][g], _cplx(t['cells'][g])) <= 1e-8, (w, g)
-            _p3a_worst_1 = max(_p3a_worst_1, float(_rel(r['phi_x'][g], _cplx(t['phi'][g]))))
-            _p3a_worst_2 = max(_p3a_worst_2, float(_rel(r['phi'][g], _cplx(t['cells'][g]))))
+            _worst_1 = max(_worst_1, float(_rel(r['phi_x'][g], _cplx(t['phi'][g]))))
+            _worst_2 = max(_worst_2, float(_rel(r['phi'][g], _cplx(t['cells'][g]))))
         assert _rel(r['C'], _cplx(t['C'])) <= 1e-8, w
         assert _rel(r['C_x'][0], np.full(31, r['C'][0])) <= 1e-10
         assert r['k'] == k and r['nu_sigma_f_factor'] == s
         assert 0 < r['error_estimate'] <= 1e-6
-        _p3a_worst_3 = max(_p3a_worst_3, float(_rel(r['C'], _cplx(t['C']))))
-        _p3a_worst_4 = max(_p3a_worst_4, float(_rel(r['C_x'][0], np.full(31, r['C'][0]))))
-        _p3a_worst_5 = max(_p3a_worst_5, float(r['error_estimate']))
-    record_property('margin:test_u3_propagating_sigma_a2:1', float(_p3a_worst_1))
+        _worst_3 = max(_worst_3, float(_rel(r['C'], _cplx(t['C']))))
+        _worst_4 = max(_worst_4, float(_rel(r['C_x'][0], np.full(31, r['C'][0]))))
+        _worst_5 = max(_worst_5, float(r['error_estimate']))
+    record_property('margin:test_u3_propagating_sigma_a2:1', float(_worst_1))
     record_property('limit:test_u3_propagating_sigma_a2:1', float(1e-8))
-    record_property('margin:test_u3_propagating_sigma_a2:2', float(_p3a_worst_2))
+    record_property('margin:test_u3_propagating_sigma_a2:2', float(_worst_2))
     record_property('limit:test_u3_propagating_sigma_a2:2', float(1e-8))
-    record_property('margin:test_u3_propagating_sigma_a2:3', float(_p3a_worst_3))
+    record_property('margin:test_u3_propagating_sigma_a2:3', float(_worst_3))
     record_property('limit:test_u3_propagating_sigma_a2:3', float(1e-8))
-    record_property('margin:test_u3_propagating_sigma_a2:4', float(_p3a_worst_4))
+    record_property('margin:test_u3_propagating_sigma_a2:4', float(_worst_4))
     record_property('limit:test_u3_propagating_sigma_a2:4', float(1e-10))
-    record_property('margin:test_u3_propagating_sigma_a2:5', float(_p3a_worst_5))
+    record_property('margin:test_u3_propagating_sigma_a2:5', float(_worst_5))
     record_property('limit:test_u3_propagating_sigma_a2:5', float(1e-6))
 
 
@@ -536,23 +532,23 @@ def test_u3_propagating_nu_sigma_f(name, record_property):
         _med(name, BASE[name]), _pre(name), slab_1d(H, 60), 1.0, LOOP,
         {'nu_sigma_f': [0.0, 1e-4]}, k=rec['k'], x=xs, **ZF)
     assert r['nu_sigma_f_factor'] == _crit(name)[0]
-    _p3a_worst_1, _p3a_worst_2, _p3a_worst_3, _p3a_worst_4 = 0.0, 0.0, 0.0, 0.0
+    _worst_1, _worst_2, _worst_3, _worst_4 = 0.0, 0.0, 0.0, 0.0
     for g in range(2):
         assert _rel(r['phi_x'][g], _cplx(rec['phi'][g])) <= 1e-8, g
         assert _rel(r['phi'][g], _cplx(rec['cells'][g])) <= 1e-8, g
-        _p3a_worst_1 = max(_p3a_worst_1, float(_rel(r['phi_x'][g], _cplx(rec['phi'][g]))))
-        _p3a_worst_2 = max(_p3a_worst_2, float(_rel(r['phi'][g], _cplx(rec['cells'][g]))))
+        _worst_1 = max(_worst_1, float(_rel(r['phi_x'][g], _cplx(rec['phi'][g]))))
+        _worst_2 = max(_worst_2, float(_rel(r['phi'][g], _cplx(rec['cells'][g]))))
     assert _rel(r['C'], _cplx(rec['C'])) <= 1e-8
     assert 0 < r['error_estimate'] <= 1e-6
-    _p3a_worst_3 = float(_rel(r['C'], _cplx(rec['C'])))
-    _p3a_worst_4 = float(r['error_estimate'])
-    record_property('margin:test_u3_propagating_nu_sigma_f:1', float(_p3a_worst_1))
+    _worst_3 = float(_rel(r['C'], _cplx(rec['C'])))
+    _worst_4 = float(r['error_estimate'])
+    record_property('margin:test_u3_propagating_nu_sigma_f:1', float(_worst_1))
     record_property('limit:test_u3_propagating_nu_sigma_f:1', float(1e-8))
-    record_property('margin:test_u3_propagating_nu_sigma_f:2', float(_p3a_worst_2))
+    record_property('margin:test_u3_propagating_nu_sigma_f:2', float(_worst_2))
     record_property('limit:test_u3_propagating_nu_sigma_f:2', float(1e-8))
-    record_property('margin:test_u3_propagating_nu_sigma_f:3', float(_p3a_worst_3))
+    record_property('margin:test_u3_propagating_nu_sigma_f:3', float(_worst_3))
     record_property('limit:test_u3_propagating_nu_sigma_f:3', float(1e-8))
-    record_property('margin:test_u3_propagating_nu_sigma_f:4', float(_p3a_worst_4))
+    record_property('margin:test_u3_propagating_nu_sigma_f:4', float(_worst_4))
     record_property('limit:test_u3_propagating_nu_sigma_f:4', float(1e-6))
 
 
@@ -572,11 +568,11 @@ def test_u3_open_inlet(name, record_property):
     r = uinf.point_source_response(_med(name, rec['F_double']), _pre(name), H, None, xs,
                                    H/2, 1.0, group=1, **ZF)
     t = rec['point_1/1.0']
-    _p3a_worst_2 = 0.0
+    _worst_2 = 0.0
     for h in range(2):
         assert _rel(r['phi'][h], _cplx(t['phi'][h])) <= 1e-8
-        _p3a_worst_2 = max(_p3a_worst_2, float(_rel(r['phi'][h], _cplx(t['phi'][h]))))
-    record_property('margin:test_u3_open_inlet:2', float(_p3a_worst_2))
+        _worst_2 = max(_worst_2, float(_rel(r['phi'][h], _cplx(t['phi'][h]))))
+    record_property('margin:test_u3_open_inlet:2', float(_worst_2))
     record_property('limit:test_u3_open_inlet:2', float(1e-8))
     assert np.array_equal(r['C'], np.zeros((1, 31)))
 
@@ -588,9 +584,9 @@ def test_u3_open_inlet(name, record_property):
 def test_r2_critical_and_static(record_property):
     """R2 (closed, 80 cm loop): the factor within 1e-12, the state at 25
     points (phi, J per group), 24 cell averages and both families' C0
-    within 1e-9 (UM5 delayed born with chi_prompt, IM6 the total beta in
-    every family's row, IM3 in-group prompt fission, the faces; measured
-    2.5e-14, 4.6e-13, 5.2e-12)."""
+    within 1e-9 (this sees delayed neutrons born with chi_prompt, the total
+    beta in every family's row, in-group prompt fission, and the faces;
+    measured 2.5e-14, 4.6e-13, 5.2e-12)."""
     s, nsf = _r2_crit()
     rec = TRUTH['r2']
     assert abs(s/float(rec['roots'][0]['factor'])-1) <= 1e-12
@@ -601,29 +597,29 @@ def test_r2_critical_and_static(record_property):
     st = uinf.static_reference_cell_averages(R2, R2_PRE, R2_L, R2_LOOP, slab_1d(R2_L, 24),
                                              x=R2_X, **R2_FACES)
     t = rec['static']
-    _p3a_worst_2, _p3a_worst_3, _p3a_worst_4 = 0.0, 0.0, 0.0
-    _p3a_worst_5, _p3a_worst_6 = 0.0, 0.0
+    _worst_2, _worst_3, _worst_4 = 0.0, 0.0, 0.0
+    _worst_5, _worst_6 = 0.0, 0.0
     for g in range(2):
         assert _rel(st['phi_x'][g], t['phi'][g]) <= 1e-9, g
         assert _rel(st['J_x'][g], t['J'][g]) <= 1e-9, g
         assert _rel(st['phi0'][g], t['cells'][g]) <= 1e-9, g
-        _p3a_worst_2 = max(_p3a_worst_2, float(_rel(st['phi_x'][g], t['phi'][g])))
-        _p3a_worst_3 = max(_p3a_worst_3, float(_rel(st['J_x'][g], t['J'][g])))
-        _p3a_worst_4 = max(_p3a_worst_4, float(_rel(st['phi0'][g], t['cells'][g])))
+        _worst_2 = max(_worst_2, float(_rel(st['phi_x'][g], t['phi'][g])))
+        _worst_3 = max(_worst_3, float(_rel(st['J_x'][g], t['J'][g])))
+        _worst_4 = max(_worst_4, float(_rel(st['phi0'][g], t['cells'][g])))
     for i in range(2):
         assert abs(st['C0'][i]/t['C0'][i]-1) <= 1e-9, i
         assert _rel(st['C_x'][i], np.full(25, st['C0'][i])) <= 1e-10
-        _p3a_worst_5 = max(_p3a_worst_5, float(abs(st['C0'][i]/t['C0'][i]-1)))
-        _p3a_worst_6 = max(_p3a_worst_6, float(_rel(st['C_x'][i], np.full(25, st['C0'][i]))))
-    record_property('margin:test_r2_critical_and_static:2', float(_p3a_worst_2))
+        _worst_5 = max(_worst_5, float(abs(st['C0'][i]/t['C0'][i]-1)))
+        _worst_6 = max(_worst_6, float(_rel(st['C_x'][i], np.full(25, st['C0'][i]))))
+    record_property('margin:test_r2_critical_and_static:2', float(_worst_2))
     record_property('limit:test_r2_critical_and_static:2', float(1e-9))
-    record_property('margin:test_r2_critical_and_static:3', float(_p3a_worst_3))
+    record_property('margin:test_r2_critical_and_static:3', float(_worst_3))
     record_property('limit:test_r2_critical_and_static:3', float(1e-9))
-    record_property('margin:test_r2_critical_and_static:4', float(_p3a_worst_4))
+    record_property('margin:test_r2_critical_and_static:4', float(_worst_4))
     record_property('limit:test_r2_critical_and_static:4', float(1e-9))
-    record_property('margin:test_r2_critical_and_static:5', float(_p3a_worst_5))
+    record_property('margin:test_r2_critical_and_static:5', float(_worst_5))
     record_property('limit:test_r2_critical_and_static:5', float(1e-9))
-    record_property('margin:test_r2_critical_and_static:6', float(_p3a_worst_6))
+    record_property('margin:test_r2_critical_and_static:6', float(_worst_6))
     record_property('limit:test_r2_critical_and_static:6', float(1e-10))
 
 
@@ -631,11 +627,11 @@ def test_r2_point_sources_and_grad2(record_property):
     """R2 point sources in each group at x0 = 37.5 cm (omega 0.5 and 50
     rad/s): phi, J per group and both families' C within 1e-8 (measured
     5.6e-13); the grad2
-    Green's function is -D_group times the response in EVERY row (D = 1.4,
-    0.6: IM9 scales row h by D_h)."""
+    Green's function is -D_group times the response in EVERY row (D = 1.4, 0.6;
+    not row h by D_h)."""
     nsf = TRUTH['r2']['nsf_double']
     med = _r2_med(nsf)
-    _p3a_worst_1, _p3a_worst_2, _p3a_worst_3, _p3a_worst_4 = 0.0, 0.0, 0.0, 0.0
+    _worst_1, _worst_2, _worst_3, _worst_4 = 0.0, 0.0, 0.0, 0.0
     for g in (0, 1):
         for w in (0.5, 50.0):
             r = uinf.point_source_response(med, R2_PRE, R2_L, R2_LOOP, R2_X, R2_X0, w,
@@ -644,25 +640,25 @@ def test_r2_point_sources_and_grad2(record_property):
             for h in range(2):
                 assert _rel(r['phi'][h], _cplx(t['phi'][h])) <= 1e-8, (g, w, h)
                 assert _rel(r['J'][h], _cplx(t['J'][h])) <= 1e-8, (g, w, h)
-                _p3a_worst_1 = max(_p3a_worst_1, float(_rel(r['phi'][h], _cplx(t['phi'][h]))))
-                _p3a_worst_2 = max(_p3a_worst_2, float(_rel(r['J'][h], _cplx(t['J'][h]))))
+                _worst_1 = max(_worst_1, float(_rel(r['phi'][h], _cplx(t['phi'][h]))))
+                _worst_2 = max(_worst_2, float(_rel(r['J'][h], _cplx(t['J'][h]))))
             for i in range(2):
                 assert abs(r['C'][i][0]/complex(*t['C'][i])-1) <= 1e-8, (g, w, i)
-                _p3a_worst_3 = max(_p3a_worst_3,
+                _worst_3 = max(_worst_3,
                                   float(abs(r['C'][i][0]/complex(*t['C'][i])-1)))
             assert 0 < r['error_estimate'] <= 1e-6
-            _p3a_worst_4 = max(_p3a_worst_4, float(r['error_estimate']))
+            _worst_4 = max(_worst_4, float(r['error_estimate']))
             g2 = uinf.green_function(med, R2_PRE, R2_L, R2_LOOP, R2_X, R2_X0, w, form='grad2',
                                      group=g, **R2_FACES)
             assert np.array_equal(g2['phi'], -R2['D'][g]*r['phi'])
             assert np.array_equal(g2['C'], -R2['D'][g]*r['C'])
-    record_property('margin:test_r2_point_sources_and_grad2:1', float(_p3a_worst_1))
+    record_property('margin:test_r2_point_sources_and_grad2:1', float(_worst_1))
     record_property('limit:test_r2_point_sources_and_grad2:1', float(1e-8))
-    record_property('margin:test_r2_point_sources_and_grad2:2', float(_p3a_worst_2))
+    record_property('margin:test_r2_point_sources_and_grad2:2', float(_worst_2))
     record_property('limit:test_r2_point_sources_and_grad2:2', float(1e-8))
-    record_property('margin:test_r2_point_sources_and_grad2:3', float(_p3a_worst_3))
+    record_property('margin:test_r2_point_sources_and_grad2:3', float(_worst_3))
     record_property('limit:test_r2_point_sources_and_grad2:3', float(1e-8))
-    record_property('margin:test_r2_point_sources_and_grad2:4', float(_p3a_worst_4))
+    record_property('margin:test_r2_point_sources_and_grad2:4', float(_worst_4))
     record_property('limit:test_r2_point_sources_and_grad2:4', float(1e-6))
 
 
@@ -676,21 +672,21 @@ def test_r2_propagating_mixed_forcing(record_property):
         {'sigma_a': [1e-3, 2e-3], 'nu_sigma_f': [1e-4, 5e-4]}, k=0.02, x=R2_X,
         nu_sigma_f_factor=rec['roots'][0]['factor_double'], **R2_FACES)
     t = rec['propagating']
-    _p3a_worst_1, _p3a_worst_2, _p3a_worst_3 = 0.0, 0.0, 0.0
+    _worst_1, _worst_2, _worst_3 = 0.0, 0.0, 0.0
     for g in range(2):
         assert _rel(r['phi_x'][g], _cplx(t['phi'][g])) <= 1e-8, g
         assert _rel(r['phi'][g], _cplx(t['cells'][g])) <= 1e-8, g
-        _p3a_worst_1 = max(_p3a_worst_1, float(_rel(r['phi_x'][g], _cplx(t['phi'][g]))))
-        _p3a_worst_2 = max(_p3a_worst_2, float(_rel(r['phi'][g], _cplx(t['cells'][g]))))
+        _worst_1 = max(_worst_1, float(_rel(r['phi_x'][g], _cplx(t['phi'][g]))))
+        _worst_2 = max(_worst_2, float(_rel(r['phi'][g], _cplx(t['cells'][g]))))
     for i in range(2):
         assert abs(r['C'][i]/complex(*t['C'][i])-1) <= 1e-8, i
-        _p3a_worst_3 = max(_p3a_worst_3, float(abs(r['C'][i]/complex(*t['C'][i])-1)))
+        _worst_3 = max(_worst_3, float(abs(r['C'][i]/complex(*t['C'][i])-1)))
     assert 0 < r['error_estimate'] <= 1e-6
-    record_property('margin:test_r2_propagating_mixed_forcing:1', float(_p3a_worst_1))
+    record_property('margin:test_r2_propagating_mixed_forcing:1', float(_worst_1))
     record_property('limit:test_r2_propagating_mixed_forcing:1', float(1e-8))
-    record_property('margin:test_r2_propagating_mixed_forcing:2', float(_p3a_worst_2))
+    record_property('margin:test_r2_propagating_mixed_forcing:2', float(_worst_2))
     record_property('limit:test_r2_propagating_mixed_forcing:2', float(1e-8))
-    record_property('margin:test_r2_propagating_mixed_forcing:3', float(_p3a_worst_3))
+    record_property('margin:test_r2_propagating_mixed_forcing:3', float(_worst_3))
     record_property('limit:test_r2_propagating_mixed_forcing:3', float(1e-8))
     record_property('margin:test_r2_propagating_mixed_forcing:4', float(r['error_estimate']))
     record_property('limit:test_r2_propagating_mixed_forcing:4', float(1e-6))
@@ -699,8 +695,7 @@ def test_r2_propagating_mixed_forcing(record_property):
 def test_r2_open_inlet(record_property):
     """R2 with an open inlet: the factor (beta_h kept in the prompt term,
     every family's C = 0) within 1e-12 and a group-1 point source at 0.5
-    rad/s within 1e-8 (measured 2.6e-14, 3.6e-12; UM6, IM12 on two
-    families)."""
+    rad/s within 1e-8 (measured 2.6e-14, 3.6e-12)."""
     s, _ = _r2_crit(None)
     rec = TRUTH['r2']['open']
     assert abs(s/float(rec['factor'])-1) <= 1e-12
@@ -710,17 +705,17 @@ def test_r2_open_inlet(record_property):
     r = uinf.point_source_response(_r2_med(rec['nsf_double']), R2_PRE, R2_L, None, R2_X,
                                    R2_X0, 0.5, group=1, **R2_FACES)
     t = rec['point_1/0.5']
-    _p3a_worst_2 = 0.0
+    _worst_2 = 0.0
     for h in range(2):
         assert _rel(r['phi'][h], _cplx(t['phi'][h])) <= 1e-8
-        _p3a_worst_2 = max(_p3a_worst_2, float(_rel(r['phi'][h], _cplx(t['phi'][h]))))
-    record_property('margin:test_r2_open_inlet:2', float(_p3a_worst_2))
+        _worst_2 = max(_worst_2, float(_rel(r['phi'][h], _cplx(t['phi'][h]))))
+    record_property('margin:test_r2_open_inlet:2', float(_worst_2))
     record_property('limit:test_r2_open_inlet:2', float(1e-8))
     assert np.array_equal(r['C'], np.zeros((2, 25)))
 
 
 # ==========================================================================
-# U4: the limit of the finite-u (P4b) path, msrnoise-internal bands
+# U4: the limit of the finite-u (multiple-shooting) path, msrnoise-internal bands
 # ==========================================================================
 
 U4_G = ((1e-3, 1e5, 1e-4), (1e-2, 1e5, 1e-4), (1.0, 1e6, 1e-5),
@@ -741,11 +736,10 @@ def test_u4_green_richardson_within_bands(name, record_property):
     against uinf: u_R = 1e5 at 1e-3, 1e-2 rad/s (band 1e-4; measured <=
     6.9e-6, fast at 1e-3), u_R = 1e6 at 1 rad/s (band 1e-5; <= 3.7e-8),
     u_R = 1e7 at 1e2..1e4 rad/s (band 1e-6; <= 3.9e-9); per response group,
-    worst over both source groups. Beyond a band is a stop for the owner
-    (OQ-P4c-6)."""
+    worst over both source groups. Beyond a band is unexpected."""
     _, nsf = _crit(name)
     H, xs = _H(name), _pts(name)
-    _p3a_worst_1 = 0.0
+    _worst_1 = 0.0
     for w, uR, band in U4_G:
         for g in (0, 1):
             ref = uinf.point_source_response(_med(name, nsf), _pre(name), H, LOOP, xs, H/2, w,
@@ -753,9 +747,9 @@ def test_u4_green_richardson_within_bands(name, record_property):
             R = _richardson_point(name, nsf, w, uR, g)
             for h in range(2):
                 assert _rel(R[h], ref[h]) <= band, (w, g, h)
-                _p3a_worst_1 = max(_p3a_worst_1, float(_rel(R[h], ref[h])/band))
+                _worst_1 = max(_worst_1, float(_rel(R[h], ref[h])/band))
     record_property('margin:test_u4_green_richardson_within_bands:1',
-                    float(_p3a_worst_1))
+                    float(_worst_1))
     record_property('limit:test_u4_green_richardson_within_bands:1', float(1.0))
 
 
@@ -785,12 +779,12 @@ def _u4_propagating(name: str, omegas) -> tuple[float, dict]:
 
 
 def test_u4_propagating_richardson_thorium(record_property):
-    """Propagation by Richardson at u_R = 2e5 (P4b path,
+    """Propagation by Richardson at u_R = 2e5 (multiple-shooting path,
     steady='multiple_shooting', nu_sigma_f the uinf critical value, sigma_a
-    and root_bracket from the P4b static reference at each u) against
+    and root_bracket from the finite-u static reference at each u) against
     uinf, thorium at 1 and 50 rad/s: band 1e-5 (measured <= 2.4e-7 over
-    all systems and the six frequencies; all with MSRNOISE_P4CU_FULL=1).
-    The P4b static sigma_a at the uinf critical nu_sigma_f is also critical
+    all systems and the six frequencies; all with MSRNOISE_UINF_FULL=1).
+    The finite-u static sigma_a at the uinf critical nu_sigma_f is also critical
     at the medium's sigma_a within 1e-9 (the root agreement of U4's first
     bullet, measured on the sigma_a factor: 1.2e-12 at 2e5, 4.7e-12 at
     4e5)."""
@@ -799,20 +793,20 @@ def test_u4_propagating_richardson_thorium(record_property):
     record_property('margin:test_u4_propagating_richardson_thorium:1', float(worst))
     record_property('limit:test_u4_propagating_richardson_thorium:1', float(1e-5))
     sa = ms2g.doubles('thorium')
-    _p3a_worst_2 = 0.0
+    _worst_2 = 0.0
     for u, st in statics.items():
         f = np.asarray(st['sigma_a'])/np.array([sa['sa1'], sa['sa2']])
         assert np.all(np.abs(f-1) <= 1e-9), (u, f)
-        _p3a_worst_2 = max(_p3a_worst_2, float(np.abs(f-1).max()))
+        _worst_2 = max(_worst_2, float(np.abs(f-1).max()))
     record_property('margin:test_u4_propagating_richardson_thorium:2',
-                    float(_p3a_worst_2))
+                    float(_worst_2))
     record_property('limit:test_u4_propagating_richardson_thorium:2', float(1e-9))
 
 
 @full_only
 @pytest.mark.parametrize('name', SYSTEMS)
 def test_u4_full_critical_and_propagating(name, record_property):
-    """MSRNOISE_P4CU_FULL=1: flowing.critical_nu_sigma_f at u = 2e5
+    """MSRNOISE_UINF_FULL=1: flowing.critical_nu_sigma_f at u = 2e5
     (steady='multiple_shooting', loop_time_s = 400/u) within 1e-10 of
     uinf.critical_nu_sigma_f (measured 2.2e-12, 7.2e-12, 1.4e-11), and the
     propagation at every PROP_OMEGAS within 1e-5 (<= 2.4e-7)."""
@@ -870,16 +864,16 @@ def test_u5_supplied_factor_window(name, record_property):
                                              r'nu_sigma_f_factor = .* is not critical'):
             uinf.static_reference_cell_averages(_med(name, BASE[name]), _pre(name), H, LOOP,
                                                 slab_1d(H, 60), nu_sigma_f_factor=bad, **kw)
-    _p3a_worst_1 = 0.0
+    _worst_1 = 0.0
     for good in (s*(1+1e-7), s*(1-1e-7)):
         st = uinf.static_reference_cell_averages(_med(name, BASE[name]), _pre(name), H, LOOP,
                                                  slab_1d(H, 60), nu_sigma_f_factor=good, **kw)
         assert st['nu_sigma_f_factor'] == good
         assert _rel(st['phi0'][1], TRUTH['s021'][name]['static']['cells'][1]) <= 1e-5
-        _p3a_worst_1 = max(_p3a_worst_1,
+        _worst_1 = max(_worst_1,
                            float(_rel(st['phi0'][1],
                                       TRUTH['s021'][name]['static']['cells'][1])))
-    record_property('margin:test_u5_supplied_factor_window:1', float(_p3a_worst_1))
+    record_property('margin:test_u5_supplied_factor_window:1', float(_worst_1))
     record_property('limit:test_u5_supplied_factor_window:1', float(1e-5))
 
 
@@ -902,9 +896,8 @@ def test_u5_energy_mode_refused_in_every_group(record_property):
     """E2 (reflecting, 50 cm, loop 50 cm; one family born thermal, beta only
     from thermal fission): its flat energy mode at the factor 12 has phi_1 =
     -2 phi_2 > 0, so its largest |phi| is the fast flux and a fast-only
-    positivity test passes it (UM10). Supplied, it is refused as not
-    positive; the scan returns the fundamental 0.8333 (the truth's first
-    root)."""
+    positivity test passes it. Supplied, it is refused as not positive; the
+    scan returns the fundamental 0.8333 (the truth's first root)."""
     rec = TRUTH['e2']
     er = [r for r in rec['roots'] if abs(r['factor_double']-12) < 1e-3][0]
     (lo0, hi0), (lo1, hi1) = er['lobes']
@@ -931,8 +924,7 @@ def test_u5_walk_skips_non_positive_roots(record_property):
     """Thorium with nu_sigma_f = F/0.24: its fundamental (factor 0.24) lies
     below the grid's 0.25, and the first root the upward walk meets (0.2733,
     the truth's antisymmetric second root) has a negative lobe. The walk
-    skips it and every higher mode above, and raises naming them (UM11
-    returns 0.2733)."""
+    skips it and every higher mode above, and raises naming them."""
     rec = TRUTH['s021']['thorium']
     F = float(rec['F'])
     base = F/0.24
@@ -978,7 +970,7 @@ def _ps(**kw):
 @pytest.mark.parametrize('forcing', ({'sigma_a': [0.0, 1.0], 'u': 1.0}, {'u': 1.0},
                                      {'u': [0.0, 1.0], 'nu_sigma_f': 1e-4}))
 def test_u6_velocity_forcing_refused(forcing):
-    """A forcing key 'u' raises whatever comes with it (UM12 drops it)."""
+    """A forcing key 'u' raises whatever comes with it."""
     with pytest.raises(ValueError, match=r"^uinf\.propagating_reference_cell_averages: forcing "
                                          r"key 'u'"):
         _prop(forcing=forcing)
@@ -986,7 +978,7 @@ def test_u6_velocity_forcing_refused(forcing):
 
 @pytest.mark.parametrize('k', (None, float('inf'), float('-inf'), float('nan')))
 def test_u6_k_required_and_finite(k):
-    """k None (UM13 would take omega/medium['u']) or not finite raises."""
+    """k None (never taken as omega/medium['u']) or not finite raises."""
     with pytest.raises(ValueError, match=r'^uinf\.propagating_reference_cell_averages: k '):
         _prop(k=k)
 
@@ -1129,8 +1121,7 @@ def test_u6_steady_estimate_above_null_tol(monkeypatch, record_property):
 
 def test_u6_dynamic_estimate_above_null_tol(monkeypatch, record_property):
     """The point-source and propagating estimates (1.25 x the per-component
-    discrepancy): above _NULL_TOL refused, exactly at it accepted (IM17
-    disables the refusal)."""
+    discrepancy): above _NULL_TOL refused, exactly at it accepted."""
     d = _tol_double()
     s = TRUTH['s021']['thorium']['roots'][0]['factor_double']
     monkeypatch.setattr(uinf, '_component_discrepancy', lambda a, b: np.nextafter(d, 1.0))
@@ -1195,7 +1186,7 @@ def test_u6_no_fission_and_forcing_inputs():
 
 def _prompt_only(nsf, beta) -> list:
     """nu_sigma_f'_h = (1 - beta_h) nu_sigma_f_h with (1 - beta_h) rounded
-    first (the card's construction; nsf - beta*nsf differs by an ulp,
+    first (the specification's construction; nsf - beta*nsf differs by an ulp,
     which the near-prompt-critical response amplifies to ~2.5e-12)."""
     return [(1.0-b)*n for n, b in zip(nsf, beta)]
 
@@ -1217,16 +1208,16 @@ def test_u7_open_inlet_equals_prompt_only_s021_thorium(record_property):
     s_c, _ = uinf.critical_nu_sigma_f(po, [], 300.0, 123.0, **ZF)     # no families: no circuit
     assert s_c == s_p
     xs = _pts('thorium')
-    _p3a_worst_2 = 0.0
+    _worst_2 = 0.0
     for g in (0, 1):
         a = uinf.green_function(dict(med, nu_sigma_f=list(nsf_o)), pre, 300.0, None, xs, 150.0,
                                 1.0, form='D', group=g, **ZF)['phi']
         b = uinf.green_function(dict(med, nu_sigma_f=_prompt_only(nsf_o, beta)), [], 300.0,
                                 None, xs, 150.0, 1.0, form='D', group=g, **ZF)['phi']
         assert _rel(a, b) <= 1e-13, g
-        _p3a_worst_2 = max(_p3a_worst_2, float(_rel(a, b)))
+        _worst_2 = max(_worst_2, float(_rel(a, b)))
     record_property('margin:test_u7_open_inlet_equals_prompt_only_s021_thorium:2',
-                    float(_p3a_worst_2))
+                    float(_worst_2))
     record_property('limit:test_u7_open_inlet_equals_prompt_only_s021_thorium:2',
                     float(1e-13))
 
@@ -1259,7 +1250,7 @@ def test_u7_open_inlet_equals_prompt_only_lecture(record_property):
 @uinf_cost_only
 def test_u8_cost():
     """One S021 critical_nu_sigma_f within 60 s and one point source within
-    0.5 s (wall clock at the suite's thread setting; measured on owl 0.13-
+    0.5 s (wall clock at the suite's thread setting; measured on the reference machine 0.13-
     0.28 s and 0.03 s at one thread)."""
     med, pre = _th()
     t = time.perf_counter()
@@ -1273,7 +1264,7 @@ def test_u8_cost():
 
 
 # ==========================================================================
-# the test author's own mutants and API details
+# Linearity and API details
 # ==========================================================================
 
 def test_strength_and_linearity(record_property):
@@ -1329,7 +1320,7 @@ def test_one_group_shapes_and_family_beta_zero(record_property):
 
 @full_only
 def test_fixture_regenerates(tmp_path):
-    """MSRNOISE_P4CU_FULL=1: the generator, run with a python that has
+    """MSRNOISE_UINF_FULL=1: the generator, run with a python that has
     mpmath (this one or python3 on PATH), reproduces the fixture."""
     exe = None
     for cand in (sys.executable, shutil.which('python3')):

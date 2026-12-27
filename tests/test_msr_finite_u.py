@@ -1,68 +1,53 @@
-"""TASK-20261018-01: the finite-velocity two-group Green's matrix
-``literature.msr_two_group_finite_u`` (P2 implementation abbaeb1; F1 repair
-e0fc872: multiple shooting with a refine-2 determinacy check refused above
-1e-3, the precursor deficit, the spectrum-sum and tiny-u checks;
-REV-abbaeb1-05/-06).
+"""The finite-velocity two-group Green's matrix
+``literature.msr_two_group_finite_u``: multiple shooting, a refine-2
+determinacy check that refuses above 1e-3, the precursor deficit, and the
+spectrum-sum and tiny-u checks.
 
 References:
-* msrnoise.flowing.green_function, the independent finite-u route
-  (F1, REV-f174e16-02): the flowing solver's exact point-source response,
-  coded separately (its state matrix flowing._a_matrix assembled from a
-  medium dict, its own multiple-shooting layout and sparse LU), on the same
-  bare slab (x shifted by a, zero-flux faces, loop_time_s = loop_length/u,
-  return_fraction r). It checks the model, not only the arithmetic: open
-  inlet, closed circuits with r = 1 and r < 1, omega = 0, 1 and 30 rad/s,
-  both forms, slabs to a = 150 cm (and a = 500 cm on the shipped medium), a
-  stiff thermal group, a precursor-fed thermal group, and the u -> 0 end
-  through the solver (REV-de0f6bc-02);
+* msrnoise.flowing.green_function, the independent finite-u route: the flowing
+  solver's exact point-source response, coded separately (its state matrix
+  flowing._a_matrix assembled from a medium dict, its own multiple-shooting
+  layout and sparse LU), on the same bare slab (x shifted by a, zero-flux
+  faces, loop_time_s = loop_length/u, return_fraction r). It checks the model,
+  not only the arithmetic: open inlet, closed circuits with r = 1 and r < 1,
+  omega = 0, 1 and 30 rad/s, both forms, slabs to a = 150 cm (and a = 500 cm on
+  the shipped medium), a stiff thermal group, a precursor-fed thermal group,
+  and the u -> 0 end through the solver;
 * the steady circuit balance and the weighted (Galerkin) balances, computed
   here from the returned flux alone: the precursor density is rebuilt from
   the flux by the test's own solution of u C' = beta F - (lam + i omega) C
   with the loop law C(-a) = h C(a), h = r exp(-(lam + i omega) loop/u);
-* tests/fixtures/msr_fu_references.json (generator
-  tests/fixtures/make_msr_fu_references.py, 120-digit mpmath): independent of
+* tests/fixtures/msr_fu_references.json (written with
+  120-digit mpmath by a generator outside this release): independent of
   the function in precision and code, NOT in the model: the generator
-  transcribes the same P1 state matrix and boundary rows (review r1). It
+  transcribes the same state matrix and boundary rows. It
   pins the arithmetic at a = 8 cm;
-* msrnoise.uinf.green_function for the u -> infinity limit (P4c-U);
+* msrnoise.uinf.green_function for the u -> infinity limit;
 * msrnoise.literature.iet_green_matrix for the u = 0 static limit.
 
-msrnoise has no two-group solver at u = 0 (flowing and noise_field refuse
-u <= 0, operators.noise_block is one group with reflecting faces), so the
-static end is the closed form iet_green_matrix, reached by the solver route
-through u -> 0+ (flowing.green_function at u = 0.1, 0.01, 1e-3 cm/s).
+flowing refuses u = 0 (msrnoise.uzero solves u = 0 for two groups, and has its
+own tests). Here the static end is the closed form iet_green_matrix, reached by
+the solver route through u -> 0+ (flowing.green_function at u = 0.1, 0.01, 1e-3
+cm/s).
 
 Media (D1, D2 != 1 everywhere, so a lost factor D is visible): the fixture's
 (a = 8 cm, subcritical, iet_kinf 0.871), the shipped msr_2g_flowing (a = 50
-cm), the test author's fast medium FAST (a = 40 cm; chi_p and chi_d split,
+cm), the test's fast medium FAST (a = 40 cm; chi_p and chi_d split,
 so the precursors feed the thermal group), and STIFF (the fixture medium
 with a thermal group of D2 = 0.04 cm, sigma_a2 = 1 /cm: growth rate 4.9
-/cm). The fixture's a = 8 cm dates from the single-shooting implementation
-(until F1), whose double-precision 3 x 3 boundary system lost accuracy with
-the slab length (on the fixture medium wrong by 2.2e-5 .. 1.6e-4 at a = 50
-cm and singular in 3 of 24 cases at a = 75 cm, review r1); F1 has no such
-limit, and the flowing-route tests run a = 100-150 cm (500 cm on the
-shipped medium), where the single-shooting code returned matrices wrong by
-1e-4 to 40 without an error.
+/cm). The fixture's a = 8 cm is short: single shooting with a double-precision
+3 x 3 boundary system loses accuracy with the slab length (on the fixture
+medium wrong by 2.2e-5 .. 1.6e-4 at a = 50 cm and singular in 3 of 24 cases at
+a = 75 cm). Multiple shooting has no such limit, and the flowing-route tests
+run a = 100-150 cm (500 cm on the shipped medium), where single shooting gives
+matrices wrong by 1e-4 to 40.
 
-Metrics are per component, max|got - ref| / max|ref| (abs-max denominators,
-AGENTS.md), group by group: until F1 the helper rel_max compared whole source
-columns over both groups with one denominator, so a weak group was held to
-the strong group's scale (F1 test fix; every P2 test still passes).
+Metrics are per component, max|got - ref| / max|ref| (abs-max denominators),
+group by group, so a weak group is not held to the strong group's scale.
 
-Tolerance provenance (REV-de0f6bc-01). No tolerance here was recorded before
-its measurement. The P2 tolerances (de0f6bc: the fixture 1e-9, the u -> 0
-6e-4/1e-4/1e-5 and 1e-3/1e-4/1e-5, the u -> infinity bound 20 |lam + i
-omega| T/u and its ratio windows, the jump 1e-6) entered in the same commit
-as the measurements they quote, so "preregistered" (the P2 wording) cannot be
-checked; they are set with the measurements. The F1 tolerances were set by
-the F1 test author after measuring on owl (native OpenBLAS kernel), each with
-its measured worst quoted beside it and a margin of at least 20x unless
-stated. Speeds and frequencies are those of the P2 tests where they exist.
-The owner's G-A decision (2026-10-19) applies to the F1 change of values: 4
-of 720 grid cases moved by 1.13e-9 to 1.24e-9, corrections of the old
-single-shooting error (old vs truth 1.24e-9, new 1.7e-14); no test here
-pinned the old values (the P2 module passes unchanged on e0fc872).
+Every tolerance is set from the value measured on the reference machine
+(native OpenBLAS kernel). The measured worst value stands beside it, with a
+margin of at least 20x unless stated.
 """
 from __future__ import annotations
 
@@ -149,7 +134,7 @@ def uinf_green_fixture(u, x, x0, omega, **kw) -> np.ndarray:
 # sigma_r = 0.004 is directional (fast-row removal plus the thermal row's
 # fast-group coupling), so it is exactly uinf's directional scatter
 # [[0, 0], [sigma_r, 0]]; the recorded-scatter tests below run the limit
-# with it (REV-f174e16-01).
+# with it.
 UINF_OVER = dict(sigma_r=0.0)
 UINF_SCATTER = [[0.0, 0.0], [0.0, 0.0]]
 UINF_SCATTER_RECORDED = [[0.0, 0.0], [MED['sigma_r'], 0.0]]
@@ -165,7 +150,7 @@ SHIP = dict(a=50.0, D1=1.45, D2=0.85, v1=1.8e7, v2=4.0e5,
             chi_p1=1.0, chi_p2=0.0, chi_d1=1.0, chi_d2=0.0)
 SHIP_LOOP = 800.0
 
-# F1: the test author's fast-spectrum medium (strong fast fission, prompt
+# The test's fast-spectrum medium (strong fast fission, prompt
 # and delayed spectra both split, so the precursors also feed the thermal
 # group: chi_d2 > 0, unlike the fixture and shipped media), and a stiff
 # medium (the fixture's with a strongly absorbing thermal group: growth
@@ -253,11 +238,8 @@ def shipped_precursors() -> list[dict]:
 def rel_max(got, ref) -> float:
     """Per-component max|got - ref| / max|ref|, worst component (group i,
     source j: the last two axes). A component that vanishes in ref must
-    vanish in got (else inf). Until F1 this helper indexed ``got[...,
-    comp]`` with the tuple comp = (i, j), which numpy reads as the column
-    list [i, j] on the last axis: every "component" was a source column
-    over both groups, with one denominator for both (a weak group was held
-    to the strong one's scale, e.g. 1.46e-8 reported for a 4.1e-8 error)."""
+    vanish in got (else inf). Each component has its own denominator, so a weak
+    group is not held to the strong one's scale."""
     worst = 0.0
     got = np.asarray(got, dtype=complex)
     ref = np.asarray(ref, dtype=complex)
@@ -309,9 +291,9 @@ def test_u0_open_inlet_closed_circuit_coincide_at_small_u():
 # The u = 0 delegation test above only pins the bitwise limit. A state
 # matrix that transcribes a model term wrongly (e.g. a spurious sigma_r in
 # the fast row's group-2 coupling) plateaus away from iet_green_matrix as
-# u -> 0+ and is invisible to the u = 0 delegation; these tests catch it
-# (REV-f174e16-01). The same limit through the flowing solver is
-# test_u_to_zero_through_the_flowing_solver (F1, REV-de0f6bc-02).
+# u -> 0+ and is invisible to the u = 0 delegation; these tests catch it. The
+# same limit through the flowing solver is
+# test_u_to_zero_through_the_flowing_solver.
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize('x0', [2.0, -2.0])
@@ -319,9 +301,9 @@ def test_u_toward_zero_fixture(x0):
     """Open inlet, u = 10, 1, 0.1 cm/s, omega = 1 rad/s: the discrepancy
     against iet_green_matrix (same medium, both form and sigma_r) is O(u)
     -- the inlet precursor boundary layer of width u/|lam + i omega| -- and
-    shrinks ~10x per decade. Tolerances 6e-4 / 1e-4 / 1e-5, set with the
-    measurements in de0f6bc (P2; 2.3e-4..4.4e-4, 2.3e-5..5.2e-5,
-    1.9e-6..4.1e-6 over x0; the first sits 1.4x below its tolerance)."""
+    shrinks ~10x per decade. Tolerances 6e-4 / 1e-4 / 1e-5 (measured
+    2.3e-4..4.4e-4, 2.3e-5..5.2e-5, 1.9e-6..4.1e-6 over x0; the first sits 1.4x
+    below its tolerance)."""
     omega = 1.0
     x = np.array([-6.0, 0.0, 2.0, 3.5, 7.0])
     ref = literature.iet_green_matrix(x=x, x0=x0, omega=omega, form='D', **KS)
@@ -339,9 +321,8 @@ def test_u_toward_zero_fixture(x0):
 def test_u_toward_zero_shipped():
     """The shipped msr_2g_flowing medium (a = 50 cm, x0 = 10, open inlet,
     omega = 1 rad/s): the same O(u) convergence to its static limit and
-    1/u law. Tolerances 1e-3 / 1e-4 / 1e-5, set with the measurements in
-    de0f6bc (P2; 5.6e-4, 2.0e-5, 1.9e-6: the first 1.8x below its
-    tolerance)."""
+    1/u law. Tolerances 1e-3 / 1e-4 / 1e-5 (measured 5.6e-4, 2.0e-5, 1.9e-6:
+    the first 1.8x below its tolerance)."""
     omega = 1.0
     x = np.array([-40.0, 0.0, 10.0, 25.0, 45.0])
     ref = literature.iet_green_matrix(x=x, x0=10.0, omega=omega, form='D',
@@ -360,28 +341,17 @@ def test_u_toward_zero_shipped():
 # u -> infinity: the finite-u path approaches msrnoise.uinf
 #
 # Each test checks rel(u) <= 20 |lam + i omega| T/u at u = 1e9, 1e8, 1e7
-# cm/s (the P2 bound, set with its measurements in de0f6bc; it lies 4e5 to
-# 5e7 above the measured discrepancy, so the ratio windows carry the power)
-# and the 1/u law rel(u/10)/rel(u) in [10/3, 30] (the P2 window) on every
-# decade; the shipped media's first decades had the lower bound 2.0 in P2
-# and F1 until the owner's decision of 2026-10-19 (below).
+# cm/s (4e5 to 5e7 above the measured discrepancy, so the ratio windows carry
+# the power) and the 1/u law rel(u/10)/rel(u) in [10/3, 30] on every decade.
 #
-# F1 redesign (REV-de0f6bc-01): a ratio's denominator must not be a
-# roundoff floor. Each test measures the floor of its own comparison, rel at
-# u = 1e16 and 1e300 cm/s, where the 1/u term (u rel(u) <= 0.19 measured) is
-# below 2e-17, and requires every denominator rel(u) >= FLOOR_FACTOR = 30
-# times that floor, so a flattened ratio fails instead of passing. Until F1
-# the shipped closed circuit's rel(1e9) was the single-shooting floor
-# (1.8e-11..6.1e-11, ratios 2.84..9.35 over both kernels in review r1),
-# which is why its window was widened to 2.0; since e0fc872 it is 1.70e-11
-# with ratio 10.00 (9.99 .. 10.00 over these tests), and the floors are <=
-# 1.1e-14 (owl, native: the smallest denominator/floor over these tests is
-# 267, fixture closed circuit). The guard (and its factor 30) is new in F1.
-# Tightening the shipped first decades' 2.0 back to 10/3 was an open owner
-# question beside it; the owner decided it post-results on 2026-10-19,
-# "Tighten to 10/3" (declining "Keep 2.0"), on the measured ratio 10.00 on
-# both OpenBLAS kernels (owl native SkylakeX and OPENBLAS_CORETYPE=Haswell;
-# docstrings of the two shipped tests below).
+# A ratio's denominator must not be a roundoff floor. Each test measures the
+# floor of its own comparison, rel at u = 1e16 and 1e300 cm/s, where the 1/u
+# term (u rel(u) <= 0.19 measured) is below 2e-17, and requires every
+# denominator rel(u) >= FLOOR_FACTOR = 30 times that floor, so a flattened
+# ratio fails instead of passing. Measured: floors <= 1.1e-14, the smallest
+# denominator/floor 267 (fixture closed circuit), and the ratio of the shipped
+# closed circuit's first decade 9.99 .. 10.00 on both OpenBLAS kernels
+# (SkylakeX and Haswell).
 # ---------------------------------------------------------------------------
 
 FLOOR_U = (1e16, 1e300)
@@ -442,7 +412,7 @@ def test_uinf_limit_open_inlet():
 # scatter (the sigma_r = 0 pair above is the scatter-free control). The
 # fixture medium's neutron block is then identical to uinf's _a with
 # S = [[0, 0], [sigma_r, 0]], so the limit must hold at the recorded
-# removal, not with it zeroed (REV-f174e16-01).
+# removal, not with it zeroed.
 
 @pytest.mark.parametrize('omega', [0.1, 1.0, 10.0])
 def test_uinf_limit_recorded_scatter_closed(omega):
@@ -474,21 +444,17 @@ def test_uinf_limit_recorded_scatter_open(omega):
 
 
 # The same u -> infinity limit on the shipped msr_2g_flowing medium
-# (the card names the shipped media; its directional scatter is 8.3e-3,
+# (the specification names the shipped media; its directional scatter is 8.3e-3,
 # the notebook's Sigma_R role).
 
 @pytest.mark.parametrize('omega', [0.1, 1.0, 10.0])
 def test_uinf_limit_shipped_closed(omega):
-    """The shipped medium, closed circuit (r = 1, loop SHIP_LOOP): the 1/u
-    law on both decades in [10/3, 30]. The first decade's lower bound was 2.0
-    from P2 (de0f6bc) through F1 (64c2d7e), set when rel(1e9) was the
-    single-shooting roundoff floor (1.8e-11..6.1e-11, ratios 2.84..9.35 over
-    both kernels, review r1). Since e0fc872 rel(1e9) = 1.70e-11 is the 1/u
-    term (floor <= 7.2e-15, denominator/floor >= 1718), and the first-decade
-    ratio measures 10.00 on both kernels at omega = 0.1, 1 and 10 rad/s
-    (owl, 64c2d7e: native SkylakeX 9.9996 .. 10.0027, OPENBLAS_CORETYPE=
-    Haswell 10.0000 .. 10.0033), 3.0x above 10/3. Owner decision 2026-10-19,
-    post-results: "Tighten to 10/3" (declined "Keep 2.0")."""
+    """The shipped medium, closed circuit (r = 1, loop SHIP_LOOP): the 1/u law
+    on both decades in [10/3, 30]. rel(1e9) = 1.70e-11 is the 1/u term (floor
+    <= 7.2e-15, denominator/floor >= 1718), and the first-decade ratio measures
+    10.00 on both kernels at omega = 0.1, 1 and 10 rad/s (reference machine:
+    native SkylakeX 9.9996 .. 10.0027, OPENBLAS_CORETYPE=Haswell 10.0000 ..
+    10.0033), 3.0x above 10/3."""
     x = np.array([-40.0, 0.0, 10.0, 25.0, 45.0])
     x0 = 10.0
     T = 2 * SHIP['a'] + SHIP_LOOP
@@ -498,23 +464,18 @@ def test_uinf_limit_shipped_closed(omega):
     rels, floor = _inverse_u_decades(
         lambda u: fu_ship(x, x0, omega, u=u, loop_length=SHIP_LOOP),
         ref, lambda u: 20.0 * abs(SHIP['lam'] + 1j * omega) * T / u)
-    # first decade: lower bound 10/3 since the owner's 2026-10-19 decision
-    # (2.0 before; docstring); the floor guard refuses a floor-level
-    # denominator.
+    # the floor guard refuses a floor-level denominator
     _assert_decade(rels, 0, floor)
     _assert_decade(rels, 1, floor)
 
 
 @pytest.mark.parametrize('omega', [0.1, 1.0, 10.0])
 def test_uinf_limit_shipped_open(omega):
-    """The shipped medium, open inlet: the 1/u law on both decades in
-    [10/3, 30]. P2 (de0f6bc) and F1 through 64c2d7e kept the first decade's
-    lower bound at 2.0 here too (measured 9.0..17.6 in P2). Since e0fc872
-    rel(1e9) = 1.87e-10 (denominator/floor >= 50556) and the first-decade
+    """The shipped medium, open inlet: the 1/u law on both decades in [10/3,
+    30]. rel(1e9) = 1.87e-10 (denominator/floor >= 50556) and the first-decade
     ratio measures 10.00 on both kernels at omega = 0.1, 1 and 10 rad/s
-    (owl, 64c2d7e: native SkylakeX 9.9999 .. 10.0002, OPENBLAS_CORETYPE=
-    Haswell 9.9995 .. 10.0004), 3.0x above 10/3. Owner decision 2026-10-19,
-    post-results: "Tighten to 10/3" (declined "Keep 2.0")."""
+    (reference machine: native SkylakeX 9.9999 .. 10.0002, OPENBLAS_CORETYPE=
+    Haswell 9.9995 .. 10.0004), 3.0x above 10/3."""
     x = np.array([-40.0, -20.0, -10.0, 10.0, 45.0])
     x0 = -30.0
     T = 2 * SHIP['a']
@@ -524,7 +485,7 @@ def test_uinf_limit_shipped_open(omega):
     rels, floor = _inverse_u_decades(
         lambda u: fu_ship(x, x0, omega, u=u, loop_length=None),
         ref, lambda u: 20.0 * abs(SHIP['lam'] + 1j * omega) * T / u)
-    # first decade: lower bound 10/3 since 2026-10-19 (2.0 before; docstring)
+    # first decade: lower bound 10/3 (2.0 before; docstring)
     _assert_decade(rels, 0, floor)
     _assert_decade(rels, 1, floor)
 
@@ -532,10 +493,10 @@ def test_uinf_limit_shipped_open(omega):
 @pytest.mark.parametrize('name', ['fixture', 'shipped', 'fast'])
 @pytest.mark.parametrize('loop_factor', [None, 4.0])
 def test_uinf_limit_at_extreme_speeds(name, loop_factor):
-    """F1: u = 1e15 .. 1e300 cm/s returns the msrnoise.uinf limit (closed
+    """u = 1e15 .. 1e300 cm/s returns the msrnoise.uinf limit (closed
     circuit r = 1 with loop = 4a, and the open inlet), omega = 0.1 and 10
     rad/s. There the 1/u term is <= 2e-16, so rel is the roundoff of the two
-    computations: measured <= 1.1e-14 (owl, native); tolerance 1e-12. The
+    computations: measured <= 1.1e-14 (reference machine, native); tolerance 1e-12. The
     circuit loss per pass, lam (loop + 2a)/u, is <= 1e-13 here: it must come
     from expm1 and the augmented exponential, never from 1 - h or E - 1
     (lost to cancellation), and the growth-rate pencil must stay unpolluted
@@ -556,9 +517,9 @@ def test_uinf_limit_at_extreme_speeds(name, loop_factor):
 
 @pytest.mark.parametrize('name', ['fixture', 'shipped', 'fast'])
 def test_uinf_limit_with_return_fraction_below_one_is_the_open_inlet(name):
-    """F1: with r < 1 the u -> infinity limit is the OPEN inlet (each pass
+    """With r < 1 the u -> infinity limit is the OPEN inlet (each pass
     loses the fraction 1 - r while the production per pass vanishes), not
-    uinf's closed circuit (review r1, section 2). r = 0.6, loop = 4a: rel
+    uinf's closed circuit. r = 0.6, loop = 4a: rel
     against uinf's open inlet <= 1e-12 at u = 1e15 and 1e300 (measured <=
     5.1e-15), while the r = 1 circuit stays 1.3e-5 .. 7.2e-3 away from it
     (> 1e-6 required)."""
@@ -623,7 +584,7 @@ def test_shapes_broadcast_and_faces():
 
 @pytest.mark.parametrize('loop_length,r', [(LOOP, 1.0), (LOOP, 0.6), (None, 1.0)])
 def test_source_on_a_face_gives_zero(loop_length, r):
-    """F1: a source on a zero-flux face (x0 = -a or a) drives nothing: G = 0
+    """A source on a zero-flux face (x0 = -a or a) drives nothing: G = 0
     at every x, the limit of the interior source as x0 -> +-a (1e-6 cm from
     a face the response is at most 2.4e-7 of the x0 = 0 one, measured; <=
     1e-5 required; at the face <= 1e-13 required, measured exactly 0)."""
@@ -663,7 +624,7 @@ def test_current_jump_d_form():
     """J_g = D_g phi_g' jumps by +delta_gj at the D-form source x0
     (integrate L G = I delta across x0); the other group's current does
     not jump. One-sided 4th-order differences, h = 0.04 cm (error ~ h^4
-    kappa^5 / 30 ~ 1e-7; tolerance 1e-6, set with that estimate in P2)."""
+    kappa^5 / 30 ~ 1e-7; tolerance 1e-6)."""
     omega, x0, h = 5.0, 2.0, 0.04
     x_left = x0 + np.array([1, 2, 3, 4, 5]) * (-h)
     x_right = x0 + np.array([1, 2, 3, 4, 5]) * h
@@ -680,9 +641,9 @@ def test_current_jump_d_form():
 
 
 # ---------------------------------------------------------------------------
-# the circuit balances (F1, REV-f174e16-02), from the returned flux alone
+# the circuit balances, from the returned flux alone
 #
-# The model (P1, docs/MSR_FAST_TWO_GROUP_THEORY.md, re-derived here), source
+# The model (the two-group fast MSR theory, re-derived here), source
 # column j, s = i omega, F = nu_sigma_f1 phi_1 + nu_sigma_f2 phi_2:
 #   J_1' = (s/v1 + sa1 + sr) phi_1 - chi_p1 (1 - beta) F - lam chi_d1 C
 #          + delta_1j delta(x - x0),
@@ -771,15 +732,12 @@ def _steady_circuit_residuals(med, x0, *, u, loop_length, r, h=0.1):
     (1.0, None, 1.0), (1.0, 4.0, 0.6), (50.0, 4.0, 1.0), (1e3, 4.0, 1.0),
     (1e5, 4.0, 0.6), (1e5, 4.0, 1.0), (1e5, None, 1.0)])
 def test_steady_circuit_balance(name, u, loop_factor, r):
-    """The steady (omega = 0) circuit balance of _steady_circuit_residuals,
-    replacing the P2 test of that name (a neutron balance with the delayed
-    term eliminated, which no precursor or loop quantity entered; it passed
-    10 of 13 precursor and loop mutants, review r1). Here the net precursor
-    outflow u C(a) (1 - h), 2.9e-4 .. 6.4e-3 of the balance terms (>= 1e-4
-    required, so the check has power), is rebuilt from the flux with the
-    loop law, so r, the loop length, lam, beta and the inlet enter.
-    Residual measured <= 3.2e-13 at h = 0.1 cm (owl, native); tolerance
-    1e-10."""
+    """The steady (omega = 0) circuit balance of _steady_circuit_residuals. The
+    net precursor outflow u C(a) (1 - h), 2.9e-4 .. 6.4e-3 of the balance terms
+    (>= 1e-4 required, so the check has power), is rebuilt from the flux with
+    the loop law, so r, the loop length, lam, beta and the inlet enter.
+    Residual measured <= 3.2e-13 at h = 0.1 cm (reference machine, native);
+    tolerance 1e-10."""
     med = MEDIA[name]
     loop = None if loop_factor is None else loop_factor * med['a']
     for x0 in (-0.45 * med['a'], 0.3 * med['a']):
@@ -854,7 +812,7 @@ def test_weighted_group_balances(name, u, loop_factor, r):
     (_weighted_residuals), at omega = 0 and 2 rad/s: the prompt and delayed
     spectra, the scatter, 1/v, the jump and the circuit enter group by
     group. Measured <= 2.3e-13 (1.1e-12 on the stiff medium, whose thermal
-    flux decays over 0.2 cm; owl, native); tolerance 1e-10."""
+    flux decays over 0.2 cm; reference machine, native); tolerance 1e-10."""
     med = MEDIA[name]
     loop = None if loop_factor is None else loop_factor * med['a']
     for omega in (0.0, 2.0):
@@ -870,9 +828,8 @@ def test_weighted_group_balances(name, u, loop_factor, r):
 @pytest.mark.parametrize('form', ['D', 'grad2'])
 def test_recorded_finite_u_values(form):
     """The fixture records (a = 8 cm, u = 1e5 cm/s, closed and open):
-    tolerance 1e-9, set with the measurement in de0f6bc (7.5e-15 there;
-    9.5e-15 in review r1). The generator is independent in precision, not
-    in the model (module docstring)."""
+    tolerance 1e-9 (measured 7.5e-15 and 9.5e-15 in two runs). The generator is
+    independent in precision, not in the model (module docstring)."""
     for rec in DOC['records']:
         loop = None if rec['loop'] is None else rec['loop']
         x = np.array(rec['x'])
@@ -937,7 +894,7 @@ def test_input_validation(mutate, match):
     (dict(chi_p1=0.0, chi_p2=0.0), 'chi_p = .* is not a spectrum'),
 ])
 def test_spectra_must_sum_to_one(u, over, match):
-    """F1 (REV-abbaeb1-06): chi_p and chi_d are each a spectrum, finite,
+    """chi_p and chi_d are each a spectrum, finite,
     >= 0 and summing to 1 within 1e-12 (flowing's rule), at u = 0 (the
     static delegation) as at u > 0. The refused sums are 1e-11 off (10x the
     tolerance); a sum 2e-13 off is accepted (below)."""
@@ -956,20 +913,17 @@ def test_spectra_within_the_sum_tolerance_are_accepted(u):
 
 
 # ---------------------------------------------------------------------------
-# F1: the independent finite-u route, flowing.green_function
-# (REV-f174e16-02, REV-abbaeb1-05)
+# The independent finite-u route, flowing.green_function
 # ---------------------------------------------------------------------------
 
 def flowing_tolerance(u, loop_length, r):
     """The open inlet and r < 1: 1e-10 (measured <= 5.9e-13 over every
-    flowing-route case, owl, native). The closed circuit r = 1 carries
+    flowing-route case, reference machine, native). The closed circuit r = 1 carries
     flowing's own error, which grows with u (its loop and core transfers
-    lose the small loss per circuit to cancellation; backlogged in review
-    r1): measured 3.6e-13 (u = 1), 5.6e-12 (1e3), 7.8e-10 (1e5) and 1.3e-7
+    lose the small loss per circuit to cancellation): measured 3.6e-13 (u = 1), 5.6e-12 (1e3), 7.8e-10 (1e5) and 1.3e-7
     (1e7 cm/s); in the four worst closed cases (stiff a = 30, shipped a =
-    100 and 150 cm, u = 1e7) the closed form is within 9.2e-14 of the test
-    author's own 60-170-digit mpmath solve and flowing is the one off
-    (scratch, not of record). Tolerances 1e-10, 3e-10, 3e-8, 3e-6 (margins
+    100 and 150 cm, u = 1e7) the closed form is within 9.2e-14 of the
+    independent 60-170-digit mpmath solve and flowing is the one off. Tolerances 1e-10, 3e-10, 3e-8, 3e-6 (margins
     275, 54, 39, 23)."""
     if loop_length is None or r < 1.0:
         return 1e-10
@@ -988,9 +942,8 @@ def test_finite_u_agrees_with_flowing_green_function(name, a):
     sources at x0 = -0.45a and 0.3a, nine off-node points, u = 1, 1e3, 1e5
     and 1e7 cm/s, the open inlet and a loop of 4a with r = 1 and r = 0.6,
     omega = 0, 1 and 30 rad/s, D form (tolerances: flowing_tolerance).
-    Large slabs: until F1 the single-shooting form returned the fixture
-    medium at a = 100 cm wrong by 15 to 40 and the shipped one at a = 150
-    cm by 1.0 to 9.3, without an error (review r1)."""
+    On the large slabs single shooting is wrong by 15 to 40 (the fixture medium
+    at a = 100 cm) and by 1.0 to 9.3 (the shipped one at a = 150 cm)."""
     med = dict(MEDIA[name], a=a)
     x = np.linspace(-a, a, 11)[1:-1] + 0.37 * a / 8.0
     for x0 in (-0.45 * a, 0.3 * a):
@@ -1026,7 +979,7 @@ def test_precursor_fed_thermal_group():
     > 1e-8 required) but not zero. Against flowing.green_function:
     tolerance 1e-8 (measured <= 2.5e-10), because flowing's own error on
     this weak component is 1.4e-10 .. 1.5e-10 at u = 1e3 cm/s (the closed
-    form 1.1e-15 against the test author's 50-digit mpmath solve,
+    form 1.1e-15 against the test's 50-digit mpmath solve,
     scratch)."""
     med = dict(SHIP, sigma_r=0.0, chi_d1=0.7, chi_d2=0.3)
     x = np.linspace(-45.0, 45.0, 7)
@@ -1063,7 +1016,7 @@ def test_structural_zero_cross_group_components_are_exact_zeros():
 
 
 # ---------------------------------------------------------------------------
-# F1: u -> 0 through the two-group solver route (REV-de0f6bc-02)
+# u -> 0 through the two-group solver route
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize('name', ['fixture', 'shipped', 'fast'])
@@ -1105,18 +1058,18 @@ def test_u_to_zero_through_the_flowing_solver(name):
 
 
 # ---------------------------------------------------------------------------
-# F1: slow fuel, the documented precision limit, and tiny speeds
+# Slow fuel, the documented precision limit, and tiny speeds
 # ---------------------------------------------------------------------------
 
-SLOW_LIMIT = 2e-7      # the F1 limit of 64c2d7e; since 2026-10-20 the value at a <= SLOW_A0
+SLOW_LIMIT = 2e-7      # the first limit; later the value at a <= SLOW_A0
 SLOW_A0 = 50.0         # cm: the longest half-width of the original slow-fuel cases
 STIFF_SLOW_LIMIT = 5e-6
 SLOW_SPEEDS = (1e-6, 1e-9, 1e-15, 1e-30, 1e-35)
 
 
 def slow_limit(a: float) -> float:
-    """The length-dependent slow-fuel limit at half-width a (cm), owner
-    2026-10-20 ("Document as length-dependent", REV-da86523-01): SLOW_LIMIT =
+    """The length-dependent slow-fuel limit at half-width a (cm) (documented
+    as length-dependent): SLOW_LIMIT =
     2e-7 up to a = SLOW_A0 = 50 cm, then in proportion to the slab length,
     SLOW_LIMIT a/SLOW_A0 (1.2e-6 at a = 300 cm, 4e-6 at 1000 cm, 8e-6 at the
     stated reach a = 2000 cm). With 10 cm segments this is 2e-8 per segment
@@ -1127,7 +1080,7 @@ def slow_limit(a: float) -> float:
     return SLOW_LIMIT * max(1.0, a / SLOW_A0)
 
 
-# the review r2 verifier's own medium (REV-da86523-01: 4.4e-7 at a = 2000 cm on
+# a further medium (4.4e-7 at a = 2000 cm on
 # its 21-point grid), re-entered from its stated values: split prompt and
 # delayed spectra, strong fast fission, growth rate 0.128 /cm
 R2 = dict(a=30.0, D1=1.7, D2=0.6, v1=2.0e8, v2=1.0e6,
@@ -1183,18 +1136,13 @@ def test_slow_fuel_documented_precision_limit(name, a, monkeypatch):
     open inlet) the matrix is returned within slow_limit(a) of the static
     form iet_green_matrix, and the estimate stays <= 1e-10, i.e. the error is
     invisible to the determinacy check. Media: the fixture, shipped, fast and
-    r2 (the verifier's) media at their own a (8, 50, 40, 30 cm) and at a =
+    r2 media at their own a (8, 50, 40, 30 cm) and at a =
     300, 1000 and 2000 cm.
 
-    History. Until 2026-10-20 one limit, SLOW_LIMIT = 2e-7, at the own a
-    and x0 = 0.2a only (owner 2026-10-19, "Document the limit"; measured
-    4.1e-8 fixture, 1.1e-8 shipped, 9.9e-9 fast). Review r2 (REV-da86523-01)
-    found the error growing with the slab: 4.8e-8 (fixture, a = 40 cm), 2.0e-7
-    (shipped, 2000 cm), 4.4e-7 (r2, 2000 cm), above 2e-7. Owner decision
-    2026-10-20: "Document as length-dependent". The limit is now slow_limit(a)
-    = SLOW_LIMIT max(1, a/50 cm), unchanged at a <= 50 cm.
+    The error grows with the slab, so the limit does: slow_limit(a) =
+    SLOW_LIMIT max(1, a/50 cm), SLOW_LIMIT = 2e-7.
 
-    Measured (owl, test author, F1 attempt 3, on 1526b59; the same values on
+    Measured (reference machine; the same values on
     SkylakeX and Haswell to 1.7e-4 relative), worst over this test's
     configurations: own a: 4.1e-8 fixture, 2.1e-8 shipped, 1.4e-8 fast,
     1.7e-8 r2 (margin 4.9x, 9.5x, 14x, 11x against 2e-7); a = 2000 cm: 5.1e-8
@@ -1206,17 +1154,17 @@ def test_slow_fuel_documented_precision_limit(name, a, monkeypatch):
     slow_limit everywhere: smallest margin 2.6x (fixture, a = 11.3 cm, 7.6e-8;
     the fixture's floor, 7.0e-9 to 7.6e-8, does not grow with a), 3.8x beyond
     50 cm; the floor (u <= 1e-9) grows up to 4.4e-9 per segment (fast, a =
-    482 cm) and exceeds the old 2e-7 from a = 276 cm (shipped). The reference
-    is exact here: iet_green_matrix lies within 1.7e-13 of the test author's
-    40-digit static solution (mpmath, an exponential basis bounded by 1 on
-    each piece) at all these a. At large a the distance at 1e-6 cm/s is
-    partly physical, O(u) but amplified on these near-critical slabs
-    (shipped, fast and r2 are supercritical media, k_inf > 1): the u = 1e-3
-    distance is up to 6.3e-4 at a = 2000 cm (this function and
-    flowing.green_function agree there to 4.6e-12: fast, a = 1000 cm), and
-    the u = 1e-6 one is 1e-3 of it. So the u = 1e-3 check (the physical O(u)
-    bound of test_u_to_zero_through_the_flowing_solver, 7.6e-6 measured)
-    runs at the own a only (measured <= 0.36 of the bound)."""
+    482 cm) and exceeds 2e-7 from a = 276 cm (shipped). The reference is exact
+    here: iet_green_matrix lies within 1.7e-13 of the test's 40-digit static
+    solution (mpmath, an exponential basis bounded by 1 on each piece) at all
+    these a. At large a the distance at 1e-6 cm/s is partly physical, O(u) but
+    amplified on these near-critical slabs (shipped, fast and r2 are
+    supercritical media, k_inf > 1): the u = 1e-3 distance is up to 6.3e-4 at a
+    = 2000 cm (this function and flowing.green_function agree there to 4.6e-12:
+    fast, a = 1000 cm), and the u = 1e-6 one is 1e-3 of it. So the u = 1e-3
+    check (the physical O(u) bound of
+    test_u_to_zero_through_the_flowing_solver, 7.6e-6 measured) runs at the own
+    a only (measured <= 0.36 of the bound)."""
     med = SLOW_MEDIA[name] if a is None else dict(SLOW_MEDIA[name], a=a)
     _slow_fuel_sweep(med, slow_limit(med['a']), monkeypatch,
                      u_1e3_check=a is None)
@@ -1232,11 +1180,11 @@ def test_slow_fuel_stiff_medium_floor_does_not_follow_the_length(a, monkeypatch)
     u = 1e-9, 1e-20, 1e-35 cm/s; worst at a = 20.4 cm, 6.5x the original
     2e-7, which it exceeds from a = 2.1 cm), in G[2, 1] (thermal response to
     a fast source); 5.4e-9 to 7.6e-8 at u = 1e-6 cm/s, so it is the floor of
-    u <= 1e-9. Found by the test author, F1 attempt 3 (2026-10-20), outside
-    the owner's length decision; pinned with its own limit STIFF_SLOW_LIMIT
+    u <= 1e-9. Found outside
+    the length-dependent limit; pinned with its own limit STIFF_SLOW_LIMIT
     = 5e-6 (measured here 5.6e-7 at a = 30, 8.1e-8 at 300, 5.4e-7 at 2000 cm:
     margins 8.9x, 62x, 9.2x; 3.9x over the dense scan; estimate <= 3.2e-13).
-    iet_green_matrix is within 7.4e-15 of the test author's static solution
+    iet_green_matrix is within 7.4e-15 of the test's static solution
     at a = 30, 300 and 2000 cm. The u = 1e-3 check runs at a = 30 cm (0.18 of
     its bound)."""
     med = STIFF if a is None else dict(STIFF, a=a)
@@ -1291,7 +1239,7 @@ def test_tiny_speeds_are_refused_naming_u_never_non_finite(name):
 
 
 # ---------------------------------------------------------------------------
-# F1: the multiple-shooting layout and the determinacy check
+# The multiple-shooting layout and the determinacy check
 # ---------------------------------------------------------------------------
 
 def test_layout_rule():

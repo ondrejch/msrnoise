@@ -1,53 +1,52 @@
 """msrnoise.at_power.kernel and augmented_block: the noise kernel linearized
-about the at-power state (card TASK-20261111-01 P2, AK-1..AK-6; D4).
+about the at-power state (AK-1..AK-6).
 
 References are the test's own:
 
 * own_block: the closed-loop block about the state assembled here from the
-  card's D4 and feedback's D3 (tests/feedback_exact.thermal_matrix_rate),
+  specification's definitions and feedback's thermal rows (tests/feedback_exact.thermal_matrix_rate),
   never from at_power's internals: the open-loop block A is
   flowing.coupled_block_arrays on the state's per-cell sigma_a and nu_crit
-  (D4's definition); B_T is (dA/dtheta) x0, taken as a difference of two
+  (by definition); B_T is (dA/dtheta) x0, taken as a difference of two
   such blocks (cross sections are cell-local and enter the block linearly,
   so the difference is exact up to roundoff and carries the prompt-only
   births on the neutron rows and the beta_i births on the precursor rows
   by construction); a mode's forcing is -(dA_mode) x0 the same way; the
   power map nu_crit dx/Pi0, the direct term e with the nu_sigma_f
   derivative divided by k_hot, and the thermal rows at the state's power.
-  The channel derivatives come from tests/at_power_exact.py (P1's own).
+  The channel derivatives come from tests/at_power_exact.py (the state's own).
 * 50-digit solves (feedback_exact.mp_solve) of the module's own double
-  matrices, judged by C kappa_1 eps with C = 10 (NRH 41; the owner's AK-1
-  ruling of 2026-11-14, "Judge vs 50-digit solve").
+  matrices, judged by C kappa_1 eps with C = 10 (the near-critical roundoff rule; AK-1 is
+  judged against the 50-digit solve).
 * AK-2: the exact node-wise state (at_power_exact.exact_nodes) and
   flowing.harmonic_reference_cell_averages with one region per node.
 * AK-3: central differences of the nonlinear steady solve at fixed k_hot
   (at_power.solve, control='power').
-* AK-4: feedback.kernel on the fv_critical system (D5's kernel).
+* AK-4: feedback.kernel on the fv_critical system (the plain kernel).
 
-AK-1 follows both owner rulings of 2026-11-14: the judged accuracy test is
+AK-1 follows two rules: the judged accuracy test is
 against a 50-digit solve of the same discrete system, at_power's route A
 and noise_sim alike, each within 10 kappa_1 eps of its own matrix; the
 unrefined augmented solve equals noise_sim's bit for bit with one thermal
-node on AP-M ("Bitwise for 1 node"), and lies within 10 kappa_1(Z) eps of
-it otherwise (AP-M nodes 'cells', C2 with either node choice: the r3
-reading recorded on the card); K_open equals noise_sim's K bit for bit and
+node on AP-M, and lies within 10 kappa_1(Z) eps of
+it otherwise (AP-M nodes 'cells', C2 with either node choice: a stated reading of the specification); K_open equals noise_sim's K bit for bit and
 the temperatures are exactly 0.0.
 
-AK-3c reading (the implementer's judgment call, card r3 entry, adopted
-here because it is the one consistent with D4): AP-D is defined from its
+AK-3c reading (a judgment call, adopted
+here because it is the one consistent with the kernel definition): AP-D is defined from its
 system, so the channels are rebuilt on the system whose reference sigma_a
 is scaled; then every per-cell sigma_a,i of the state scales by 1 +- 1e-6,
-which is what a unit relative amplitude means in D4.
+which is what a unit relative amplitude means in the kernel definition.
 
 Default leg: AK-1 in full on AP-M 64 cells (the 50-digit items on a small
 mesh) and its exact items (bitwise, temperatures 0) on AP-M 256 and C2;
-AK-2..AK-6 as the card states them; the structural and 50-digit checks at
+AK-2..AK-6 as the specification states them; the structural and 50-digit checks at
 16 cells. MSRNOISE_ATPOWER_FULL=1 adds AK-1's 50-digit and kappa items on
-AP-M 256 and C2 (the card's AK-1 configurations; about 2 min on owl).
+AP-M 256 and C2 (the specified AK-1 configurations; about 2 min on the reference machine).
 
-Mutant MK15 of the implementer's list (Pi0 taken as 1.0) is equivalent: the
-state is normalized to unit production, so Pi0 = 1 to its last bits and no
-state the solve returns can tell the two apart.
+Taking Pi0 as 1.0 would change nothing: the state is normalized to unit
+production, so Pi0 = 1 to its last bits and no state the solve returns can tell
+the two apart.
 """
 from __future__ import annotations
 
@@ -72,15 +71,15 @@ C = fx.C_KAPPA               # 10
 AK1_OMEGA = (1e-2, 1e-1, 1.0, 1e1, 1e2)
 AK2_OMEGA = (1e-3, 1e-2, 1e-1, 1.0, 1e1, 1e2, 1e3)
 AK4_OMEGA = (1e-2, 1e-1, 1.0, 1e1)
-RT_OMEGA = (1e-4, 1e-2, 1.0, 1e2)          # tests/test_feedback_routes.py:57
-BE_MAX = 1e-10                             # tests/test_feedback.py:670
+RT_OMEGA = (1e-4, 1e-2, 1.0, 1e2)          # RT_OMEGA of tests/test_feedback_routes.py
+BE_MAX = 1e-10                             # test_b1_backward_error_flowing, tests/test_feedback.py
 
 
 # --- systems, models and states ---------------------------------------------------
 
 @functools.lru_cache(maxsize=None)
 def system_of(key):
-    """('AP-M', n) the card's AP-M; ('AP-M-open', n) its open inlet;
+    """('AP-M', n) the specified AP-M; ('AP-M-open', n) its open inlet;
     ('AP-M-graded', n) widths proportional to 1.03^i and D = 1.3 cm (dx and
     D not 1); ('C2',) the shipped flowing case; ('tN2', n) the 2-G flowing
     fixture of feedback_exact."""
@@ -129,7 +128,7 @@ def make_model(syskey, chan, *, P0=ex.P0_W, nodes=1, r_T=0.0, scale=1.0, system=
 
 
 def own_derivatives(system, chan, scale=1.0):
-    """(d_sigma_a, d_nu_sigma_f) (2, G) from at_power_exact (P1's own)."""
+    """(d_sigma_a, d_nu_sigma_f) (2, G) from at_power_exact (the state's own)."""
     if chan == 'M':
         return ex.production_derivatives(system, ex.ALPHA_S*scale, ex.ALPHA_G*scale)
     return ex.density_derivatives(system)
@@ -151,7 +150,7 @@ def state_of(syskey, chan, P0=ex.P0_W, nodes=1, r_T=0.0, control='k', k_from_P=N
 
 
 def modes_of(system, *, inlet=True):
-    """The card's fixture modes, absolute fission (0.5 /cm, every group),
+    """The specified fixture modes, absolute fission (0.5 /cm, every group),
     advected relative fission (a complex direct power term), on 2-G
     relative fission and absorption of group 1 alone, and the
     inlet-temperature mode."""
@@ -172,7 +171,7 @@ def state_system(state):
     return dataclasses.replace(state.system, phi0=state.phi0)
 
 
-# --- own assembly of the block about the state (D4) -------------------------------
+# --- own assembly of the block about the state -------------------------------
 
 def _rep(system, key):
     p = flowing._group_arrays(system.medium)
@@ -182,7 +181,7 @@ def _rep(system, key):
 
 def block_on(system, sigma_a, nu_sigma_f, omega):
     """flowing.coupled_block_arrays on per-cell (G, n) sigma_a and
-    nu_sigma_f, every other coefficient the system's (the card's A)."""
+    nu_sigma_f, every other coefficient the system's (the specified A)."""
     p = flowing._group_arrays(system.medium)
     return sp.csc_matrix(flowing.coupled_block_arrays(
         system.mesh, _rep(system, 'D'), _rep(system, 'v'), np.asarray(sigma_a, dtype=float),
@@ -193,7 +192,7 @@ def block_on(system, sigma_a, nu_sigma_f, omega):
 
 
 class OwnBlock:
-    """The closed loop about an AtPowerState, assembled from the card."""
+    """The closed loop about an AtPowerState, assembled from the specification."""
 
     def __init__(self, state, derivs):
         s = state.system
@@ -354,7 +353,7 @@ STRUCT_OMEGA = (1e-2, 1.0)
 @pytest.mark.parametrize('name', list(STRUCT))
 def test_block_matches_own_assembly(name, record_property):
     """augmented_block about the state equals the block assembled here from
-    D4: A bit for bit (the card's coupled_block_arrays call on the state's
+    A bit for bit (the specified coupled_block_arrays call on the state's
     per-cell cross sections), B_T, the right sides of the modes (fission,
     absorption, absolute, advected, source, inlet) to 1e-12 of their
     largest entry (B_T and b_m are differences of two blocks here), the
@@ -401,7 +400,7 @@ def test_block_matches_own_assembly(name, record_property):
 
 @pytest.mark.parametrize('name', ['APM-cells', 'APD-cells', 'tN2-cells'])
 def test_state_is_the_null_vector_of_its_own_block(name, record_property):
-    """D4's open-loop block is that of the critical per-cell system: at
+    """The open-loop block is that of the critical per-cell system: at
     omega = 0 the state (phi0, C0) is its null vector to the eigensolver's
     accuracy (componentwise residual <= 1e-12 of |A||x0|; 2e-15 measured), while
     the uniform critical medium's block leaves a residual >= 1e-5 (8 MW;
@@ -484,7 +483,7 @@ def test_route_a_against_50_digits(name, record_property):
     """Route A (one splu, one refinement step): the state dx and the
     temperatures theta each within 10 kappa_1(Z) eps of their own largest
     50-digit entry; K per detector within 10 kappa_1(Z) eps |w|^T|dx_C|
-    (RT-1's kernel form; rows written here with the state's phi0 for 'own'
+    (the kernel form of tests/test_feedback_routes.py; rows written here with the state's phi0 for 'own'
     detectors); y0 the state's; the componentwise backward error of every
     solve <= 1e-10 (AK-5)."""
     c = rt_case(name)
@@ -524,7 +523,7 @@ def test_route_a_against_50_digits(name, record_property):
 @pytest.mark.parametrize('name', list(RT_CFGS))
 def test_outputs_from_the_50_digit_state(name, record_property):
     """dT_salt, dT_graphite, dT_outlet (the last salt node) and power (dP/P0
-    of the whole core: sum_j [P dx + e theta + dm]_j, D2 of feedback on the
+    of the whole core: sum_j [P dx + e theta + dm]_j, the power rule of feedback on the
     state) against the 50-digit state, each within 10 kappa_1(Z) eps of the
     sum of the magnitudes of its terms."""
     c = rt_case(name)
@@ -558,8 +557,8 @@ def test_outputs_from_the_50_digit_state(name, record_property):
 
 @pytest.mark.parametrize('name', list(RT_CFGS))
 def test_route_loop_under_route_b_bound(name, record_property):
-    """The module's route 'loop' against the 50-digit state under RT-1's
-    route-B bound, 10 eps [kappa_1(A) (|X_m| + ||X_T||theta_C||) +
+    """The module's route 'loop' against the 50-digit state under the route-B
+    bound of tests/test_feedback_routes.py, 10 eps [kappa_1(A) (|X_m| + ||X_T||theta_C||) +
     kappa_1(S) ||X_T||theta_C||], X_m, X_T, S of the state's own block
     (AK-5); the loop route reports itself."""
     c = rt_case(name)
@@ -733,7 +732,7 @@ def test_ak1_zero_power_against_50_digits_small(nodes, record_property):
 @pytest.mark.parametrize('key, nodes', [(256, 1), (256, 'cells'), ('C2', 1), ('C2', 'cells')],
                          ids=['256-1', '256-cells', 'C2-1', 'C2-cells'])
 def test_ak1_zero_power_against_50_digits_full(key, nodes, record_property):
-    """AK-1 judged items on the card's configurations (opt-in)."""
+    """AK-1 judged items on the specified configurations (opt-in)."""
     _ak1_judged(key, nodes, record_property)
 
 
@@ -741,7 +740,7 @@ def test_ak1_zero_power_against_50_digits_full(key, nodes, record_property):
 
 @functools.lru_cache(maxsize=None)
 def exact4():
-    """The exact 4-node state (P1's own Picard) and its critical regions."""
+    """The exact 4-node state (the state reference's own Picard) and its critical regions."""
     x = ex.exact_nodes(4)
     sig = float(np.asarray(ex.ap_m(64).medium['sigma_a']).ravel()[0])
     edges = x['edges']
@@ -855,7 +854,7 @@ def test_ak3c_relative_absorption_dc_ap_d(record_property):
     assert out['rel'] <= 1e-5, out
 
 
-# --- AK-4: continuity to D5 ------------------------------------------------------------
+# --- AK-4: continuity to the plain kernel ------------------------------------------------------------
 
 @pytest.mark.parametrize('nodes', [1, 'cells'])
 def test_ak4_continuity_to_feedback_kernel(nodes, record_property):

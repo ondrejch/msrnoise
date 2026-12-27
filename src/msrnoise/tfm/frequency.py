@@ -1,4 +1,4 @@
-"""Frequency-domain TFM kernels ``K[omega, detector, mode]`` (TFM-C P2a, P2b).
+"""Frequency-domain TFM kernels ``K[omega, detector, mode]``.
 
 Convention ``exp(+i omega t)``, ``s = i omega``, omega in rad/s. For each
 omega the solver factors one matrix and reuses it for every mode:
@@ -53,7 +53,7 @@ Numerics:
   the assembled ``I - K(s)`` is recorded per omega,
   ``max_i |b - A x|_i / (|A| |x| + |b|)_i``.
 
-Modes (:mod:`msrnoise.tfm.modes`): ``source`` (P2a), ``production_scaling``
+Modes (:mod:`msrnoise.tfm.modes`): ``source``, ``production_scaling``
 (the nu mode) and ``absorption`` (closure B), plus the flagged variants
 ``births_scaling_tfmb_step`` and ``kernel_scaled`` (negative tests only).
 Detectors (:mod:`msrnoise.tfm.detectors`): 'births' (real births: prompt
@@ -61,10 +61,11 @@ and delayed emission plus the external source; closure-B fictitious births
 excluded), 'production' (neutrons produced at the physical fission instant,
 ``(1/k) sum_i G_i o F_i`` with every type's element flight kernel, so the
 ``delayed_kernel`` switch changes the kinetics only;
-``delayed_production='kinetics'`` is the explicit TFM-B parity opt-in) and
+``delayed_production='kinetics'`` is the explicit opt-in for comparison with
+step models) and
 'absorption' (born-type absorption tallies only), with optional electronics.
 They are re-exported here (``SourceMode``, ``Detector``,
-``per_bin_sources``, ``per_bin_detectors``) for the P2a callers.
+``per_bin_sources``, ``per_bin_detectors``).
 
 Pure numpy/scipy; no OpenMC, h5py or ``tools/`` imports.
 """
@@ -80,7 +81,7 @@ from .modes import (SourceMode, bin_mask as _bin_mask, per_bin_modes,        # n
                     per_bin_sources, region_label as _region_label)
 
 CONVENTION = 'exp(+i omega t), s = i omega, omega in rad/s'
-REPORTING_OMEGA = np.logspace(-2.0, 4.0, 61)      # the card's reporting grid [rad/s]
+REPORTING_OMEGA = np.logspace(-2.0, 4.0, 61)      # the reporting grid [rad/s]
 DEFLATE_ERR = 1e-14           # deflate where defect/|sigma| (plain-LU error estimate) exceeds this
 DEFLATE_BE_MAX = 1e-13        # ...unless the deflated backward error exceeds this (then plain)
 REFINE_STEPS = 1              # iterative refinement steps of every LU solve
@@ -389,9 +390,10 @@ def fallback_sensitivity(binding, omega=None, *, grouping='pooled', delayed_kern
     moments): policies ``f'{policy}>two_moment'`` (reference) and
     ``f'{policy}>exponential'``, default source mode, births and production
     detectors, over the reporting grid (:data:`REPORTING_OMEGA`). Returns the
-    values recorded by :func:`record_fallback_sensitivity`. select (TASK-20261121-03 P1c
-    replica chunking): indices of the bound replicas to evaluate (default all)."""
+    values recorded by :func:`record_fallback_sensitivity`. select (for runs split in
+    replica chunks): indices of the bound replicas to evaluate (default all)."""
     from .operator import build_operator
+    from .uncertainty import _worse, _worst_of
     w = REPORTING_OMEGA if omega is None else check_omega(omega)
     mesh = binding.record.subject.get('mesh', 'A')
     ref_policy, alt_policy = f'{policy}>two_moment', f'{policy}>exponential'
@@ -417,10 +419,10 @@ def fallback_sensitivity(binding, omega=None, *, grouping='pooled', delayed_kern
             'fallback_production_share': fb_ref,
             'no_kernel_share_binding': binding.no_kernel_share.get(ds.label),
             'form_shares': fs['share'], 'n_states': op_ref.n_states,
-            'backward_error_max': max(float(r_ref.backward_error.max()),
-                                      float(r_alt.backward_error.max()))}
-        worst = max(worst, ch['max_rel'])
-    return {'policy': 'two_moment kernel from the eigenvalue moments (P2a); never a constant '
+            'backward_error_max': _worst_of([r_ref.backward_error.max(),
+                                             r_alt.backward_error.max()])}
+        worst = _worse(worst, ch['max_rel'])
+    return {'policy': 'two_moment kernel from the eigenvalue moments; never a constant '
                       'default',
             'kernel_policy': ref_policy, 'swapped_policy': alt_policy,
             'k_omega_sensitivity_to_exponential': worst,
@@ -434,7 +436,7 @@ def fallback_sensitivity(binding, omega=None, *, grouping='pooled', delayed_kern
 
 def record_fallback_sensitivity(binding, omega=None, **kw) -> dict:
     """Measure :func:`fallback_sensitivity` and record it in the binding
-    record (replacing the P1 ``no_kernel_fallback`` deferral entry, status
+    record (replacing the ``no_kernel_fallback`` entry of the export checks, status
     'info'). Returns the recorded values."""
     vals = fallback_sensitivity(binding, omega, **kw)
     binding.record.info('no_kernel_fallback', vals,

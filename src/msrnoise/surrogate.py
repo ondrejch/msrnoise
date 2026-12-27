@@ -1,15 +1,16 @@
-"""Diffusion-surrogate data sets: the labeled artifact and its adapters
-(card TASK-20261015-01, P1).
+"""Diffusion-surrogate data sets: the labeled artifact and its adapters.
 
 A surrogate set is multigroup diffusion data condensed and homogenized
 from a continuous-energy (CE) OpenMC run with ``openmc.mgxs`` over the
 axial slices of a 1-D slab (layout ``'z'``), the cells of an x-z grid
 (layout ``'xz'``, y integrated) or the ring-slice cells of an r-z grid
-(layout ``'rz'``, azimuth integrated; card TASK-20261201-01 R4b2a). It is a
+(layout ``'rz'``, azimuth integrated). It is a
 MODEL: CE neutronics condensed
 and homogenized into diffusion theory, labeled ``model_fidelity =
 'diffusion_surrogate'`` (the only value accepted) and carrying the list
-of its approximations (``APPROXIMATIONS``, the card's D13). It is not an
+of its approximations (``APPROXIMATIONS``). The rule that every record states
+that label, its generator, its sha256, its normalization, and those
+approximations is cited as D13 below and in the messages. It is not an
 MPACT result. Agreement of a surrogate with the CE run in a static
 quantity (k, fission source) is static agreement only and verifies no
 frequency response.
@@ -79,20 +80,20 @@ R regions, G groups, C precursor families:
   without fission given the global chi-prompt), and for the 'z' layout
   optionally ``axial_current`` (R + 1, G), the CE axial net currents on
   the slice faces;
-* optional, 'z' layout only (card TASK-20261015-01 P4c2):
+* optional, 'z' layout only:
   ``transverse_leakage`` (R, G), finite and >= 0 (1/cm), a removal
   Sigma_L per slice and group (the CE leakage through the lateral surface
   over the slice flux). The field stays separate from ``sigma_a`` (the
   reduced absorption); every solver adapter gives the solvers
   ``sigma_a + transverse_leakage`` (below);
-* optional, 'rz' layout only (card TASK-20261201-01 R4b2a): ``D_z`` (R,
+* optional, 'rz' layout only: ``D_z`` (R,
   G), finite and > 0, the axial diffusion coefficient (a diagonal
   diffusion tensor per cell: ``D`` radial and azimuthal, ``D_z`` axial). A
   set without it is isotropic. Written only when present, so a 'z' or
   'xz' set keeps its npz members and bytes.
 
 Metadata: ``group_edges_ev`` (G + 1, strictly decreasing: group 0 is
-the highest energy, docs/CONVENTIONS.md), ``group_structure``,
+the highest energy), ``group_structure``,
 ``layout`` with ``z_edges_cm`` (R + 1, 'z'; Nz + 1, 'xz') and
 ``x_edges_cm`` (Nx + 1, 'xz' only; region r = iz * Nx + ix, x fastest,
 the OpenMC mesh-bin order), ``r_edges_cm`` (N_r + 1, 'rz' only, required
@@ -116,12 +117,12 @@ non-finite or of another shape; V9 no region with nu_sigma_f > 0; V10 any
 NaN. Also refused: non-finite or negative sigma_t, flux,
 fission_production, beta_region and lambda_region, a non-finite
 axial_current, a non-finite or negative transverse_leakage or one on the
-'xz' layout, spatial edges not strictly increasing; on 'rz' (R4b2a):
+'xz' layout, spatial edges not strictly increasing; on 'rz':
 x_edges_cm, axial_current or transverse_leakage given, r_edges_cm missing,
 r_edges_cm[0] other than 0.0 or N_r N_z != R; r_edges_cm or D_z on a 'z'
 or 'xz' set.
 
-The 'rz' layout (R4b2a): ``cell_arrays_rz(m_r, m_z)`` gives the
+The 'rz' layout: ``cell_arrays_rz(m_r, m_z)`` gives the
 per-cell media of ``fv2d.system_2d(..., cells=...)`` (D, D_z when
 present, and the other keys; its docstring has the index map); every
 'z'-only adapter refuses an 'rz' set as it refuses an 'xz' one
@@ -155,7 +156,7 @@ Adapters ('z' layout; slab coordinate x = z - z_lo, z_lo = z_edges_cm[0]):
 * ``labels(normalization=None)``: generator, model_fidelity, the
   surrogate sha256, the normalization and the approximation list (D13).
 
-With the ``transverse_leakage`` member (P4c2), ``regions``,
+With the ``transverse_leakage`` member, ``regions``,
 ``cell_arrays``, ``material_set`` / ``material_yaml`` and ``basis_state``
 give ``sigma_a + transverse_leakage`` as the solvers' sigma_a (formed as
 that one float64 addition, so every solver input equals that of the set
@@ -165,18 +166,19 @@ with sigma_a := sigma_a + transverse_leakage and no member, bit for bit);
 member gives every adapter output as before. ``_balance`` (the
 static-comparison balance) counts the field in the removal.
 
-``with_plane_homogenization(surrogate, plane)`` (P4c2): a 'z' set with the
+``with_plane_homogenization(surrogate, plane)``: a 'z' set with the
 plane-homogenized D and the tallied transverse leakage of the import
 tool's ``plane/plane.npz`` for the set's structure (D = D_plane,
 transverse_leakage = Sigma_L, approximations ``PLANE_APPROXIMATIONS``,
 provenance 'plane'); it refuses a plane file of another set (sha256),
-kept range or shape. Since P6c the plane approximations follow the set's
-deck, read off its approximations: ``MSRE_PLANE_APPROXIMATIONS`` for a set
-holding a ``(6m)`` item (the MSRE c2 sets, ``MSRE_APPROXIMATIONS``),
-``PLANE_APPROXIMATIONS`` for a set holding TRIGA's item (6) and no MSRE
-fuel item; any other set is refused (a set of an unknown deck).
+kept range or shape. The plane approximations
+follow the set's deck, read off its approximations:
+``MSRE_PLANE_APPROXIMATIONS`` for a set holding a ``(6m)`` item (the MSRE
+sets, ``MSRE_APPROXIMATIONS``), ``PLANE_APPROXIMATIONS`` for a set holding
+TRIGA's item (6) and no MSRE fuel item; any other set is refused (a set of an
+unknown deck).
 
-Static state and static comparison (card TASK-20261015-01, P4a):
+Static state and static comparison:
 
 * ``lambda_mode(mesh, D, v, sigma_a, nu_sigma_f, precursors, u=...)``: the
   FV lambda-mode of a per-cell system (flowing's per-cell arrays API, a
@@ -199,27 +201,28 @@ Static state and static comparison (card TASK-20261015-01, P4a):
   relative.
 * ``static_state(surrogate, m=8, u=STAGNANT_U)``: ``lambda_mode`` of a
   'z' set on ``cell_arrays(m, u)`` with zero-flux faces and an open inlet
-  (the stagnant limit u = 1e-8 cm/s, D7), the record carrying the D13
+  (the stagnant limit u = 1e-8 cm/s), the record carrying the D13
   labels and the statement that static agreement verifies no frequency
   response (``STATIC_NOTE``).
 * ``static_comparison(surrogate, states, k_ce)``: the static quantities
   of the FV states against the CE run of the set (``static_comparison``
   docstring lists them): Delta rho, the Richardson k, the per-slice
   fission production, the per-group flux, the axial current from Fick's
-  law, and the per-slice balance residual of the CE quantities; since
-  P4c2 also, per state, the FV's own net current on the interior slice
-  faces against the CE axial current (``axial_current_fv``, e_J_fv per
-  group). Static agreement only: no frequency response is verified by it.
+  law, and the per-slice balance residual of the CE quantities;
+  also, per state, the FV's own net current on the
+  interior slice faces against the CE axial current (``axial_current_fv``,
+  e_J_fv per group). Static agreement only: no frequency response is verified
+  by it.
 
-Noise kernels (card TASK-20261015-01, P4b):
+Noise kernels:
 
 * ``noise_kernel(surrogate, state, modes, detectors, omegas,
-  route='forward'|'adjoint')``: ``K[omega, detector, mode]`` (TFM-C
-  orientation), the change of each detector reading per unit mode
+  route='forward'|'adjoint')``: ``K[omega, detector, mode]``, the change
+  of each detector reading per unit mode
   amplitude, of the FV operator of a 'z' set: the flowing block
   (``flowing.coupled_block_arrays``) built from ``cell_arrays(m, u)`` of
   the set with every nu_sigma_f divided by the state's k_FV (the critical
-  system of D8), the state's faces and an open inlet. The state is a
+  system), the state's faces and an open inlet. The state is a
   ``StaticState`` of that set (``static_state``, or ``lambda_mode`` on
   ``cell_arrays(m, u)`` with any face pair): its mesh and per-cell arrays
   must equal ``cell_arrays(m, u)`` bit for bit, and its x0 = (phi0, C0)
@@ -234,7 +237,7 @@ Noise kernels (card TASK-20261015-01, P4b):
   every mode's right-hand side, K = r_d^T x; 'adjoint' solves every
   detector's importance y_d = A^{-T} r_d (``trans='T'``, never 'H'),
   K = y_d^T b. ``SurrogateKernel.K_relative`` is K / R_d0, R_d0 = r_d^T
-  phi0 the detector's static reading. The labels are D13's (the set's
+  phi0 the detector's static reading. The labels are those of D13 (the set's
   ``labels()`` with ``KERNEL_NORMALIZATION``, less each approximation
   false of the operator: (6) off the stagnant limit, u != 1e-8 cm/s, and
   (7) unless both faces are zero-flux) plus the operator (u, inlet,
@@ -250,7 +253,7 @@ Noise kernels (card TASK-20261015-01, P4b):
   the diffusion surrogate: static agreement with the CE run is not
   dynamic agreement.
 
-Flowing fuel with a loop (card TASK-20261015-01, P6c; MSRE sets only):
+Flowing fuel with a loop (MSRE sets only):
 
 * ``flowing_state(surrogate, m=8, *, u, loop_time_s, return_fraction=1.0)``:
   ``lambda_mode`` of a 'z' set on ``cell_arrays(m, u)`` with zero-flux
@@ -307,7 +310,7 @@ LAYOUTS = ('z', 'xz', 'rz')
 # (|sum - 1| <= 1e-12, no renormalization).
 _SUM_TOL = 1e-12
 
-# Card TASK-20261015-01, D13: the approximations of the TRIGA surrogate.
+# The approximations of the TRIGA surrogate.
 APPROXIMATIONS = (
     '(1) flux-weighted homogenization over each slice (the radial structure averaged)',
     '(2) Fick\'s law with D = 1/(3 sigma_tr), in-scatter P1 transport approximation',
@@ -320,9 +323,8 @@ APPROXIMATIONS = (
     '(9) zero power, no feedback',
 )
 
-# Card TASK-20261015-01 P4c2: D13 for the plane sets (with_plane_homogenization).
-# Items (3)-(7) and (9) are those of APPROXIMATIONS; (1), (2) and (8) are the
-# card's texts.
+# The approximations of the plane sets (with_plane_homogenization). Items
+# (3)-(7) and (9) are those of APPROXIMATIONS; (1), (2) and (8) differ.
 PLANE_APPROXIMATIONS = (
     '(1) flux-weighted homogenization over each slice (the radial structure averaged), '
     'except D (item 2)',
@@ -340,11 +342,10 @@ PLANE_APPROXIMATIONS = (
     APPROXIMATIONS[8],
 )
 
-# Card TASK-20261015-01 P6 addendum: D13 for the MSRE c2 sets (the import tool writes
-# them, tools/mgxs_surrogate.py --deck msre-c2). An MSRE set holds both fuel items:
+# The approximations of the MSRE sets. An MSRE set holds both fuel items:
 # (6s), true of its static companion (static_state at the stagnant limit), and (6m),
 # true of a state with a loop (flowing_state); a kernel states the one true of its
-# operator (P6c's label rules read the prefixes).
+# operator (the label rules read the prefixes).
 MSRE_APPROXIMATIONS = (
     '(1) flux-weighted homogenization over each slice (the radial structure averaged: core, '
     'downcomer, vessel, cavity and thermal shield)',
@@ -364,7 +365,7 @@ MSRE_APPROXIMATIONS = (
     '(10) the CE run has static fuel: precursor drift enters through msrnoise only',
 )
 
-# Card TASK-20261015-01 P6 addendum: D13 for the MSRE plane sets
+# The approximations of the MSRE plane sets
 # (with_plane_homogenization of a set holding a (6m) item). Items (1), (2) and (8)
 # read as PLANE_APPROXIMATIONS' with the MSRE vacuum cylinder and the MSRE
 # parenthesis of (1); the other items are MSRE_APPROXIMATIONS'.
@@ -385,7 +386,7 @@ MSRE_PLANE_APPROXIMATIONS = (
     MSRE_APPROXIMATIONS[10],
 )
 
-# P6c's label rules: the prefixes of the two MSRE fuel items.
+# The prefixes of the two MSRE fuel items.
 STATIC_FUEL_PREFIX = '(6s)'
 FLOWING_FUEL_PREFIX = '(6m)'
 
@@ -394,8 +395,8 @@ def _has_prefix(approximations, prefix: str) -> bool:
     return any(isinstance(a, str) and a.startswith(prefix) for a in approximations)
 
 
-# P6c (6m) label amendment (REV-9c0bc28-01): a loop state or kernel states its own
-# return fraction r in its (6m) item. The set keeps the r = 1 text (MSRE_APPROXIMATIONS).
+# A loop state or kernel states its own return fraction r in its (6m) item. The
+# set keeps the r = 1 text (MSRE_APPROXIMATIONS).
 RETURN_FRACTION_ANCHOR = 'with return fraction '
 _RETURN_FRACTION_TAIL = ' and no emission'
 
@@ -416,8 +417,8 @@ def _states_return_fraction(item: str, t: str) -> bool:
     return after.startswith(t + _RETURN_FRACTION_TAIL)
 
 
-# D13 item (8) of the record surrogate, false of a set with the transverse_leakage
-# member, and the item labels() states in its place for such a set (REV-f7bc1a3-01).
+# Approximation (8) of the plain surrogate, false of a set with the transverse_leakage
+# member, and the item labels() states in its place for such a set.
 NO_TRANSVERSE_ITEM = APPROXIMATIONS[7]
 MEMBER_TRANSVERSE_ITEM = (
     '(8) a transverse-leakage removal per slice and group (the set\'s transverse_leakage '
@@ -473,11 +474,11 @@ _STAT_ARRAYS = (
     ('beta_region', 'RCG', 'nonnegative'),
     ('lambda_region', 'RC', 'nonnegative'),
     ('axial_current', 'FG', 'finite'),       # 'z' only, optional; F = R + 1
-    ('transverse_leakage', 'RG', 'nonnegative'),   # 'z' only, optional (P4c2)
-    ('D_z', 'RG', 'positive'),               # 'rz' only, optional (TASK-20261201-01 R4b2a)
+    ('transverse_leakage', 'RG', 'nonnegative'),   # 'z' only, optional
+    ('D_z', 'RG', 'positive'),               # 'rz' only, optional
 )
 _OPTIONAL = ('axial_current', 'transverse_leakage', 'D_z')
-# r_edges_cm ('rz' only, TASK-20261201-01 R4b2a) is written only when not None,
+# r_edges_cm ('rz' only) is written only when not None,
 # like x_edges_cm, so a 'z' or 'xz' set keeps its members and bytes
 _META_ARRAYS = ('chi_fallback', 'group_edges_ev', 'z_edges_cm', 'x_edges_cm', 'r_edges_cm')
 _EDGE_KEYS = ('group_edges_ev', 'z_edges_cm', 'x_edges_cm', 'r_edges_cm')
@@ -737,10 +738,10 @@ class SurrogateSet:
     beta_region_std: np.ndarray | None = None
     lambda_region_std: np.ndarray | None = None
     axial_current_std: np.ndarray | None = None
-    transverse_leakage: np.ndarray | None = None        # P4c2, 'z' only
+    transverse_leakage: np.ndarray | None = None        # 'z' only
     transverse_leakage_std: np.ndarray | None = None
-    r_edges_cm: np.ndarray | None = None                # R4b2a, 'rz' only
-    D_z: np.ndarray | None = None                       # R4b2a, 'rz' only (axial D)
+    r_edges_cm: np.ndarray | None = None                # 'rz' only
+    D_z: np.ndarray | None = None                       # 'rz' only (axial D)
     D_z_std: np.ndarray | None = None
 
     # -- validation -------------------------------------------------------
@@ -809,7 +810,7 @@ class SurrogateSet:
             if self.z_edges_cm.shape != (R+1,):
                 raise ValueError(f"z_edges_cm of the 'z' layout must have R + 1 = {R+1} "
                                  f'entries, got shape {self.z_edges_cm.shape} (V1)')
-        elif self.layout == 'rz':      # card TASK-20261201-01 R4b2a (D9)
+        elif self.layout == 'rz':
             for key in ('x_edges_cm', 'axial_current', 'transverse_leakage'):
                 if getattr(self, key) is not None:
                     raise ValueError(f"{key} is refused on the 'rz' layout (V1)")
@@ -1187,7 +1188,7 @@ class SurrogateSet:
         the approximation list. The list is the set's approximations, except
         that for a set with the transverse_leakage member an item equal to
         NO_TRANSVERSE_ITEM ("(8) no transverse-leakage term", false of its
-        operator) is stated as MEMBER_TRANSVERSE_ITEM (REV-f7bc1a3-01); the
+        operator) is stated as MEMBER_TRANSVERSE_ITEM; the
         set's approximations attribute and metadata, hence its sha256, are
         unchanged. A set without the member, and a plane set
         (PLANE_APPROXIMATIONS holds no such item), get their list as is."""
@@ -1232,7 +1233,7 @@ class SurrogateSet:
         """The sigma_a the solver adapters give (R, G): the reduced
         absorption itself for a set without transverse_leakage (the same
         array), else sigma_a + transverse_leakage, that one float64 addition
-        (P4c2: the transverse-leakage removal folded into the solvers'
+        (the removal by transverse leakage enters the solvers'
         removal; the field itself stays separate)."""
         if self.transverse_leakage is None:
             return self.sigma_a
@@ -1255,7 +1256,7 @@ class SurrogateSet:
         """flowing region dicts dict(x0, x1, medium) on x = z - z_lo, one
         medium per region (its own (G, G) scatter[to, from] and
         chi_prompt; salt speed u). The medium's sigma_a is sigma_a +
-        transverse_leakage for a set with that member (P4c2)."""
+        transverse_leakage for a set with that member."""
         self._require_z('regions()')
         u = self._check_u(u)
         x = self._x_edges()
@@ -1266,7 +1267,7 @@ class SurrogateSet:
         """Each region cut into m equal cells: dict(mesh, D, v, sigma_a,
         nu_sigma_f, chi_prompt (G, n), scatter (G, G, n) [to, from, cell],
         u, groups, region (n,), the region of each cell). For a set with
-        the transverse_leakage member (P4c2) sigma_a is sigma_a +
+        the transverse_leakage member sigma_a is sigma_a +
         transverse_leakage (the solvers' removal) and the dict also holds
         transverse_leakage (G, n), the field itself; a set without the
         member gives no such key. An 'rz' set is refused, naming
@@ -1295,8 +1296,8 @@ class SurrogateSet:
         return out
 
     def cell_arrays_rz(self, m_r, m_z) -> dict:
-        """The fv2d inputs of an 'rz' set (card TASK-20261201-01 R4b2a, D9
-        (ii)): each ring cut into m_r equal widths and each slice into m_z
+        """The fv2d inputs of an 'rz' set:
+        each ring cut into m_r equal widths and each slice into m_z
         equal cells (positive integers). Returns dict(r_edges (n_r + 1,), the
         ring sub-edges, first 0.0 and last exactly r_edges_cm[-1] (the ring
         edges themselves exact); z_mesh, a Mesh1D on z - z_lo cut as
@@ -1352,10 +1353,10 @@ class SurrogateSet:
     def material_set(self, r, u=0.0, name: str | None = None) -> dict:
         """Region r as a material_set dict (config.validate passes), with
         salt speed u (default 0.0: the set carries none). Its sigma_a is
-        sigma_a + transverse_leakage for a set with that member (P4c2), and
+        sigma_a + transverse_leakage for a set with that member, and
         the schema's positivity is judged on that value. ValueError when
         the material_set schema cannot hold it, and on a set with D_z (the
-        schema holds one D; card TASK-20261201-01 R4b2a)."""
+        schema holds one D)."""
         if self.D_z is not None:
             raise ValueError('material_set.schema.json holds one diffusion coefficient; this '
                              "'rz' set carries the axial D_z beside the radial D: use "
@@ -1396,7 +1397,7 @@ class SurrogateSet:
         z = self.z_edges_cm
         if self.layout == 'z':
             where = f"z = [{_yaml_float(z[r])}, {_yaml_float(z[r+1])}] cm"
-        elif self.layout == 'rz':      # card TASK-20261201-01 R4b2a
+        elif self.layout == 'rz':
             nr = self.r_edges_cm.size-1
             iz, ir = divmod(r, nr)
             re = self.r_edges_cm
@@ -1465,7 +1466,7 @@ class SurrogateSet:
     def basis_state(self, mesh: Mesh1D, phi0, u) -> mpact.BasisState:
         """An mpact.BasisState on mesh (every cell inside one region) with
         the set's per-cell coefficients (sigma_a + transverse_leakage for a
-        set with that member, P4c2), its uniform (G, G) scatter (else
+        set with that member), its uniform (G, G) scatter (else
         ValueError), chi_prompt (G, n), precursors(), phi0 (G, n) and salt
         speed u (> 0, BasisState's rule)."""
         self._require_z('basis_state()')
@@ -1492,7 +1493,7 @@ def read(directory) -> SurrogateSet:
 
 
 # ---------------------------------------------------------------------------
-# plane homogenization (card TASK-20261015-01, P4c2)
+# plane homogenization
 # ---------------------------------------------------------------------------
 
 PLANE_NPZ_NAME = 'plane.npz'
@@ -1521,7 +1522,7 @@ def _plane_file(plane) -> tuple[Path, bytes]:
 
 def _plane_deck(approximations, what: str) -> tuple[tuple, str]:
     """The plane approximations and vacuum cylinder of a set's deck, read
-    off its approximations (P6c): a set holding a (6m) item is an MSRE set
+    off its approximations: a set holding a (6m) item is an MSRE set
     (MSRE_PLANE_APPROXIMATIONS, r = 156.21 cm); a set holding TRIGA's item
     (6) and neither MSRE fuel item a TRIGA set (PLANE_APPROXIMATIONS, r =
     90 cm); ValueError for any other set (a set of an unknown deck, one
@@ -1539,19 +1540,19 @@ def _plane_deck(approximations, what: str) -> tuple[tuple, str]:
 
 
 def with_plane_homogenization(surrogate: SurrogateSet, plane) -> SurrogateSet:
-    """The plane set of a 'z' surrogate set (card TASK-20261015-01 P4c2):
+    """The plane set of a 'z' surrogate set:
     the set with D = D_plane (D_std = D_plane_std) and transverse_leakage =
     Sigma_L (transverse_leakage_std = Sigma_L_std) of the import tool's
-    plane file for the set's structure (``tools/mgxs_surrogate.py export``
-    of a run with plane moments, ``plane/plane.npz``: '<structure>__<name>'
+    plane file for the set's structure (``plane/plane.npz`` of an export
+    with plane moments: '<structure>__<name>'
     arrays over the kept Z slices and a JSON 'metadata' member),
     approximations = PLANE_APPROXIMATIONS for a TRIGA set (one holding
     TRIGA's item (6) and no MSRE fuel item) or MSRE_PLANE_APPROXIMATIONS for
-    an MSRE set (one holding a (6m) item; P6c), and the provenance gaining
-    'plane': the plane.npz sha256, the base set's sha256, the structure,
-    the kept range, the replicas, the file's rules and thresholds, and the
-    unresolved slices per group (set region index and Z-mesh slice index).
-    Every other array and the metadata stay the set's.
+    an MSRE set (one holding a (6m) item), and the
+    provenance gaining 'plane': the plane.npz sha256, the base set's sha256,
+    the structure, the kept range, the replicas, the file's rules and
+    thresholds, and the unresolved slices per group (set region index and
+    Z-mesh slice index). Every other array and the metadata stay the set's.
 
     plane: a path to plane.npz or to a directory holding it. ValueError
     (each before any set is made): a set that is not a 'z' SurrogateSet or
@@ -1568,7 +1569,7 @@ def with_plane_homogenization(surrogate: SurrogateSet, plane) -> SurrogateSet:
     finite and > 0, D_plane_std,
     Sigma_L or Sigma_L_std not finite and >= 0 (a plane file of one
     replica has NaN replica standard errors and is refused); D_plane or
-    D_plane_std not the file's own OQ-43 rule (the set's D and D_std at
+    D_plane_std not the file's own rule (the set's D and D_std at
     the unresolved slices, D_J and D_J_std elsewhere, bit for bit). The
     returned set is validated as any SurrogateSet."""
     what = 'with_plane_homogenization'
@@ -1621,7 +1622,7 @@ def with_plane_homogenization(surrogate: SurrogateSet, plane) -> SurrogateSet:
                          'kept range)')
     ge = meta.get('group_edges_ev_msrnoise')
     ge = ge.get(s) if isinstance(ge, dict) else None
-    # A7: the only metadata list this function casts. A non-numeric or bool
+    # The only metadata list this function casts. A non-numeric or bool
     # entry is refused by the documented ValueError, not by numpy's TypeError
     # (and True would read as 1.0 eV).
     numeric = (isinstance(ge, list) and len(ge) == G+1
@@ -1663,7 +1664,7 @@ def with_plane_homogenization(surrogate: SurrogateSet, plane) -> SurrogateSet:
     rule_D = np.where(mask, surrogate.D, a['D_J'])
     rule_std = np.where(mask, surrogate.D_std, a['D_J_std'])
     if not (np.array_equal(D, rule_D) and np.array_equal(D_std, rule_std)):
-        raise ValueError(f'{what}: {s}__D_plane / D_plane_std are not the OQ-43 rule of this '
+        raise ValueError(f'{what}: {s}__D_plane / D_plane_std are not by the rule of this '
                          'set (its D and D_std at the unresolved slices, D_J and D_J_std '
                          'elsewhere)')
     unresolved = [np.flatnonzero(mask[:, g]).tolist() for g in range(G)]
@@ -1676,8 +1677,7 @@ def with_plane_homogenization(surrogate: SurrogateSet, plane) -> SurrogateSet:
         unresolved_mesh_slices=[[k0+r for r in u] for u in unresolved],
         unresolved_counts=[len(u) for u in unresolved],
         D=('D_plane: D_J = 1/(3 Sigma_tr,J), the current-weighted transport cross section, on '
-           'the resolved slices; the base set\'s D (D4\') and D_std on the unresolved slices '
-           '(OQ-43)'),
+           'the resolved slices; the base set\'s D and D_std on the unresolved slices'),
         transverse_leakage=f'Sigma_L = L / phi_TL (the tallied CE leakage through the {cylinder} '
                            'vacuum cylinder per slice and group over the tracklength flux)')
     return dataclasses.replace(surrogate, D=D, D_std=D_std, transverse_leakage=L,
@@ -1686,12 +1686,12 @@ def with_plane_homogenization(surrogate: SurrogateSet, plane) -> SurrogateSet:
 
 
 # ---------------------------------------------------------------------------
-# static state: the FV lambda-mode (card TASK-20261015-01, P4a)
+# static state: the FV lambda-mode
 # ---------------------------------------------------------------------------
 
-# D7: the stagnant limit of flowing, salt speed u = 1e-8 cm/s, open inlet.
+# The stagnant limit of flowing, salt speed u = 1e-8 cm/s, open inlet.
 STAGNANT_U = 1e-8
-# S5: every static record says what it does not verify.
+# Every static record says what it does not verify.
 STATIC_NOTE = ('static agreement with the CE run verifies no frequency response '
                '(a static state and static comparison, not a noise kernel)')
 STATE_NORMALIZATION = (
@@ -1700,7 +1700,7 @@ STATE_NORMALIZATION = (
     "set's own nu_sigma_f is then k_FV); psi0 the density of the dx-weighted "
     'adjoint, normalized <psi0, F x0> = 1, F = -B / k_FV (prompt fission and '
     'precursor production)')
-# faces of the lambda-mode: the slab's extrapolated boundary (D5) or a mirror
+# faces of the lambda-mode: the slab's extrapolated boundary or a mirror
 _LAMBDA_FACES = ('zero_flux', 'reflecting')
 _EIG_NEV = 3                # eigenvalues computed (dominant, second, third)
 _EIG_DENSE_MAX = 16         # below this size the eigenproblem is solved dense
@@ -1863,7 +1863,7 @@ def lambda_mode(mesh: Mesh1D, D, v, sigma_a, nu_sigma_f, precursors: list[dict],
                 left: str = 'zero_flux', right: str = 'zero_flux',
                 loop_time_s: float | None = None,
                 return_fraction: float = 1.0, refine: int = 0) -> StaticState:
-    """The FV lambda-mode (card D8) of the per-cell system of
+    """The FV lambda-mode of the per-cell system of
     flowing.coupled_block_arrays (coefficients, groups, chi_prompt and the
     (G, G) or per-cell (G, G, n) scatter under its layout rules; u > 0;
     faces 'zero_flux' or 'reflecting'; loop_time_s None is the open inlet).
@@ -1887,7 +1887,7 @@ def lambda_mode(mesh: Mesh1D, D, v, sigma_a, nu_sigma_f, precursors: list[dict],
     face, None on a reflecting face (its FV face current is 0).
     Normalization: STATE_NORMALIZATION.
 
-    refine (keyword-only, default 0; card TASK-20261201-01 R4a0): the
+    refine (keyword-only, default 0): the
     number of bordered Newton steps (_bordered_step, REFINE_FORM) on the
     forward pair (x0, f = 1/k_FV) after the eigensolver, the production
     row c (the unscaled nu_sigma_f dx on the flux rows, 0 on the
@@ -1897,9 +1897,9 @@ def lambda_mode(mesh: Mesh1D, D, v, sigma_a, nu_sigma_f, precursors: list[dict],
     (not refined) is renormalized to <psi0, F x0> = 1 with the new pair and
     checked |k_adj - k_FV| <= 1e-10 k_FV against the new k_FV. The step
     brings the componentwise backward error of the critical block to
-    roundoff (the eigensolver's leaves O(1e-14) at the P6d meshes), the
-    precedent being tfm.operator.perron(refine=). With refine >= 1 the
-    record holds 'refine' (steps, form, k_eigensolver, dk_rel,
+    roundoff (the eigensolver's leaves O(1e-14) on the MSRE
+    meshes), the precedent being tfm.operator.perron(refine=). With refine >= 1
+    the record holds 'refine' (steps, form, k_eigensolver, dk_rel,
     dx0_max_rel, critical_ratio_before/after, the ratio of
     noise_sim.cell_system, and backward_error_componentwise_before/after,
     _critical_measures) and the method names the refinement; k_fv, the
@@ -2035,7 +2035,7 @@ def lambda_mode(mesh: Mesh1D, D, v, sigma_a, nu_sigma_f, precursors: list[dict],
     res_a = float(np.abs(r_a).max()/max(np.abs(A0.T@(y/norm)).max(), 1e-300))
     ratio = float(abs(w[1])/abs(w[0])) if w.size > 1 else None
     record = {
-        'kind': 'msrnoise FV lambda-mode (card TASK-20261015-01 D8)',
+        'kind': 'msrnoise FV lambda-mode',
         'msrnoise_version': _MSRNOISE_VERSION,
         'method': ('k_FV = dominant eigenvalue of -A0^-1 B, A(f) = A0 + f B the steady '
                    '(omega = 0) coupled block with nu_sigma_f scaled by f (prompt fission '
@@ -2088,11 +2088,11 @@ def lambda_mode(mesh: Mesh1D, D, v, sigma_a, nu_sigma_f, precursors: list[dict],
 
 
 def static_state(surrogate: SurrogateSet, m: int = 8, *, u: float = STAGNANT_U) -> StaticState:
-    """The FV lambda-mode (D8) of a 'z' surrogate set: lambda_mode on
+    """The FV lambda-mode of a 'z' surrogate set: lambda_mode on
     surrogate.cell_arrays(m, u) (each region cut into m equal cells, the
     set's per-cell (G, G, n) scatter and chi_prompt, its precursors()),
     zero-flux faces and an open inlet; u the stagnant limit 1e-8 cm/s by
-    default (D7). The record adds the D13 labels (normalization
+    default. The record adds the D13 labels (normalization
     STATE_NORMALIZATION), the surrogate sha256, m, u and STATIC_NOTE; the
     state's region (n,) maps each cell to its set region."""
     if not isinstance(surrogate, SurrogateSet):
@@ -2101,7 +2101,7 @@ def static_state(surrogate: SurrogateSet, m: int = 8, *, u: float = STAGNANT_U) 
     u = SurrogateSet._check_u(u)
     if u <= 0:
         raise ValueError('static_state: u must be positive (the stagnant limit is '
-                         f'u = {STAGNANT_U:g} cm/s, D7)')
+                         f'u = {STAGNANT_U:g} cm/s)')
     ca = surrogate.cell_arrays(m, u)
     st = lambda_mode(ca['mesh'], ca['D'], ca['v'], ca['sigma_a'], ca['nu_sigma_f'],
                      surrogate.precursors(), u=ca['u'], scatter=ca['scatter'],
@@ -2109,7 +2109,7 @@ def static_state(surrogate: SurrogateSet, m: int = 8, *, u: float = STAGNANT_U) 
                      left='zero_flux', right='zero_flux', loop_time_s=None)
     record = dict(st.record)
     record.update({
-        'kind': 'msrnoise.surrogate static state (FV lambda-mode, card TASK-20261015-01 P4a)',
+        'kind': 'msrnoise.surrogate static state (FV lambda-mode)',
         'labels': surrogate.labels(normalization=STATE_NORMALIZATION),
         'static_note': STATIC_NOTE,
         'surrogate_sha256': surrogate.sha256,
@@ -2148,7 +2148,7 @@ def _loop_args(u, loop_time_s, return_fraction, what: str) -> tuple[float, float
 
 def _fuel_labels(approximations, loop: bool, u: float, return_fraction=None) -> list:
     """The approximation list of a state or kernel with its fuel items
-    stated as true of the operator (P6c): with a loop every (6s) item and
+    stated as true of the operator: with a loop every (6s) item and
     TRIGA's item (6) (STAGNANT_ITEM) are dropped, and every kept (6m) item
     states the loop's return_fraction r: it must hold
     RETURN_FRACTION_ANCHOR exactly once, followed by '1 and no emission'
@@ -2183,8 +2183,8 @@ def _fuel_labels(approximations, loop: bool, u: float, return_fraction=None) -> 
 
 def flowing_state(surrogate: SurrogateSet, m: int = 8, *, u, loop_time_s,
                   return_fraction=1.0) -> StaticState:
-    """The FV lambda-mode (D8) of a 'z' surrogate set with flowing fuel and
-    a loop (card TASK-20261015-01 P6c): lambda_mode on
+    """The FV lambda-mode of a 'z' surrogate set with flowing fuel and
+    a loop: lambda_mode on
     surrogate.cell_arrays(m, u) (each region cut into m equal cells, the
     set's per-cell scatter and chi_prompt, its precursors()), zero-flux
     faces, and the external loop of delay loop_time_s returning the
@@ -2194,7 +2194,7 @@ def flowing_state(surrogate: SurrogateSet, m: int = 8, *, u, loop_time_s,
 
     Only a set whose approximations hold a (6m) item (FLOWING_FUEL_PREFIX,
     the MSRE sets) has a flowing state; ValueError for any other set (a
-    TRIGA set is stagnant, D13 item 6) and for u not finite and > 0,
+    TRIGA set is stagnant, approximation (6)) and for u not finite and > 0,
     loop_time_s not finite and > 0, return_fraction outside (0, 1] (each a
     real number; NaN and bool refused). The record is static_state's with
     inlet 'loop', loop_time_s and return_fraction, and the D13 labels with
@@ -2210,7 +2210,7 @@ def flowing_state(surrogate: SurrogateSet, m: int = 8, *, u, loop_time_s,
     if not _has_prefix(surrogate.approximations, FLOWING_FUEL_PREFIX):
         raise ValueError(f'{what}: the set\'s approximations hold no {FLOWING_FUEL_PREFIX} item '
                          '(flowing fuel with a loop): only such a set (MSRE) has a flowing '
-                         'state; a TRIGA set is stagnant (D13 item 6, static_state)')
+                         'state; a TRIGA set is stagnant (approximation (6), static_state)')
     u, tau, r = _loop_args(u, loop_time_s, return_fraction, what)
     # The labels first: a set whose (6m) item lacks the anchor is refused before the solve.
     labels = surrogate.labels(normalization=STATE_NORMALIZATION)
@@ -2226,8 +2226,7 @@ def flowing_state(surrogate: SurrogateSet, m: int = 8, *, u, loop_time_s,
                      return_fraction=r)
     record = dict(st.record)
     record.update({
-        'kind': 'msrnoise.surrogate flowing state (FV lambda-mode with a loop, card '
-                'TASK-20261015-01 P6c)',
+        'kind': 'msrnoise.surrogate flowing state (FV lambda-mode with a loop)',
         'labels': labels,
         'static_note': STATIC_NOTE,
         'surrogate_sha256': surrogate.sha256,
@@ -2243,7 +2242,7 @@ def flowing_state(surrogate: SurrogateSet, m: int = 8, *, u, loop_time_s,
 
 
 # ---------------------------------------------------------------------------
-# static comparison with the CE run (S4 quantities)
+# static comparison with the CE run
 # ---------------------------------------------------------------------------
 
 COMPARISON_NORMALIZATION = (
@@ -2254,7 +2253,7 @@ COMPARISON_NORMALIZATION = (
 
 
 def _abs_max_error(x: np.ndarray, ref: np.ndarray) -> float:
-    """max|x - ref| / max|ref| (abs-max denominator, AGENTS.md)."""
+    """max|x - ref| / max|ref| (abs-max denominator)."""
     den = float(np.abs(ref).max())
     if not den > 0:
         raise ValueError('static_comparison: a reference quantity is zero everywhere')
@@ -2268,7 +2267,10 @@ def _fick_currents(surrogate: SurrogateSet) -> np.ndarray:
     slice integral per source neutron (so flux / dz is the transverse
     integral of the slice-average flux, the same transverse integral as
     the face current), D_f = 2 D_{f-1} D_f / (D_{f-1} + D_f) (the harmonic
-    face conductivity of flowing.leakage), c_f the slice-centre distance."""
+    mean), c_f the slice-centre distance. This is flowing.leakage's face
+    conductance where the slices have one width or one D; where both differ
+    leakage puts the two half cells in series, which this estimate does
+    not."""
     dz = np.diff(surrogate.z_edges_cm)
     phi = surrogate.flux/dz[:, None]
     Dr = surrogate.D
@@ -2284,9 +2286,9 @@ def _balance(surrogate: SurrogateSet, k_ce: float) -> dict:
     - in-scatter - births / k_CE, births_g = sum_h [chi_p,g (1 - beta_h)
     + sum_i chi_d,ig beta_ih] nu_sigma_f,h flux_h; rel = res / removal,
     removal = (sigma_a + out-scatter) flux. The residual holds each slice's
-    transverse leakage (the surrogate has no transverse-leakage term, D13
-    item 8: res ~ -radial leakage) and the map's conservation error. A set
-    with the transverse_leakage member (P4c2) counts it in the removal,
+    transverse leakage (the surrogate has no transverse-leakage term,
+    approximation (8): res ~ -radial leakage) and the map's conservation error. A set
+    with the transverse_leakage member counts it in the removal,
     removal = ((sigma_a + transverse_leakage) + out-scatter) flux (the
     solvers' sigma_a), so the residual then holds what that term leaves."""
     J = surrogate.axial_current
@@ -2313,10 +2315,11 @@ def _balance(surrogate: SurrogateSet, k_ce: float) -> dict:
 
 def _fv_axial_currents(surrogate: SurrogateSet, state: StaticState, P: float,
                        prod_ce: float) -> dict:
-    """axial_current_fv of static_comparison (P4c2): the FV's own net +z
+    """axial_current_fv of static_comparison: the FV's own net +z
     current on the interior slice faces of one state (static_comparison
-    docstring), at unit production with the set's nu_sigma_f, against the
-    CE axial current at unit production."""
+    docstring), with the face conductance of flowing.leakage, at unit
+    production with the set's nu_sigma_f, against the CE axial current at
+    unit production."""
     R, G = surrogate.n_regions, surrogate.groups
     region = np.asarray(state.region)
     il = np.flatnonzero(region[1:] != region[:-1])        # last cell of each slice
@@ -2327,18 +2330,20 @@ def _fv_axial_currents(surrogate: SurrogateSet, state: StaticState, P: float,
     dx = np.asarray(state.mesh.cell_widths, dtype=float)
     Dc = np.asarray(state.problem['D'], dtype=float)
     phi = np.asarray(state.phi0)/P
-    Df = 2.0*Dc[:, il]*Dc[:, ir]/(Dc[:, il]+Dc[:, ir])
-    c = 0.5*(dx[il]+dx[ir])
-    Jfv = (-Df*(phi[:, ir]-phi[:, il])/c[None, :]).T                # (R - 1, G)
+    num, den = flowing._face_conductance(dx[il], dx[ir], Dc[:, il], Dc[:, ir],
+                                         0.5*(dx[il]+dx[ir]))
+    Jfv = (-num*(phi[:, ir]-phi[:, il])/den).T                      # (R - 1, G)
     Jce = surrogate.axial_current[1:-1]/prod_ce
     return dict(
         e_J_fv=[_abs_max_error(Jfv[:, g], Jce[:, g]) for g in range(G)],
         sum_abs_ratio_fv_over_ce=[float(np.abs(Jfv[:, g]).sum()/np.abs(Jce[:, g]).sum())
                                   for g in range(G)],
         J_fv=Jfv.tolist(), J_ce_unit_production=Jce.tolist(), n_faces=int(R-1),
-        rule=('the R - 1 interior slice faces; J_FV = -D_f (phi_b - phi_a)/c, a the last cell '
-              'of a slice, b the first of the next, D_f = 2 D_a D_b/(D_a + D_b), c = (dx_a + '
-              'dx_b)/2, phi = phi0 / sum_g int nu_sigma_f,g phi0_g dx (unit production with '
+        rule=('the R - 1 interior slice faces; J_FV = -K (phi_b - phi_a), a the last cell of a '
+              'slice, b the first of the next, K the face conductance of flowing.leakage: '
+              '2 D_a D_b/(dx_a D_b + dx_b D_a) where both the widths and D differ, else D_f/c, '
+              'D_f = 2 D_a D_b/(D_a + D_b), c = (dx_a + dx_b)/2, '
+              'phi = phi0 / sum_g int nu_sigma_f,g phi0_g dx (unit production with '
               'the set\'s nu_sigma_f); J_CE = axial_current / sum_{r,g} nu_sigma_f flux (unit '
               'production); e_J_fv = max|J_FV - J_CE| / max|J_CE| per group; net +z'))
 
@@ -2346,12 +2351,12 @@ def _fv_axial_currents(surrogate: SurrogateSet, state: StaticState, P: float,
 def static_comparison(surrogate: SurrogateSet, states, k_ce: float, *,
                       ce_fission_production=None) -> dict:
     """Static quantities of FV states of a 'z' set against the CE run it
-    was condensed from (card TASK-20261015-01 P4a, S4). Static agreement
+    was condensed from (the static comparison). Static agreement
     only: it verifies no frequency response (STATIC_NOTE).
 
     states: one StaticState of static_state(surrogate, m) or a sequence of
     them with distinct m (a state of another set, u or face set is
-    refused). k_ce: the CE eigenvalue (R6's k_combined). ce_fission_production:
+    refused). k_ce: the CE eigenvalue (k_combined of its state points). ce_fission_production:
     the CE fission production per slice (R,) (default the set's own
     fission_production), taken at unit total.
 
@@ -2367,18 +2372,20 @@ def static_comparison(surrogate: SurrogateSet, states, k_ce: float, *,
     against the CE axial current on the interior faces (_fick_currents)
     and the per-slice balance residual over the removal rate (_balance),
     max |rel| per group, the sum of the residuals (about -L_rad without a
-    transverse_leakage member) and the CE production over k_ce. Since
-    P4c2, per state also axial_current_fv (None for a set without CE
-    axial currents): the FV's own net +z current on the R - 1 interior
-    slice faces, J_FV = -D_f (phi_b - phi_a) / c between the last cell a
-    of a slice and the first cell b of the next, D_f = 2 D_a D_b / (D_a +
-    D_b) (harmonic), c = (dx_a + dx_b)/2, phi = phi0 / P at unit
+    transverse_leakage member) and the CE production over k_ce,
+    and per state also axial_current_fv (None for a
+    set without CE axial currents): the FV's own net +z current on the R - 1
+    interior slice faces, J_FV = -K (phi_b - phi_a) between the last cell a
+    of a slice and the first cell b of the next, K the face conductance of
+    flowing.leakage: 2 D_a D_b / (dx_a D_b + dx_b D_a) where both the
+    widths and D differ, else D_f / c, D_f = 2 D_a D_b / (D_a + D_b)
+    (harmonic), c = (dx_a + dx_b)/2; phi = phi0 / P at unit
     production with the set's nu_sigma_f (P = sum_g int nu_sigma_f,g phi0_g
     dx), against J_CE / sum_{r,g} nu_sigma_f flux (the CE axial current at
     unit production, COMPARISON_NORMALIZATION): e_J_fv (G,) = max|J_FV -
     J_CE| / max|J_CE| per group, and sum |J_FV| / sum |J_CE| per group;
-    and balance.removal_rule. Every other key is as before P4c2. Returns
-    JSON data (arrays as lists)."""
+    and balance.removal_rule.
+    Returns JSON data (arrays as lists)."""
     if not isinstance(surrogate, SurrogateSet):
         raise ValueError('static_comparison: surrogate must be a SurrogateSet')
     surrogate._require_z('static_comparison()')
@@ -2456,7 +2463,7 @@ def static_comparison(surrogate: SurrogateSet, states, k_ce: float, *,
             rich['observed_order'] = float(math.log2(d1/d2)) if d1 > 0 and d2 > 0 else None
             rich['observed_order_meshes'] = srt[-3:]
     out = dict(
-        kind='msrnoise.surrogate static comparison (card TASK-20261015-01 P4a, S4)',
+        kind='msrnoise.surrogate static comparison',
         static_note=STATIC_NOTE,
         labels=surrogate.labels(normalization=COMPARISON_NORMALIZATION),
         surrogate_sha256=sha, group_structure=surrogate.group_structure,
@@ -2486,10 +2493,10 @@ def static_comparison(surrogate: SurrogateSet, states, k_ce: float, *,
             note=('the residual of the surrogate balance with the CE flux, CE axial '
                   'currents and k_ce, over the removal rate (sigma_a + out-scatter) '
                   'flux; it holds each slice\'s transverse leakage (the surrogate has '
-                  'no transverse-leakage term, D13 item 8), so the sum over slices and '
+                  'no transverse-leakage term, approximation (8)), so the sum over slices and '
                   'groups is about -L_rad, plus the conservation error of the map'),
             removal_rule=('removal = ((sigma_a + transverse_leakage) + out-scatter) flux: the '
-                          'set\'s transverse_leakage (P4c2) counted in the removal, so the '
+                          'set\'s transverse_leakage counted in the removal, so the '
                           'residual holds what that term leaves of the transverse leakage'
                           if surrogate.transverse_leakage is not None else
                           'removal = (sigma_a + out-scatter) flux (no transverse_leakage '
@@ -2501,7 +2508,7 @@ def static_comparison(surrogate: SurrogateSet, states, k_ce: float, *,
 
 
 # ---------------------------------------------------------------------------
-# noise kernels K[omega, detector, mode] (card TASK-20261015-01, P4b)
+# noise kernels K[omega, detector, mode]
 # ---------------------------------------------------------------------------
 
 KERNEL_FORMAT = 'msrnoise.surrogate_kernel'
@@ -2510,9 +2517,9 @@ KERNEL_NPZ_NAME = 'kernel.npz'
 KERNEL_ROUTES = ('forward', 'adjoint')
 MODE_KINDS = ('absorption', 'fission', 'source')
 DETECTOR_KINDS = ('flux', 'fission_rate')
-# D13 item (6): every written kernel is of the stagnant limit and says so.
+# Approximation (6): every written kernel is of the stagnant limit and says so.
 STAGNANT_ITEM = APPROXIMATIONS[5]
-# D13 item (7): true of a kernel only on two zero-flux faces.
+# Approximation (7): true of a kernel only on two zero-flux faces.
 ZERO_FLUX_ITEM = APPROXIMATIONS[6]
 # The faces a kernel's operator takes, each face (left, right) one of these.
 KERNEL_FACES = ('zero_flux', 'reflecting')
@@ -2668,7 +2675,7 @@ def slab_window(surrogate: SurrogateSet) -> tuple[float, float]:
 
 
 def default_modes(surrogate: SurrogateSet, windows) -> list[KernelMode]:
-    """The card's D9 modes over the given z windows: absorption in group 0
+    """The default modes over the given z windows: absorption in group 0
     (every window), absorption in group G - 1 (every window; omitted for
     G = 1, where it is group 0), then the relative fission mode (every
     window)."""
@@ -2683,7 +2690,7 @@ def default_modes(surrogate: SurrogateSet, windows) -> list[KernelMode]:
 
 
 def default_detectors(surrogate: SurrogateSet, windows) -> list[KernelDetector]:
-    """The card's D9 detectors over the given z windows: the window average
+    """The default detectors over the given z windows: the window average
     of the lowest group's (G - 1) flux, then the window fission rate."""
     surrogate._require_z('default_detectors()')
     windows = [_window_arg(w, 'default_detectors') for w in windows]
@@ -2772,8 +2779,8 @@ def _kernel_operator(surrogate: SurrogateSet, state: StaticState) -> dict:
         rf = 1.0
     else:
         if not _has_prefix(surrogate.approximations, FLOWING_FUEL_PREFIX):
-            raise ValueError('noise_kernel: the diffusion surrogate is stagnant (D13 item 6, an '
-                             'open inlet): a state with a loop is refused for a set whose '
+            raise ValueError('noise_kernel: the diffusion surrogate is stagnant (approximation '
+                             '(6), an open inlet): a state with a loop is refused for a set whose '
                              f'approximations hold no {FLOWING_FUEL_PREFIX} item (flowing fuel '
                              'with a loop, MSRE)')
         _, loop, rf = _loop_args(u, loop, prob['return_fraction'], 'noise_kernel (the state\'s loop)')
@@ -2785,7 +2792,7 @@ def _kernel_operator(surrogate: SurrogateSet, state: StaticState) -> dict:
                          f'(G, n) = ({G}, {n}) and (C, n) = ({C}, {n})')
     if not np.all(phi0 > 0):
         raise ValueError('noise_kernel: the state\'s phi0 is not positive in every group and '
-                         'cell (D8): not the fundamental mode')
+                         'cell: not the fundamental mode')
     ns = ca['nu_sigma_f']/k
     chi_p = flowing._chi_prompt_cells(ca['chi_prompt'], G, n)
     betas, _ = flowing._precursor_arrays(prec, G)
@@ -3025,14 +3032,14 @@ class SurrogateKernel:
 
 def noise_kernel(surrogate: SurrogateSet, state: StaticState, modes, detectors, omegas,
                  route: str = 'forward', *, model_error=None) -> SurrogateKernel:
-    """K[omega, detector, mode] of a 'z' diffusion-surrogate set (card
-    TASK-20261015-01 D9, P4b), per unit mode amplitude.
+    """K[omega, detector, mode] of a 'z' diffusion-surrogate set,
+    per unit mode amplitude.
 
     Operator: flowing.coupled_block_arrays from surrogate.cell_arrays(m, u)
     (m = the state's cells per region, u the state's salt speed) with
-    every nu_sigma_f divided by the state's k_FV (D8), the state's faces
-    and the state's inlet (open, or since P6c the state's loop,
-    loop_time_s and return_fraction, for a set whose approximations hold
+    every nu_sigma_f divided by the state's k_FV, the state's faces
+    and the state's inlet (open, or the state's
+    loop, loop_time_s and return_fraction, for a set whose approximations hold
     a (6m) item: flowing_state); the set's precursors(). state: a StaticState of
     this set (static_state(surrogate, m, u=...), or lambda_mode on
     cell_arrays(m, u) with any faces among 'zero_flux' and 'reflecting');
@@ -3050,7 +3057,7 @@ def noise_kernel(surrogate: SurrogateSet, state: StaticState, modes, detectors, 
     modes: KernelMode (absorption_mode, fission_mode, source_mode);
     detectors: KernelDetector (flux_detector, fission_rate_detector); names
     unique, windows on cell faces (default_modes / default_detectors give
-    D9's set). omegas: finite, > 0 (rad/s). route 'forward': one splu of
+    the default set). omegas: finite, > 0 (rad/s). route 'forward': one splu of
     A(omega) per omega and one solve per mode, K[d, j] = r_d^T x_j;
     'adjoint': the same splu and one transposed solve per detector,
     y_d = A^{-T} r_d (splu(A).solve(r, trans='T'); trans='H' would give
@@ -3117,8 +3124,8 @@ def noise_kernel(surrogate: SurrogateSet, state: StaticState, modes, detectors, 
             raise ValueError(f'noise_kernel: non-finite kernel at omega = {omega:g} rad/s')
     labels = surrogate.labels(normalization=KERNEL_NORMALIZATION)
     loop = op['loop_time_s'] is not None
-    # D13 items (6) (TRIGA's, or the MSRE fuel items (6s) and (6m), P6c) and (7)
-    # state the operator; each is kept only when true of it.
+    # Approximations (6) (TRIGA's, or the MSRE fuel items (6s) and (6m)) and
+    # (7) state the operator; each is kept only when true of it.
     try:
         labels['approximations'] = _fuel_labels(labels['approximations'], loop, op['u'],
                                                 op['return_fraction'] if loop else None)
@@ -3145,7 +3152,7 @@ def noise_kernel(surrogate: SurrogateSet, state: StaticState, modes, detectors, 
         labels['model_error'] = model_error
     srec = state.record
     record = dict(
-        kind='msrnoise.surrogate noise kernel (card TASK-20261015-01 P4b)',
+        kind='msrnoise.surrogate noise kernel',
         msrnoise_version=_MSRNOISE_VERSION, route=route,
         method=('one splu of the full FV block A(omega) per omega; forward: one solve per '
                 'mode, K = r_d^T x; adjoint: one transposed solve per detector, '
@@ -3172,7 +3179,7 @@ def noise_kernel(surrogate: SurrogateSet, state: StaticState, modes, detectors, 
 
 def _require_kernel_labels(kernel: SurrogateKernel, what: str) -> None:
     """The labels of a written kernel are those noise_kernel gives for its
-    operator, and that operator is of the stagnant limit or (P6c) a
+    operator, and that operator is of the stagnant limit or a
     flowing operator with a loop (write_kernel and read_kernel; ValueError
     otherwise). A kernel whose labels operator has inlet 'loop' and whose
     labels hold a (6m) item is checked by _require_flowing_kernel_labels.
@@ -3192,7 +3199,7 @@ def _require_kernel_labels(kernel: SurrogateKernel, what: str) -> None:
         return
     if u != STAGNANT_U or inlet != 'open':
         raise ValueError(f'{what}: only a kernel of the stagnant limit (u = {STAGNANT_U:g} '
-                         f'cm/s, open inlet, D13 item 6) is written; this one has u = '
+                         f'cm/s, open inlet, approximation (6)) is written; this one has u = '
                          f'{u!r}, inlet {inlet!r}')
     if not isinstance(faces, tuple) or len(faces) != 2 \
             or not all(isinstance(f, str) and f in KERNEL_FACES for f in faces):
@@ -3226,17 +3233,17 @@ def _require_item7(ap, faces, what: str) -> None:
 
 
 def _require_flowing_kernel_labels(kernel: SurrogateKernel, what: str) -> None:
-    """The labels of a flowing kernel with a loop (P6c; _require_kernel_labels
-    sends a kernel here when its labels operator has inlet 'loop' and its
-    labels hold a (6m) item), in this order: the labels operator has u
-    finite and > 0, loop_time_s finite and > 0 and 0 < return_fraction <= 1
-    (real numbers); its faces are a pair from KERNEL_FACES; the record
-    states the same u_cm_s, faces, inlet, loop_time_s and return_fraction;
-    every (6m) item holds RETURN_FRACTION_ANCHOR exactly once, followed by
-    t + ' and no emission', t = _return_fraction_text(r) of the labels
-    operator's return_fraction r (the (6m) label amendment of P6c);
-    the labels hold no (6s) item and not TRIGA's item (6) (STAGNANT_ITEM);
-    approximation (7) is present exactly when both faces are 'zero_flux'."""
+    """The labels of a flowing kernel with a loop;
+    (_require_kernel_labels sends a kernel here when its labels operator has
+    inlet 'loop' and its labels hold a (6m) item), in this order: the labels
+    operator has u finite and > 0, loop_time_s finite and > 0 and 0 <
+    return_fraction <= 1 (real numbers); its faces are a pair from
+    KERNEL_FACES; the record states the same u_cm_s, faces, inlet, loop_time_s
+    and return_fraction; every (6m) item holds RETURN_FRACTION_ANCHOR exactly
+    once, followed by t + ' and no emission', t = _return_fraction_text(r) of
+    the labels operator's return_fraction r; the labels hold no (6s) item and not TRIGA's item
+    (6) (STAGNANT_ITEM); approximation (7) is present exactly when both faces
+    are 'zero_flux'."""
     lab = kernel.labels
     op = lab['operator']
     u, faces = op.get('u_cm_s'), op.get('faces')
@@ -3267,7 +3274,7 @@ def _require_flowing_kernel_labels(kernel: SurrogateKernel, what: str) -> None:
             raise ValueError(f'{what}: the {FLOWING_FUEL_PREFIX} item {a!r} does not state the '
                              f'labels operator\'s return_fraction {r!r}: it must hold '
                              f'{RETURN_FRACTION_ANCHOR!r} exactly once, followed by '
-                             f"'{t}{_RETURN_FRACTION_TAIL}' (D13, P6c)")
+                             f"'{t}{_RETURN_FRACTION_TAIL}' (D13)")
     if STAGNANT_ITEM in ap or _has_prefix(ap, STATIC_FUEL_PREFIX):
         raise ValueError(f'{what}: the labels of a flowing kernel with a loop hold a stagnant '
                          f'fuel item ({STATIC_FUEL_PREFIX} or TRIGA\'s (6), '
@@ -3282,8 +3289,8 @@ def write_kernel(kernel: SurrogateKernel, directory) -> dict:
     noise_kernel gives for its faces and u is written (ValueError
     otherwise; _require_kernel_labels: faces from KERNEL_FACES, the
     record's u, faces and inlet those of the labels, approximation (6)
-    present, (7) exactly on two zero-flux faces), or since P6c a flowing
-    kernel with a loop whose labels and operator agree
+    present, (7) exactly on two zero-flux faces), or
+    a flowing kernel with a loop whose labels and operator agree
     (_require_flowing_kernel_labels). The manifest holds the
     npz sha256, every member's sha256, shape and dtype, the metadata and
     the labels (D13). Returns the manifest."""
@@ -3358,7 +3365,7 @@ def read_kernel(directory) -> SurrogateKernel:
     itself (K finite, R0 > 0, omega > 0, shapes), then the labels against
     its operator as write_kernel checks them (the stagnant operator, faces,
     the record's u, faces and inlet, approximations (6) and (7); or the
-    flowing operator with a loop, P6c). Every
+    flowing operator with a loop). Every
     refusal is a ValueError (a zip, .npy or JSON error chained as its
     cause)."""
     d = Path(directory)

@@ -1,20 +1,19 @@
-"""Face-conductance references of card TASK-20261201-01 R4b2-1 (test
+"""Face-conductance references (test
 helper, not a test module).
 
 * ``old_leakage``, ``old_transverse_bands``: transcriptions of
-  ``flowing.leakage`` and ``fv2d._transverse_bands`` at the base cef97dcf
+  ``flowing.leakage`` and ``fv2d._transverse_bands`` at the earlier tree
   (the harmonic mean D_f = 2 D_i D_(i+1)/(D_i + D_(i+1)) over the centre
   distance at EVERY interior face; the input checks of ``leakage`` left
   out), arithmetic token for token, so that a test can patch them in and
   compare the head with the old rule bit for bit. Their bitwise agreement
   with the base code is pinned by ``tests/test_flow_percell_scatter.py``
-  (the 2ee6378 digests reproduced under the old rule) and was checked
-  against an export of cef97dcf (R4b2-1 test author, 2026-12-09: 5600
-  operators of the 200 + 200 cases of ``tests/test_face_conductance.py``,
-  every face kind, bit for bit).
-* ``fires``: the card's branch condition, exact float ``!=`` of the widths
+  (the base digests reproduced under this rule) and was checked against an
+  export of the base code (5600 operators of the 200 + 200 cases of
+  ``tests/test_face_conductance.py``, every face kind, bit for bit).
+* ``fires``: the specified branch condition, exact float ``!=`` of the widths
   and of D at a face.
-* ``series_k``: K = 2 D_i D_(i+1)/(dx_i D_(i+1) + dx_(i+1) D_i), the card's
+* ``series_k``: K = 2 D_i D_(i+1)/(dx_i D_(i+1) + dx_(i+1) D_i), the specified
   expression.
 """
 from __future__ import annotations

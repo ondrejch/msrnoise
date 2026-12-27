@@ -1,6 +1,4 @@
-"""T1 ladder rung 5: modified point kinetics (MPK) limiting comparison.
-
-Proposal O1 uses MPK only as a limiting check, never as the primary model:
+"""Limits of the response against modified point kinetics (MPK):
 
 - Stagnant limit (u -> 0): the flowing FV machinery at sigma_a = nu_sigma_f
   (exactly critical for the uniform zero-leakage mode) must reproduce the

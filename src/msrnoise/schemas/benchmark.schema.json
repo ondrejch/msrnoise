@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "benchmark.schema.json",
-  "title": "Literature benchmark definitions of one source (TASK-20261003-01; config.load_benchmark)",
+  "title": "Literature benchmark definitions of one source (config.load_benchmark)",
   "type": "object",
   "required": [
     "schema_version",
@@ -118,7 +118,7 @@
       ]
     },
     "locator": {
-      "description": "Where a value or equation stands in its source (`source`, default the main source): a printed `page` (with an optional `pdf_page`) of a paginated source, or the `path` of a file in a repository source (TASK-20261012-01 P2; config._benchmark_rules: it equals that source's `file`), and the `item` on it (a table row, an equation, a notebook cell, a JSON key). Exactly one of `page` and `path`.",
+      "description": "Where a value or equation stands in its source (`source`, default the main source): a printed `page` (with an optional `pdf_page`) of a paginated source, or the `path` of a file in a repository source (config._benchmark_rules: it equals that source's `file`), and the `item` on it (a table row, an equation, a notebook cell, a JSON key). Exactly one of `page` and `path`.",
       "type": "object",
       "required": [
         "item"
@@ -195,7 +195,7 @@
           "type": "boolean"
         },
         "repository": {
-          "description": "A source that is a file in a public git repository (TASK-20261012-01 P2): the repository URL; `commit` pins it, `file` is the file's path in the repository and `blob` its git blob sha (config._benchmark_rules).",
+          "description": "A source that is a file in a public git repository: the repository URL; `commit` pins it, `file` is the file's path in the repository and `blob` its git blob sha (config._benchmark_rules).",
           "type": "string",
           "pattern": "^https://github\\.com/[^/]+/[^/]+$"
         },
@@ -393,7 +393,7 @@
           "$ref": "#/$defs/text"
         },
         "system": {
-          "description": "The system (a `systems` entry of the definition and of this benchmark's model) whose transcribed values the check reproduces, e.g. one row of a published table (TASK-20261003-01 P4a: ANE 50:206 Table 2).",
+          "description": "The system (a `systems` entry of the definition and of this benchmark's model) whose transcribed values the check reproduces, e.g. one row of a published table (ANE 50:206 Table 2).",
           "$ref": "#/$defs/id"
         }
       }
@@ -635,7 +635,7 @@
           "$ref": "#/$defs/settings"
         },
         "relaxes": {
-          "description": "Interpretations of the same figure that this one relaxes: the same model with fewer constraints (e.g. one scale per curve instead of one per figure). A passing interpretation that relaxes another passing one does not count toward the nesting rule's verdict, reported beside the verdict of record, which counts scale_class (owner decisions 2026-10-06, TASK-20261003-01 P3).",
+          "description": "Interpretations of the same figure that this one relaxes: the same model with fewer constraints (e.g. one scale per curve instead of one per figure). A passing interpretation that relaxes another passing one does not count toward the nesting rule's verdict, reported beside the verdict of record, which counts scale_class.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -646,7 +646,7 @@
           "$ref": "#/$defs/text"
         },
         "scale_class": {
-          "description": "The interpretation's free scales (owner decision 2026-10-06, TASK-20261003-01 P3): fixed (none: absolute or physically normalized values), common (one scale for the whole figure, fixed at a stated reference point) or per_curve (one free scale per curve: a shape diagnostic that never counts toward the verdict).",
+          "description": "The interpretation's free scales: fixed (none: absolute or physically normalized values), common (one scale for the whole figure, fixed at a stated reference point) or per_curve (one free scale per curve: a shape diagnostic that never counts toward the verdict).",
           "enum": [
             "fixed",
             "common",
@@ -654,7 +654,7 @@
           ]
         },
         "history": {
-          "description": "A record kept as history (TASK-20261003-01 P4a): an interpretation contradicted by a later source, or superseded by successor interpretations of the same figure. It is evaluated and reported with its earlier outcome, and excluded from every verdict rule (final, nesting, original). Covered by the interpretations preregistration record.",
+          "description": "A record kept as history: an interpretation contradicted by a later source, or superseded by successor interpretations of the same figure. It is evaluated and reported with its earlier outcome, and excluded from every verdict rule (final, nesting, original). Covered by the interpretations preregistration record.",
           "type": "object",
           "required": [
             "kind",
@@ -708,7 +708,7 @@
           "$ref": "#/$defs/text"
         },
         "extends": {
-          "description": "Earlier records of the first `count` entries of the same list (interpretations appended before digitizing, or relaxes / provenance declared later; TASK-20261003-01 P3): each sha256 must still match those entries restricted to the keys id, description and settings.",
+          "description": "Earlier records of the first `count` entries of the same list (interpretations appended before digitizing, or relaxes / provenance declared later): each sha256 must still match those entries restricted to the keys id, description and settings.",
           "oneOf": [
             {
               "$ref": "#/$defs/prereg_extends"
@@ -911,7 +911,7 @@
           }
         },
         "normalization": {
-          "description": "The reference point of a figure's scale interpretations (TASK-20261003-01 P3): the digitized anchors at x = reference_x on `panel` fix the model's scale, one common factor from `common_curve` (scale common) or one factor per curve (scale per_curve). Covered by the anchor_positions preregistration record.",
+          "description": "The reference point of a figure's scale interpretations: the digitized anchors at x = reference_x on `panel` fix the model's scale, one common factor from `common_curve` (scale common) or one factor per curve (scale per_curve). Covered by the anchor_positions preregistration record.",
           "type": "object",
           "required": [
             "rule",
@@ -933,7 +933,7 @@
               "$ref": "#/$defs/id"
             },
             "per_panel": {
-              "description": "One scale per panel (TASK-20261003-01 P4c: S021 Fig. 6, one system per panel): true applies the reference rule in every panel of the figure, each panel's common_curve anchor at reference_x fixing that panel's factor; `panel` then names the first such panel. Default false: one factor for the whole figure from `panel`.",
+              "description": "One scale per panel (e.g. ANE 38:1238 Fig. 6, one system per panel): true applies the reference rule in every panel of the figure, each panel's common_curve anchor at reference_x fixing that panel's factor; `panel` then names the first such panel. Default false: one factor for the whole figure from `panel`.",
               "type": "boolean"
             },
             "note": {
@@ -942,7 +942,7 @@
           }
         },
         "qualifiers": {
-          "description": "Qualifiers of a reproduction claim (TASK-20261003-01 P3; owner decision 2026-10-07, post-results): each names interpretations of this figure and a text that every claim of a reproduction by one of them carries (run_benchmark prints it on the verdict line and records it in the manifest), with the assumption that holds its evidence. Outside the preregistration records: a qualifier restricts a claim and changes no interpretation, anchor or verdict. An interpretation has at most one qualifier.",
+          "description": "Qualifiers of a reproduction claim (post-results): each names interpretations of this figure and a text that every claim of a reproduction by one of them carries (run_benchmark prints it on the verdict line and records it in the manifest), with the assumption that holds its evidence. Outside the preregistration records: a qualifier restricts a claim and changes no interpretation, anchor or verdict. An interpretation has at most one qualifier.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -974,7 +974,7 @@
           }
         },
         "verdict_qualifiers": {
-          "description": "Qualifiers of the figure's verdict of record (B129b, TASK-20261011-01 Q9, accept the default): each carries a text that every statement of the figure's main verdict carries, reproduced or not, with the assumption that holds its evidence (run_benchmark prints it on the verdict line and records it in the manifest). Unlike `qualifiers`, it names no interpretation and qualifies no interpretation's claim: the nesting-rule and original-rule verdicts are not qualified. Outside the preregistration records: a qualifier restricts a verdict and changes no interpretation, anchor or verdict value.",
+          "description": "Qualifiers of the figure's verdict of record: each carries a text that every statement of the figure's main verdict carries, reproduced or not, with the assumption that holds its evidence (run_benchmark prints it on the verdict line and records it in the manifest). Unlike `qualifiers`, it names no interpretation and qualifies no interpretation's claim: the nesting-rule and original-rule verdicts are not qualified. Outside the preregistration records: a qualifier restricts a verdict and changes no interpretation, anchor or verdict value.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -998,7 +998,7 @@
           }
         },
         "curve_maxima": {
-          "description": "Digitized stroke maxima for per_curve_maximum interpretations (the figure's shape-only normalization), with the reading rule's provenance: per panel the column-to-x calibration x = a*col + b of the native raster, per curve the maximum and the raster columns where the stroke was visible (the maximum is taken over those columns). Scalars and column ranges, not curves (OD-4).",
+          "description": "Digitized stroke maxima for per_curve_maximum interpretations (the figure's shape-only normalization), with the reading rule's provenance: per panel the column-to-x calibration x = a*col + b of the native raster, per curve the maximum and the raster columns where the stroke was visible (the maximum is taken over those columns). Scalars and column ranges, not curves.",
           "type": "object",
           "required": [
             "rule",

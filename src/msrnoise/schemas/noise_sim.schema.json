@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "noise_sim.schema.json",
-  "title": "Noise-output simulation case (run_noise; card TASK-20261003-02 P2)",
-  "description": "A frequency-domain noise simulation on the critical steady state of a run_case base case: noise-source modes, ideal in-core detectors, a source cross-spectral density and optional white detector noise give K[f, detector, mode], S_y = K S_q K^H + S_e, APSD, coherence and phase. Every stored density is one-sided per Hz (variance = integral_0^inf S(f) df; S_ij = E[Y_i conj(Y_j)]; harmonic exp(+i omega t)). Input densities declare their own convention (unit.per, unit.sides) and are converted on input. An optional feedback block closes the loop through temperature reactivity feedback (msrnoise.feedback, card TASK-20261027-03 P2): K is then the closed-loop kernel and the outputs add the open-loop kernel, the node temperatures and the power. YAML exponents must be signed (1.0e+3, 1.0e-2). Rules the schema cannot state are checked by config.load_noise_sim (ConfigError, CLI exit 2).",
+  "title": "Noise-output simulation case (run_noise)",
+  "description": "A frequency-domain noise simulation on the critical steady state of a run_case base case: noise-source modes, ideal in-core detectors, a source cross-spectral density and optional white detector noise give K[f, detector, mode], S_y = K S_q K^H + S_e, APSD, coherence and phase. Every stored density is one-sided per Hz (variance = integral_0^inf S(f) df; S_ij = E[Y_i conj(Y_j)]; harmonic exp(+i omega t)). Input densities declare their own convention (unit.per, unit.sides) and are converted on input. An optional feedback block closes the loop through temperature reactivity feedback (msrnoise.feedback): K is then the closed-loop kernel and the outputs add the open-loop kernel, the node temperatures and the power. YAML exponents must be signed (1.0e+3, 1.0e-2). Rules the schema cannot state are checked by config.load_noise_sim (ConfigError, CLI exit 2).",
   "type": "object",
   "required": [
     "name",
@@ -23,7 +23,7 @@
       "type": "string"
     },
     "base_case": {
-      "description": "Path (relative to this file) of a run_case case YAML (case.schema.json, config.load_case): its material, geometry and flowing section define the critical system (as run_case: a flowing medium is scaled to criticality by the reference's sigma_a scan); its frequency grid [min, max] is the verified band; its verification.max_backward_error is the default backward-error gate. Its detector and perturbation sections are not used.",
+      "description": "Path (relative to this file) of a run_case case YAML (case.schema.json, config.load_case): its material, geometry and flowing section define the critical system (as run_case: a flowing medium is scaled to criticality by the reference's sigma_a scan); its frequency grid [min, max] is the verified band; its verification.max_backward_error is the default limit of the backward error. Its detector and perturbation sections are not used.",
       "type": "string",
       "pattern": "\\.yaml$"
     },
@@ -99,7 +99,7 @@
       "$ref": "#/$defs/feedback"
     },
     "output_convention": {
-      "description": "The stored density convention (owner decision 2026-10-04): one-sided per Hz. Stated in the case so that the reader of the YAML sees it; no other value is accepted.",
+      "description": "The stored density convention: one-sided per Hz. Stated in the case so that the reader of the YAML sees it; no other value is accepted.",
       "type": "object",
       "required": [
         "per",
@@ -116,7 +116,7 @@
       }
     },
     "verification": {
-      "description": "Optional override of the backward-error gate (default: the base case's verification.max_backward_error).",
+      "description": "Optional override of the limit of the backward error (default: the base case's verification.max_backward_error).",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -351,7 +351,7 @@
       }
     },
     "mode": {
-      "description": "A noise-source mode: one scalar process per unit amplitude, either the sum of its terms (terms) or, with a kind (no terms), a driver of the feedback model. kind inlet_temperature: the inlet salt temperature deviation dT_in of 1 K per unit amplitude (msrnoise.feedback's inlet-temperature mode: flowing base cases with a feedback block only; it enters the first salt node's row). Its source_csd entries are the inlet-temperature noise source (card TASK-20261027-03 P2b): on the diagonal the density of dT_in in K^2 per frequency unit, off the diagonal K x the unit of the other mode, under the rules of every mode (one level per mode, Hermitian positive semidefinite matrices). kind pressure (card TASK-20261211-02 DV5): density_void.PressureMode, the relative core pressure deviation dP/P0 per unit amplitude, uniform in the core and quasi-static, acting through feedback.void_law (required) on the salt cross sections with the salt shares salt_share_sigma_a (required), salt_share_nu_sigma_f, salt_share_D, salt_share_scatter (default 1.0 each); a feedback block with void_law only; its source_csd diagonal is the density of dP/P0 ((dP/P0)^2 per frequency unit). effect (a mode with terms, a feedback block required): the registry effect the mode stands for (density_void.attributed; card TASK-20261211-02 D6), one of salt_temperature, salt_temperature.density, salt_temperature.spectral, graphite_temperature, void, void.temperature, void.pressure, void.gas_mass, inlet_temperature; a mode whose effect overlaps an effect the feedback channels carry or a driver mode drives is refused (rule B), an untagged mode is listed unattributed.",
+      "description": "A noise-source mode: one scalar process per unit amplitude, either the sum of its terms (terms) or, with a kind (no terms), a driver of the feedback model. kind inlet_temperature: the inlet salt temperature deviation dT_in of 1 K per unit amplitude (msrnoise.feedback's inlet-temperature mode: flowing base cases with a feedback block only; it enters the first salt node's row). Its source_csd entries are the inlet-temperature noise source: on the diagonal the density of dT_in in K^2 per frequency unit, off the diagonal K x the unit of the other mode, under the rules of every mode (one level per mode, Hermitian positive semidefinite matrices). kind pressure: density_void.PressureMode, the relative core pressure deviation dP/P0 per unit amplitude, uniform in the core and quasi-static, acting through feedback.void_law (required) on the salt cross sections with the salt shares salt_share_sigma_a (required), salt_share_nu_sigma_f, salt_share_D, salt_share_scatter (default 1.0 each); a feedback block with void_law only; its source_csd diagonal is the density of dP/P0 ((dP/P0)^2 per frequency unit). effect (a mode with terms, a feedback block required): the registry effect the mode stands for (density_void.attributed), one of salt_temperature, salt_temperature.density, salt_temperature.spectral, graphite_temperature, void, void.temperature, void.pressure, void.gas_mass, inlet_temperature; a mode whose effect overlaps an effect the feedback channels carry or a driver mode drives is refused (rule B), an untagged mode is listed unattributed.",
       "type": "object",
       "required": [
         "name"
@@ -855,7 +855,7 @@
       ]
     },
     "feedback": {
-      "description": "Temperature reactivity feedback (msrnoise.feedback; card TASK-20261027-03 D1-D7): a thermal model of the core (salt and graphite node temperatures, salt carried between nodes by upwind transport on a flowing base case, the loop a pure delay with a temperature return fraction, a sink to a coolant on a stagnant base case) and its reactivity channels. The medium of the base case is the at-power medium (its critical steady state is the existing one); P0 sets the power-to-temperature gain. With every reactivity coefficient exactly 0.0 the kernel K is the open-loop kernel bit for bit. YAML exponents must be signed (8.0e+6, -8.712e-5).",
+      "description": "Temperature reactivity feedback (msrnoise.feedback): a thermal model of the core (salt and graphite node temperatures, salt carried between nodes by upwind transport on a flowing base case, the loop a pure delay with a temperature return fraction, a sink to a coolant on a stagnant base case) and its reactivity channels. The medium of the base case is the at-power medium (its critical steady state is the existing one); P0 sets the power-to-temperature gain. With every reactivity coefficient exactly 0.0 the kernel K is the open-loop kernel bit for bit. YAML exponents must be signed (8.0e+6, -8.712e-5).",
       "type": "object",
       "required": [
         "thermal",
@@ -870,7 +870,7 @@
           "$ref": "#/$defs/feedback_channels"
         },
         "route": {
-          "description": "The closed-loop solve of feedback.kernel: augmented (the default, the route of record: one sparse factorization of the augmented block per omega with one step of iterative refinement) or loop (the loop algebra on the open-loop block). When absent the route is augmented and the key is not hashed.",
+          "description": "The closed-loop solve of feedback.kernel: augmented (the default: one sparse factorization of the augmented block per omega with one step of iterative refinement) or loop (the loop algebra on the open-loop block). When absent the route is augmented and the key is not hashed.",
           "enum": [
             "augmented",
             "loop"
@@ -943,7 +943,7 @@
       }
     },
     "feedback_channels": {
-      "description": "Reactivity channels (feedback, D4). form production (the default form of the library): in every group and cell of node j, dnu_sigma_f,g = nu_sigma_f,g (alpha_salt_per_K T_j + alpha_graphite_per_K Gamma_j), dsigma_a = 0, alpha in 1/K (d rho/dT of a uniform temperature change, exact). form derivative: per group dsigma_a,g = a_s,g T + a_g,g Gamma and dnu_sigma_f,g = f_s,g T + f_g,g Gamma in 1/(cm K), each a scalar or one value per group (default 0.0). form density: salt thermal expansion, dX_g = -beta_V_per_K s_X,g X_g dT_salt for X in (sigma_a, nu_sigma_f) at the base case's critical values (feedback.density_channels), with the salt shares s in [0, 1] (salt_share_sigma_a required, salt_share_nu_sigma_f default 1.0; a scalar or one value per group); no graphite terms. form expansion (card TASK-20261211-02 DV1, density_void.SaltExpansion): salt thermal expansion with leakage and removal, per K of node salt temperature on the critical values dsigma_a,g = -beta_V s_a,g sigma_a,g, dnu_sigma_f,g = -beta_V s_f,g nu_sigma_f,g, dD_g = +beta_V s_D,g D_g, dscatter[g, h] = -beta_V s_S,h scatter[g, h] (g != h), shares salt_share_sigma_a (required), salt_share_nu_sigma_f, salt_share_D, salt_share_scatter (default 1.0 each; scalar or one value per group; scatter per source group); effect salt_temperature.density. form void (DV3, density_void.VoidChannels): the temperature part of feedback.void_law (required) on the salt cross sections, shares as expansion; effect void.temperature. form set (DV2, density_void.ChannelSet): parts, a list of production, derivative, density, expansion and void items summed in part order; two parts whose effects overlap are refused (rule A). salt_effect (production and derivative, optional): salt_temperature (the total, the default) or salt_temperature.spectral (every salt-temperature effect but the expansion, beside an expansion part).",
+      "description": "Reactivity channels (feedback). form production (the default form of the library): in every group and cell of node j, dnu_sigma_f,g = nu_sigma_f,g (alpha_salt_per_K T_j + alpha_graphite_per_K Gamma_j), dsigma_a = 0, alpha in 1/K (d rho/dT of a uniform temperature change, exact). form derivative: per group dsigma_a,g = a_s,g T + a_g,g Gamma and dnu_sigma_f,g = f_s,g T + f_g,g Gamma in 1/(cm K), each a scalar or one value per group (default 0.0). form density: salt thermal expansion, dX_g = -beta_V_per_K s_X,g X_g dT_salt for X in (sigma_a, nu_sigma_f) at the base case's critical values (feedback.density_channels), with the salt shares s in [0, 1] (salt_share_sigma_a required, salt_share_nu_sigma_f default 1.0; a scalar or one value per group); no graphite terms. form expansion (density_void.SaltExpansion): salt thermal expansion with leakage and removal, per K of node salt temperature on the critical values dsigma_a,g = -beta_V s_a,g sigma_a,g, dnu_sigma_f,g = -beta_V s_f,g nu_sigma_f,g, dD_g = +beta_V s_D,g D_g, dscatter[g, h] = -beta_V s_S,h scatter[g, h] (g != h), shares salt_share_sigma_a (required), salt_share_nu_sigma_f, salt_share_D, salt_share_scatter (default 1.0 each; scalar or one value per group; scatter per source group); effect salt_temperature.density. form void (density_void.VoidChannels): the temperature part of feedback.void_law (required) on the salt cross sections, shares as expansion; effect void.temperature. form set (density_void.ChannelSet): parts, a list of production, derivative, density, expansion and void items summed in part order; two parts whose effects overlap are refused (rule A). salt_effect (production and derivative, optional): salt_temperature (the total, the default) or salt_temperature.spectral (every salt-temperature effect but the expansion, beside an expansion part).",
       "type": "object",
       "required": [
         "form"
@@ -1153,7 +1153,7 @@
       ]
     },
     "void_law": {
-      "description": "The ideal-gas void law of card TASK-20261211-02 D4 (density_void.ideal_gas_void_law; owner ruling OQ-2): fixed gas moles per node, the gas an ideal gas at the salt temperature, the salt volume expanding by beta_V_per_K: d alpha_j = c_T T_j + c_P dP/P0 with c_T = alpha0 (1 - alpha0)(1/T_K - beta_V) and c_P = -alpha0 (1 - alpha0); mean_void_fraction alpha0 in [0, 1), gas_temperature_K T_K > 0 (absolute), beta_V_per_K (1/K). Used by the void channel part and by pressure modes (one void law per case, rule F).",
+      "description": "The ideal-gas void law (density_void.ideal_gas_void_law): fixed gas moles per node, the gas an ideal gas at the salt temperature, the salt volume expanding by beta_V_per_K: d alpha_j = c_T T_j + c_P dP/P0 with c_T = alpha0 (1 - alpha0)(1/T_K - beta_V) and c_P = -alpha0 (1 - alpha0); mean_void_fraction alpha0 in [0, 1), gas_temperature_K T_K > 0 (absolute), beta_V_per_K (1/K). Used by the void channel part and by pressure modes (one void law per case, rule F).",
       "type": "object",
       "required": [
         "mean_void_fraction",

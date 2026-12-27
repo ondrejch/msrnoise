@@ -1,8 +1,8 @@
-"""T2 (msrnoise side): noise kernels from a multigroup basis state.
+"""Noise kernels from a multigroup basis state.
 
 MPACT (or any static solver) provides the BASIS STATE — group fluxes and
 cross sections on the common FV mesh; msrnoise provides the frequency
-response (BLUEPRINT T2). This module:
+response. This module:
 
 * `BasisState` — multigroup static basis: per-group D, v, sigma_a,
   nu_sigma_f, phi0 cell arrays (D, v, phi0 positive; sigma_a, nu_sigma_f
@@ -113,7 +113,7 @@ class BasisState:
             chi = np.atleast_1d(np.asarray(p.get('chi', 1.0), dtype=float))
             if beta.shape not in ((1,), (G,)) or chi.shape != (G,):
                 raise ValueError('precursor beta/chi must match the group count')
-            if abs(chi.sum()-1.) > 1e-12:
+            if not abs(chi.sum()-1.) <= 1e-12:
                 raise ValueError('precursor chi must sum to 1')
         self.chi_prompt = flowing._chi_prompt_cells(chi_prompt, G, n)
         self.G = G
