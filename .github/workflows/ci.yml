@@ -96,6 +96,8 @@ jobs:
         run: python -m msrnoise.workflows.run_noise configs/noise/flowing_slab_2g_groups.yaml --output-dir out/flowing_slab_2g_groups
       - name: Noise spectra, stagnant fuel
         run: python -m msrnoise.workflows.run_noise configs/noise/n1_stagnant_seed_1g.yaml --output-dir out/n1_stagnant_seed_1g
+      - name: Noise spectra, slab at its own critical state
+        run: python -m msrnoise.workflows.run_noise configs/noise/flowing_slab_1g_own_critical.yaml --output-dir out/flowing_slab_1g_own_critical
       - name: Noise spectra, temperature feedback
         run: python -m msrnoise.workflows.run_noise configs/noise/flowing_slab_1g_feedback.yaml --output-dir out/flowing_slab_1g_feedback
       - name: Noise spectra, feedback and inlet temperature
@@ -106,12 +108,15 @@ jobs:
         run: python tools/tfm_rerun.py plan
       - name: Numbers of the void-fraction paper that need no further input
         run: python scripts/msre_void_numbers.py --out out/void_numbers
+      - name: Numbers of the salt-speed paper that need no simulation
+        run: python scripts/salt_speed_numbers.py --out out/salt_speed_numbers
       - name: Help of the commands that need another run
         run: |
           python -m msrnoise.tfm --help
           python tools/tfm_openmc.py export --help
           python scripts/tfm_paper_numbers.py --help
           python scripts/msre_void_model.py --help
+          python scripts/salt_speed_model.py --help
       - name: Build the package and install it into an empty environment
         run: |
           python -m pip wheel --no-deps -w out/wheel .

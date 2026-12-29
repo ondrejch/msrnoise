@@ -78,8 +78,9 @@ Checked:
   deviation dT_in)', exactly, in the inlet entries of K, K_open,
   S_q, the temperatures, the power and its mode record, the relative
   entries unchanged (both routes and the zero short-circuit); on one node with zero coefficients the other columns are the CI
-  case's K bit for bit, and on cells it exits 1 (a rule, pinned far
-  from the bound only); refusals: a stagnant base, no feedback block,
+  case's K bit for bit, and on cells it exits 0, the outlet temperature
+  below the smallest normal double accepted by its estimated error
+  (the shipped inlet example without coefficients too); refusals: a stagnant base, no feedback block,
   terms, an unknown kind; zero levels load in every form; its name and
   description are not physics. The earlier level-0 rule (any nonzero level on
   the inlet's row or column refused) is lifted (IS-6): the
@@ -124,7 +125,7 @@ OUTPUTS = {'spectra.npz', 'resolved_config.json', 'manifest.json'}
 GATES = ('finite', 'hermitian_psd', 'coherence', 'backward_error')
 ADDED = ('K_open', 'dT_salt', 'dT_graphite', 'dT_outlet', 'power', 'thermal_backward_error',
          'thermal_above_omega_res', 'thermal_omega_res_rad_s', 'thermal_omega_res_json',
-         'node_edges_cm')
+         'node_edges_cm', 'answer_error')
 NUMERIC_ADDED = ('K_open', 'dT_salt', 'dT_graphite', 'dT_outlet', 'power',
                  'thermal_backward_error')
 IDENTITY = ('case_sha256', 'physics_sha256')
@@ -1052,13 +1053,17 @@ def test_gates_without_feedback_arrays_are_unchanged(noise_runs):
 def test_cli_exits_1_on_a_feedback_gate_failure(tmp_path, monkeypatch, capsys, key, value, gate):
     """A bad added value from feedback.kernel: exit 1 with the three
     outputs written, the gate failing at that omega; the summary names the
-    feedback route."""
+    feedback route. A failing row measure alone is no failure when the estimated error of the
+    answers is small, so that case is given no estimate."""
     orig = fb.kernel
 
     def bad(*args, **kwargs):
         kr = orig(*args, **kwargs)
         kr[key] = np.array(kr[key])
         kr[key][2].flat[0] = value
+        if gate == 'backward_error':
+            kr['answer_error'] = np.array(kr['answer_error'])
+            kr['answer_error'][2].flat[0] = np.inf
         return kr
     monkeypatch.setattr(fb, 'kernel', bad)
     out = tmp_path/'out'
@@ -1362,32 +1367,90 @@ def test_zero_block_with_inlet_on_one_node_matches_the_open_loop(noise_runs, inl
     assert np.all(z['dT_outlet'][:, 1] != 0)
 
 
-def test_zero_block_with_inlet_on_cells_exits_1(inlet_runs):
-    """Rule: a zero-coefficient
-    block with the inlet mode on cells fails the backward-error gate on the
-    inlet column's thermal rows (the zero short-circuit's thermal solve,
-    whose downstream salt temperature decays below the representable range
-    at high omega): exit 1 with the outputs written. Pinned far from the
-    1e-10 bound only: the inlet column fails at the four grid points from
-    501 rad/s to 1000 rad/s (>= 0.5; 1.0-1.41 seen), every omega up to 316
-    rad/s and the two relative-absorption columns stay below 1e-11 (2.6e-12
-    seen); 398 rad/s (1.10e-10 seen, on both OpenBLAS kernels) is not
-    pinned. K's inlet column is exactly 0."""
-    r = inlet_runs['zero_cells']
-    z, gates = r['z'], r['man']['verification']['gates']
-    assert r['rc'] == 1 and {p.name for p in r['out'].iterdir()} == OUTPUTS
-    assert _failing(gates) == {'backward_error'}
+def _dies_out(z, gates, inlet):
+    """What both runs below share. The inlet column's outlet temperature falls below the smallest
+    normal double between 316 and 398 rad/s and to 0 above; there the backward error of its rows says
+    nothing (at least 0.5 from 501 rad/s, 1.41 at most seen) and the estimated error of the
+    answers accepts. At 398 rad/s the backward error is 1.10e-10 on both OpenBLAS kernels, too
+    close to the 1e-10 bound to pin which of the two accepts."""
     om, tbe = z['omega_rad_s'], z['thermal_backward_error']
-    fail = set(gates['backward_error']['failing_omega_rad_s'])
-    high = om > 450.0
-    assert high.sum() == 4 and om[-1] == 1000.0
-    assert np.all(tbe[high, 1] >= 0.5) and {float(w) for w in om[high]} <= fail
-    low = om <= 316.3
-    assert np.all(tbe[low] <= 1e-11) and not fail & {float(w) for w in om[low]}
-    assert np.all(tbe[:, [0, 2]] <= 1e-11)
+    high, low, others = om > 450.0, om <= 316.3, [m for m in range(3) if m != inlet]
+    assert high.sum() == 4 and om[-1] == 1000.0 and low.sum() == om.size-5
+    g = gates['backward_error']
+    assert g['pass'] is True and g['failing_omega_rad_s'] == []
+    # the backward error is still reported as it is
+    assert np.all(tbe[high, inlet] >= 0.5) and 1.3 < tbe[:, inlet].max() < 1.5
+    assert g['thermal_max'] == tbe.max()
+    assert np.all(tbe[low] <= 1e-11) and np.all(tbe[:, others] <= 1e-11)
     assert np.all(z['backward_error'] <= 1e-11)
-    assert fail <= {float(w) for w in om[om > 316.3]}
-    assert np.all(z['K'][:, :, 1] == 0)
+    est = g['answer_error']
+    accepted = set(est['accepted_by_estimate']['omega_rad_s'])
+    assert {float(w) for w in om[high]} <= accepted <= {float(w) for w in om[~low]}
+    assert est['accepted_by_estimate']['count'] == len(accepted)
+    # no frequency without an estimate, and no warning
+    assert est['n_without_estimate'] == 0 and est['warnings'] == dict(count=0, omega_rad_s=[])
+    assert np.all(z['answer_error'] <= 1e-10)
+    dying = om > 39.0                              # the outlet temperature is below 1e-15 K
+    assert dying.sum() == 15 and np.all(z['answer_error'][dying, inlet] <= 1e-12)
+    out = np.abs(z['dT_outlet'][:, inlet])
+    tiny = np.finfo(float).tiny
+    assert np.all(out[low] > 1e-265) and np.all(out[~low] < tiny) and not out[high].any()
+    assert not z['K'][:, :, inlet].any() and not z['power'][:, inlet].any()
+
+
+def test_zero_block_with_inlet_on_cells_passes(inlet_runs):
+    """A zero-coefficient block with the inlet mode on cells exits 0: from 398 rad/s the outlet
+    temperature is too small for a normal double, its rows alone would fail the backward-error
+    bound, and the estimated error of the answers accepts it."""
+    r = inlet_runs['zero_cells']
+    assert r['rc'] == 0 and {p.name for p in r['out'].iterdir()} == OUTPUTS
+    assert _failing(r['man']['verification']['gates']) == set()
+    _dies_out(r['z'], r['man']['verification']['gates'], 1)
+
+
+def test_shipped_inlet_example_without_coefficients_passes(tmp_path, capsys):
+    """The shipped inlet example with both temperature coefficients 0: exit 0, no warning printed, the
+    accepted frequencies printed and recorded."""
+    d = _yaml(NOISE_DIR/f'{FBCASE}_inlet.yaml')
+    d['base_case'] = str((NOISE_DIR/d['base_case']).resolve())
+    d['feedback']['channels'].update(alpha_salt_per_K=0.0, alpha_graphite_per_K=0.0)
+    assert _main(_write(tmp_path, d), tmp_path/'out') == 0
+    printed = capsys.readouterr()
+    assert 'warning' not in (printed.out+printed.err).lower()
+    assert 'accepted by the estimated' in printed.out
+    r = _read(tmp_path/'out')
+    assert r['man']['feedback']['zero_short_circuit'] is True
+    assert _failing(r['man']['verification']['gates']) == set()
+    _dies_out(r['z'], r['man']['verification']['gates'], 2)
+
+
+@pytest.mark.parametrize('route,zero', [('loop', False), ('augmented', False), (None, True)])
+def test_shipped_inlet_example_at_zero_power_passes(route, zero, tmp_path, capsys):
+    """The shipped inlet example at zero power, where no temperature has a steady value, with its own
+    coefficients on both routes and with both 0: exit 0 without a warning, the outlet temperatures
+    below the smallest normal double accepted by their estimated error."""
+    d = _yaml(NOISE_DIR/f'{FBCASE}_inlet.yaml')
+    d['base_case'] = str((NOISE_DIR/d['base_case']).resolve())
+    d['feedback']['thermal']['power_W'] = 0.0
+    if route is not None:
+        d['feedback']['route'] = route
+    if route == 'loop':                            # dense and slow: the last 11 of the 51 frequencies
+        d['frequency'].update(min=1.0e+2, n_points=11)
+        del d['band_variances']                    # bands below that grid
+    if zero:
+        d['feedback']['channels'].update(alpha_salt_per_K=0.0, alpha_graphite_per_K=0.0)
+    assert _main(_write(tmp_path, d), tmp_path/'out') == 0
+    printed = capsys.readouterr()
+    assert 'warning' not in (printed.out+printed.err).lower()
+    r = _read(tmp_path/'out')
+    z, g = r['z'], r['man']['verification']['gates']['backward_error']
+    om = z['omega_rad_s']
+    assert r['man']['feedback']['zero_short_circuit'] is zero
+    assert _failing(r['man']['verification']['gates']) == set()
+    assert not z['dT_outlet'][om > 450.0, 2].any() and np.all(z['thermal_backward_error'][om > 450.0, 2] > 0.5)
+    accepted = set(g['answer_error']['accepted_by_estimate']['omega_rad_s'])
+    assert {float(w) for w in om[om > 450.0]} <= accepted <= {float(w) for w in om[om > 316.3]}
+    assert g['answer_error']['n_without_estimate'] == 0 and g['answer_error']['warnings']['count'] == 0
 
 
 # ------------------------------------------------------------ route hashes

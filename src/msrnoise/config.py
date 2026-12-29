@@ -2363,6 +2363,12 @@ def load_noise_sim(path: str | Path) -> dict:
     other mode. ``feedback.route`` (augmented
     or loop) is hashed only when given (absent: augmented).
 
+    An optional ``critical_state`` (own or continuous) names the critical
+    state of a flowing base case (``critical_state.own_critical_system``).
+    It is refused on a stagnant base case, resolved and hashed only when
+    given (absent: continuous); the returned dict's ``critical_state`` is
+    then None.
+
     Density and void feedback: channel forms
     expansion (density_void.SaltExpansion), void (density_void.VoidChannels)
     and set (density_void.ChannelSet of production, derivative, density,
@@ -2405,6 +2411,9 @@ def load_noise_sim(path: str | Path) -> dict:
     material, geometry = base['material']['config'], base['geometry']['config']
     G, n_cells, length = material['groups'], geometry['n_cells'], geometry['length_cm']
     flowing = base.get('flowing') is not None
+    if 'critical_state' in case and not flowing:
+        raise ConfigError('critical_state: needs a flowing base case (a stagnant system is '
+                          'exactly critical on every mesh, so there is no state to choose)')
     freq = case['frequency']
     if isinstance(freq['n_points'], bool) or not isinstance(freq['n_points'], int):
         raise ConfigError(f'frequency n_points must be an integer, not {freq["n_points"]!r}')
@@ -2610,6 +2619,8 @@ def load_noise_sim(path: str | Path) -> dict:
     if feedback is not None:                  # absent: hashes as before the block existed
         resolved['feedback'] = feedback
         physics['feedback'] = feedback
+    if 'critical_state' in case:              # absent: the default 'continuous', not hashed
+        resolved['critical_state'] = physics['critical_state'] = case['critical_state']
     return {'name': case['name'], 'source_path': str(path), 'outputs': case['outputs'],
             'base_case': base, 'base_case_path': str(base_path),
             'groups': G, 'n_cells': n_cells, 'length_cm': length,
@@ -2617,6 +2628,7 @@ def load_noise_sim(path: str | Path) -> dict:
             'frequency': dict(freq), 'modes': modes, 'detectors': detectors,
             'source_csd': src, 'detector_noise': noise_cfg, 'band_variances': bands,
             'output_convention': dict(case['output_convention']), 'verification': ver,
-            'feedback': feedback, 'verified_band_rad_s': verified_band_rad_s,
+            'feedback': feedback, 'critical_state': case.get('critical_state'),
+            'verified_band_rad_s': verified_band_rad_s,
             'resolved_config': resolved, 'physics_sha256': config_hash(physics),
             'sha256': config_hash(resolved)}

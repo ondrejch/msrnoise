@@ -60,7 +60,10 @@ CORE_SYMBOLS = ('scipy_openblas_get_corename64_', 'scipy_openblas_get_corename',
                 'openblas_get_corename64_', 'openblas_get_corename')
 OMEGA = (1e-4, 1e-2, 1.0, 1e2)
 R_T = 0.9
-DROP = frozenset({'environment', 'wall_time_s'})
+#: Keys left out of every record digest. 'answer_error' (the estimated error of the
+#: answers) came after the stored base records; every other key is compared, so a record
+#: that differs in anything else still fails.
+DROP = frozenset({'environment', 'wall_time_s', 'answer_error'})
 #: The package version is masked in every record: each ``msrnoise_version``
 #: value is digested as VERSION_MASK, the value that every stored base record
 #: carries, so the stored digests stand and the digests do not depend on the

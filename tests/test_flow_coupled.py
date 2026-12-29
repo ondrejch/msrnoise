@@ -370,7 +370,7 @@ class FlowInterfaceTests(unittest.TestCase):
             pf, _ = flowing.solve_coupled_arrays(m, Dcells, 2.2e5, .015, 0.,
                                                  20., BC_PRE, 0., None, 1., source_n=src)
             ref, _ = flowing.steady_source_cell_averages(medL, BC_PRE, L, None, 1., m,
-                                                         source_n=.5, source_sin={'0': (1., ks)},
+                                                         source_n=.5, source_sin={0: (1., ks)},
                                                          regions=regions)
             errs.append(np.abs(pf-ref).max()/np.abs(ref).max())
         self.assertLess(errs[0], 2e-3)
@@ -424,7 +424,7 @@ class FlowSourceTests(unittest.TestCase):
         for n in (32, 64, 128):
             m = mesh.slab_1d(L, n)
             ref, _ = flowing.steady_source_cell_averages(MED, PRE, L, TAU, 1., m,
-                                                         source_n=.5, source_sin={'0': (1., ks)})
+                                                         source_n=.5, source_sin={0: (1., ks)})
             src = .5 + np.sin(ks*m.cell_centers)
             pf, _ = flowing.solve_coupled(m, MED, PRE, 0., TAU, 1., source_n=src)
             errs.append(np.abs(pf-ref).max()/np.abs(ref).max())

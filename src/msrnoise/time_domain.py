@@ -2025,6 +2025,15 @@ def _apply_detectors(td: TimeDomainSystem, dets: tuple, dx_phi: np.ndarray,
     return out
 
 
+def _require_finite(t_last: float, *arrays) -> None:
+    """FloatingPointError unless the last state and the detector series of a
+    run are finite. Once, at the end: every step takes the state before it,
+    so a value that is not finite stays in the state to the last step."""
+    if not all(np.all(np.isfinite(a)) for a in arrays):
+        raise FloatingPointError('non-finite state or detector series at the '
+                                 f'end of the run (t = {t_last!r} s)')
+
+
 def _steady_values(td: TimeDomainSystem, dets: tuple) -> np.ndarray:
     """The steady detector readings y0 (D,): ``Detector.steady`` on the base
     system; on a per-cell system ``sum_g,i w_gi phi0_gi`` (recorded only,
@@ -2129,7 +2138,11 @@ def integrate(td: TimeDomainSystem, mode, forcing, *, dt: float | None = None,
     decimated samples ``t_all`` and ``dx_all`` (S, n*(G+C)), ``y_all``,
     ``phi0_detectors``, ``m``, ``dt``, ``steps``, ``record`` (the
     inputs and flags, including the environment entry), and the descriptions of the
-    forcing plan.
+    forcing plan. A run whose state or detector series is not finite raises:
+    FloatingPointError at the end, or with a nonzero feedback model at the
+    first step whose state is not finite; before that, the ValueError of a
+    detector that reads such a state, or of a chord-Newton iteration that
+    does not converge.
 
     feedback (keyword-only): a
     ``feedback.FeedbackModel`` (or the system's own model): the augmented
@@ -2411,6 +2424,7 @@ def _integrate_landed(td: TimeDomainSystem, plan: _ModePlan, mode, args: dict,
         if step_hook is not None:
             step_hook(k, t_k, x, dnu_k,
                       (k + 1 - w_first) if in_win else None, dec_slot)
+    _require_finite(steps*dt, x, y_win, y_all)
     wall = time.perf_counter() - started
     record = dict(
         inputs=dict(mode=mode.describe(),
@@ -2792,6 +2806,7 @@ def _integrate_flow(td: TimeDomainSystem, mode: VelocityMode, forcing, *, dt, N,
                 y_all[_dec_i] = _real_if_exact(_apply_detectors(
                     td, dets, x[:nG].reshape(G, n), y0s))
             _dec_i += 1
+    _require_finite(float(t_k[-1]), x, y_win, y_all)
     wall = time.perf_counter() - started
 
     loop_time = None
@@ -3179,6 +3194,7 @@ def _integrate_zero(td, aug, plan, mode, args, *, linear, window, extra_source,
     out = _integrate_landed(td, plan, mode, args, linear=linear, window=window,
                             extra_source=extra_landed, history=hist_landed,
                             started=started, step_hook=hook)
+    _require_finite(out['steps']*out['dt'], state['theta'])
     out['theta'] = theta_win
     out['T_outlet'] = theta_win[:, nT - 1].copy()
     out['theta_all'] = theta_all
@@ -3376,6 +3392,7 @@ def _integrate_feedback(td, aug, plan, mode, args, *, linear, window,
                 y_all[_dec_i] = _apply_detectors(td, dets, z[:nG].reshape(G, n),
                                                  y0s)
             _dec_i += 1
+    _require_finite(steps*dt, z, y_win, y_all)
     wall = time.perf_counter() - started
     chord = (None if linear else dict(iterations_max=int(it_max),
                                       iterations_max_step=it_max_step,

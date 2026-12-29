@@ -952,8 +952,8 @@ def _gate_arrays(z) -> dict:
 @pytest.mark.parametrize('key', T_KEYS)
 @pytest.mark.parametrize('bad', [np.nan, np.inf])
 def test_finite_gate_covers_the_temperature_spectra(runs, key, bad):
-    """IS-D5: a non-finite S_T_outlet or S_T_inlet fails the finiteness gate
-    at its omega (and only that gate); the clean arrays pass."""
+    """IS-D5: a non-finite S_T_outlet or S_T_inlet fails the finiteness check
+    at its omega (and only that check); the clean arrays pass."""
     a = _gate_arrays(runs['ex']['z'])
     g0 = run_noise.evaluate_gates(a, 1.0e-10)
     assert _failing(g0) == set() and set(T_KEYS) <= set(g0['finite']['arrays'])
@@ -997,10 +997,10 @@ def test_failed_solve_leaves_nan_temperature_spectra_rows(tmp_path, monkeypatch)
 
 def test_is1_no_git_member_sets(runs):
     """IS-1 without git (CI's shallow checkout): the earlier feedback example's
-    npz members are those of the earlier tree plus S_T_outlet and S_T_inlet;
+    npz members are those of the earlier tree plus S_T_outlet, S_T_inlet, and answer_error;
     the CI windows case's are the earlier set without the feedback members;
     both exit 0."""
     assert runs['fb_ex']['rc'] == 0 and runs['ex2']['rc'] == 0
-    assert set(runs['fb_ex']['z']) == EARLIER_FEEDBACK_MEMBERS | set(T_KEYS)
+    assert set(runs['fb_ex']['z']) == EARLIER_FEEDBACK_MEMBERS | set(T_KEYS) | {'answer_error'}
     assert set(runs['ex2']['z']) == EARLIER_FEEDBACK_MEMBERS - FEEDBACK_ONLY
-    assert set(runs['ex']['z']) == EARLIER_FEEDBACK_MEMBERS | set(T_KEYS)
+    assert set(runs['ex']['z']) == EARLIER_FEEDBACK_MEMBERS | set(T_KEYS) | {'answer_error'}

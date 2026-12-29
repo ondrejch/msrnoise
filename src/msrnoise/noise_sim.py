@@ -149,6 +149,8 @@ UNIT_TEXT = {RELATIVE: 'delta X/X (dimensionless)',
 
 
 def _check_omega(omega) -> float:
+    if spectra._holds_bool(omega):
+        raise ValueError(f'omega must be a real number (rad/s), not a bool value, got {omega!r}')
     w = float(omega)
     if not np.isfinite(w) or w <= 0:
         raise ValueError(f'omega = {omega!r} rad/s: omega must be finite and > 0 '
@@ -1229,11 +1231,12 @@ class Detector:
 # ---------------------------------------------------------------------------
 
 def _backward_error(a, x: np.ndarray, b: np.ndarray) -> float:
-    """Componentwise (Oettli-Prager) backward error, as run_case."""
+    """Componentwise (Oettli-Prager) backward error, as run_case (a row whose
+    residual and denominator are 0 reads 0; NaN stays NaN)."""
     denominator = abs(a)@abs(x)+abs(b)
     residual = abs(a@x-b)
     return float(np.max(np.divide(residual, denominator,
-                                  out=np.zeros_like(residual), where=denominator > 0)))
+                                  out=np.zeros_like(residual), where=denominator != 0)))
 
 
 def _solve_stagnant(system: NoiseSystem, forcings, w: float):

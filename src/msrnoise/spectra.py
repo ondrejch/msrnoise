@@ -434,6 +434,7 @@ def band_variance(f_hz, density, band_hz=None, verified_min_hz=None,
         raise ValueError(f'rule must be one of {BAND_RULES}')
     if below_band not in BELOW_BAND:
         raise ValueError(f'below_band must be one of {BELOW_BAND}')
+    _refuse_bool(density, 'density')
     d = np.asarray(density)
     if d.ndim < 1 or d.shape[0] != f.size or not np.all(np.isfinite(d)):
         raise ValueError('density must be finite with one entry per f_hz value on axis 0')

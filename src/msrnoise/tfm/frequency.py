@@ -51,7 +51,13 @@ Numerics:
   (explicit conjugation, ``trans='H'``) and ``K = y^H Q``.
 * The componentwise (Oettli-Prager) backward error of every solve against
   the assembled ``I - K(s)`` is recorded per omega,
-  ``max_i |b - A x|_i / (|A| |x| + |b|)_i``.
+  ``max_i |b - A x|_i / (|A| |x| + |b|)_i``. In an adjoint solve a state
+  that no path of couplings joins to the detector has the exact value 0, but
+  the LU can leave about 1e-20 there, which reads as an error of 1. Where
+  the error of an adjoint solve exceeds ``DEFLATE_BE_MAX``, these states
+  (found from the nonzero pattern alone, :func:`_uncoupled`) are set to 0
+  and ``K`` and the error are formed again, before the choice of the plain
+  LU.
 
 Modes (:mod:`msrnoise.tfm.modes`): ``source``, ``production_scaling``
 (the nu mode) and ``absorption`` (closure B), plus the flagged variants
@@ -242,9 +248,48 @@ def _refined(lu, bmat, b, adjoint):
     return x
 
 
+def _uncoupled(a, rh) -> np.ndarray:
+    """Per column of rh, the states whose value in the solution of
+    ``A^H y = rh`` is exactly 0: rh is 0 there, and their rows of A^H have
+    nonzero entries only at such states (the largest such set). Boolean,
+    shape of rh; from the nonzero pattern alone, no size of y enters.
+
+    On such a set Z the equations read ``A_ZZ^H y_Z = 0``, and A_ZZ is regular
+    because A is block triangular and regular, so y_Z = 0. The deflated system
+    (column p of A replaced, an entry of the right-hand side at p) has the
+    same solution, also with p in Z: with ``(I - K0) x0 = 0`` its row p is the
+    sum of the rows of ``A^H y = rh`` with the weights x0, over conj(sigma),
+    and x0_p > 0.
+
+    The other states are those reached from the nonzeros of rh along the
+    entries of A (from row j to column i where A_ji is not 0); each row is
+    read once per column of rh."""
+    if isinstance(a, np.ndarray):
+        nonzero = a != 0
+
+        def reached(rows):
+            return np.flatnonzero(nonzero[rows].any(axis=0))
+    else:
+        pattern = a.tocsr(copy=True)
+        pattern.eliminate_zeros()
+
+        def reached(rows):
+            return np.unique(pattern[rows].indices)
+    coupled = rh != 0
+    for c in range(rh.shape[1]):
+        new = np.flatnonzero(coupled[:, c])
+        while new.size:
+            i = reached(new)
+            new = i[~coupled[i, c]]
+            coupled[new, c] = True
+    return ~coupled
+
+
 def _solve_one(a, bmat, q, r, direct, x0, p, sigma, deflated, adjoint):
     """One factorization of bmat (a itself, or a with column p replaced) and
-    the K block, with the componentwise backward error against a."""
+    the K block, with the componentwise backward error against a. An adjoint
+    solve above DEFLATE_BE_MAX is judged again with its uncoupled states
+    (:func:`_uncoupled`) at their exact value 0; a non-finite y is not."""
     lu = _LU(bmat)
     if not adjoint:
         u = _refined(lu, bmat, q, False)
@@ -257,7 +302,13 @@ def _solve_one(a, bmat, q, r, direct, x0, p, sigma, deflated, adjoint):
     if deflated:
         rh[p] = np.conj(1.0 / sigma) * (x0 @ r.conj().T)
     y = _refined(lu, bmat, rh, True)
-    return y.conj().T @ q + direct, backward_error(a.conj().T, y, r.conj().T), lu.kind
+    be = backward_error(a.conj().T, y, r.conj().T)
+    if be > DEFLATE_BE_MAX and np.isfinite(y).all():
+        zero = _uncoupled(a, r.conj().T)
+        if zero.any():
+            y[zero] = 0.0
+            be = backward_error(a.conj().T, y, r.conj().T)
+    return y.conj().T @ q + direct, be, lu.kind
 
 
 def solve(op, omega, modes=None, detectors=None, *, adjoint=None, deflate=None) -> Response:

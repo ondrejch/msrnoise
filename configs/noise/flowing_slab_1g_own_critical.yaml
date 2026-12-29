@@ -1,0 +1,65 @@
+# The shipped 1-G flowing slab (base case t1_flowing_slab_1g: u = 20 cm/s,
+# 100 cm, 512 cells, 8 s loop) at very low frequency, with the discrete
+# system made exactly critical (critical_state: own). Without feedback the
+# response of a critical reactor grows as 1/omega toward zero frequency.
+# The default state (critical_state absent, or continuous) is off the
+# discrete system's own critical point by 8.85e-7 and levels off instead: at
+# 1e-6 rad/s its response is a factor of about 29 smaller. At the highest
+# frequency here, 1e-2 rad/s, the two states differ by 0.3 %.
+#
+# The option matters at low frequency without feedback, or with feedback at
+# low power. Below about 0.2 rad/s own is the closer one without feedback;
+# from 0.25 to 0.5 rad/s up (it depends on the loop) the default usually is,
+# but there the two differ by a few tenths of a percent at most on 512
+# cells; the difference grows with the cell width. With feedback the
+# difference also grows as the power falls: on this slab with the
+# feedback data of flowing_slab_1g_feedback.yaml, 0.078 % at 8 MW, 0.44 % at
+# 0.8 MW, 3.3 % at 80 kW, and 33 % at 8 kW (largest from 1e-6 to 10 rad/s).
+#
+# Every frequency is below the band in which the base case is verified,
+# [0.1, 1e3] rad/s, and carries below_verified_band. YAML exponents are
+# signed.
+name: flowing_slab_1g_own_critical
+description: >-
+  1-G flowing slab made exactly critical, upstream and downstream window
+  detectors (own), a uniform relative absorption mode, white source, very
+  low frequency.
+base_case: ../cases/t1_flowing_slab_1g.yaml
+critical_state: own
+frequency:
+  unit: rad/s
+  min: 1.0e-6
+  max: 1.0e-2
+  n_points: 17
+  spacing: log
+modes:
+  - name: A_uniform
+    description: uniform relative absorption (delta sigma_a / sigma_a)
+    terms:
+      - kind: absorption
+        shape:
+          kind: uniform
+detectors:
+  - name: upstream
+    kind: window
+    x_lo_cm: 0.0
+    x_hi_cm: 25.0
+    normalization: own
+  - name: downstream
+    kind: window
+    x_lo_cm: 75.0
+    x_hi_cm: 100.0
+    normalization: own
+source_csd:
+  # (delta sigma_a / sigma_a)^2 per Hz, one-sided
+  kind: white
+  unit:
+    per: Hz
+    sides: one
+  level: 1.0e-6
+output_convention:
+  per: Hz
+  sides: one
+outputs:
+  format: npz
+  dir: 00runs/noise/flowing_slab_1g_own_critical

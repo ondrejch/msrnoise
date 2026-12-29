@@ -41,7 +41,8 @@ FV definitions, never from the code under test or its records:
   coherence; per-cell broadcast against the uniform path.
 * PL.6: the propagating flag on the slowest listed (x-z) or flowing (r-z)
   column at omegas between the columns' own bounds sqrt(2 lambda u eps/dz)
-  (computed here), and the refusals of the API list.
+  (computed here), the r-z flag of an axial mesh that does not resolve the
+  carried pattern (omega dz/u > 0.5), and the refusals of the API list.
 
 Default suite only (each test under a few seconds on the reference machine; no stored run
 records). Roundoff values are junit properties with their margins; no
@@ -59,6 +60,7 @@ import scipy.sparse as sp
 
 from msrnoise import config, fv2d, modal, noise_field, spectra
 from msrnoise import noise_sim as ns
+from msrnoise.mesh import Mesh1D
 from test_fv2d_cells import my_dense, my_metric
 
 REPO = Path(__file__).resolve().parents[1]
@@ -857,8 +859,10 @@ def test_c26_rz_flag_on_the_slowest_flowing_column():
     """r-z: _rz_propagating_flags, the slowest flowing column: U4 (16 cm/s
     slowest, bound 0.0634 rad/s at dz 12.5 cm) flags 0.066 rad/s; with the
     outer ring stagnant (U4s, slowest flowing 19 cm/s, bound 0.0691 rad/s)
-    it does not, and 0.07 is flagged by both; an absorption-only set flags
-    nothing."""
+    it does not, and 0.07 is flagged by both. An absorption-only set is
+    flagged only where the axial mesh does not resolve the carried pattern,
+    omega dz/u > 0.5. By hand, with dz 12.5 cm and 16 cm/s: 0.039, 0.052,
+    0.055, and 0.78 at 0.05, 0.066, 0.07, and 1 rad/s, so only the last."""
     lam = float(material('msr_1g_flowing')[1][0]['lambda'])
     dz = H/8
     assert omega_res(16.0, lam, dz) < 0.066/1.03
@@ -874,7 +878,145 @@ def test_c26_rz_flag_on_the_slowest_flowing_column():
     assert a['propagating_unverified'].tolist() == [False, True, True, True]
     assert b['propagating_unverified'].tolist() == [False, False, True, True]
     c = fv2d.column_field_csd(u4, dets, ab, None, np.ones((15, 1)), om)
-    assert not c['propagating_unverified'].any()
+    assert [round(w*dz/16.0, 3) for w in om] == [0.039, 0.052, 0.055, 0.781]
+    assert c['propagating_unverified'].tolist() == [False, False, False, True]
+
+
+GRADED_Z = (0.0, 4.0, 20.0, 52.0, 84.0, 100.0)          # cells of 4, 16, 32, 32, and 16 cm
+
+
+def graded_rings(precursors=None):
+    """Rings of 64, 32, and 16 cm/s and a stagnant one, one column each, on
+    the axial cells of GRADED_Z. k dz = omega 32/16 = 0.5 at 0.25 rad/s for
+    the slowest flowing ring, without rounding."""
+    med, pre = material('msr_1g_flowing')
+    pre = pre if precursors is None else precursors
+    z = np.array(GRADED_Z)
+    grid = fv2d.grid_rz(40.0, r_edges=[0.0, 10.0, 20.0, 30.0, 40.0],
+                        z_mesh=Mesh1D(0.5*(z[1:]+z[:-1]), np.diff(z), H))
+    media = [med, med, med, blanket(med)]
+    cells = fv2d.ring_cells(grid, grid.x_edges, media)
+    return fv2d.system_2d(grid, [64.0, 32.0, 16.0, 0.0], 'channel', None, pre, cells=cells,
+                          loop_time_s=TAU, verified_band_rad_s=BAND)
+
+
+def carried_flags(s2, terms, om, columns=None):
+    det = [modal.DiskInCoreDetector('i', 5.0, 0.0, 40.0, 60.0)]
+    n = 3 if columns is None else len(columns)
+    r = fv2d.column_field_csd(s2, det, terms, columns, np.ones((n, 1)), om)
+    return r['propagating_unverified'].tolist(), r['propagating_verification']
+
+
+@pytest.mark.filterwarnings('error')
+def test_rz_flag_where_the_axial_mesh_does_not_resolve_the_pattern():
+    """The flag is raised where omega max(dz)/min(u) > 0.5, over the widest
+    axial cell and the slowest listed column: not at 0.5 itself, but at the
+    next float. Neither the stagnant ring nor a column that is not listed
+    enters. Terms without fission are judged alike."""
+    s2 = graded_rings()
+    absorption = (ns.Term('absorption', ns.uniform(), 0, 'relative', -1.0),)
+    for columns, limit in ((None, 0.25), ([0, 1, 2], 0.25), ([2], 0.25), ([0, 1], 0.5),
+                           ([0], 1.0)):
+        om = [0.01, 0.9*limit, limit, np.nextafter(limit, 1e9), 1.1*limit, 40.0]
+        flag, record = carried_flags(s2, absorption, om, columns)
+        assert flag == [False, False, False, True, True, True], columns
+        assert record['k_dz_bound'] == 0.5
+        assert record['k_dz_max'] == pytest.approx(0.5*40.0/limit, rel=1e-15)
+        assert record['fission_term'] is False and 'k dz' in record['rule']
+
+
+@pytest.mark.filterwarnings('error')
+def test_rz_flag_joins_the_rule_of_a_fission_term():
+    """A fission term keeps its own limit, sqrt(2 lambda u eps/dz) of the
+    slowest ring, far below that of the mesh. Without precursors that limit
+    is not defined: every omega is flagged with fission, and absorption
+    only above the limit of the mesh."""
+    s2 = graded_rings()
+    fission = (ns.Term('fission', ns.uniform(), 0, 'relative', -1.0),)
+    absorption = (ns.Term('absorption', ns.uniform(), 0, 'relative', -1.0),)
+    lam = min(float(p['lambda']) for p in material('msr_1g_flowing')[1])
+    limit = omega_res(16.0, lam, 32.0)
+    assert limit < 0.2
+    om = [0.9*limit, 1.1*limit, 0.25, 0.3]
+    assert carried_flags(s2, fission, om)[0] == [False, True, True, True]
+    assert carried_flags(s2, fission+absorption, om)[0] == [False, True, True, True]
+    assert carried_flags(s2, absorption, om)[0] == [False, False, False, True]
+    bare = graded_rings(precursors=[])
+    assert carried_flags(bare, fission, om)[0] == [True]*4
+    assert carried_flags(bare, absorption, om)[0] == [False, False, False, True]
+
+
+def rz_flag_records():
+    """The record of an r-z flag from both functions that write one, on the
+    uniform cylinder, a void at 10 cm/s in the second function."""
+    med, pre = material('msr_1g_flowing')
+    s2 = fv2d.system_2d(fv2d.grid_rz(40.0, 100.0, 4, 4), np.full(4, 20.0), 'channel', med, pre,
+                        loop_time_s=TAU, verified_band_rad_s=BAND)
+    det = [modal.DiskInCoreDetector('i', 5.0, 0.0, 40.0, 60.0)]
+    ab = (ns.Term('absorption', ns.uniform(), 0, 'relative', -1.0),)
+    a = fv2d.column_field_csd(s2, det, ab, None, np.ones((4, 1)), [0.1, 1.0])
+    b = fv2d.rz_propagating_kernel(s2, det, ab, [modal.disk_channel(20.0, 0.0, 5.0)],
+                                   [0.1, 1.0], m_max=1, u_p=10.0)
+    return {'column_field_csd': (a, 20.0), 'rz_propagating_kernel': (b, 10.0)}
+
+
+def test_the_record_of_an_rz_flag_says_what_it_judged():
+    """The record names both rules with their quantities, the limit itself,
+    which cell and which speed enter, and why the limit is 0.5: the error
+    it quotes is (k dz)^2/24 at that limit. Only these words are fixed."""
+    assert fv2d.K_DZ_MAX == 0.5 and 0.5**2/24 == pytest.approx(1e-2, rel=0.05)
+    for name, (r, speed) in rz_flag_records().items():
+        record = r['propagating_verification']
+        assert r['propagating_unverified'].tolist() == [False, 25.0/speed > 0.5], name
+        assert record['k_dz_max'] == pytest.approx(25.0/speed, rel=1e-15), name
+        rule, basis = record['rule'], record['basis']
+        for text in ('fission term', 'advected_omega_res', 'k dz = omega dz/u_p > 0.5',
+                     'widest axial cell', 'slowest carrier speed'):
+            assert text in rule, (name, text)
+        for text in ('noise_field._propagating_flags', 'k dz rule', '(k dz)^2/24', 'midpoint',
+                     '1e-2 at k dz = 0.5'):
+            assert text in basis, (name, text)
+
+
+def test_the_limit_of_the_mesh_is_one_percent_of_the_cell_average():
+    """Why 0.5: the average of exp(-i k z) over a cell falls short of the
+    wave at its midpoint by (k dz)^2/24, 1.04 % there. The averages are
+    integrals by quadrature; the factor of the kernel has the same ones."""
+    s2 = graded_rings()
+    z, u = np.array(GRADED_Z), 16.0
+    x, q = np.polynomial.legendre.leggauss(30)
+
+    def loss(omega):
+        nodes = 0.5*(z[1:]+z[:-1])[:, None]+0.5*np.diff(z)[:, None]*x
+        mean = np.exp(-1j*omega/u*nodes)@q/2
+        mid = np.exp(-1j*omega/u*0.5*(z[1:]+z[:-1]))
+        cov = noise_field.PropagatingCovariance(fv2d._views(s2)[2], 1.0, u)
+        assert np.abs(cov.factor(omega)-mean).max() < 1e-13
+        return np.abs(mean/mid-1.0)
+    at = loss(0.25)
+    assert at.argmax() == 2 and at.max() == pytest.approx(0.0104, abs=1e-4)
+    assert loss(0.5).max() == pytest.approx(4*0.0104, rel=0.05)
+    assert loss(0.125).max() < 0.003
+
+
+def test_xz_flags_keep_their_own_rule():
+    """The limit k dz = 0.5 belongs to r-z. On an x-z mesh of 1024 cells an
+    absorption at 20 rad/s in a column of 2 cm/s has k dz = 0.98 and is not
+    flagged; above 30 rad/s it is, as by noise_field.field_csd."""
+    med, pre = material('msr_1g_flowing')
+    s2 = fv2d.system_2d(fv2d.grid_xz(W_XZ, H, 2, 1024), [2.0, 20.0], 'channel', med, pre,
+                        loop_time_s=TAU, verified_band_rad_s=BAND)
+    det = [modal.InCoreDetector('iu', modal.transverse_uniform(), 'uniform')]
+    ab = (ns.Term('absorption', ns.uniform(), 0, 'relative', -1.0),)
+    om = np.array([0.5, 20.0, 30.0, 30.5])
+    assert 20.0*(H/1024)/2.0 > 0.97
+    r = fv2d.column_field_csd(s2, det, ab, None, np.ones((2, 1)), om)
+    assert r['propagating_unverified'].tolist() == [False, False, False, True]
+    assert 'k_dz_max' not in r['propagating_verification']
+    view = fv2d._views(s2)[0]
+    want, _ = noise_field._propagating_flags(
+        view, ab, noise_field.PropagatingCovariance(view, 1.0, 2.0), om)
+    assert np.array_equal(r['propagating_unverified'], want)
 
 
 def test_c26_plenum_parameter_refusals():

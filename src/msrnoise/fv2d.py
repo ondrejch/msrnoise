@@ -130,7 +130,8 @@ the radial cell holding r_d), DiskPatchDetector and DiskStandoffDetector
 partial-sum checkpoints; ``rz_propagating_kernel`` gives the rank-1
 factors K_T w of fields carried along z on disk shapes (tracers, for example;
 flagged ``propagating_unverified`` above ``advected_omega_res`` when the
-term set holds a fission term);
+term set holds a fission term, and, for any term set, where the axial mesh
+does not resolve the carried pattern, omega dz/u_p > ``K_DZ_MAX``);
 ``rz_static_readings`` the static readings.
 
 Public r-z building blocks (wrappers over the
@@ -321,6 +322,8 @@ PHI0_NORMALIZATION = ('sum_g sum_cells (s nu_sigma_f,g) phi0_g dx dz = 1 per uni
 
 CELLS_DOC = 'docs/METHODS.md, "Two dimensions"'
 CELL_MEDIA_KEYS = ('D', 'v', 'sigma_a', 'nu_sigma_f', 'chi_prompt', 'scatter', 'D_z')
+MEDIUM_KEYS = ('D', 'v', 'sigma_a', 'nu_sigma_f', 'u', 'scatter', 'chi_prompt')
+PRECURSOR_KEYS = ('beta', 'lambda', 'chi')
 ANISO_DOC = 'docs/METHODS.md, "Two dimensions"'
 FACE_K_CLAUSE = ('; where both the column widths and D differ (exact float !=) the face '
                  'conductance is K A_f, K = 2 D_i D_(i+1)/(dx_i D_(i+1) + dx_(i+1) D_i) '
@@ -1550,7 +1553,9 @@ class System2D:
         return self._cache['F']
 
     def steady_block(self, scale: float | None = None) -> sp.csc_matrix:
-        """A(f) = A0 - f F (default f = nu_scale)."""
+        """A(f) = A0 - f F (default f = nu_scale). A bool scale is refused."""
+        if spectra._holds_bool(scale):
+            raise ValueError(f'scale must be a real number, not a bool value, got {scale!r}')
         f = self.nu_scale if scale is None else float(scale)
         return sp.csc_matrix(self.removal_block()-f*self.fission_block())
 
@@ -1564,7 +1569,10 @@ class System2D:
         (the term -D m^2/c_i^2; a mixed inlet couples m = 0 only, so
         inlet_gain acts on m = 0 only); 0 in x-z. A 'plenum' inlet:
         the bypass part at every order, the mixed part
-        on m = 0 only; inlet_gain refused."""
+        on m = 0 only; inlet_gain refused. A bool omega is refused."""
+        if spectra._holds_bool(omega):
+            raise ValueError(f'omega must be a real number (rad/s), not a bool value, got '
+                             f'{omega!r}')
         return _assemble(self.grid, self._p, self.precursors, self.profile, self.inlet,
                          self.loop_time_s, self.return_fraction, self.faces_x,
                          self.faces_z, self.critical_nu_sigma_f, float(omega),
@@ -1745,6 +1753,15 @@ def _criticality(sys2: System2D) -> dict:
                 timing=dict(assemble_s=t1-t0, lu_s=t2-t1, eigs_s=t3-t2))
 
 
+def _refuse_bool_entries(entries: dict, keys: tuple, what: str) -> None:
+    """ValueError naming the entry for a bool in one of the keys of a medium
+    or precursor dict (scalar, list or object-array element;
+    ``spectra._holds_bool``): the cast to float would read True as 1.0."""
+    for key in keys:
+        if key in entries and spectra._holds_bool(entries[key]):
+            raise ValueError(f'{what} {key} must hold real numbers, not bool values')
+
+
 def system_2d(grid: Grid2D, profile, inlet: str, medium: dict | None = None,
               precursors: list[dict] | None = None, *, cells: dict | None = None,
               loop_time_s=None, return_fraction: float = 1.0,
@@ -1760,7 +1777,8 @@ def system_2d(grid: Grid2D, profile, inlet: str, medium: dict | None = None,
     media" of the module docstring); inlet: 'open' | 'channel' (loop_time_s
     a scalar or one per column, return_fraction r) | 'mixed' (one
     loop_time_s and r; flow-weighted outlet average); medium: a uniform
-    ``flowing`` medium dict (its u unused; a D_z key refused), or cells:
+    ``flowing`` medium dict (its u unused; a D_z key refused, and bool
+    values here and in precursors), or cells:
     per-cell media (exactly one of the two; the
     keys and rules of the module docstring, "Per-cell media"; an optional
     axial D_z, "Anisotropic D"); precursors: ``flowing``
@@ -1793,6 +1811,7 @@ def system_2d(grid: Grid2D, profile, inlet: str, medium: dict | None = None,
                              f'only ({ANISO_DOC}); pass the anisotropic medium as cells= '
                              '(broadcast per-cell arrays with D the transverse and D_z the '
                              'axial D)')
+        _refuse_bool_entries(medium, MEDIUM_KEYS, 'medium')
         p = flowing._group_arrays(medium)
     else:
         p = _cell_media(cells, grid)
@@ -1800,6 +1819,8 @@ def system_2d(grid: Grid2D, profile, inlet: str, medium: dict | None = None,
         raise ValueError('precursors must be a list of flowing precursor families (an empty '
                          'list for none)')
     precursors = [dict(q) for q in precursors]
+    for i, q in enumerate(precursors):
+        _refuse_bool_entries(q, PRECURSOR_KEYS, f'precursor family {i}')
     check_precursors(precursors)
     u = _profile(profile, grid.nx, stagnant=cells is not None)
     tau, r = _loop(inlet, loop_time_s, return_fraction, grid.nx)
@@ -3015,8 +3036,8 @@ def ring_profile(grid: Grid2D, ring_edges_cm, speeds_cm_s) -> np.ndarray:
     increasing) with the speeds u_1..u_q (finite, > 0, or exactly 0.0 for a
     stagnant ring, which system_2d takes with
     per-cell media only); every interior edge must be a cell face (within
-    1e-9 R), and a column takes the speed of the ring holding its
-    midpoint."""
+    1e-9 R), a column takes the speed of the ring holding its midpoint, and
+    a ring that holds no column midpoint is refused."""
     if not isinstance(grid, Grid2D) or grid.geometry != 'rz':
         raise ValueError('ring_profile takes an r-z grid (grid_rz)')
     R = grid.radius_cm
@@ -3050,21 +3071,30 @@ def _refuse_bool_speeds(speeds_cm_s) -> None:
 def _ring_index(grid: Grid2D, e: np.ndarray) -> np.ndarray:
     """(n_r,) the ring of each radial column (ring_profile's rule): every
     interior edge of e a cell face within 1e-9 R, the ring holding the
-    column's midpoint."""
+    column's midpoint. A ring that holds no midpoint (its two edges at one
+    face) is refused: its data would be dropped."""
     R = grid.radius_cm
     faces = grid.x_edges
     for v in e[1:-1]:
         if np.min(np.abs(faces-v)) > 1e-9*R:
             raise ValueError(f'ring edge {v} cm is not a cell face of the radial mesh')
     k = np.searchsorted(e, np.asarray(grid.x_mesh.cell_centers, dtype=float), side='right')-1
-    return np.clip(k, 0, e.size-2)
+    k = np.clip(k, 0, e.size-2)
+    held = np.zeros(e.size-1, dtype=bool)
+    held[k] = True
+    if not held.all():
+        j = int(np.argmin(held))
+        raise ValueError(f'ring {j} ({float(e[j])!r} to {float(e[j+1])!r} cm) holds no column '
+                         'midpoint of the radial mesh, so its data would be dropped')
+    return k
 
 
 def ring_cells(grid: Grid2D, ring_edges_cm, media) -> dict:
     """The per-cell media of rings on an r-z grid,
     the ``cells`` dict of ``system_2d``: rings as ``ring_profile`` (edges
     increasing from 0 to R, every interior edge a cell face within 1e-9 R, a
-    column takes the ring holding its midpoint); media one dict per ring
+    column takes the ring holding its midpoint, a ring that holds none is
+    refused); media one dict per ring
     with D, v, sigma_a, nu_sigma_f (a scalar for one group, else one value
     per group, length G, the same G in every ring), chi_prompt (required for
     G >= 2, one spectrum of length G; optional, exactly 1, for one group)
@@ -3646,7 +3676,8 @@ def rz_propagating_kernel(sys2: System2D, detectors, terms, shapes, omega_rad_s,
     S_in m m^H. Returns rz_kernel's keys with K (F, D, S) the factors,
     and propagating_unverified (F,) with its record
     propagating_verification (a fission term above advected_omega_res of
-    the slowest column, every omega when that bound is undefined)."""
+    the slowest column, every omega when that bound is undefined; any term
+    set where omega dz/u_p > K_DZ_MAX, the largest value as k_dz_max)."""
     _refuse_recirculating(sys2, 'fv2d.rz_propagating_kernel')
     _refuse_per_cell(sys2, 'fv2d.rz_propagating_kernel')     # before any argument check
     f_hz, omega, detectors, m_max, cps, ig = _rz_common(sys2, detectors, omega_rad_s, m_max,
@@ -3685,32 +3716,45 @@ def rz_propagating_kernel(sys2: System2D, detectors, terms, shapes, omega_rad_s,
     out['definition'] = ('m[d, c] = K_T,c w_c summed over the orders: per order the forcing '
                          'of the term set on shape c times w_c,k per axial cell (rank-1 '
                          'propagating factor at u_p[c]); rank-1 CSD S_in m m^H')
-    flag, record = _rz_propagating_flags(sys2, terms, omega)
+    flag, record = _rz_propagating_flags(sys2, terms, omega, up)
     out['propagating_unverified'] = flag
     out['propagating_verification'] = record
     return out
 
 
-def _rz_propagating_flags(sys2: System2D, terms, omega: np.ndarray) -> tuple:
+K_DZ_MAX = 0.5      # largest k dz = omega dz/u_p of a carried pattern left unflagged
+
+
+def _rz_propagating_flags(sys2: System2D, terms, omega: np.ndarray, u_p) -> tuple:
     """(propagating_unverified (F,), record) of an r-z propagating field:
     True where the term set holds a fission term
     and omega > advected_omega_res of the slowest column (every omega when
     that bound is undefined): the delayed-neutron source carried in the
-    void's own pattern rides the upwind precursor rows. The 1-D mesh and
-    30 rad/s parts of noise_field._propagating_flags (the 1-D exact-route
-    scope) are not applied."""
+    void's own pattern rides the upwind precursor rows. True also, for any
+    term set, where k dz = omega dz/u_p of the slowest carrier speed in u_p
+    and the widest axial cell exceeds K_DZ_MAX: the mesh does not resolve
+    the carried pattern (a cell average differs from the pattern by about
+    (k dz)^2/24, 1e-2 at 0.5). The 1-D mesh and 30 rad/s parts of
+    noise_field._propagating_flags (the 1-D exact-route scope) are not
+    applied."""
     fission = any(isinstance(t, noise_sim.Term) and t.kind == 'fission' for t in terms)
     res = advected_omega_res(sys2)
     bound = res['omega_res_rad_s']
     flag = np.zeros(omega.size, dtype=bool)
     if fission:
         flag = np.ones(omega.size, dtype=bool) if bound is None else omega > bound
+    k_dz = omega*float(np.max(sys2.grid.z_mesh.cell_widths))/float(np.min(u_p))
+    flag = flag | (k_dz > K_DZ_MAX)
     record = dict(rule=('propagating_unverified (r-z): a fission term and omega > '
                         'advected_omega_res of the slowest column (every omega when that '
-                        'bound is undefined)'),
+                        f'bound is undefined), or k dz = omega dz/u_p > {K_DZ_MAX}, dz the '
+                        'widest axial cell and u_p the slowest carrier speed'),
                   fission_term=fission, advected_omega_res=res,
+                  k_dz_max=float(np.max(k_dz)), k_dz_bound=K_DZ_MAX,
                   basis=('noise_field._propagating_flags, fission part; the 1-D '
-                         'mesh and 30 rad/s parts are the 1-D exact-route scope'))
+                         'mesh and 30 rad/s parts are the 1-D exact-route scope; the k dz '
+                         'rule: the average of exp(-i k z) over an axial cell differs from its '
+                         'midpoint value by about (k dz)^2/24, 1e-2 at k dz = 0.5'))
     return flag, record
 
 
@@ -4273,7 +4317,7 @@ def column_field_csd(sys2: System2D, detectors, terms, columns, factor, omega_ra
     with np.errstate(invalid='ignore', divide='ignore'):
         coh = np.where(den > 0, np.abs(Scol)**2/np.where(den > 0, den, 1.0), np.nan)
     if rz:
-        flag, record = _rz_propagating_flags(sys2, terms, omega)
+        flag, record = _rz_propagating_flags(sys2, terms, omega, speeds)
     else:
         slow = int(cols[np.argmin(speeds)])
         flag, record = noise_field._propagating_flags(

@@ -50,7 +50,7 @@ def solve_noise_sweep(mesh: Mesh1D, medium: dict, precursors: list[dict],
         denominator = abs(full_a)@abs(full_x)+abs(b)
         residual = abs(full_a@full_x-b)
         backward_error[k] = np.max(np.divide(residual, denominator,
-            out=np.zeros_like(residual), where=denominator > 0))
+            out=np.zeros_like(residual), where=denominator != 0))
     delta_phi = amplitude*response
     if not np.all(np.isfinite(response)) or not np.all(np.isfinite(backward_error)):
         raise FloatingPointError('non-finite noise solve')

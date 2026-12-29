@@ -286,8 +286,9 @@ def _group_count(D, n: int, groups=None, scatter=None, precursors=(),
     per group). A 1-D D of length n >= 2 next to an n x n scatter (or a
     per-cell n x n x n one), length-n precursor beta/chi or a chi_prompt
     for n groups (1-D of length n, or 2-D with n rows) would also read as
-    n groups: that raises ValueError (pass (G, n) arrays or groups=G). A D
-    of more than two dimensions raises ValueError."""
+    n groups: that raises ValueError (pass (G, n) arrays; a scalar D counts
+    as 1 group, so for G groups it also needs groups=G). A D of more than
+    two dimensions raises ValueError."""
     if np.ndim(D) > 2:
         raise ValueError(f'D must be a scalar, 1-D or (G, n), not {np.ndim(D)}-D '
                          f'of shape {np.shape(D)}')
@@ -308,7 +309,7 @@ def _group_count(D, n: int, groups=None, scatter=None, precursors=(),
             chi_prompt is not None and np.ndim(chi_prompt) in (1, 2)
             and np.shape(chi_prompt)[0] == n)
         if many:
-            raise ValueError(_ambiguous('D', n)+', or pass groups=G')
+            raise ValueError(_ambiguous('D', n)+'; a scalar D for G groups also needs groups=G')
         return 1
     return int(a.size)
 
@@ -4562,6 +4563,15 @@ def _precursor_source_layout(source_c, C: int, n: int) -> tuple[np.ndarray | Non
     return None, np.array([np.broadcast_to(e, (n,)) for e in entries], dtype=complex)
 
 
+def _sine_group(g, G: int) -> int:
+    """A group key of source_sin: an integer from 0 to G - 1, not a bool."""
+    if (isinstance(g, (bool, np.bool_)) or not isinstance(g, (int, np.integer))
+            or not 0 <= g < G):
+        raise ValueError(f'source_sin: the group key {g!r} must be an integer from 0 to '
+                         f'{G-1} (G = {G})')
+    return int(g)
+
+
 def steady_source_cell_averages(medium: dict, precursors: list[dict], length: float,
                                 loop_time_s: float | None, return_fraction: float,
                                 mesh: Mesh1D, source_n: float | np.ndarray = 0.0,
@@ -4580,7 +4590,8 @@ def steady_source_cell_averages(medium: dict, precursors: list[dict], length: fl
     array: pass (G, n)). Uniform (scalar, per group) sources go through
     the region composite, per-cell ones through the marched transition.
     source_sin: {group: (q0, kappa)} adds q0 sin(kappa x) to that group's
-    source. left / right: 'reflecting' (default) or 'zero_flux' faces.
+    source; group an integer from 0 to G - 1 (not a bool), else ValueError.
+    left / right: 'reflecting' (default) or 'zero_flux' faces.
     source_c: a precursor volume source in the FV
     solves' layout and convention (solve_coupled's source_c: one entry per
     family, a scalar or one value per cell, on the conservative row
@@ -4603,7 +4614,7 @@ def steady_source_cell_averages(medium: dict, precursors: list[dict], length: fl
     si = _source_inlet_arg(source_inlet, C)
     nc = mesh.n_cells
     sines = [] if source_sin is None else [
-        (int(g), float(q0), float(kappa)) for g, (q0, kappa) in source_sin.items()]
+        (_sine_group(g, G), float(q0), float(kappa)) for g, (q0, kappa) in source_sin.items()]
     q_group, q_cell = _source_layout(source_n, G, nc)
     q_list = None if q_group is None else [q_group]*len(reg)
     qkw: dict = {}
@@ -5034,7 +5045,10 @@ def green_function(medium: dict, precursors: list[dict], length: float,
     precursor-source column unchanged (see the comment above GREEN_FORMS;
     msrnoise.literature: one group G_grad2 = D G_D). form has no default.
     x0 on a region interface is refused for form='grad2' (D_j is two-valued
-    there). Returns {'phi': (G, nx) (1-D for one group), 'C': (C, nx)}."""
+    there). Returns {'phi': (G, nx) (1-D for one group), 'C': (C, nx)}.
+    At very high salt speeds the accuracy falls: on closed circuits at 1e+7
+    to 1e+9 cm/s the result was 1e-9 to 1.9e-6 (relative) off a
+    high-precision reference."""
     _green_form(form)
     r = point_source_response(medium, precursors, length, loop_time_s,
                               return_fraction, x, x0, omega, group=group,
@@ -5480,10 +5494,20 @@ def propagating_reference_cell_averages(medium: dict, precursors: list[dict],
     1.25 x the largest difference of each component (every group's flux and
     every family's C) relative to that component's own maximum, worst
     component; above _NULL_TOL = 1e-3: ValueError ("numerically
-    undetermined"). ValueError for omega = 0 (a critical system has no
-    response there), a non-finite omega or k, an invalid forcing, points
-    outside [0, L], and a layout over _MS_MAX_SEGS segments or a singular
-    system.
+    undetermined"). source_inlet has no limit of its own: an error of it in
+    one of the two solves is covered through its effect on the response, not
+    to 1e-3 of itself. An error that both solves share is not seen, so the
+    true error of an accepted response can exceed 1e-3: up to 6e-2 was found
+    with loop_transit='modulated' above about 5e+3 cm/s at low omega, and it
+    does so for every option, the default included, below about 1e-7 rad/s.
+    Example (one group, advective, modulated): u = 5.6e+7 cm/s and omega =
+    4.4e-5 rad/s give a true error of 5.7e-2 at an error_estimate of 8.8e-5.
+    Checked range (one group): u = 1 to 1000 cm/s, loop time 0.5 to 100 s,
+    omega = 1e-5 to 1e+3 rad/s, 1 to 6 families, total delayed fraction
+    2.5e-3 to 1.6e-2; the largest true error of 583 accepted calls was
+    5.9e-5. ValueError for omega = 0 (a critical system has no response
+    there), a non-finite omega or k, an invalid forcing, points outside
+    [0, L], and a layout over _MS_MAX_SEGS segments or a singular system.
 
     Returns dict: phi (cell averages; 1-D for one group, else (G, n)), C
     (per family), phi_x / C_x (point values at x, (G, nx) or 1-D for one

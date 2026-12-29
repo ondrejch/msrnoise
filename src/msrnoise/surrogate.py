@@ -1825,13 +1825,20 @@ def _critical_measures(A_crit, B, k: float, x0: np.ndarray) -> tuple[float, floa
     ratio = ||A_crit x0|| / ||F x0||, F x0 = -B x0 / k (max norms; inf when
     F x0 = 0), and the componentwise backward error
     cw = max_i |A_crit x0|_i / (|A_crit| |x0|)_i with 0/0 counted as 0 and
-    x/0 as inf (the rule of tfm.operator._null_residual)."""
+    x/0 as inf (the rule of tfm.operator._null_residual). Both are inf when
+    x0, the residual A_crit x0, F x0, or |A_crit| |x0| is not finite."""
     r = A_crit@x0
+    if not (np.all(np.isfinite(x0)) and np.all(np.isfinite(r))):
+        return float('inf'), float('inf')
     fis = -(B@x0)/k
+    if not np.all(np.isfinite(fis)):
+        return float('inf'), float('inf')
     den = float(np.abs(fis).max())
     ratio = float(np.abs(r).max())/den if den > 0 else float('inf')
     num = np.abs(r)
     cden = abs(A_crit)@np.abs(x0)
+    if not np.all(np.isfinite(cden)):
+        return float('inf'), float('inf')
     with np.errstate(divide='ignore', invalid='ignore'):
         q = np.where(cden > 0, num/np.where(cden > 0, cden, 1.0),
                      np.where(num > 0, np.inf, 0.0))
@@ -2093,8 +2100,9 @@ def static_state(surrogate: SurrogateSet, m: int = 8, *, u: float = STAGNANT_U) 
     set's per-cell (G, G, n) scatter and chi_prompt, its precursors()),
     zero-flux faces and an open inlet; u the stagnant limit 1e-8 cm/s by
     default. The record adds the D13 labels (normalization
-    STATE_NORMALIZATION), the surrogate sha256, m, u and STATIC_NOTE; the
-    state's region (n,) maps each cell to its set region."""
+    STATE_NORMALIZATION; for another u the fuel items of the stagnant limit
+    and of a loop are dropped, _state_labels), the surrogate sha256, m, u and
+    STATIC_NOTE; the state's region (n,) maps each cell to its set region."""
     if not isinstance(surrogate, SurrogateSet):
         raise ValueError('static_state: surrogate must be a SurrogateSet')
     surrogate._require_z('static_state()')
@@ -2110,7 +2118,7 @@ def static_state(surrogate: SurrogateSet, m: int = 8, *, u: float = STAGNANT_U) 
     record = dict(st.record)
     record.update({
         'kind': 'msrnoise.surrogate static state (FV lambda-mode)',
-        'labels': surrogate.labels(normalization=STATE_NORMALIZATION),
+        'labels': _state_labels(surrogate, STATE_NORMALIZATION, u),
         'static_note': STATIC_NOTE,
         'surrogate_sha256': surrogate.sha256,
         'group_structure': surrogate.group_structure,
@@ -2179,6 +2187,19 @@ def _fuel_labels(approximations, loop: bool, u: float, return_fraction=None) -> 
         if not drop:
             out.append(a)
     return out
+
+
+def _state_labels(surrogate: SurrogateSet, normalization: str, u: float,
+                  loop_time_s=None, return_fraction=None) -> dict:
+    """surrogate.labels(normalization) for a state of salt speed u: at the
+    stagnant limit (u = STAGNANT_U, open inlet) the set's list as is; with
+    moving salt (another u, or a loop) less the fuel items false of the
+    state (_fuel_labels)."""
+    labels = surrogate.labels(normalization=normalization)
+    if u != STAGNANT_U or loop_time_s is not None:
+        labels['approximations'] = _fuel_labels(labels['approximations'],
+                                                loop_time_s is not None, u, return_fraction)
+    return labels
 
 
 def flowing_state(surrogate: SurrogateSet, m: int = 8, *, u, loop_time_s,
@@ -2355,7 +2376,7 @@ def static_comparison(surrogate: SurrogateSet, states, k_ce: float, *,
     only: it verifies no frequency response (STATIC_NOTE).
 
     states: one StaticState of static_state(surrogate, m) or a sequence of
-    them with distinct m (a state of another set, u or face set is
+    them with distinct m (a state of another set, u, face set or loop is
     refused). k_ce: the CE eigenvalue (k_combined of its state points). ce_fission_production:
     the CE fission production per slice (R,) (default the set's own
     fission_production), taken at unit total.
@@ -2384,7 +2405,8 @@ def static_comparison(surrogate: SurrogateSet, states, k_ce: float, *,
     dx), against J_CE / sum_{r,g} nu_sigma_f flux (the CE axial current at
     unit production, COMPARISON_NORMALIZATION): e_J_fv (G,) = max|J_FV -
     J_CE| / max|J_CE| per group, and sum |J_FV| / sum |J_CE| per group;
-    and balance.removal_rule.
+    and balance.removal_rule. The labels' fuel items are those true of the
+    states (_state_labels).
     Returns JSON data (arrays as lists)."""
     if not isinstance(surrogate, SurrogateSet):
         raise ValueError('static_comparison: surrogate must be a SurrogateSet')
@@ -2409,7 +2431,7 @@ def static_comparison(surrogate: SurrogateSet, states, k_ce: float, *,
     if len(set(ms)) != len(ms):
         raise ValueError(f'static_comparison: two states with the same m ({ms})')
     keys = {(s.record['u_cm_s'], s.record['left'], s.record['right'],
-             s.record['loop_time_s']) for s in states}
+             s.record['loop_time_s'], s.record['return_fraction']) for s in states}
     if len(keys) != 1:
         raise ValueError('static_comparison: the states differ in u, faces or loop')
     R, G = surrogate.n_regions, surrogate.groups
@@ -2465,7 +2487,9 @@ def static_comparison(surrogate: SurrogateSet, states, k_ce: float, *,
     out = dict(
         kind='msrnoise.surrogate static comparison',
         static_note=STATIC_NOTE,
-        labels=surrogate.labels(normalization=COMPARISON_NORMALIZATION),
+        labels=_state_labels(surrogate, COMPARISON_NORMALIZATION,
+                             states[0].record['u_cm_s'], states[0].record['loop_time_s'],
+                             states[0].record['return_fraction']),
         surrogate_sha256=sha, group_structure=surrogate.group_structure,
         k_ce=k_ce, m=srt, states=per_m, richardson=rich,
         F_ce_unit_total=fce.tolist(),
@@ -2886,11 +2910,11 @@ def _backward_error(a, x: np.ndarray, b: np.ndarray) -> float:
     max_i |a x - b|_i / max(den_i, eps**2 max den), den = |a| |x| + |b|. The
     floor leaves out rows whose terms lie below eps**2 of the largest (the
     precursor tail downstream of the fuel at u = 1e-8 cm/s underflows to
-    subnormal numbers, whose residuals carry no information)."""
+    subnormal numbers, whose residuals carry no information). NaN stays NaN."""
     den = abs(a)@abs(x)+abs(b)
     res = abs(a@x-b)
     top = float(den.max()) if den.size else 0.0
-    if not top > 0:
+    if top == 0:
         return 0.0
     return float(np.max(res/np.maximum(den, np.finfo(float).eps**2*top)))
 

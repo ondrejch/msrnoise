@@ -470,7 +470,7 @@ class ManufacturedTFM:
             x = splu(blk).solve(rhs)
             res = np.abs(blk @ x - rhs)
             den = abs(blk) @ np.abs(x) + np.abs(rhs)
-            be[wi] = float(np.max(np.divide(res, den, out=np.zeros_like(res), where=den > 0)))
+            be[wi] = float(np.max(np.divide(res, den, out=np.zeros_like(res), where=den != 0)))
             s = 1j * float(om)
             for mi, p in enumerate(parts):
                 phi = x[:n, mi]
@@ -710,7 +710,7 @@ class ManufacturedFlowTFM(ManufacturedTFM):
             x = splu(blk).solve(rhs)
             res = np.abs(blk @ x - rhs)
             den = abs(blk) @ np.abs(x) + np.abs(rhs)
-            be[wi] = float(np.max(np.divide(res, den, out=np.zeros_like(res), where=den > 0)))
+            be[wi] = float(np.max(np.divide(res, den, out=np.zeros_like(res), where=den != 0)))
             s = 1j * float(om)
             for mi, p in enumerate(parts):
                 phi = x[:n, mi]

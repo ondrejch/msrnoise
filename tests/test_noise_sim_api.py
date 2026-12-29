@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from msrnoise import config, flowing, noise_sim as ns, spectra
+from msrnoise import config, flowing, noise_field, noise_sim as ns, spectra
 from msrnoise.mesh import slab_1d
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -895,6 +895,40 @@ def test_f4_holds_bool(value, want):
     """The one test behind these refusals: a bool of either kind at any depth
     of a rectangular nesting, never an int, a float or a text."""
     assert spectra._holds_bool(value) is want
+
+
+SINGLE_OMEGA = {        # public calls that take one frequency, on the flowing 1-group slab
+    'noise_sim.mode_responses': lambda s, w: ns.mode_responses(s, [_absorber()], w)['delta_phi'],
+    'noise_field.importance': lambda s, w: noise_field.importance(
+        s, [ns.Detector('d', 'uniform')], w)['importance'],
+    'noise_field.element_kernel': lambda s, w: noise_field.element_kernel(
+        s, [ns.Detector('d', 'uniform')], [ns.Term('absorption', ns.uniform(), 0)], w),
+    'local_white.matrix': lambda s, w: noise_field.local_white(s, 1.0).matrix(w),
+    'propagating.factor': lambda s, w: noise_field.propagating(s, 1.0, u_p=20.0).factor(w),
+}
+
+
+def _absorber():
+    return ns.Mode('a', [ns.Term('absorption', ns.uniform(), 0)])
+
+
+@pytest.mark.parametrize('name', sorted(SINGLE_OMEGA))
+def test_one_frequency_is_a_number_not_a_bool(flow1, name):
+    """True was read as 1 rad/s. The number one in any other form (int,
+    NumPy scalar, 0-d array) is accepted and gives the bits of 1.0; False is
+    refused as a bool, 0.0 as a frequency at the pole."""
+    call = SINGLE_OMEGA[name]
+    want = np.asarray(call(flow1, 1.0))
+    for v in (1, np.float64(1.0), np.float32(1.0), np.int64(1), np.array(1.0), np.array(1),
+              np.array(1.0, dtype=object)):
+        assert np.array_equal(np.asarray(call(flow1, v)), want), repr(v)
+    for flag in (True, False):
+        for v in (flag, np.bool_(flag), np.array(flag), np.array(flag, dtype=object), [flag]):
+            with pytest.raises(ValueError, match='omega must be a real number.*not a bool'):
+                call(flow1, v)
+    for v in (0.0, 0, -1.0, float('nan'), float('inf')):
+        with pytest.raises(ValueError, match='omega must be finite and > 0'):
+            call(flow1, v)
 
 
 # ---- a bool is no density and no level

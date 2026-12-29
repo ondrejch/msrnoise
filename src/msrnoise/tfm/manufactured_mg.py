@@ -524,7 +524,7 @@ class ManufacturedMG:
             x = np.linalg.solve(blk, rhs)
             res = np.abs(blk @ x - rhs)
             den = np.abs(blk) @ np.abs(x) + np.abs(rhs)
-            be[wi] = float(np.max(np.divide(res, den, out=np.zeros_like(res), where=den > 0)))
+            be[wi] = float(np.max(np.divide(res, den, out=np.zeros_like(res), where=den != 0)))
             cond[wi] = float(np.linalg.cond(blk, 1))
             s = 1j * float(om)
             for si, (_, absd) in enumerate(arrs):

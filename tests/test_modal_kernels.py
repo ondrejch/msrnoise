@@ -10,6 +10,7 @@ compares a truncated sum with its limit.
 """
 from dataclasses import replace
 
+import mpmath as mp
 import numpy as np
 import pytest
 from scipy.integrate import quad
@@ -580,3 +581,164 @@ def test_ring_of_detectors_and_its_harmonics():
     there = modal.ring_harmonics(y, 4, 2, axis=0)
     assert np.allclose(there, U@y, atol=1e-13)
     assert np.allclose(modal.ring_harmonics(there, 4, 2, axis=0, inverse=True), y, atol=1e-13)
+
+
+GREEN_KAPPA = (0.1, 1e-3, 0.03+0.04j, 0.2-0.15j, 30.0)          # 1/cm
+
+
+def green_on_the_axis(kappa, r0, radius):
+    """K_0(kappa r0) - K_0(kappa R) I_0(kappa r0)/I_0(kappa R), 40 digits."""
+    with mp.workdps(40):
+        k = mp.mpmathify(kappa)
+        x, y = k*mp.mpf(r0), k*mp.mpf(radius)
+        return mp.besselk(0, x)-mp.besselk(0, y)*mp.besseli(0, x)/mp.besseli(0, y)
+
+
+@pytest.mark.parametrize('kappa', GREEN_KAPPA)
+def test_radial_green_function_on_the_axis(kappa):
+    """At r = 0 only the order 0 is left. 30 per cm on 50 cm would overflow
+    without the logarithms of the Bessel functions, and leaves about 1e-262."""
+    r0, radius = 20.0, 50.0
+    got = modal.disk_radial_green(3, 0.0, r0, kappa, radius_cm=radius)
+    assert got.shape == (4, 1) and got.dtype == complex
+    want = green_on_the_axis(kappa, r0, radius)
+    # double precision carries kappa r0 in the exponent, hence the last digits at 30 per cm
+    assert abs(mp.mpc(complex(got[0, 0]))/want-1) < max(1e-12, 4*2.3e-16*abs(kappa)*r0)
+    assert np.array_equal(got[1:], np.zeros((3, 1)))
+    if kappa == 0.1:
+        assert abs(got[0, 0]-0.11358498093219) < 1e-14
+    # the limit of the points beside the axis
+    near = modal.disk_radial_green(3, 1e-5, r0, kappa, radius_cm=radius)
+    assert abs(near[0, 0]/got[0, 0]-1) < 1e-6
+    assert np.all(np.abs(near[1:]) < 1e-3*np.abs(got[0])) and np.all(near[1:] != 0)
+
+
+def test_radial_green_function_with_axis_points_among_others():
+    """Points on and off the axis in any order: the others keep the values,
+    bit for bit, that they have without the axis; -0.0 is on the axis."""
+    r = np.array([20.0, 0.0, 7.0, -0.0, 50.0, 31.0])
+    off = r != 0
+    for kappa in GREEN_KAPPA[:4]:
+        got = modal.disk_radial_green(5, r, 20.0, kappa, radius_cm=50.0)
+        alone = modal.disk_radial_green(5, r[off], 20.0, kappa, radius_cm=50.0)
+        assert got.shape == (6, 6) and np.array_equal(got[:, off], alone)
+        assert np.all(got[0, off][[0, 1, 3]] != 0) and np.array_equal(got[1:, ~off], np.zeros((5, 2)))
+        want = complex(green_on_the_axis(kappa, 20.0, 50.0))
+        assert np.abs(got[0, ~off]/want-1).max() < 1e-12
+    assert modal.disk_radial_green(0, [0.0, 0.0], 20.0, 0.1, radius_cm=50.0).shape == (1, 2)
+
+
+@pytest.mark.parametrize('kappa', [0.1, 0.03+0.04j])
+def test_green_functions_are_even_in_kappa(kappa):
+    """The equation holds kappa^2 only, so -kappa gives the value of kappa, on
+    the axis and beside it. (K_0 jumps across the negative axis, but the jump
+    cancels between the two terms of the order 0.)"""
+    want = complex(green_on_the_axis(kappa, 20.0, 50.0))
+    assert abs(complex(green_on_the_axis(-kappa, 20.0, 50.0))/want-1) < 1e-14
+    for r in (0.0, [0.0, 7.0, 31.0]):
+        got = modal.disk_radial_green(2, r, 20.0, -kappa, radius_cm=50.0)
+        assert abs(got[0, 0]/want-1) < 1e-12 and np.all(got[1:, 0] == 0)
+        assert np.array_equal(got, modal.disk_radial_green(2, r, 20.0, kappa, radius_cm=50.0))
+    got = modal.disk_helmholtz_green(0.0, 0.0, 20.0, 30.0, -kappa, radius_cm=50.0, m_max=2)
+    assert abs(got[0]*2*np.pi/want-1) < 1e-12
+
+
+def test_radial_green_function_refuses_points_off_the_disk():
+    """Beside the disk, and a source on the axis (its value there is
+    infinite). The message states the ranges that are accepted: r = 0 and
+    r = R belong to them, r0 = 0 and r0 = R do not."""
+    ranges = r'disk_radial_green needs 0 <= r <= R and 0 < r0 < R = 50 cm'
+    for r in (0.0, 50.0):
+        assert np.all(np.isfinite(modal.disk_radial_green(2, r, 20.0, 0.1, radius_cm=50.0)))
+    for r in (-1e-300, -3.0, float('nan'), 50.1, [0.0, -1.0], [0.0, float('nan')]):
+        with pytest.raises(ValueError, match=ranges):
+            modal.disk_radial_green(2, r, 20.0, 0.1, radius_cm=50.0)
+    for r0 in (0.0, 50.0):
+        with pytest.raises(ValueError, match=ranges):
+            modal.disk_radial_green(2, 0.0, r0, 0.1, radius_cm=50.0)
+
+
+def test_green_function_of_the_disk_at_its_centre():
+    """The azimuthal series at r = 0 is its order 0 over 2 pi, at any angle."""
+    got = modal.disk_helmholtz_green([0.0, 0.0, 10.0], [0.0, 77.0, 5.0], 20.0, 30.0, 0.1,
+                                     radius_cm=50.0, m_max=6)
+    want = float(green_on_the_axis(0.1, 20.0, 50.0))/(2*np.pi)
+    assert np.abs(got[:2]/want-1).max() < 1e-12 and got[2].real > 0
+
+
+def nan_calls(monkeypatch, solve):
+    """solve() with the backward error of one linear solve replaced by NaN,
+    for each of its solves in turn, after one run that counts them."""
+    true, state = noise_sim._backward_error, {'n': 0, 'at': None}
+
+    def error(a, x, b):
+        state['n'] += 1
+        return float('nan') if state['n']-1 == state['at'] else true(a, x, b)
+    monkeypatch.setattr(noise_sim, '_backward_error', error)
+    good = solve()
+    n = state['n']
+    for at in range(n):
+        state.update(n=0, at=at)
+        yield n, good, solve
+    monkeypatch.setattr(noise_sim, '_backward_error', true)
+
+
+def modal_solves(slab, disk):
+    """The routes that report the largest backward error of many solves."""
+    sources, detectors, _, _ = rectangle_setup()
+    s, d = slab[1], disk[1]
+    terms = (noise_sim.Term('absorption'),)
+    wave = noise_field.propagating(s.fundamental, 1.0)
+    dwave = noise_field.propagating(d.fundamental, 1.0)
+    chan = modal.disk_channel(18.0, 30.0, 6.0)
+    patch = [modal.DiskPatchDetector('a', 20.0, 30.0, 10.0, 40.0),
+             modal.DiskInCoreDetector('b', 12.0, 160.0, 5.0, 25.0)]
+    far = [modal.DiskStandoffDetector('c', 50.0, z_cm=20.0, standoff_cm=5.0),
+           modal.DiskStandoffDetector('d', 90.0, z_cm=31.0, standoff_cm=5.0)]
+    dsrc = [modal.DiskSource('x', chan, terms), modal.disk_external_source('y', chan)]
+
+    def field(det):
+        return lambda: modal.disk_field_csd(d, det, terms, chan, dwave, [0.6], n_modes=3)
+    return {
+        'kernel, forward': lambda: modal.kernel(s, sources, detectors, [0.6], n_modes=3,
+                                                method='forward'),
+        'field': lambda: modal.field_csd(s, detectors, terms, modal.transverse_window(12.0, 21.0),
+                                         wave, [0.6], n_modes=3),
+        'disk kernel, forward': lambda: modal.disk_kernel(d, dsrc, patch, [0.6], n_modes=3,
+                                                          method='forward'),
+        'disk field': field(patch), 'disk field, standoff': field(far),
+        'disk field, both': field(patch+far)}
+
+
+@pytest.mark.parametrize('route', ['kernel, forward', 'field', 'disk kernel, forward',
+                                   'disk field', 'disk field, standoff', 'disk field, both'])
+def test_nan_backward_error_of_any_solve_is_reported(slab, disk, monkeypatch, route):
+    """A NaN in any one solve, the first, the last, or one between, is the
+    reported error; the standoff route refuses it instead. (max(best, x)
+    keeps best when x is NaN.)"""
+    count = 0
+    for n, good, solve in nan_calls(monkeypatch, modal_solves(slab, disk)[route]):
+        assert n >= 6 and 0 <= np.max(good['backward_error']) < 1e-12
+        try:
+            worst = np.max(solve()['backward_error'])
+        except FloatingPointError as err:
+            assert 'standoff' in route+' standoff'*('both' in route) and 'non-finite' in str(err)
+        else:
+            assert np.isnan(worst), (route, count)
+        count += 1
+    assert count == n
+
+
+def test_nan_backward_error_of_the_standoff_part_is_kept(slab, disk, monkeypatch):
+    """Detectors on the wall and at a distance together: the error of the
+    second part joins that of the first. It cannot be NaN by the route itself,
+    which refuses it, so it is put in here."""
+    true = modal._axial_responses
+
+    def responses(*args):
+        out = true(*args)
+        return dict(out, backward_error=np.append(out['backward_error'][:-1], np.nan))
+    solve = modal_solves(slab, disk)['disk field, both']
+    assert np.max(solve()['backward_error']) < 1e-12
+    monkeypatch.setattr(modal, '_axial_responses', responses)
+    assert np.isnan(np.max(solve()['backward_error']))

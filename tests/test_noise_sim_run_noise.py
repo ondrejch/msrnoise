@@ -543,6 +543,7 @@ def test_manifest_mode_detector_grid_and_verification_records(examples, name):
     assert fr['n_omega'] == z['f_hz'].size
     vb = man['verified_band']
     assert tuple(vb['rad_s']) == base['band'] == tuple(z['verified_band_rad_s'])
+    assert vb['basis'].startswith('the base case verified frequency grid [min, max] (flowing ')
     assert np.allclose(vb['hz'], np.array(base['band'])/TWO_PI, rtol=1e-15, atol=0)
     assert np.allclose(z['verified_band_hz'], np.array(base['band'])/TWO_PI, rtol=1e-15, atol=0)
     v = man['verification']
@@ -749,7 +750,7 @@ def test_evaluate_gates_on_a_clean_run(examples):
                                  'backward_error', 'band_variance'])
 @pytest.mark.parametrize('bad', [np.nan, np.inf])
 def test_evaluate_gates_finite_rule(examples, key, bad):
-    """A non-finite value in any stored array fails the finiteness gate."""
+    """A non-finite value in any stored array fails the finiteness check."""
     a = _gate_arrays(examples[EX2]['z'])
     a[key].flat[min(3, a[key].size-1)] = bad
     g = run_noise.evaluate_gates(a, 1.0e-10)
@@ -986,7 +987,7 @@ def test_a_failed_solve_leaves_a_nan_row_and_exits_1(tmp_path, monkeypatch, erro
     per-omega response) is not an abort: K and the backward error carry a
     NaN row there, solve_failed flags it (npz and manifest, with the
     error), every other row equals the clean run bit for bit, the band
-    variance is not computed, and the finiteness gate fails (exit 1)."""
+    variance is not computed, and the finiteness check fails (exit 1)."""
     d = _small_doc(band_variances=[dict(name='b', band_hz=[1.0e-3, 1.0e+1])])
     p = _write(tmp_path, d)
     ref = tmp_path/'ref'
@@ -1220,7 +1221,7 @@ def _run_the_ci_example(tmp_path):
     proc = _cli(['configs/noise/flowing_slab_1g_windows.yaml', '--output-dir', str(out)])
     assert proc.returncode == 0, proc.stderr
     for gate in GATES:
-        assert f'gate {gate}: pass' in proc.stdout
+        assert f'check {gate}: pass' in proc.stdout
     assert _names(out) == OUTPUTS
 
 
@@ -1232,7 +1233,7 @@ def test_cli_exit_codes_1_and_2(tmp_path):
     out = tmp_path/'g'
     proc = _cli([str(p), '--output-dir', str(out)])
     assert proc.returncode == 1, proc.stderr
-    assert 'gate backward_error: FAIL' in proc.stdout and _names(out) == OUTPUTS
+    assert 'check backward_error: FAIL' in proc.stdout and _names(out) == OUTPUTS
     bad = _small_doc()
     bad['modes'][0]['terms'][0]['unit'] = 'n/(cm^3 s)'
     p = _write(tmp_path, bad, 'bad.yaml')
@@ -1244,7 +1245,7 @@ def test_cli_exit_codes_1_and_2(tmp_path):
     assert proc.returncode == 0
     lines = [ln.strip() for ln in proc.stdout.splitlines()]
     i = lines.index('exit codes:')
-    assert lines[i+1:i+5] == ['0 pass', '1 gate failure: a gate failed; all outputs written',
+    assert lines[i+1:i+5] == ['0 pass', '1 verification failure: a check failed; all outputs written',
                               '(verification_passed: false)',
                               '2 invalid input (ConfigError) or any other error; no manifest '
                               'written']
@@ -1907,6 +1908,7 @@ def test_forcing_record_of_the_shipped_examples(examples, systems):
         man, z = examples[name]['man'], examples[name]['z']
         rec = man['forcing_max_abs']
         assert rec['reported_only'] is True and isinstance(rec['definition'], str)
+        assert 'Reported only: no check reads it, and its last bits may differ' in rec['definition']
         assert set(rec['per_mode']) == {m['name'] for m in man['modes']}   # JSON keys sorted
         F = z['omega_rad_s'].size
         for m in man['modes']:

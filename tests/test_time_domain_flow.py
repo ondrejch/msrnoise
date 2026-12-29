@@ -981,3 +981,40 @@ def test_window_samples_on_the_clock():
     assert np.array_equal(np.asarray(run['t']), t[sel])
     assert np.array_equal(np.asarray(run['y']), np.asarray(run['y_all'])[sel])
     assert np.ptp(np.diff(t[sel])) > 0.1 * np.diff(t[sel]).mean()
+
+
+@pytest.mark.parametrize('value', [np.nan, np.inf])
+def test_a_flow_run_that_ends_not_finite_raises(value):
+    """The nonlinear flow-rate run judges its last state too: here only the source of its last
+    step is not finite, and no detector is asked for."""
+    tds = td.from_noise_system(_tN_1g(16))
+
+    def run(last):
+        return td.integrate(tds, MODE, td.FlowStep(2.0), m=64, t_end=1.0, linear=False,
+                            extra_source=lambda t: np.full(tds.n_state, last if t > 0.9 else 0.0))
+    assert np.all(np.isfinite(run(0.0)['dx_all']))
+    with pytest.raises(FloatingPointError,
+                       match='non-finite state or detector series at the end of the run'):
+        run(value)
+
+
+@pytest.mark.parametrize('series', ['window', 'decimated'])
+def test_one_detector_series_of_a_flow_run_that_overflows_raises(monkeypatch, series):
+    """As on the run without a flow change: the state stays finite, and one series alone holds
+    a sum that is not."""
+    tds = td.from_noise_system(_tN_1g(16))
+    if series == 'window':
+        monkeypatch.setattr(td, '_DECIMATE_MAX', 1)
+    window = (0.0, 1.0 if series == 'window' else 0.4)
+
+    def run(weight):
+        return td.integrate(tds, MODE, td.FlowStep(2.0), m=64, t_end=1.0, linear=False,
+                            window=window,
+                            detectors=(ns.Detector('d', kind='uniform', groups=[weight]),),
+                            extra_source=lambda t: np.full(tds.n_state, 1e300 if t > 0.5 else 0.0))
+    out = run(1.0)
+    assert np.all(np.isfinite(out['y'])) and np.all(np.isfinite(out['y_all']))
+    with np.errstate(over='ignore', invalid='ignore'):
+        with pytest.raises(FloatingPointError,
+                           match='non-finite state or detector series at the end of the run'):
+            run(1e12)

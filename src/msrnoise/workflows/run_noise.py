@@ -10,7 +10,15 @@ The run computes, with :mod:`msrnoise.noise_sim` and
 * the critical system of the base case (``noise_sim.system_from_case``: as
   run_case, the flowing medium scaled to criticality by the reference's
   sigma_a scan; the verified band is the base case's frequency grid
-  [min, max]);
+  [min, max]). With the optional key ``critical_state: own`` (flowing base
+  cases) the discrete system is then made exactly critical
+  (``critical_state.own_critical_system``) before the modes and the
+  feedback are built, and the manifest adds ``critical_record``. It matters
+  at low frequency without feedback, or with feedback at low power. Below
+  about 0.2 rad/s own is the closer one without feedback; from 0.25 to 0.5
+  rad/s up (it depends on the loop) the default usually is, but there the
+  two differ by a few tenths of a percent at most on 512 cells; the
+  difference grows with the cell width;
 * ``K[f, detector, mode]`` per unit mode amplitude at omega_rad_s = 2 pi f_hz
   (``noise_sim.kernel``: one factorization per omega for every mode);
 * ``S_y = K S_q K^H + S_e`` (``spectra.propagate_csd``), the APSD, coherence
@@ -25,7 +33,7 @@ The run computes, with :mod:`msrnoise.noise_sim` and
   reactivity coefficient exactly 0.0 it is ``noise_sim.kernel``'s bit for
   bit), and the spectra.npz adds K_open (the open-loop kernel), dT_salt and
   dT_graphite [f, mode, node] (K), dT_outlet [f, mode] (K), power [f, mode]
-  (dP/P0), thermal_backward_error [f, mode], thermal_above_omega_res [f]
+  (dP/P0), thermal_backward_error, answer_error [f, mode], thermal_above_omega_res [f]
   (the limit omega_T of the upwind salt rows; all False where it does not apply, then
   thermal_omega_res_rad_s is NaN), thermal_omega_res_rad_s,
   thermal_omega_res_json and node_edges_cm, all per unit mode amplitude;
@@ -49,7 +57,7 @@ The run computes, with :mod:`msrnoise.noise_sim` and
   with t_out[f, m] = dT_outlet[f, m] and t_in[f, m] = H_T dT_outlet[f, m]
   + [m an inlet-temperature mode], H_T = r_T exp(-i omega tau_L) on a
   loop and 0 on an open inlet (S_T_outlet, S_T_inlet; they join the
-  finiteness gate);
+  finiteness check);
 * density and void feedback (opt-in): channel
   forms expansion (density_void.SaltExpansion: salt thermal expansion with
   leakage and removal), void (density_void.VoidChannels, the temperature
@@ -70,16 +78,16 @@ axes (f_hz in Hz, omega_rad_s in rad/s), K oriented [f, detector, mode].
 Input densities declare per Hz / per rad/s and one- / two-sided and are
 converted on input (spectra.to_one_sided_per_hz).
 
-Gates (exit 1 on failure, outputs written, ``verification_passed: false``):
+Checks (exit 1 on failure, outputs written, ``verification_passed: false``):
 finiteness of every stored array (coherence NaN only where S_ii <= 0 or
 S_jj <= 0);
 S_y Hermitian and positive semidefinite at every frequency
 (``spectra.check_csd``: rtol 1e-12, atol 1e-12 max|S_y(f)|); coherence <=
 1 + 1e-12; every per-omega, per-mode componentwise backward error
 <= ``max_backward_error`` (default the base case's). A solve that fails at
-one omega leaves a NaN row (``solve_failed``) and fails the finiteness gate.
-With a feedback block the finiteness gate also covers its numeric arrays,
-and the backward-error gate also judges thermal_backward_error (the thermal
+one omega leaves a NaN row (``solve_failed``) and fails the finiteness check.
+With a feedback block the finiteness check also covers its numeric arrays,
+and the backward-error check also judges thermal_backward_error (the thermal
 rows of the closed-loop solve, or in the zero short-circuit the thermal
 solve that gives the temperatures), with the same threshold.
 
@@ -87,14 +95,14 @@ Behaviour copied from :mod:`msrnoise.workflows.run_case`: a ``.writing``
 lock, an existing output is refused, ``resolved_config.json`` and
 ``spectra.npz`` (case, physics and source sha256 embedded), and
 ``manifest.json`` written last and atomically (the completion marker).
-Exit codes: 0 pass; 1 a gate failed (all three outputs written,
+Exit codes: 0 pass; 1 a check failed (all three outputs written,
 ``verification_passed: false``); 2 invalid input (ConfigError, an all-zero
 explicit shape included) or any other error, an unexpected exception
 included, and a zero-forcing mode (a mode whose assembled
 forcing, neutron and precursor parts, is exactly zero at some omega; refused
 before the solve, naming the mode and omega): the run
-writes no manifest (the completion marker), so exit 1 always means a gate
-failure with outputs written. A failure while printing the summary after
+writes no manifest (the completion marker), so exit 1 always means a failed
+check with outputs written. A failure while printing the summary after
 the outputs are written is reported on stderr (``noise case summary failed:
 <Type>: <message>``) and leaves the code 0 or 1.
 """
@@ -173,6 +181,8 @@ APPLICABILITY_DENSITY_VOID = dict(
                 'the kernel record\'s accounting lists each effect once '
                 'with its role; a mode attributed to an effect that a channel or a driver '
                 'already carries is refused at load'))
+OWN_STATE_BAND_NOTE = ('; the base case is checked at the critical state of the continuous model, not at '
+                       'the system\'s own one that this run uses (critical_record)')
 FEEDBACK_ROUTE = 'augmented'    # feedback.kernel's route of record (the default)
 INLET_UNIT_TEXT = 'K (inlet salt temperature deviation dT_in)'
 # temperature APSDs, flowing base cases with a feedback block
@@ -217,7 +227,8 @@ FEEDBACK_FINITE = ('K_open', 'dT_salt', 'dT_graphite', 'dT_outlet', 'power',
 FEEDBACK_AXES = dict(K_open=list(K_AXES), dT_salt=['f', 'mode', 'node'],
                      dT_graphite=['f', 'mode', 'node'], dT_outlet=['f', 'mode'],
                      power=['f', 'mode'], thermal_backward_error=['f', 'mode'],
-                     thermal_above_omega_res=['f'], node_edges_cm=['node edge'])
+                     thermal_above_omega_res=['f'], node_edges_cm=['node edge'],
+                     answer_error=['f', 'mode'])
 AMPLITUDE_UNIT_CONVENTION = ('relative (delta X/X, dimensionless) is the primary '
                              'convention and the default; absolute (1/cm for cross '
                              'sections, n/(cm^3 s) for an external source) only with an '
@@ -397,7 +408,7 @@ def mode_forcing_record(system, modes, omega, feedback=None) -> dict:
         'cells and precursor[k] = max |b_C| over families and cells (numpy abs) of the '
         "mode's assembled forcing per unit mode amplitude (Mode.forcing: the sum of its "
         'terms, the right-hand side of the noise solve); precursor null when the forcing has '
-        'no precursor part. Reported only: no gate reads it, and its last bits may differ '
+        'no precursor part. Reported only: no check reads it, and its last bits may differ '
         'between hosts (it is never compared bitwise). A mode whose assembled forcing is '
         'exactly zero (both parts) at any omega is refused before the solve (exit 2), with no '
         'tolerance; a nonzero forcing so small that the spectra underflow (about 1e-160) is '
@@ -412,10 +423,11 @@ def mode_forcing_record(system, modes, omega, feedback=None) -> dict:
 
 
 def compute_kernel(system, modes, detectors, omega, feedback=None,
-                   route=None) -> dict:
+                   route=None, backward_limit=fb.ANSWER_RTOL) -> dict:
     """noise_sim.kernel on the whole grid, or with a feedback model
-    feedback.kernel (route: 'augmented', the default, or 'loop'); if a
-    solve fails
+    feedback.kernel (route: 'augmented', the default, or 'loop';
+    backward_limit: the largest backward error the run accepts, for the
+    kernel's record of the answers' errors); if a solve fails
     (ArithmeticError, e.g. a non-finite solve, RuntimeError, e.g. an
     exactly singular factorization, or numpy.linalg.LinAlgError, e.g. a
     singular dense solve of route 'loop') the grid is solved omega by omega and
@@ -433,7 +445,8 @@ def compute_kernel(system, modes, detectors, omega, feedback=None,
         if feedback is None:
             return ns.kernel(system, modes, detectors, om)
         return fb.kernel(system, feedback, modes, detectors, om,
-                         route=FEEDBACK_ROUTE if route is None else route)
+                         route=FEEDBACK_ROUTE if route is None else route,
+                         backward_limit=backward_limit)
 
     try:
         kr = solve(omega)
@@ -477,11 +490,16 @@ def compute_kernel(system, modes, detectors, omega, feedback=None,
                     dT_salt=np.full((F, M, nT), np.nan+0j),
                     dT_graphite=np.full((F, M, nT), np.nan+0j),
                     dT_outlet=np.full((F, M), np.nan+0j), power=np.full((F, M), np.nan+0j),
-                    thermal_backward_error=np.full((F, M), np.nan))
+                    thermal_backward_error=np.full((F, M), np.nan),
+                    answer_error=np.full((F, M), np.nan))
+        parts = {key: np.full((F,)+v.shape[1:], np.nan)
+                 for key, v in good[0]['answer_errors'].items()}
         for k, r in enumerate(rows):
             if r is not None:
                 for key, arr in fill.items():
                     arr[k] = r[key][0]
+                for key, arr in parts.items():
+                    arr[k] = r['answer_errors'][key][0]
         tres = kr['thermal_omega_res']
         t_above = None if tres is None else omega > tres['omega_T_rad_s']
         record = dict(kr['record'], solved='omega by omega (a whole-grid solve failed)')
@@ -490,7 +508,12 @@ def compute_kernel(system, modes, detectors, omega, feedback=None,
                                                     else int(t_above.sum())),
                                below_verified_band_count=int(below.sum()),
                                above_verified_band_count=int(above.sum()))
-        kr.update(fill, thermal_above_omega_res=t_above, record=record)
+        est = [r['record']['answer_error'] for r in good]
+        record['answer_error'] = dict(
+            est[0], largest={key: max(e['largest'][key] for e in est) for key in est[0]['largest']},
+            **{key: [x for e in est for x in e[key]] for key in ('warnings',
+                                                                 'accepted_by_estimate')})
+        kr.update(fill, answer_errors=parts, thermal_above_omega_res=t_above, record=record)
     return kr
 
 
@@ -551,7 +574,7 @@ def _flagged(omega, mask) -> list:
 
 
 def evaluate_gates(arrays: dict, max_backward_error: float) -> dict:
-    """The run_noise gates on the stored arrays (pure; no solver):
+    """The run_noise checks on the stored arrays (pure; no solver):
 
     * finite: K, S_q, S_e, S_y, apsd, phase, y0, backward_error and
       band_variance finite; coherence finite where S_ii > 0 and S_jj > 0
@@ -569,9 +592,14 @@ def evaluate_gates(arrays: dict, max_backward_error: float) -> dict:
     backward_error, band_variance; with a feedback block (thermal_backward_error
     present) also K_open, dT_salt, dT_graphite, dT_outlet, power and
     thermal_backward_error, and on a flowing base case S_T_outlet and
-    S_T_inlet: they join the finite gate, and
-    the backward_error gate judges thermal_backward_error too (same
-    threshold)."""
+    S_T_inlet: they join the finite check, and
+    the backward_error check judges thermal_backward_error too (same
+    threshold). With answer_error present (feedback.kernel's estimated
+    relative error of the answers) a mode at a frequency whose finite backward
+    errors exceed the threshold passes when that estimate is within
+    min(threshold, feedback.ANSWER_RTOL); where the backward errors pass and
+    the estimate is above feedback.ANSWER_WARN_RTOL, the check records a
+    warning and its verdict stays."""
     omega = np.asarray(arrays['omega_rad_s'])
     s_y = np.asarray(arrays['S_y'])
     apsd, coh = np.asarray(arrays['apsd']), np.asarray(arrays['coherence'])
@@ -644,6 +672,10 @@ def evaluate_gates(arrays: dict, max_backward_error: float) -> dict:
     if with_feedback:
         tbe = np.asarray(arrays['thermal_backward_error'])
         ok = be_ok & judged(tbe)
+        estimate = {}
+        if 'answer_error' in arrays:
+            estimate, ok = _answer_gate(omega, np.asarray(arrays['answer_error']), (be, tbe),
+                                        max_backward_error)
         gates['backward_error'].update(
             {'pass': bool(ok.all()), 'failing_omega_rad_s': _flagged(omega, ~ok),
              'thermal_max': float(np.max(tbe)) if np.all(np.isfinite(tbe)) else None,
@@ -652,8 +684,41 @@ def evaluate_gates(arrays: dict, max_backward_error: float) -> dict:
                       'for backward_error (feedback.kernel: the closed-loop augmented block, all '
                       'rows; in the zero short-circuit noise_sim.kernel\'s open-loop block) and '
                       'for thermal_backward_error (the thermal rows of that solve; in the zero '
-                      'short-circuit the thermal solve that gives the temperatures)')})
+                      'short-circuit the thermal solve that gives the temperatures)'
+                      + (ANSWER_GATE_RULE if estimate else ''))})
+        gates['backward_error'].update(estimate)
     return gates
+
+
+ANSWER_GATE_RULE = (
+    '; or, where one of the two is larger, the estimated relative error of the answers '
+    '(answer_error: power, every K, dT_outlet, the deposited power, and the largest error of '
+    f'dT_salt and dT_graphite) <= min(max_backward_error, {fb.ANSWER_RTOL:g}). An estimate '
+    f'above {fb.ANSWER_WARN_RTOL:g} beside backward errors within the threshold is a warning '
+    'and refuses nothing')
+
+
+def _answer_gate(omega, error: np.ndarray, backward, threshold: float) -> tuple[dict, np.ndarray]:
+    """(the answer_error entry of the check, the frequencies accepted (F,)): the rule is
+    feedback.answers_accepted, mode by mode."""
+    limit = min(threshold, fb.ANSWER_RTOL)
+    ok, warned = fb.answers_accepted(error, backward, threshold)
+    by_estimate = ok & np.any([~(b <= threshold) for b in backward], axis=0)
+
+    def summary(mask):
+        at = np.where(mask, error, -np.inf)
+        out = dict(count=int(mask.sum()), omega_rad_s=_flagged(omega, mask.any(axis=1)))
+        if mask.any():
+            k, m = np.unravel_index(int(np.argmax(at)), at.shape)
+            out['largest'] = dict(omega_rad_s=float(omega[k]), mode_index=int(m),
+                                  answer_error=float(at[k, m]))
+        return out
+    seen = np.isfinite(error)
+    return dict(answer_error=dict(
+        max=float(error[seen].max()) if seen.any() else None,
+        n_without_estimate=int((~seen).sum()), limit=float(limit),
+        warning_limit=fb.ANSWER_WARN_RTOL,
+        accepted_by_estimate=summary(by_estimate), warnings=summary(warned))), ok.all(axis=1)
 
 
 def gate_passed(result: dict) -> bool:
@@ -676,7 +741,7 @@ def _band_variances(case, out, verified_band_hz) -> tuple:
     above_verified_band and advected_above_omega_res are the per-frequency
     flags of the band's grid points. The variance comes from a second call
     on the APSD, only when the APSD is finite (computed True); after a
-    failed solve it stays NaN (computed False) and the finiteness gate
+    failed solve it stays NaN (computed False) and the finiteness check
     fails."""
     f_hz, apsd = out['f_hz'], out['apsd']
     D = apsd.shape[1]
@@ -704,7 +769,7 @@ def _band_variances(case, out, verified_band_hz) -> tuple:
             rec['variance'] = [float(v) for v in r['variance']]
         else:
             rec['note'] = ('variance not computed: the APSD is not finite (a failed solve; '
-                           'the finiteness gate fails); the grid-based fields and flags are '
+                           'the finiteness check fails); the grid-based fields and flags are '
                            'recorded')
         records.append(rec)
     return values, records
@@ -713,7 +778,7 @@ def _band_variances(case, out, verified_band_hz) -> tuple:
 def feedback_arrays(kr: dict) -> dict:
     """The per-frequency feedback outputs of a feedback.kernel result, as
     stored: K_open, dT_salt, dT_graphite, dT_outlet, power,
-    thermal_backward_error, and thermal_above_omega_res as a boolean (F,)
+    thermal_backward_error, answer_error, and thermal_above_omega_res as a boolean (F,)
     array (all False when the limit omega_T does not apply: a lumped node or a
     stagnant system)."""
     F = kr['K'].shape[0]
@@ -721,6 +786,7 @@ def feedback_arrays(kr: dict) -> dict:
     return dict(K_open=kr['K_open'], dT_salt=kr['dT_salt'], dT_graphite=kr['dT_graphite'],
                 dT_outlet=kr['dT_outlet'], power=kr['power'],
                 thermal_backward_error=kr['thermal_backward_error'],
+                answer_error=kr['answer_error'],
                 thermal_above_omega_res=(np.zeros(F, dtype=bool) if t_above is None
                                          else np.asarray(t_above, dtype=bool)))
 
@@ -729,18 +795,26 @@ def run(case_path) -> dict:
     """Load, validate and run a noise-sim case; returns the result for
     :func:`write_outputs`. A mode whose assembled forcing is exactly zero at
     any omega raises ValueError before the solve (:func:`mode_forcing_record`;
-    exit 2 through :func:`main`, no output directory)."""
+    exit 2 through :func:`main`, no output directory). With ``critical_state:
+    own`` the system is critical_state.own_critical_system's, whose ValueError
+    is not caught here (exit 2 likewise)."""
     t0 = time.time()
     case = config.load_noise_sim(case_path)
     system = ns.system_from_case(case['base_case'])
     if tuple(system.verified_band_rad_s) != tuple(case['verified_band_rad_s']):
         raise RuntimeError('verified band of the system differs from the loader\'s')
+    critical = None
+    if case['critical_state'] == 'own':
+        from .. import critical_state         # only this option needs the module
+        system = critical_state.own_critical_system(system)
+        critical = critical_state.critical_record(system)
     modes, detectors = build_modes(case), build_detectors(case)
     feedback = build_feedback(case, system)
     route = None if case.get('feedback') is None else case['feedback'].get('route')
     f_grid, omega = config.noise_frequency_axes(case['frequency'])
     forcing = mode_forcing_record(system, modes, omega, feedback=feedback)
-    kr = compute_kernel(system, modes, detectors, omega, feedback=feedback, route=route)
+    kr = compute_kernel(system, modes, detectors, omega, feedback=feedback, route=route,
+                        backward_limit=case['verification']['max_backward_error'])
     f_hz = kr['f_hz']
     s_q = source_csd(case, f_hz)
     s_e_in = detector_noise(case, f_hz)
@@ -762,7 +836,7 @@ def run(case_path) -> dict:
     out['band_variance'], bands = _band_variances(case, out, verified_band_hz)
     gates = evaluate_gates(out, case['verification']['max_backward_error'])
     return dict(case=case, system=system, kernel=kr, arrays=out, bands=bands, gates=gates,
-                feedback=feedback, forcing_max_abs=forcing,
+                feedback=feedback, forcing_max_abs=forcing, critical_record=critical,
                 verified_band_rad_s=(lo, hi), verified_band_hz=verified_band_hz,
                 detector_noise=s_e_in is not None, threads=thread_record(),
                 wall_time_s=time.time()-t0)
@@ -842,7 +916,7 @@ def _units(result) -> dict:
         thermal_backward_error='dimensionless', thermal_above_omega_res='boolean flag',
         thermal_omega_res_rad_s=('rad/s (NaN: the limit omega_T does not apply, a lumped node or a '
                                  'stagnant system; see thermal_omega_res_json)'),
-        node_edges_cm='cm')
+        node_edges_cm='cm', answer_error='dimensionless (inf: no estimate)')
     out.update({k: TEMPERATURE_SPECTRA_UNIT for k in TEMPERATURE_SPECTRA})   # flowing feedback
     return out
 
@@ -971,6 +1045,9 @@ FEEDBACK_OUTPUTS = dict(
     power='dP/P0 of the whole core, [f, mode]',
     thermal_backward_error=('componentwise backward error of the thermal rows (the closed-loop '
                             'solve; in the zero short-circuit the thermal solve), [f, mode]'),
+    answer_error=('estimated relative error of the answers (the largest over power, every K, '
+                  'dT_outlet, the deposited power, and the largest error of dT_salt and '
+                  'dT_graphite), [f, mode]; not a correction, no output holds it'),
     thermal_above_omega_res='flag of omega > omega_T, [f] (all False where it does not apply)',
     thermal_omega_res_rad_s=('omega_T, the limit of the upwind salt rows (NaN where it does '
                              'not apply)'),
@@ -1064,7 +1141,7 @@ def write_outputs(result: dict, output_dir=None) -> Path:
         with_feedback = result.get('feedback') is not None
         if with_feedback:
             tres = kr['thermal_omega_res']
-            npz.update({k: a[k] for k in FEEDBACK_FINITE+('thermal_above_omega_res',)},
+            npz.update({k: a[k] for k in FEEDBACK_FINITE+('thermal_above_omega_res', 'answer_error')},
                        thermal_omega_res_rad_s=np.array(np.nan if tres is None
                                                         else tres['omega_T_rad_s']),
                        thermal_omega_res_json=np.array(json.dumps(_json(tres), sort_keys=True)),
@@ -1139,7 +1216,7 @@ def write_outputs(result: dict, output_dir=None) -> Path:
             system=kr['system'],
             verified_band=dict(rad_s=list(result['verified_band_rad_s']),
                                hz=list(result['verified_band_hz']),
-                               basis=('the base case gated frequency grid [min, max] (flowing '
+                               basis=('the base case verified frequency grid [min, max] (flowing '
                                       'cases: FV vs the expm reference; the stagnant seed: FV '
                                       'vs the uniform closed form); values outside are '
                                       'flagged, not removed')),
@@ -1163,6 +1240,9 @@ def write_outputs(result: dict, output_dir=None) -> Path:
                 manifest['feedback']['outputs'] = dict(
                     manifest['feedback']['outputs'],
                     **{k: TEMPERATURE_SPECTRA_OUTPUTS[k] for k in with_t})
+        if result.get('critical_record') is not None:     # critical_state: own
+            manifest['critical_record'] = result['critical_record']
+            manifest['verified_band']['basis'] += OWN_STATE_BAND_NOTE
         temporary = out_dir/'manifest.json.tmp'
         temporary.write_text(json.dumps(_json(manifest), indent=1, sort_keys=True,
                                         allow_nan=False)+'\n')
@@ -1173,7 +1253,7 @@ def write_outputs(result: dict, output_dir=None) -> Path:
 
 
 def _print_summary(result: dict, manifest: Path) -> None:
-    """The stdout summary of a run whose outputs are written (case, gates,
+    """The stdout summary of a run whose outputs are written (case, checks,
     manifest path)."""
     print(f"noise case: {result['case']['name']} (base case "
           f"{result['case']['base_case']['name']}, {result['case']['system_kind']})")
@@ -1182,10 +1262,24 @@ def _print_summary(result: dict, manifest: Path) -> None:
     for name, g in result['gates'].items():
         val = g.get('max')
         tmax = g.get('thermal_max')                   # a feedback block only
-        print(f"  gate {name}: {'pass' if g['pass'] else 'FAIL'}"
+        print(f"  check {name}: {'pass' if g['pass'] else 'FAIL'}"
               + (f' (max {val:.3e}' + (f', thermal max {tmax:.3e}' if isinstance(tmax, float)
                                        else '') + ')' if isinstance(val, float) else ''))
+        est = g.get('answer_error')
+        if est and est['accepted_by_estimate']['count']:
+            print(f"    {est['accepted_by_estimate']['count']} solves accepted by the estimated "
+                  f"error of their answers (limit {est['limit']:g})")
     print(f'manifest: {manifest}')
+    warned = result['gates'].get('backward_error', {}).get('answer_error', {}).get('warnings', {})
+    if warned.get('count'):
+        top = warned['largest']
+        print(f"warning: the estimated relative error of the answers is above "
+              f"{fb.ANSWER_WARN_RTOL:g} at "
+              f"{len(warned['omega_rad_s'])} frequencies, although the backward error passes; "
+              f"largest {top['answer_error']:.1e} at {top['omega_rad_s']:g} rad/s, mode "
+              f"{result['case']['modes'][top['mode_index']]['name']} (verdict and values "
+              'unchanged; see verification.gates.backward_error.answer_error in the manifest)',
+              file=sys.stderr)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1205,10 +1299,17 @@ def main(argv: list[str] | None = None) -> int:
                      '(with feedback.void_law) and set (one part per effect), a mode of\n'
                      'kind pressure (dP/P0 through the void law) and a mode key effect;\n'
                      'an effect counted twice is refused at load (exit 2).\n'
+                     'critical_state: own (opt-in, flowing base cases) makes the discrete\n'
+                     'system exactly critical, as a reactor at steady state is. It matters\n'
+                     'at low frequency without feedback, or with feedback at low power.\n'
+                     'Below about 0.2 rad/s own is the closer one without feedback; from\n'
+                     '0.25 to 0.5 rad/s up (it depends on the loop) the default usually is,\n'
+                     'but there the two differ by a few tenths of a percent at most on 512\n'
+                     'cells; the difference grows with the cell width.\n'
                      '\n'
                      'exit codes:\n'
                      '  0 pass\n'
-                     '  1 gate failure: a gate failed; all outputs written\n'
+                     '  1 verification failure: a check failed; all outputs written\n'
                      '    (verification_passed: false)\n'
                      '  2 invalid input (ConfigError) or any other error; no manifest written\n'
                      '    (a zero-forcing mode, its forcing exactly zero at some omega, included)'))

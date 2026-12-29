@@ -90,7 +90,7 @@ def _run_flowing(case: dict) -> dict:
         denominator = abs(full_a)@abs(full_x)+abs(b)
         residual = abs(full_a@full_x-b)
         backward_error[k] = np.max(np.divide(residual, denominator,
-            out=np.zeros_like(residual), where=denominator > 0))
+            out=np.zeros_like(residual), where=denominator != 0))
         # The static scan root and its resolved bracket: the harmonic
         # determinacy check then solves at the multiple-shooting root, as on
         # the default path (the scan root's offset counts in its estimate).
@@ -248,11 +248,11 @@ def main(argv: list[str] | None = None) -> int:
         prog='msrnoise.run_case',
         formatter_class=argparse.RawDescriptionHelpFormatter,
         description=('Case workflow: the noise transfer function of a configs/cases/ case and\n'
-                     'its verification gate (FV against the analytical or expm reference).\n'
+                     'its verification check (FV against the analytical or expm reference).\n'
                      '\n'
                      'exit codes:\n'
                      '  0 pass\n'
-                     '  1 verification failure: the gate failed; all outputs written\n'
+                     '  1 verification failure: the check failed; all outputs written\n'
                      '    (verification_passed: false)\n'
                      '  2 invalid execution: invalid input (ConfigError) or any other error,\n'
                      '    an unexpected exception type included; no manifest written'))

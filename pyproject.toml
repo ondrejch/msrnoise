@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "msrnoise"
-version = "0.5.1"
+version = "0.6.0"
 description = "msrnoise: verified frequency-domain neutron-noise solvers for flowing-fuel reactors"
 authors = [{name = "Ondrej Chvala"}]
 readme = "README.md"

@@ -379,12 +379,67 @@ equations. On the mesh, the same $`\Sigma_a`$ is off critical by an amount of
 order $`\Delta x`$. Since the response of a critical system grows as
 $`1/\omega`$, the relative error of the finite-volume kernel becomes of order one
 when $`\omega`$ goes to zero. The shipped flowing cases are verified from 0.1 to
-1000 rad/s against the exact reference. Results below 0.1 rad/s carry a flag and
-should not be used as they are.
+1000 rad/s against the exact reference. Results below 0.1 rad/s carry a flag,
+and with the default state they should not be used as they are.
 
-A second code avoids the offset by making its own discrete system critical;
-msrnoise does so through `surrogate.lambda_mode`, `at_power`, and the option
-`base='fv_critical'` of `time_domain`.
+**The option `critical_state: own`.** A `run_noise` case on a flowing base case
+may set `critical_state: own`; `continuous` is the default, and without the key
+nothing changes. `critical_state.own_critical_system` then divides
+$`\nu\Sigma_f`$ by the multiplication factor $`k`$ of the mesh problem, keeps
+$`\Sigma_a`$, and takes the fundamental mode of the mesh as the steady flux, so
+the discrete system is critical to roundoff. On the included one-group slab of
+512 cells, $`k-1`$ is 8.85e-7 by default and 2.2e-14 with `own`. Without
+feedback the response of a critical reactor grows as $`1/\omega`$: `own` keeps
+this growth, and the default levels off. In the example case
+`configs/noise/flowing_slab_1g_own_critical.yaml`, the default response is 28.6
+times smaller at 1e-6 rad/s, and the two differ by 0.29 % at 1e-2 rad/s. The
+manifest of such a run records the state (`critical_record`). In the library,
+`critical_state.critical_offset` estimates what the offset does to a response of
+the default system.
+
+The limits of the option are these.
+
+1. Use it at low frequency. Without feedback, `own` is the closer one below about
+   0.2 rad/s. From 0.25 to 0.5 rad/s upward (it depends on the loop) the default
+   is usually closer. The difference between the two states there grows with the
+   cell width. From 0.25 to 32 rad/s, on slabs 100 cm long with window detectors
+   over 0 to 25 cm and 75 to 100 cm, relative to the default, it is as follows.
+
+   | Slabs | 512 cells | 16 cells |
+   |---|---|---|
+   | reflecting faces, 20 cm/s | at most 0.33 % | 2.1 to 9.3 % |
+   | reflecting faces, 100 cm/s, 40 s loop | 0.36 % | 11 % |
+   | zero-flux faces | up to 0.75 % | 40 to 168 % |
+
+   The table is not a bound for every slab: a reflecting slab 300 cm long
+   (100 cm/s, 40 s loop, 512 cells, the same windows) gives 0.48 %.
+
+   In a comparison with the exact reference (seven slabs, a uniform absorption
+   perturbation, 71 frequencies, 256 to 2048 cells), `own` was the more accurate
+   state below 0.1 rad/s on every slab and mesh.
+2. With feedback the difference between the two states grows as the power falls.
+   On the 512-cell slab with the feedback data of
+   `configs/noise/flowing_slab_1g_feedback.yaml`, the largest difference from
+   1e-6 to 10 rad/s, of the detector responses, relative to the default, is as
+   follows.
+
+   | Power | 8 MW | 0.8 MW | 80 kW | 8 kW |
+   |---|---|---|---|---|
+   | largest difference | 0.078 % | 0.44 % | 3.3 % | 33 % |
+
+   These are differences between the two states, not errors, and each holds at
+   its power only. In a spot check at 80 kW and 1e-6 to 1e-4 rad/s against an
+   independent exact solution, the default was 3.3 % off and `own` 0.12 %.
+3. It removes only the offset. The upwind error of the precursors and other mesh
+   errors remain. The reference checks and the verified band of the run are still
+   those of the default state, so results below 0.1 rad/s keep their flag.
+4. A stagnant base case is refused, since it is exactly critical on every mesh.
+   The exact routes of `noise_field` for fluctuating fields
+   (`exact_propagating_csd`, `exact_local_white_csd`) compare with the default
+   state; do not give them a converted system.
+
+msrnoise also makes its own discrete system critical in `surrogate.lambda_mode`,
+`at_power`, and the option `base='fv_critical'` of `time_domain`.
 
 ### 3.5 Two dimensions
 
@@ -620,6 +675,62 @@ w_j = e^{-ikx_j}\,\frac{\sin(k\Delta x_j/2)}{k\Delta x_j/2} .
 the salt: absorption, fission, and scattering all fall in proportion to the salt
 density. Section 5.6 discusses its limits.
 
+**Exact-route checks.** `field_csd` carries `exact_route_checked`, true at a
+frequency where the call lies in a domain that one row of
+`noise_field.EXACT_ROUTE_DOMAINS` covers (rows R1 to R9, for rank-1 carried
+covariances, finite correlation lengths, local white, and the `fissile0.6` term
+class). The `field_csd` result carries `exact_route_verification` (built by
+`noise_field.exact_route_record`), which holds the row, the basis
+(`EXACT_ROUTE_BASIS`), and the cases not checked (`EXACT_ROUTE_NOT_CHECKED`).
+The rows are backed by comparisons against exact references:
+`noise_field.exact_local_white_csd` integrates the exact responses over the
+source position for a local-white covariance; the rank-1 and `fissile0.6` rows
+compare the rank-1 factor with `flowing.propagating_reference_cell_averages`
+(for R9, through `noise_field.exact_propagating_csd`); and the finite-length
+rows use an exact quadrature in the correlation wavenumber over the reference
+responses. A row fixes the system (the eight common configurations C8: the
+1-group and 2-group shipped flowing media, each with reflecting or zero-flux
+faces and loop or open inlet), the mesh, the detector set `D_1D` (windows
+$`[z-1,z+1]`$ cm at $`z\in\{15,30,45,60,75,90\}`$ cm, or the face currents), a
+covariance class, a term class, and an interval of $`\omega`$. The term classes
+are `abs` (absorption), `void0` (absorption and fission, without the removal
+term), `void` (absorption, fission, and removal), and `fissile0.6` for row R9
+(a relative absorption of weight 0.6 and a relative fission of weight 1). The
+checks compare FV with exact to a relative error of at most 2e-2, per detector
+$`e_d = |y_{\mathrm{FV},d}-y_{\mathrm{ex},d}|/|y_{\mathrm{ex},d}|`$, on a full
+matrix $`e_{\mathrm{pair}} = \max_{ij}|S_{ij}-R_{ij}|/\sqrt{R_{ii}R_{jj}}`$,
+or by the rank-1 norm
+$`\|m_{\mathrm{FV}}-y_{\mathrm{ex}}\|/\|y_{\mathrm{ex}}\|`$ for R9. The
+checks behind R3 to R5, R8, and R9 had a second requirement: the error on the
+finest mesh compared must be smaller than on the coarsest. The
+frequency sets, in rad/s, are
+$`\Omega_P = \{0.1, 0.3, 0.8, 3, 30\}`$,
+$`\Omega_{P+} = \Omega_P \cup \{1, 10\}`$, and
+$`\Omega_Q = \Omega_P \cup \{10^{-1+k/4},\,k=0,\ldots,9\}`$.
+
+Four limits on these rows were set after the results, not fixed beforehand:
+
+1. **R8** (local white against `exact_local_white_csd` on $`\Omega_{P+}`$ at 512,
+   1024, and 2048 cells). Its limit was narrowed after the results: the
+   fission-void term classes (`void0`, `void`) are claimed only on the
+   zero-flux slabs, while `abs` remains on all of C8. Originally R8 claimed all
+   three term classes on all of C8. On the reflecting slabs the check failed:
+   2.29e-2 and 2.35e-2 at 512 cells against the 2e-2 bound (reflecting open
+   inlet, zone $`[20,40]`$ cm, 3 rad/s), and
+   $`e_{\mathrm{pair}}(2048) \ge e_{\mathrm{pair}}(512)`$ at 6 of 840 values on
+   reflecting loop slabs at 10 and 30 rad/s.
+2. **R3, R4, and R5.** These three limits were also narrowed once the errors
+   had been seen. For a configuration with failed points, a frequency of
+   $`\Omega_Q`$ is claimed only when it passed for every detector, and an interval
+   between two consecutive frequencies of $`\Omega_Q`$ only when both endpoints
+   passed. The failed points are those where $`e_d(1024) < e_d(256)`$ failed for
+   some detector: 56 of 5712 values, at 10, $`10^{1.25}`$, and 30 rad/s; the bound
+   $`e_d(1024) \le`$ 2e-2 held, with largest value 8.52e-3. Originally each row
+   claimed its whole closed interval: R3 $`[0.1,30]`$ rad/s (rank 1 at $`u_p=40`$
+   cm/s, `abs`, C8), R4 $`[0.1,10]`$ rad/s (rank 1 at $`u_p=10`$ cm/s, `abs`, C8),
+   and R5 $`[0.1,30]`$ rad/s (rank 1 at $`u_p=40`$ cm/s, `void0`, the zero-flux
+   slabs).
+
 ### 4.7 Modal sums on a rectangle and a cylinder
 
 For a uniform salt speed the transverse dependence separates. `modal` expands in
@@ -652,6 +763,29 @@ converges faster than the plain sum. The local term does not hold where a point
 source in $`z`$ is read in its own axial cell; such entries are flagged.
 Detectors are points and windows in the core, and lateral surface patches that
 read the outward current; on the cylinder also detectors at a distance.
+
+On the cylinder, `modal.DiskZone` defines a zone (radial range, sector, and
+axial range); `modal.disk_zone_kernels` forms its kernel
+$`A_z=\sum_q w_q\sum_k K_{q,k}K_{q,k}^H/\Delta z_k`$ from element kernels at
+transverse Gauss-Legendre nodes, and `modal.disk_map_csd` forms
+$`S_y=\sum_z s_zA_z+S_e`$. The default zone rule sets 8 Gauss-Legendre nodes per
+panel and direction and caps radial panels at 7.5 cm, splitting wider panels
+equally (`modal.DISK_ZONE_NODES = 8`, `modal.DISK_ZONE_PANEL_MAX_CM = 7.5`
+cm). This default was chosen after the results. The earlier rule used no cap on
+radial panels and 4 nodes per panel and direction; its quadrature error was
+9.14e-3 in one group (failing the 1e-3 bound) and 9.38e-4 in two groups. Each
+quadrature error here compares a rule of N nodes with one of 2N nodes, and
+those of this paragraph are for detectors on the wall. Four settings of the cap
+and the nodes were tested, in one group: 7.5 cm with 4 nodes, 1.91e-3; no cap
+with 8 nodes, 1.52e-3; 7.5 cm with 8 nodes, 4.06e-4; and 3.75 cm with 8 nodes,
+1.04e-5. The third was adopted; in two groups it gives 4.19e-6.
+
+A further setting was also chosen after the results. In a zone that touches the
+wall, azimuthal cuts are added at the foot point of each detector that stands
+off the wall, and at doubling distances from it
+(`modal.DISK_ZONE_FOOT_GRADING = 1.0`). Without these cuts the error for
+detectors 5 cm off the wall was 2.63e-2 in one group and 4.95e-3 in two groups;
+with them it is 3.65e-5 and 5.41e-6.
 
 ### 4.8 Records in time from a spectrum
 
@@ -744,6 +878,52 @@ same answer. With all coefficients zero it returns the kernel of chapter 4.
 
 This kernel takes the medium as given: it must already describe the reactor at
 power.
+
+**Estimated error of the answers.** The backward error says by how much each
+equation of the system is missed, which is not the error of a reported number.
+Near the pole at zero frequency an answer can be far less accurate than that
+measure suggests. `feedback.kernel` and `at_power.kernel` therefore also return
+`answer_error` (by frequency and mode, the largest over the answers) and
+`answer_errors` (by answer): an estimate of the error of the power, every
+detector response, the outlet temperature, with decay heat the deposited power,
+and the salt and graphite temperatures, relative to their size. An answer below
+2.2e-308, the smallest normal double, has fewer digits than usual and is judged
+by its absolute error over its steady value per unit amplitude. The estimate
+covers the solution of the discrete system only, not mesh or model error, and
+says nothing about `K_open`, the flux shape, or a temperature far below the
+largest one. `inf` means that there is no estimate, not that the answer is
+wrong.
+
+`run_noise` stores `answer_error` in `spectra.npz`, reports it in the manifest,
+and uses it in its `backward_error` check, mode by mode:
+
+1. A frequency whose backward errors are within `max_backward_error` passes, as
+   before.
+2. A frequency with a larger backward error also passes when the estimate is at
+   most the smaller of `max_backward_error` and 1e-10.
+3. Otherwise the check fails (exit code 1).
+
+If the backward errors pass and the estimate is above 1e-6 (or there is none),
+a warning is printed; the verdict and the values are unchanged. In the library
+the keyword `backward_limit` of the two kernels sets the limit against which the
+record lists the entries. For example, the inlet case
+`configs/noise/flowing_slab_1g_feedback_inlet.yaml` with both temperature
+coefficients set to 0.0 has an outlet oscillation that dies out below the
+smallest normal double. Its thermal backward error reaches 1.41, five
+frequencies are accepted by the estimate, and the run exits 0.
+
+The kernels and states themselves are unchanged. The estimate costs time.
+Without salt-carried decay-heat families it adds a few milliseconds per
+frequency on 512 cells (at most 15 ms on the systems timed). With them the
+added time grows with the number of families. With the 37 families of
+`configs/feedback/decay_heat_u235.yaml` carried by the salt it is about as long
+as the kernel itself: on one of our machines 1.3 s against 0.7 s per frequency
+without the estimate (512 cells as thermal nodes, two modes, 150 rad/s, one
+BLAS thread). It grows with the number of cells too: with two salt-carried
+families and 4096 cells it was 236 ms. On the route `'loop'` with one thermal
+node and two salt-carried families it depends strongly on the families' data:
+13 to 121 ms on 512 cells and 0.23 to 2.1 s on 4096 cells, over our machines and
+family pairs, at 150 rad/s.
 
 ### 5.3 The steady state at power
 
@@ -1115,7 +1295,11 @@ Y(\omega)=R(i\omega)\,[I-K(i\omega)]^{-1}\,q(i\omega)+\text{direct} .
 
 Near $`\omega=0`$ the matrix is almost singular. `tfm.frequency.solve` splits off
 the fundamental mode and forms $`I-K(s)`$ as $`[I-K(0)]+[K(0)-K(s)]`$, the second
-part without subtraction of nearly equal numbers. Modes (`tfm.modes`) are:
+part without subtraction of nearly equal numbers. In an adjoint solve a state
+that no path of couplings joins to the detector has the exact value 0; where
+the componentwise backward error of the solve exceeds $`10^{-13}`$, these
+states, found from the nonzero pattern alone, are set to 0, and the kernel and
+the error are formed again. Modes (`tfm.modes`) are:
 
 - a source of births;
 - production, $`\nu\Sigma_f(1+\varepsilon w_d)`$ in bin $`d`$:
@@ -1225,6 +1409,44 @@ and the corrected estimate is $`\theta-\text{bias}`$. The mean of the results of
 single runs has a bias about $`R`$ times larger. A kernel from fixed-source runs
 adds its own error, found from its replicas in the same way
 (`tfm.uncertainty`).
+
+With a set of $`n`$ independent fixed-source kernels, `tfm.uncertainty` adds the
+kernel term $`\mathrm{se}_{\mathrm{ker}}`$ from the spread of the per-kernel
+replica means, or from the jackknife over the leave-one-out pooled kernels
+(`kernel_term: jackknife`). The comparison of half pools splits the $`n`$
+kernels into two halves of $`n/2`$ (`half_splits`; three splits at $`n=4`$),
+forms $`K_{H}`$ for each half as the replica-mean primary with the pooled
+kernel of the half, and reports, for each observable, the fraction of grid
+points strictly above 100 rad/s where
+$`|K_{H1}-K_{H2}| \le 4\,\mathrm{se}_{\mathrm{ker}}`$, with the whole set's
+$`\mathrm{se}_{\mathrm{ker}}`$.
+
+The comparison of half pools was first planned as a test: a split passed, for
+an observable, when at least 90% of its grid points above 100 rad/s satisfied
+$`|K_{H1}-K_{H2}| \le 4\,\mathrm{se}_{\mathrm{ker}}`$. After the results it was
+made a reported value, not a test.
+
+The reason is a ceiling. Suppose the response $`K`$ of a pool is linear in the
+kernels: a term common to pools of one size plus the mean of one term per
+kernel. The half difference then follows from the leave-one-out responses
+$`K_{(-j)}`$ (the response with every kernel but $`j`$ pooled),
+
+```math
+K_{H1}-K_{H2} = -\frac{2(n-1)}{n}\sum_j e_j K_{(-j)},
+```
+
+with $`e_j=+1`$ for a kernel in the first half and $`-1`$ in the second. This
+linear form limits the ratio
+$`|K_{H1}-K_{H2}|/\mathrm{se}_{\mathrm{ker}}`$ to at most $`2\sqrt{n-1}`$: 3.46
+at $`n=4`$, 4.47 at $`n=6`$, and 5.29 at $`n=8`$. With four kernels the ceiling
+lies below 4, so the comparison cannot fail unless $`K`$ is far from linear in
+the kernels. In a run the linear form holds only approximately. It was checked
+on four stored TRIGA results with $`n=4`$ (meshes A and R1, each with 20 and
+with 60 replicas), above 100 rad/s. There the computed half difference differs
+from the one the linear form gives by at most
+0.02 $`\mathrm{se}_{\mathrm{ker}}`$ on mesh A and
+0.39 $`\mathrm{se}_{\mathrm{ker}}`$ on mesh R1, and the largest ratio found is
+3.18, below the ceiling of 3.46.
 
 ### 7.9 Further modules
 
@@ -1355,7 +1577,10 @@ steps, not by the tests.
 
 ### 9.3 Known limits
 
-1. Below 0.1 rad/s the included flowing cases are not usable (section 3.4).
+1. Below 0.1 rad/s the included flowing cases are outside the verified band.
+   With the default critical state their results are not usable there;
+   `critical_state: own` removes the offset of that state, not the other mesh
+   errors (section 3.4).
 2. Upwind transport damps carried patterns and temperature waves at high
    frequency (sections 4.4 and 5.1).
 3. A slab has one salt speed; `fv2d` takes one per column. The flow is
@@ -1893,6 +2118,142 @@ invalid input. `records` and `coefficient`: 0 or 2. `numbers`: 0 every judged
 number agrees, 1 one does not (the table is written), 2 invalid input.
 Outputs are never overwritten. After a change of `msre_slab.yaml`, repeat `run`
 and `records`.
+
+### 9.6 Rerunning the salt-speed intervals
+
+Two scripts repeat the calculations of the paper "Coverage of salt-speed
+intervals inferred from bubble-induced neutron noise in a molten salt reactor
+model" (in preparation): `scripts/salt_speed_model.py` simulates and fits the
+records, and `scripts/salt_speed_numbers.py` writes the paper's numbers beside
+yours (`--help`: all options).
+
+**Model.** A bare cylinder of flowing fuel holds one vertical channel with
+bubbles, which disturb the absorption as they rise, and 48 detectors outside
+the wall record the noise. A data set is one or two neutron groups (`1g`,
+`2g`) and one of three channel positions (`C1` to `C3`). Each simulated
+record is 524 s long. The analyst assumes one bubble speed, the salt's, and
+finds a central and a conformal 90 % interval. In further records a second
+class of larger bubbles moves faster than the salt by a slip of 1 to 20 cm/s.
+A check for a second speed raises 5 % false alarms on records with one speed.
+
+**Read every result with these four statements.**
+
+1. All records are simulated and Gaussian, from the same linear model as the
+   fit: those of the sets fixed and averaged on its mesh, all others on one
+   twice as fine. The analyst knows the noise, the detectors, and the reactor
+   exactly, and the source is white.
+2. The fitted speed is limited to 10 to 40 cm/s and the level to 0.1 to 10,
+   by choice, while the second bubble class moves at up to 60 cm/s. At the end
+   of the range an interval is narrow because the range ends.
+3. On a plant the check would also respond to every other misfit, and an alarm
+   does not name its cause.
+4. The two studies use different random records. A row inside the allowance
+   does not show that they are equal.
+
+**Commands.** They need Linux and the install of section 9.1. Each output
+directory must be new. The model script runs one linear-algebra thread per
+process unless `OPENBLAS_NUM_THREADS`, `OMP_NUM_THREADS`, or
+`MKL_NUM_THREADS` is already set: unset them, or set them to 1.
+
+```sh
+.venv/bin/python scripts/salt_speed_model.py run --out out/speed --quick --jobs 4
+.venv/bin/python scripts/salt_speed_model.py run --out out/speed-1g-C3 \
+    --only 1g-C3 --jobs 16
+.venv/bin/python scripts/salt_speed_numbers.py --out out/speed-table \
+    --model out/speed-1g-C1 out/speed-1g-C2 out/speed-1g-C3 \
+            out/speed-2g-C1 out/speed-2g-C2 out/speed-2g-C3
+```
+
+Without `--model`, the last script compares only the settings.
+
+**Two modes and their cost,** as measured on our machines:
+
+| Run | Processor time | Elapsed | Memory, all processes |
+|---|---|---|---|
+| `--quick` | about 20 min | 5 min, 4 processes | 2.4 GB |
+| full, one data set | 7.1 to 7.9 h | 27 to 30 min, 16 processes | 13 to 14 GB |
+| full, all six in one run | about 27 h | 1 h 45 min, 16 processes | 13 to 14 GB |
+
+The last row is summed from measured parts, not measured as one run. One data
+set took about twice the processor time on a second, slower class of machine.
+`largest_process_gb` in `settings.json` (2.3 to 2.8 in the full mode)
+includes memory that the processes share, so do not multiply it by their
+number. The default `--jobs` is one per processor, or fewer if the upper bound
+of the script's help exceeds the free memory.
+
+The quick mode runs `1g-C2` with two slips, fewer records, and a coarse model
+(`--help` states how coarse); its numbers are not judged. The full mode has
+the paper's meshes, mode sums, and record counts. Its random numbers differ
+from the paper's but are the same at every run of the script.
+
+**Stopping a run.** Ctrl-C reaches all processes. A signal to the main process
+alone, such as `kill <pid>` or a batch system's termination, leaves the worker
+processes waiting for good, with their memory. End the whole process group:
+`ps -o pgid= -p <pid>` prints its number, and `kill -- -<pgid>` ends it. In a
+batch script the group includes the script and all that it started. Without
+the number, list your runs with `pgrep -af 'salt_speed_model\.py run'`, and if
+all of them may end, use `pkill -f 'salt_speed_model\.py run'`. A stopped run
+has no `settings.json`, and the comparison refuses it; run it again into a new
+directory. Separate `--only` runs keep the finished data sets.
+
+**Output of the model script.** One `<data set>.json` for each data set, and
+`settings.json`, written last.
+
+| Member of `<data set>.json` | Content |
+|---|---|
+| `dataset`, `mode`, `seed`, `sentences` | what was run, and statements 1 to 3 with a fourth on the random records |
+| `thresholds` | `conformal` and `check`, set on the calibration records |
+| `sets.<name>` | `calibration`, `control` (one speed), `fixed` (20 cm/s, level 1), `slip-1` to `slip-20`, and `averaged` (C3: spectrum averaged over 20 bands) |
+| `sets.<name>.counts` | records, covered, found by the check, at a limit of the range, and others |
+| `sets.<name>.values` | per record: true speed and level, fit, `v` (probability below the true speed), and others |
+| `sets.<name>.limit` | in `control` and the slips, for every fifth record: an upper bound on the probability of an alarm on such a record for any test that keeps 5 % false alarms at every speed and level, from the likelihood ratio against the closest one-speed law |
+| `precision`, `signal_over_noise`, `signal_of_all_channels` | standard errors of the speed, and signal levels |
+
+`settings.json` holds the mode, seed, data sets, record counts, processes,
+times, `largest_process_gb`, and versions. The comparison script writes
+`table.txt`, `table.json`, and `figure-1.csv` to `figure-6.csv`, the values of
+the figures (no plots).
+
+**The comparison rule.** The list of numbers, with the class of each, is
+`configs/salt_speed/paper_numbers.json`.
+
+| Class | Inside the allowance if |
+|---|---|
+| setting, curve (no random record) | within half of the last printed digit |
+| count, sum | Fisher's exact test does not separate the two counts (level 0.004/194 for a count, 0.004/8 for a sum), or the shares differ by at most 1 point (less near 0 and 100 %) |
+| count, sum that depends on a threshold | the same, at level 1e-6 and 1e-5 |
+| mean or median | within 3.84 standard errors of the difference (4.37 for a limit for any test), plus half of the last printed digit |
+| reading | not judged |
+
+Counts of the conformal interval and of the check are judged more widely: each
+side sets its thresholds on its own calibration records, which adds scatter
+that Fisher's test does not know. By our estimate, about 1.4 % of correct
+repeats of the whole table show at least one row outside; the estimate
+includes the scatter of the two thresholds set anew. A row inside the
+allowance leaves room for a difference: a single count of 500 finds with 90 %
+probability only a true difference of 11 to 20 points, as the table states.
+Its words are `inside the allowance`, `outside the allowance`, `beside, not
+judged`, and `input missing`.
+
+**Left out,** with the reason beside each in the table: results of other
+authors and reports; a test of the axial solver against another calculation;
+readings of a measured spectrum; the joint fit of three channels, which needs
+a second fitting method and about 58 processor hours; and the paper's numbers
+on the uncertainty of the check's threshold.
+
+**Exit codes.** Model: 0 written, 2 invalid input or an error. Comparison:
+0 every judged row inside, 1 a row outside (table written), 2 unusable input.
+
+**Our one full run,** with random numbers other than the paper's: 277 rows
+inside the allowance, 0 outside, and 61 shown and not judged. In relation to
+its allowance, the largest departure of a drawn count is the check in `1g-C3`
+at a slip of 1 cm/s: 32 of 500 records found, against 64 printed. In points of
+share, the two largest are in the same data set, 8.2 points each: the check at
+a slip of 10 cm/s, and at 20 cm/s on the records whose second class lies
+within the fitted range. The check found fewer records than printed at all
+five slips of that data set. Its threshold, set on other calibration records,
+came out higher, which explains a part of this. The paper's 95 % intervals of
+the shares found hold for the threshold that was set, not for a new one.
 
 ## Appendix A. Exported arrays
 

@@ -861,6 +861,14 @@ and 6; low for Chapters 1, 4, 8 (apart from the items below) and 9.
 
 ## Cautions
 
+- **OCR.** The scan's text layer garbles nearly every equation, Greek
+  letter, subscript and exponent, and some numbers in prose (e.g.
+  (1.9)-(1.10), p. 7; (2.1), p. 15). The page images are legible on all
+  248 PDF pages; every equation and number here was read from
+  the images. The scan has no contents pages and no p. 240 (PDF p. 245
+  is p. 239, PDF p. 246 is the index, p. 241). The superscript of the
+  Fig. 7.4 ordinate scale is unreadable (p. 137). The fraction in
+  `B_r = B0 (1 - <eps^2>/8)` (p. 146) is small in the scan.
 - **Reactivity sign** changes between sections (Conventions table).
   (5.29) also prints `rho - beta` where (5.24) has `rho + beta`, and
   `+<S>` against the `-S(t)` of (5.24), p. 66; (5.52) enters `Delta`

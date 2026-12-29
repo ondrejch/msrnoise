@@ -10,6 +10,7 @@ workflows with the code before the refinement are not part of this release.
 """
 from __future__ import annotations
 
+import copy
 import json
 import re
 import sys
@@ -247,6 +248,33 @@ def texts_moved(a, b, path=()):
         return set()
     text = isinstance(a, str) and isinstance(b, str)
     return {('' if text else '!')+'/'.join(path)}
+
+
+def strip_answer_error(man: dict) -> dict:
+    """The manifest without the estimated error of the answers, which came after the earlier trees:
+    exactly one entry in each place that documents it, and the clause it adds to the rule of the
+    backward-error check. Every other byte stays and is compared."""
+    m = copy.deepcopy(man)
+    gate = m['verification']['gates']['backward_error']
+    for node in (m['arrays'], m['orientation']['axes'], m['feedback']['outputs'],
+                 m['feedback']['kernel_record'], gate):
+        node.pop('answer_error')
+    head, clause = gate['rule'].split('; or, where one of the two is larger, ')
+    assert 'answer_error' in clause and 'answer_error' not in head
+    gate['rule'] = head
+    assert 'answer_error' not in json.dumps(m)
+    return m
+
+
+def without_answer_error(obj):
+    """A copy of a kernel result or record without the estimated error of the answers
+    ('answer_error', 'answer_errors'), which came after the earlier trees; every other key stays."""
+    if isinstance(obj, dict):
+        return {k: without_answer_error(v) for k, v in obj.items()
+                if k not in ('answer_error', 'answer_errors')}
+    if isinstance(obj, list):
+        return [without_answer_error(v) for v in obj]
+    return obj
 
 
 def strip_refine(obj):

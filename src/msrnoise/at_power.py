@@ -1242,7 +1242,8 @@ def _check_detectors(detectors, system) -> tuple:
 
 
 def kernel(state, modes, detectors, omega_rad_s, *, route: str = 'augmented',
-           return_states: bool = False) -> dict:
+           return_states: bool = False,
+           backward_limit: float = _fbm.ANSWER_RTOL) -> dict:
     """Closed-loop K[omega, detector, mode] per unit mode amplitude,
     linearized about the at-power state.
 
@@ -1257,7 +1258,7 @@ def kernel(state, modes, detectors, omega_rad_s, *, route: str = 'augmented',
     functional). route: 'augmented' (the default: one splu of the augmented
     block per omega, every mode solved and refined once on the same
     factors) or 'loop' (one splu of the state's open-loop block, X_T =
-    A^-1 B_T, dense S = T + P X_T).
+    A^-1 B_T, dense S = T + P X_T). backward_limit: as in feedback.kernel.
 
     Returns the keys of feedback.kernel: omega_rad_s, f_hz, K (F, D, M),
     y0 (D,), backward_error (F, M) (componentwise, against the augmented
@@ -1265,7 +1266,8 @@ def kernel(state, modes, detectors, omega_rad_s, *, route: str = 'augmented',
     detectors, system, conventions, K_open (F, D, M) (the open-loop kernel
     solved on the state's own block; 0 for an inlet mode), dT_salt and
     dT_graphite (F, M, n_T) (K), dT_outlet (F, M), power (F, M) (dP/P0 of
-    the whole core), thermal_backward_error (F, M), thermal_above_omega_res
+    the whole core), thermal_backward_error (F, M), answer_error (F, M)
+    and answer_errors (as feedback.kernel), thermal_above_omega_res
     with thermal_omega_res, feedback (the model at the state's power),
     response and record. return_states=True adds states (F, M, N + 2 n_T)
     (each mode's z = (dx, theta) as the route solved it) and
@@ -1310,7 +1312,9 @@ def kernel(state, modes, detectors, omega_rad_s, *, route: str = 'augmented',
     power = np.empty((F, M), dtype=complex)
     states = np.empty((F, M, N+2*nT+nE), dtype=complex) if return_states else None
     dphi_open = np.empty((F, M, G, n), dtype=complex) if return_states else None
+    answers = _fbm._AnswerErrors(st, detectors, y0, F, M, ds is not None)
     for k, w in enumerate(omega):
+        lu_Z = None
         if ds is not None:              # the decay-heat block
             A = _open_block_state(st, w)
             om = _dh.Omega(ds, w, A, st['B_T'], _fbm._bare_thermal(st, w))
@@ -1320,8 +1324,10 @@ def kernel(state, modes, detectors, omega_rad_s, *, route: str = 'augmented',
             lu_A = splu(A)
             X_ms = [np.zeros(N, dtype=complex) if is_inlet[jm] else lu_A.solve(pt[0])
                     for jm, pt in enumerate(parts)]
-            zs = (om.solve_augmented(rfull) if route == 'augmented' else
-                  om.solve_loop(lu_A, parts, X_ms=X_ms))
+            if route == 'augmented':
+                lu_Z, zs = _fbm._solve_decay_augmented(om, rfull)
+            else:
+                zs = om.solve_loop(lu_A, parts, X_ms=X_ms)
         else:
             Z, A, T = _augmented_state(st, w)
             rhs = [_rhs_state(st, m, w) for m in modes]
@@ -1330,7 +1336,7 @@ def kernel(state, modes, detectors, omega_rad_s, *, route: str = 'augmented',
             X_ms = [np.zeros(N, dtype=complex) if is_inlet[jm] else lu_A.solve(b)
                     for jm, (b, _) in enumerate(rhs)]
             if route == 'augmented':
-                lu = splu(Z)
+                lu = lu_Z = splu(Z)
                 zs = []
                 for b, bT in rhs:
                     r = np.concatenate([b, bT])
@@ -1344,14 +1350,15 @@ def kernel(state, modes, detectors, omega_rad_s, *, route: str = 'augmented',
                 for (b, bT), X_m in zip(rhs, X_ms):
                     th = np.linalg.solve(S, bT+Pth@X_m)
                     zs.append(np.concatenate([X_m-X_T@th, th]))
-        phis, phis_open = [], []
+        phis, phis_open, dms = [], [], []
         for jm, (m, z) in enumerate(zip(modes, zs)):
             if not (np.all(np.isfinite(z)) and np.all(np.isfinite(X_ms[jm]))):
                 raise FloatingPointError(f'non-finite at-power solve at omega = {w}')
             be[k, jm], be_th[k, jm] = _fbm._backward_errors(Z, z, rfull[jm], N)
             th = z[N:N+2*nT]
             dT_s[k, jm], dT_g[k, jm] = th[:nT], th[nT:]
-            power[k, jm] = _fbm._system_power(st, z[:N], th, _direct_power_state(st, m, w))
+            dms.append(_direct_power_state(st, m, w))
+            power[k, jm] = _fbm._system_power(st, z[:N], th, dms[-1])
             if ds is not None:
                 deposited[k, jm] = om.deposited(z, parts[jm][2])
             phis.append(z[:G*n].reshape(G, n))
@@ -1365,6 +1372,11 @@ def kernel(state, modes, detectors, omega_rad_s, *, route: str = 'augmented',
         for j, d in enumerate(detectors):
             K[k, j] = d.apply(sysk, delta_phi, w, y0[j])
             K_open[k, j] = d.apply(sysk, delta_open, w, y0[j])
+        answers.block(Z, w, lu=lu_Z, deposit=None if ds is None else _fbm._deposit_row(om))
+        for jm, z in enumerate(zs):
+            answers.add(k, jm, z, rfull[jm], K[k, :, jm], power[k, jm], bool(np.any(dms[jm])),
+                        None if ds is None else deposited[k, jm],
+                        float(np.abs(dms[jm] if ds is None else parts[jm][2]).sum()))
     flags = spectra.band_flags(omega, sysk.verified_band_rad_s)
     res = noise_sim.advected_omega_res(sysk)
     adv = np.array([(not is_inlet[jm]) and m.advected for jm, m in enumerate(modes)])
@@ -1392,6 +1404,7 @@ def kernel(state, modes, detectors, omega_rad_s, *, route: str = 'augmented',
                K_open=K_open, dT_salt=dT_s, dT_graphite=dT_g,
                dT_outlet=dT_s[:, :, -1].copy(), power=power, thermal_backward_error=be_th,
                thermal_above_omega_res=t_above, thermal_omega_res=tres,
+               answer_error=answers.worst(), answer_errors=answers.errors,
                feedback=model.describe(),
                **({} if states is None else dict(states=states, delta_phi_open=dphi_open)),
                **({} if deposited is None else dict(deposited_power=deposited)),
@@ -1414,6 +1427,8 @@ def kernel(state, modes, detectors, omega_rad_s, *, route: str = 'augmented',
                            thermal_backward_error=(
                                'the thermal rows of the augmented block' if ds is None else
                                'the thermal and decay-heat family rows of the augmented block'),
+                           answer_error=_fbm._answer_record(omega, modes, answers, (be, be_th),
+                                                            backward_limit),
                            flags=dict(thermal_omega_res=tres,
                                       thermal_above_count=(None if t_above is None
                                                            else int(t_above.sum())),

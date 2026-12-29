@@ -4,11 +4,11 @@ transient-fission-matrix (TFM) kernel case.
 The case (``schemas/tfm_case.schema.json``, :func:`msrnoise.config.
 load_tfm_case`) names a source, a frequency grid, an operator configuration
 (plus diagnostic ``variants``), modes and detectors, and the verification
-gates. The run writes ``K[omega, detector, mode]`` (rad/s,
+checks. The run writes ``K[omega, detector, mode]`` (rad/s,
 ``exp(+i omega t)``) and its records:
 
 * ``source.kind: manufactured`` -- the exact TFM of the stagnant 1-G FV slab
-  (:mod:`msrnoise.tfm.manufactured`). Gates (exit 1 on failure): every
+  (:mod:`msrnoise.tfm.manufactured`). Checks (exit 1 on failure): every
   exact-kernel operator (``kernel_policy: exact``, ``delayed_kernel:
   element``, critical normalization; primary and variants) equals the FV
   noise block (:func:`msrnoise.operators.noise_block` with the stacked
@@ -23,8 +23,8 @@ gates. The run writes ``K[omega, detector, mode]`` (rad/s,
   and gate records; the binding's mesh is ``fixed_source.mesh``, default the
   source mesh), one operator per replica (a replica set through
   :func:`msrnoise.tfm.replica_kernels`): ``K[replica, omega, detector,
-  mode]``. Gate: the backward error. With ``verification.identity`` the
-  identity gates and with ``reporting`` the reported
+  mode]``. Check: the backward error. With ``verification.identity`` the
+  identity checks and with ``reporting`` the reported
   diagnostics (replica statistics, PK, systematics, cross mesh and the
   claim band, spatial kernels, static products, the discrepancy register;
   :mod:`msrnoise.workflows.tfm_exports`). A binding may be a
@@ -40,24 +40,24 @@ gates. The run writes ``K[omega, detector, mode]`` (rad/s,
   sensitivity), and the primary's pooled-matrix operator is forwarded to the
   evaluator for the pooled scalars; npz ``wp5_*``, manifest
   ``reporting.wp5``. A broken identity of these exits 2; their solves stay out
-  of the ``backward_error`` gate, and every other output is unchanged.
+  of the ``backward_error`` check, and every other output is unchanged.
 * ``operator.flow`` (optional) -- flowing fuel: the precursors are carried by a flow network
   (:mod:`msrnoise.tfm.flow`, ``E_f(s)`` instead of ``H_f(s)``). On a
   manufactured source the flowing 1-G FV slab
   (:class:`msrnoise.tfm.manufactured.ManufacturedFlowTFM`, mixed_cells) is
-  gated against ``flowing.coupled_block``. On an exports
+  checked against ``flowing.coupled_block``. On an exports
   source (fuel-salt exports, e.g. those of
   tools/tfm_openmc.py) the network (``msre``, ``stagnant`` or ``explicit``)
   is built on the mesh bins from the pinned volume record (V_salt_eq, the
   1e-9 fueled-bin threshold), or, without
   ``volume_record``, from the volumes that the exports of
   tools/tfm_openmc.py carry (:func:`_export_volumes`); with
-  ``verification.identity`` the identity gates are computed on the
+  ``verification.identity`` the identity checks are computed on the
   case's static operators (:func:`_flow_static_twin`; npz ``static_fuel_*``,
   manifest ``reporting.static_fuel``), and the flowing operators (npz ``K``,
   every replica, the pooled and leave-one-out estimates, the flowing cross
   mesh) carry ``flow_residue_delay``, ``flow_residue_flight``,
-  ``flow_additivity`` and the ``backward_error`` gate over every solve; the
+  ``flow_additivity`` and the ``backward_error`` check over every solve; the
   flow records (k_static, k_flow, drho_circ, beta^op flowing and static, the
   precursor conservation, the no-column share) go to the manifest ``flow`` block
   and npz ``flow_*``; applicability ``msr_flowing_fuel_model``.
@@ -67,13 +67,13 @@ gates. The run writes ``K[omega, detector, mode]`` (rad/s,
   (:func:`msrnoise.tfm.validate.bind_delayed_columns`: the pooled per-birth
   columns on C2, their salt-volume-weighted aggregation on C1), and every
   operator with a set takes them (grouping pooled; a variant with ``null``
-  has eigen columns). With ``verification.identity`` the identity gates
+  has eigen columns). With ``verification.identity`` the identity checks
   are computed on the eigen-column operators (:func:`_flow_static_twin`;
   npz ``eigen_columns_*``, manifest ``reporting.eigen_columns``; a flowing
   case: ``static_fuel_*`` as above), and the operators with replaced columns
   carry ``delayed_columns_residue_delay``, ``delayed_columns_residue_flight``,
-  ``delayed_columns_additivity`` (a flowing case: the flow gates) and the
-  ``backward_error`` gate over every solve. A set of two or more kernels
+  ``delayed_columns_additivity`` (a flowing case: the flow checks) and the
+  ``backward_error`` check over every solve. A set of two or more kernels
   also evaluates the primary with each kernel alone (npz ``kernel_set_K``;
   the band's kernel term). Records: manifest ``delayed_columns`` (sets,
   bindings, born histories, per operator the replaced-state and new-state
@@ -424,7 +424,7 @@ def _run_manufactured(case, omega) -> dict:
                       'every detector and mode; every operator with kernel_policy exact, '
                       'delayed_kernel element and critical normalization'}
     if not gated:
-        gates['fv_reference']['detail'] = 'no exact-kernel operator to gate'
+        gates['fv_reference']['detail'] = 'no exact-kernel operator to check'
     report = None
     kf = ver.get('kernel_forms')
     if kf is not None:
@@ -652,7 +652,7 @@ def _kernel_set_kernels(case, omega, datasets, mesh, modes, dets, binding, p5, *
     primary: shape_source and pooled shapes from the eigenvalue moments),
     the kernel's own per-kernel binding. Each operator is fed to
     ``p5.on_replica(..., kernel=id)`` (reported per-kernel identity rows, never
-    gated). Returns {'ids', 'set_id', 'K' (kernel, replica, omega, det, mode),
+    judged). Returns {'ids', 'set_id', 'K' (kernel, replica, omega, det, mode),
     'records', 'backward_error_max'}.
 
     ``select`` (replica chunking) evaluates the
@@ -1534,7 +1534,7 @@ def _flow_replica_kernels(datasets, mesh, omega, modes, detectors, network, *, g
 
 def _flow_static_twin(case, omega, datasets, gates_in, mesh, labels, *,
                       prefix: str = 'static_fuel') -> dict:
-    """The identity gates of a flowing exports case on its static
+    """The identity checks of a flowing exports case on its static
     operators: every operator label's configuration without
     its flow, built and solved exactly as the case without the flow keys
     builds its replica operators (``tfm.replica_kernels`` / ``build_operator``,
@@ -1614,7 +1614,7 @@ def _flow_static_twin(case, omega, datasets, gates_in, mesh, labels, *,
     fin = p5.finish(k_by_label, labels=labels)
     if 'delayed_columns' not in case['operator']:
         definition = (
-            'the identity gates of the case\'s static operators (every operator label without '
+            'the identity checks of the case\'s static operators (every operator label without '
             'its flow; eigenvalue columns): built and solved as the case without the flow keys '
             'builds its replica operators, so these identity rows equal that case\'s bit for bit; '
             'labels whose configurations without the flow are equal share one static operator per '
@@ -1623,7 +1623,7 @@ def _flow_static_twin(case, omega, datasets, gates_in, mesh, labels, *,
             'k_static)')
     else:                                  # the eigen-column twin
         definition = (
-            f'the identity gates of the case\'s eigen-column operators (every operator label '
+            f'the identity checks of the case\'s eigen-column operators (every operator label '
             f'without its delayed-column set{" and its flow" if "flow" in case["operator"] else ""}'
             f'; eigenvalue columns, static fuel): built and solved as the case without these keys '
             f'builds its replica operators, so these identity rows equal that case\'s bit for bit; '
@@ -1639,10 +1639,10 @@ def _run_exports_flow(case, omega) -> dict:
     """An exports case with ``operator.flow`` (module docstring):
     the networks from the pinned volume record or from the volumes in the
     exports, the static operators'
-    identity gates (:func:`_flow_static_twin`, with verification.identity),
+    identity checks (:func:`_flow_static_twin`, with verification.identity),
     then the flowing operators (primary, variants, the pooled and
     leave-one-out estimates for the statistics, the flowing cross mesh) with
-    the flow gates and the reporting. With
+    the flow checks and the reporting. With
     ``operator.delayed_columns`` every operator with a set takes its
     replaced delayed-born columns (the twin loses them), the primary of a set
     of two or more is evaluated with each kernel alone (the kernel term), and
@@ -1797,7 +1797,7 @@ def _run_exports_flow(case, omega) -> dict:
     gates = {'backward_error': {
         'pass': be_max <= mbe, 'max': be_max, 'limit': mbe,
         'definition': 'componentwise backward error of every solve: the static operators of '
-                      'the identity gates (every replica, primary and variants, when '
+                      'the identity checks (every replica, primary and variants, when '
                       'verification.identity is given) and the flowing operators (every '
                       'replica, primary and variants, and the pooled, leave-one-out and '
                       'cross-mesh operators when computed)'}}
@@ -1821,7 +1821,7 @@ def _run_exports_flow(case, omega) -> dict:
                 'per_operator': flow_rows, 'definition': FLOW_RECORD_DEFINITION,
                 'approximations': [dict(a) for a in FLOW_APPROXIMATIONS],
                 'volume_rule': volume_rule,
-                'static_operators': ('the identity gates on the static operators (reporting.'
+                'static_operators': ('the identity checks on the static operators (reporting.'
                                      'static_fuel; npz static_fuel_*)' if static is not None else
                                      'not computed (no verification.identity)'),
                 'arrays': {f'flow_{k}': '(replica,) per operator label (_variant_<id>)'
@@ -2014,12 +2014,12 @@ def _dc_record(case, bind_rec, dc_rows, kset, applicability) -> dict:
 
 def _run_exports_dc(case, omega) -> dict:
     """A static exports case with ``operator.delayed_columns``
-    (module docstring): the sets bound per mesh, the identity gates on the
+    (module docstring): the sets bound per mesh, the identity checks on the
     eigen-column operators (:func:`_flow_static_twin`, prefix
     ``eigen_columns``, with verification.identity), then the operators
     (primary with its set, variants with theirs or eigen columns, the pooled
     and leave-one-out estimates, the per-kernel primaries of a set of two or
-    more, the cross mesh with its set) with the replaced-column gates and the
+    more, the cross mesh with its set) with the replaced-column checks and the
     reporting."""
     from ..tfm.operator import build_operator
     from .tfm_exports import ExportsEvaluation, applicability
@@ -2130,7 +2130,7 @@ def _run_exports_dc(case, omega) -> dict:
     gates = {'backward_error': {
         'pass': be_max <= mbe, 'max': be_max, 'limit': mbe,
         'definition': 'componentwise backward error of every solve: the eigen-column operators '
-                      'of the identity gates (every replica, primary and variants, when '
+                      'of the identity checks (every replica, primary and variants, when '
                       'verification.identity is given) and the operators of the case (every '
                       'replica, primary and variants, the pooled, leave-one-out, per-kernel and '
                       'cross-mesh operators when computed)'}}
@@ -2605,11 +2605,11 @@ def load_chunks(case, dirs) -> tuple:
 
 
 def _print_summary(result: dict, manifest) -> None:
-    """The CLI's stdout summary: case, every gate, the manifest path."""
+    """The CLI's stdout summary: case, every check, the manifest path."""
     print(f"tfm case: {result['case']['name']} ({result['case']['source_kind']})")
     for name, g in result['gates'].items():
         val = g.get('max_rel', g.get('max'))
-        print(f"  gate {name}: {'pass' if g['pass'] else 'FAIL'}"
+        print(f"  check {name}: {'pass' if g['pass'] else 'FAIL'}"
               + (f' (max {val:.3e})' if isinstance(val, float) else ''))
     print(f'manifest: {manifest}')
 

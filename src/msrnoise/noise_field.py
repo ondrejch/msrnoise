@@ -100,7 +100,9 @@ True where the call lies in a domain that an exact-route check covers (a row
 of ``EXACT_ROUTE_DOMAINS``: the eight common configurations C8 by value, the
 detector set D_1D, a covariance class, a term class, a mesh and an omega
 interval), with its record ``exact_route_verification``
-(``exact_route_record``); ``propagating_unverified`` is unchanged.
+(``exact_route_record``); ``propagating_unverified`` is unchanged. The
+limits of four rows (R3, R4, R5, and R8) were set after the results; the
+comment above ``FISSION_VOID_CLASSES`` gives the earlier rows and what failed.
 
 Both exact routes carry the supplied system's normalization:
 they reconstruct the exact critical state
@@ -553,6 +555,15 @@ def _float_or_nan(v) -> float:
         return float(v)
     except (TypeError, ValueError):
         return math.nan
+
+
+def _holds_complex(value) -> bool:
+    """True for a complex number, an array of complex dtype, or a sequence or
+    object array holding a complex element, a zero imaginary part included."""
+    a = np.asarray(value)
+    if a.dtype != object:
+        return np.iscomplexobj(a)
+    return any(np.iscomplexobj(v) for v in a.flat)
 
 
 def _scatter(system: noise_sim.NoiseSystem) -> np.ndarray:
@@ -1369,7 +1380,7 @@ def exact_propagating_csd(system: noise_sim.NoiseSystem, detectors, terms, omega
     root_bracket passed through. Flowing systems only; terms: absorption
     and fission (uniform shape, one unit), removal and source refused. A
     refusal of the reference at a node is re-raised as ValueError naming
-    the node.
+    the node. omega: real, > 0 (bool and complex values refused).
 
     Normalization: the reference
     linearizes about its own unit-production critical state, so the route
@@ -1398,6 +1409,8 @@ def exact_propagating_csd(system: noise_sim.NoiseSystem, detectors, terms, omega
     if system.kind != 'flowing':
         raise ValueError('exact_propagating_csd needs a flowing system (the exact '
                          'route is flowing.propagating_reference_cell_averages)')
+    if spectra._holds_bool(omega) or _holds_complex(omega):
+        raise ValueError('omega must hold real frequencies (rad/s), not bool or complex values')
     f_hz, om = spectra.frequency_axes(np.atleast_1d(np.asarray(omega, dtype=float)))
     detectors = _check_detectors(detectors)
     terms = _check_terms(terms)
@@ -1861,12 +1874,20 @@ EXACT_ROUTE_RTOL = 1e-12
 TERM_CLASSES = ('abs', 'void0', 'void', 'fissile0.6')
 FISSILE_ROUTE_SHARE = 0.6     # the absorption share of term class fissile0.6 (row R9 of EXACT_ROUTE_DOMAINS)
 
-# Two limits of the rows. (1) R8 claims the fission-void term classes (void0,
-# void) on the zero-flux slabs only: fission_void_systems = 'ZF4' on R8, None
-# elsewhere. (2) R3-R5 claim the interval between two consecutive frequencies of
-# their check (gated_omega_rad_s, OMEGA_Q_RAD_S) only when the check holds at both
-# for every detector; a point where it does not (failed_points) and the intervals
-# that touch it are not claimed.
+# Two limits of the rows, which narrow four of them (R8, and R3-R5). Both were set
+# after the results, where the checks failed on part of the rows as first written;
+# the checks and their bounds did not change.
+# (1) R8 claims the fission-void term classes (void0, void) on the zero-flux slabs
+# only: fission_void_systems = 'ZF4' on R8, None elsewhere. Earlier: R8 on all of C8
+# for abs, void0, and void. On the reflecting slabs e_pair was 2.29e-2 and 2.35e-2
+# at 512 cells against the bound 2e-2 (open inlet, zone [20, 40] cm, 3 rad/s), and
+# e_pair(2048) >= e_pair(512) at 6 of 840 values (loop slabs, 10 and 30 rad/s).
+# (2) R3-R5 claim the interval between two consecutive frequencies of their check
+# (gated_omega_rad_s, OMEGA_Q_RAD_S) only when the check holds at both for every
+# detector; a point where it does not (failed_points) and the intervals that touch
+# it are not claimed. Earlier: every row's whole closed interval. e_d(1024) <
+# e_d(256) failed at 56 of 5712 values (10, 10^1.25, and 30 rad/s); the bound
+# e_d(1024) <= 2e-2 held at every value (at most 8.52e-3).
 # backed_by holds the label of the check that supports a row; EXACT_ROUTE_BASIS
 # says under the row's name what that check compares, at which frequencies, and
 # its limit.

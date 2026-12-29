@@ -1,15 +1,15 @@
-"""The evaluation of an exports case for ``run_tfm``: the identity gates
+"""The evaluation of an exports case for ``run_tfm``: the identity checks
 and the reported diagnostics.
 
 :class:`ExportsEvaluation` is fed every replica operator of every operator
 label while it is alive (:meth:`ExportsEvaluation.on_replica`, the
 ``on_operator`` callback of :func:`msrnoise.tfm.replica_kernels`) and then
-assembles (:meth:`ExportsEvaluation.finish`) the gates, the records and the
+assembles (:meth:`ExportsEvaluation.finish`) the checks, the records and the
 npz arrays. Configuration: ``verification.identity`` and ``reporting`` of
 the case (``schemas/tfm_case.schema.json``, resolved by
 :func:`msrnoise.config.load_tfm_case`).
 
-Identity gates (exit 1 on failure; every value per operator label and
+Identity checks (exit 1 on failure; every value per operator label and
 replica in the manifest):
 
 ``identity_parameters``  beta_f (every family), beta, and Lambda_TFM over
@@ -40,7 +40,7 @@ replica in the manifest):
 ``discrepancy_register`` (with ``require_registered``) every candidate
                          registered.
 
-Reported (never gated): TFM against PK(tfm_own) over the whole grid and
+Reported (never judged): TFM against PK(tfm_own) over the whole grid and
 PK(IFP), unpaired and paired, per band; regional modes against the
 worth-weighted PK; beta and Lambda against IFP; systematic spreads
 (kernel form, tilt against shift, grouping, shape source, eigenvalue
@@ -70,14 +70,14 @@ W1-W5 and the overflow-bin sensitivity), and the pooled-matrix primary, when
 the case computes it, by :func:`msrnoise.tfm.wp5.rapid_scalars`
 (:meth:`ExportsEvaluation.on_pooled`). :meth:`ExportsEvaluation.finish`
 records them under ``reporting.wp5`` and the npz arrays ``wp5_*``. Reported
-only: no identity gate, discrepancy candidate, register entry or claim band uses
-them, their solves stay out of the ``backward_error`` gate, and a broken
+only: no identity check, discrepancy candidate, register entry or claim band uses
+them, their solves stay out of the ``backward_error`` check, and a broken
 identity raises TFMDataError (run_tfm exit 2). These solves use their own
 mode and detector objects and derived operators, so every other array and
 record is bitwise that of the run without ``reporting.wp5``.
 
 Flowing fuel (``operator.flow``): run_tfm evaluates a
-flowing exports case twice. The identity gates are computed on the
+flowing exports case twice. The identity checks are computed on the
 case's static operators (the same configurations without flow, by an
 identity-only :class:`ExportsEvaluation`; its rows equal those of the case
 without the flow keys bit for bit), and the flowing operators feed an
@@ -98,12 +98,12 @@ model's, with no record to equal) and the reported quantities:
                          verification.identity.additivity).
 
 Replaced delayed-born columns (``operator.delayed_columns``): run_tfm evaluates a static case with the key
-twice too. The identity gates are computed on the eigen-column operators
+twice too. The identity checks are computed on the eigen-column operators
 (the same configurations without the key, an identity-only
 :class:`ExportsEvaluation`, rows bitwise those of the case without it), and
 the operators with replaced columns feed an :class:`ExportsEvaluation`
 with ``delayed_columns=True``, which computes per replica the split
-complex-step residue and the additivity of every operator and gates those
+complex-step residue and the additivity of every operator and judges those
 of the operators with replaced columns (a variant with ``delayed_columns:
 null`` has eigen columns; the static twin covers it):
 
@@ -217,7 +217,7 @@ def _check_partition(part, modes, n_bins: int) -> None:
 
 
 def _additivity_definition(partitions, modes) -> str:
-    """The additivity gate's definition: the uniform-total text when every
+    """The additivity check's definition: the uniform-total text when every
     total is the uniform mode, else the regional form."""
     if all(modes[p['total']].region is None for p in partitions):
         return ADDITIVITY_DEFINITION
@@ -242,7 +242,7 @@ def flow_complex_step_residue(op, h: float = vf.COMPLEX_STEP_H) -> dict:
     is the sum of the two parts. Reported beside the relative differences:
     the analytic identity, the delay part's truncation estimated from the
     steps h and 2h (``-(cs(h) - cs(2h))/3``, the h^2 term), and the ``o2_*``
-    diagnostics as in the static function. The gates use the split parts."""
+    diagnostics as in the static function. The checks use the split parts."""
     h = float(h)
     if not (np.isfinite(h) and h > 0):
         raise ValueError('the complex step h must be finite and > 0')
@@ -459,7 +459,7 @@ class ExportsEvaluation:
         kernel: the case id of one kernel of the source-mesh
         kernel set, for the per-kernel evaluation of the primary (the
         operator built with that kernel alone). The record then goes to the
-        per-kernel rows (reported, never gated: the gates use the pooled
+        per-kernel rows (reported, never judged: the verdicts use the pooled
         kernel), the kernel check uses that kernel alone, and the primary's
         reported quantities (PK, spatial, static) are not collected."""
         if self.flow:
@@ -589,7 +589,7 @@ class ExportsEvaluation:
         return rec
 
     def flow_gates(self) -> dict:
-        """The gates of the flowing operators: the split complex-step residue
+        """The checks of the flowing operators: the split complex-step residue
         (delay and flight parts, every operator label and replica) and, with
         verification.identity.additivity, the additivity of the flowing
         kernels."""
@@ -665,7 +665,7 @@ class ExportsEvaluation:
         return rec
 
     def dc_gates(self) -> dict:
-        """The gates of the operators with replaced delayed-born columns: the
+        """The checks of the operators with replaced delayed-born columns: the
         split complex-step residue (delay and flight parts) and, with
         verification.identity.additivity, the additivity, every operator
         label with replaced columns and every replica."""
@@ -795,9 +795,7 @@ class ExportsEvaluation:
                             labels=self.wp5_labels, pooled=self.wp5_pooled, pooled_note=note,
                             claimed=claimed, overflow_bin_s=wp.get('overflow_bin_s'),
                             bands=BANDS, applicability=self.applicability,
-                            headline_case=('the MSRE C2 case of record'
-                                           if self.applicability == MSR_STATIC_APPLICABILITY
-                                           else wp5.HEADLINE_CASE))
+                            headline_case=wp5.HEADLINE_CASE)
         bad = [k for k in out['arrays'] if not k.startswith('wp5_')]
         if bad:
             raise RuntimeError(f'reporting.wp5 arrays must start with wp5_: {bad}')
@@ -980,7 +978,7 @@ class ExportsEvaluation:
                 rec['per_kernel'] = {kid: dict(mb.no_kernel_share)
                                      for kid, mb in zip(main.member_ids, main.members)}
                 extra.append('kernel set: the share on the pooled support (an element '
-                             'tallied by any kernel) is gated; each kernel\'s own share is '
+                             'tallied by any kernel) is judged; each kernel\'s own share is '
                              'reported under per_kernel')
             if main is self.binding and self.cross_binding is not None:
                 cb = self.cross_binding
@@ -995,7 +993,7 @@ class ExportsEvaluation:
                 rec['max'] = _worse(m, cmx)
                 rec['pass'] = rec['max'] <= ident['no_kernel_share_max']
                 extra.append('the cross-mesh binding (reporting.cross_mesh.fixed_source) is '
-                             'gated too: max over both bindings (cross_mesh)')
+                             'judged too: max over both bindings (cross_mesh)')
             elif main is self.cross_binding:
                 rec['binding'] = 'reporting.cross_mesh.fixed_source (no source binding)'
             if extra:
@@ -1126,7 +1124,7 @@ class ExportsEvaluation:
                                     if v is not None), default=None))
                          for lab, _, _ in BANDS}
                    for key in ('rel_stat_half_width', 'rel_sys_half_width', 'rel_half_width')},
-               'used_by': 'reported only: no identity gate, discrepancy candidate or the claim '
+               'used_by': 'reported only: no identity check, discrepancy candidate or the claim '
                           'band uses it (the claim band compares replica means)',
                'mesh': self.mesh}
         if kernel_term is not None:
@@ -1227,7 +1225,7 @@ class ExportsEvaluation:
 
     def _kernel_set_record(self, kernel_set: dict, prim, se_ker, kernel_term=None) -> dict:
         """The per-kernel record of a source-mesh kernel set:
-        the per-kernel identity rows and kernel checks (reported; the gates use
+        the per-kernel identity rows and kernel checks (reported; the verdicts use
         the pooled kernel), each kernel's replica mean against the pooled
         kernel's (the kernel spread) and se_ker relative to |mean|."""
         w = self.omega
@@ -1246,7 +1244,7 @@ class ExportsEvaluation:
                'definition': 'the primary operator with each kernel of the set alone (same '
                              'operator configuration, every replica): K_kernel[kappa, replica, '
                              'omega, detector, mode] (npz kernel_set_K); Kbar_kappa its replica '
-                             'mean. The identity gates, the kernel check, the band\'s point estimate '
+                             'mean. The identity checks, the kernel check, the band\'s point estimate '
                              'and the claim band use the pooled kernel; these per-kernel values '
                              'are reported only',
                'kernel_mean_vs_pooled_kernel_mean': _strip(spread),
@@ -1284,7 +1282,7 @@ class ExportsEvaluation:
 
     def finish(self, k_by_label: dict, stats_rk=None, cross=None, labels=None,
                kernel_set=None) -> dict:
-        """Gates, records and npz arrays. k_by_label: label -> K (R, omega,
+        """Checks, records and npz arrays. k_by_label: label -> K (R, omega,
         det, mode); stats_rk: the primary's ReplicaKernels with the pooled
         and leave-one-out estimates (or None); cross: the cross-mesh
         ReplicaKernels (or None); labels: replica labels; kernel_set:
@@ -1414,7 +1412,7 @@ class ExportsEvaluation:
                                            omega=w, bands=BANDS)
             sysrec['binned_moment_vs_fixed_source_two_moment'] = {
                 'spread': _strip(spread), 'folded_into_sigma': False,
-                'definition': 'kernel form on the fixed-source elements: the gated kernel '
+                'definition': 'kernel form on the fixed-source elements: the judged kernel '
                               'check, replica means over the whole grid'}
         if sysrec:
             records['systematics'] = sysrec

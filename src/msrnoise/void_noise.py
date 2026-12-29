@@ -3057,11 +3057,11 @@ def rz_flow_forcing(sys2, source, order, *, m_max, omega_rad_s=None) -> dict:
 def _adjoint_backward_error(A, Y: np.ndarray, R: np.ndarray) -> np.ndarray:
     """(D,) componentwise (Oettli-Prager) backward error of each y_d against
     A^T: max_i |A^T y - r|_i/(|A^T| |y| + |r|)_i (0 where the denominator is
-    0)."""
+    0; NaN stays NaN)."""
     at = A.T.tocsr()
     num = np.abs(at@Y-R)
     den = abs(at)@np.abs(Y)+np.abs(R)
-    ratio = np.divide(num, den, out=np.zeros_like(num), where=den > 0)
+    ratio = np.divide(num, den, out=np.zeros_like(num), where=den != 0)
     return ratio.max(axis=0)
 
 

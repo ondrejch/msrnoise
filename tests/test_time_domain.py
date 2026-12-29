@@ -1059,3 +1059,87 @@ def test_L1_sine_start_tS(tS, record_property):
     K_cos = _K_td(tS, mode, detectors, 1.0, N=256)
     record_property('sin_vs_cos', f'{_relmax(K_sin, K_cos):.4e}')
     assert err <= 2e-4, f'L-1 sine start tS @ 1 rad/s: {err:.3e}'
+
+
+# ---------------------------------------------------------------------------
+# a run that ends not finite raises
+# ---------------------------------------------------------------------------
+NOT_FINITE = 'non-finite state or detector series at the end of the run'
+
+
+def _last_step_source(tds, value):
+    """An extra source, 0 until the last step of a run to 0.2 s at dt = 0.01 s, then ``value``."""
+    size = tds.n_state
+
+    def extra(t):
+        return np.full(size, value if t > 0.195 else 0.0)
+    return extra
+
+
+def _short_run(tds, detectors, **kw):
+    return td.integrate(tds, _uniform_absorption(), td.Sinusoid(1e-3, 10.0), dt=0.01, t_end=0.2,
+                        linear=True, detectors=detectors, **kw)
+
+
+@pytest.mark.parametrize('value', [np.nan, np.inf])
+@pytest.mark.parametrize('watched', [False, True], ids=['no-detectors', 'detector'])
+def test_a_state_that_ends_not_finite_raises(value, watched):
+    """Only the source of the last step is not finite, so the run is otherwise an ordinary one.
+    Without detectors the state is all that there is to judge. With one, the detector refuses the
+    sample first, with its own ValueError; either way nothing is returned."""
+    tds = td.from_noise_system(_tN_1g(16))
+    dets = (ns.Detector('all', kind='uniform', groups=0),) if watched else ()
+    out = _short_run(tds, dets, window=(0.0, 0.2), extra_source=_last_step_source(tds, 0.0))
+    assert np.all(np.isfinite(out['dx_all'])) and np.all(np.isfinite(out['y']))
+    error, said = (ValueError, 'finite input required') if watched else (FloatingPointError,
+                                                                       NOT_FINITE)
+    with pytest.raises(error, match=said):
+        _short_run(tds, dets, window=(0.0, 0.2), extra_source=_last_step_source(tds, value))
+
+
+def test_a_detector_reading_that_overflows_raises():
+    """The last state is finite and near the largest double; the detector's sum over the cells
+    is not."""
+    tds = td.from_noise_system(_tN_1g(16))
+    big = _last_step_source(tds, 1e300)
+    state = _short_run(tds, (), extra_source=big)
+    assert np.all(np.isfinite(state['dx_all'])) and np.abs(state['dx_all'][-1]).max() > 1e300
+    heavy = ns.Detector('heavy', kind='uniform', groups=[1e12])
+    with np.errstate(over='ignore', invalid='ignore'):
+        with pytest.raises(FloatingPointError, match=NOT_FINITE):
+            _short_run(tds, (heavy,), extra_source=big)
+
+
+def test_a_large_reactivity_step_that_overflows_raises():
+    """Half the absorption removed: the flux grows by about a factor 3 a step and passes the
+    largest double. Stopped before that, the same run is returned."""
+    tds = td.from_noise_system(_tN_1g(16))
+
+    def run(steps):
+        return td.integrate(tds, _uniform_absorption(), lambda t: -0.5*np.ones_like(t, dtype=float),
+                            dt=1e-3, t_end=steps*1e-3, linear=False)
+    with np.errstate(over='ignore', invalid='ignore'):
+        short = run(100)
+        assert np.all(np.isfinite(short['dx_all'])) and np.abs(short['dx_all'][-1]).max() > 1e20
+        with pytest.raises(FloatingPointError, match=NOT_FINITE):
+            run(2000)
+
+
+@pytest.mark.parametrize('series', ['window', 'decimated'])
+def test_one_detector_series_alone_that_overflows_raises(monkeypatch, series):
+    """The state stays finite and the heavy detector's sum does not, in one series only: 'window'
+    keeps no decimated sample but the initial one, 'decimated' ends the window before the source
+    starts. The same runs with an ordinary detector are returned."""
+    tds = td.from_noise_system(_tN_1g(16))
+    if series == 'window':
+        monkeypatch.setattr(td, '_DECIMATE_MAX', 1)
+    window = (0.0, 0.2 if series == 'window' else 0.08)
+
+    def run(weight):
+        return _short_run(tds, (ns.Detector('d', kind='uniform', groups=[weight]),), window=window,
+                          extra_source=lambda t: np.full(tds.n_state, 1e300 if t > 0.1 else 0.0))
+    out = run(1.0)
+    assert np.all(np.isfinite(out['y'])) and np.all(np.isfinite(out['y_all']))
+    with np.errstate(over='ignore', invalid='ignore'):
+        with pytest.raises(FloatingPointError, match=NOT_FINITE):
+            run(1e12)

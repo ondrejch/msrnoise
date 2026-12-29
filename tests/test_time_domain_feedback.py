@@ -2263,3 +2263,53 @@ def test_complex_extra_source_still_warns(name, imag):
         assert _same(run[key], ref[key]), key
     for key in ('y', 'y_all'):         # detector sums of a complex vs a real state
         assert _relmax(run[key], ref[key]) <= 1e-13, key
+
+
+@pytest.mark.parametrize('value', [np.nan, np.inf])
+def test_temperatures_of_the_zero_model_that_end_not_finite_raise(value):
+    """With every coefficient 0.0 the temperatures are stepped beside the neutron run. A source on
+    the thermal rows alone leaves the neutrons finite, so only the temperatures show it."""
+    tds = _tds(('tN_1g@16', 1, 0.0), True)
+    N = tds.n_state
+
+    def run(last):
+        def extra(t):
+            out = np.zeros(N + 2)          # one salt and one graphite node
+            out[N:] = last if t > 0.19 else 0.0
+            return out
+        return td.integrate(tds, _mode('A_uniform', 1), td.Sinusoid(1e-3, 1.0), dt=0.125,
+                            t_end=0.25, linear=True, extra_source=extra)
+    out = run(0.0)
+    assert out['record']['feedback']['zero_short_circuit'] is True
+    assert np.all(np.isfinite(out['theta_all']))
+    with pytest.raises(FloatingPointError,
+                       match='non-finite state or detector series at the end of the run'):
+        run(value)
+
+
+@pytest.mark.parametrize('series', ['window', 'decimated'])
+def test_a_detector_series_of_a_linear_feedback_run_that_overflows_raises(monkeypatch, series):
+    """With nonzero coefficients the state is judged at every step, the detector series at the
+    end: here the state stays finite near 1e300 and one series alone holds a sum that is not."""
+    tds = _tds(('tN_1g@16', 1, 0.0))
+    if series == 'window':
+        monkeypatch.setattr(td, '_DECIMATE_MAX', 1)
+    window = (0.0, 2.0 if series == 'window' else 0.75)
+    N = tds.n_state
+
+    def extra(t):
+        out = np.zeros(N + 2)
+        out[:N] = 1e300 if t > 1.0 else 0.0
+        return out
+
+    def run(weight):
+        return td.integrate(tds, _mode('A_uniform', 1), td.Sinusoid(1e-3, 1.0), dt=0.125,
+                            t_end=2.0, linear=True, window=window, extra_source=extra,
+                            detectors=(ns.Detector('d', kind='uniform', groups=[weight]),))
+    out = run(1.0)
+    assert out['record']['feedback']['zero_short_circuit'] is False
+    assert np.all(np.isfinite(out['y'])) and np.all(np.isfinite(out['y_all']))
+    with np.errstate(over='ignore', invalid='ignore'):
+        with pytest.raises(FloatingPointError,
+                           match='non-finite state or detector series at the end of the run'):
+            run(1e12)

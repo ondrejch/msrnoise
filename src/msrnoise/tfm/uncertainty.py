@@ -142,7 +142,9 @@ KERNEL_TERM_JACKKNIFE = {
                 'value, not a test',
     'supersedes': 'the spread kernel term (KERNEL_TERM) where kernel_term is jackknife'}
 JACKKNIFE_MIN_KERNELS = 3
-# Comparison of half pools: a reported value, no test.
+# Comparison of half pools: a reported value, no test. It was first planned as a test (at
+# least KT2_FRACTION of the points within KT2_K se_ker) and became a reported value after the
+# results, when its ceiling was derived; KT2_K and KT2_FRACTION are those of the planned test.
 # |K_H1 - K_H2| / se_ker has the ceiling 2 sqrt(n - 1) (kt2_ratio_ceiling), 3.46 for
 # n = 4 kernels, below KT2_K: with four kernels it cannot fail unless K is far from linear in
 # them.
@@ -194,7 +196,11 @@ def kt2_ratio_ceiling(n: int) -> float:
 
     In a run the tallies of a pool are the plain mean of its kernels' tallies (equal
     histories), but K is not linear in them, so the form holds approximately and the
-    ceiling is not a strict bound on a run's ratio."""
+    ceiling is not a strict bound on a run's ratio. On the four stored TRIGA kernel sets
+    (n = 4) the half difference departs from the form by at most 0.02 se_ker (mesh A) and
+    0.39 se_ker (mesh R1) above 100 rad/s, and the largest ratio is 3.18. With four
+    kernels the comparison at 4 se_ker therefore cannot fail, unless K is much further
+    from linear than on those sets."""
     m = int(n)
     if m != n or m < 4 or m % 2:
         raise ValueError(f'the ceiling needs an even number of kernels >= 4, got {n}')
@@ -204,10 +210,12 @@ def kt2_ratio_ceiling(n: int) -> float:
 def kt2_halves(k_h1, k_h2, se_ker, omega, *, omega_min=KT2_OMEGA_MIN_RAD_S, k=KT2_K,
                fraction=KT2_FRACTION) -> dict:
     """The comparison of the two half pools of one split, a reported value and no
-    test: the ratio ``|K_H1 - K_H2| / se_ker`` has a ceiling (:func:`kt2_ratio_ceiling`),
-    and with four kernels that ceiling is below ``k`` = 4. Per observable (detector,
-    mode): the fraction of the grid points with omega strictly above ``omega_min`` where
-    ``|K_H1 - K_H2| <= k se_ker``, and whether it is at least ``fraction`` (``meets``).
+    test (first planned as one; changed after the results): the ratio
+    ``|K_H1 - K_H2| / se_ker`` has a ceiling (:func:`kt2_ratio_ceiling`), and with four
+    kernels that ceiling, 3.46, is below ``k`` = 4, so ``meets`` says nothing there. Per
+    observable (detector, mode): the fraction of the grid points with omega strictly above
+    ``omega_min`` where ``|K_H1 - K_H2| <= k se_ker``, and whether it is at least
+    ``fraction`` (``meets``).
     k_h1, k_h2, se_ker: (omega, detector, mode). ``max_ratio_above`` is the largest
     ``|K_H1 - K_H2| / se_ker`` above ``omega_min``, with 0/0 = 0, x/0 = inf for x > 0 (the
     rule of the record's ``_safe_max_ratio``), and NaN for a NaN in either."""

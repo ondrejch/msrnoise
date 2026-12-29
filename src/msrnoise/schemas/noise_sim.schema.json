@@ -95,6 +95,13 @@
         "$ref": "#/$defs/band_variance"
       }
     },
+    "critical_state": {
+      "description": "Optional, flowing base cases only: the critical state about which the noise is computed. own: the discrete (finite-volume) system is made exactly critical, as a reactor at steady state is: nu_sigma_f is divided by the system's own multiplication factor, and the steady flux is the system's own fundamental mode. continuous (the default): the discrete system takes the critical sigma_a and the steady flux of the continuous model, and so it is off its own critical point by a small amount that falls with the cell width. It matters at low frequency without feedback, or with feedback at low power. Below about 0.2 rad/s own is the closer one without feedback; from 0.25 to 0.5 rad/s up (it depends on the loop) the default usually is, but there the two differ by a few tenths of a percent at most on 512 cells; the difference grows with the cell width. Without feedback the response of a critical reactor grows as 1/omega toward zero frequency: own keeps that growth, continuous levels off. With feedback the difference grows as the power falls. With own the manifest records the state (critical_record). When absent the state is continuous and the key is not hashed.",
+      "enum": [
+        "own",
+        "continuous"
+      ]
+    },
     "feedback": {
       "$ref": "#/$defs/feedback"
     },

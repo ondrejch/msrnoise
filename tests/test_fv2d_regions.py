@@ -1572,3 +1572,170 @@ def test_f4_ring_profile_object_array():
             fv2d.ring_profile(grid, (0.0, 40.0), np.array([flag], dtype=object))
     got = fv2d.ring_profile(grid, (0.0, 40.0), np.array([20.1], dtype=object))
     assert got.dtype == np.float64 and got.tolist() == [20.1]*4
+
+
+@pytest.mark.parametrize('edges, empty', [
+    ((0.0, 50.0, 50.0+1e-10, 100.0), 1), ((0.0, 1e-10, 50.0, 100.0), 0),
+    ((0.0, 50.0, 100.0-1e-10, 100.0), 2),
+    ((0.0, 20.0, 20.0+1e-10, 50.0, 50.0+1e-10, 100.0), 1)])
+def test_a_ring_without_a_column_is_refused(edges, empty):
+    """Two ring edges at one cell face (they may lie 1e-9 R from it) leave no
+    column midpoint between them, so the speed and the medium of that ring
+    would be dropped, a NaN included. The refusal names the ring, the first
+    one of several; without the extra edge the same rings are accepted."""
+    grid = fv2d.grid_rz(100.0, 100.0, 10, 2)
+    q = len(edges)-1
+    media = [_f4_ring_medium(D=float('nan') if j == empty else 1.0+j) for j in range(q)]
+    speeds = [10.0+j for j in range(q)]
+    name = rf'ring {empty} \({edges[empty]!r} to {edges[empty+1]!r} cm\) holds no column'
+    with pytest.raises(ValueError, match=name):
+        fv2d.ring_cells(grid, edges, media)
+    with pytest.raises(ValueError, match=name):
+        fv2d.ring_profile(grid, edges, speeds)
+    mid = 0.5*(grid.x_edges[1:]+grid.x_edges[:-1])
+    keep = [j for j in range(q) if np.any((mid > edges[j]) & (mid < edges[j+1]))]
+    assert empty not in keep and len(keep) == (q+1)//2
+    e2 = [0.0]+[edges[j+1] for j in keep]
+    e2[-1] = 100.0
+    want = [next(speeds[j] for j in keep if edges[j] < m < edges[j+1]) for m in mid]
+    assert fv2d.ring_profile(grid, e2, [speeds[j] for j in keep]).tolist() == want
+    D = fv2d.ring_cells(grid, e2, [media[j] for j in keep])['D']
+    assert D[0, :, 1].tolist() == [u-9.0 for u in want]
+
+
+def test_a_ring_of_one_column_is_kept():
+    """One column per ring, on a graded mesh with a cell of 2e-6 cm: every
+    ring holds its midpoint."""
+    edges = np.array([0.0, 2e-6, 1.0, 40.0])
+    grid = fv2d.grid_rz(40.0, 30.0, r_edges=edges, nz=2)
+    assert fv2d.ring_profile(grid, edges, [3.0, 2.0, 1.0]).tolist() == [3.0, 2.0, 1.0]
+
+
+# name of the entry: a good value of zeros and ones, and the element that becomes a bool
+BOOL_MEDIUM = {'D': ([1.0, 2.0], 0), 'v': ([1.0e7, 1.0], 1), 'sigma_a': ([0.01, 1.0], 1),
+               'nu_sigma_f': ([0.0, 0.02], 0), 'u': (1.0, ()), 'chi_prompt': ([1.0, 0.0], 0),
+               'scatter': ([[0.0, 0.0], [0.02, 0.0]], (0, 1))}
+BOOL_FAMILY = {'beta': ([0.0, 0.006], 0), 'lambda': (1.0, ()), 'chi': ([1.0, 0.0], 1)}
+
+
+def _two_groups(where=None, key=None, value=None):
+    """Block at 1 rad/s of a two-group r-z system with two families, one
+    entry replaced (where: 'medium' or the number of the family)."""
+    med = dict(D=[1.4, 0.5], v=[1.0e7, 3.0e5], sigma_a=[0.01, 0.1], nu_sigma_f=[0.005, 0.15],
+               u=20.0, chi_prompt=[1.0, 0.0], scatter=[[0.0, 0.0], [0.02, 0.0]])
+    pre = [dict(beta=[0.002, 0.003], chi=[1.0, 0.0], **{'lambda': 0.08}),
+           dict(beta=[0.001, 0.001], chi=[0.5, 0.5], **{'lambda': 0.8})]
+    if where is not None:
+        (med if where == 'medium' else pre[where])[key] = value
+    s = fv2d.system_2d(_f4_rz_grid(), 20.0, 'channel', med, pre, loop_time_s=8.0, nu_scale=1.0,
+                       verified_band_rad_s=BAND)
+    return s.block(1.0).toarray()
+
+
+@pytest.mark.parametrize('where, key', [('medium', k) for k in BOOL_MEDIUM]
+                         + [(i, k) for i in (0, 1) for k in BOOL_FAMILY])
+def test_bool_in_a_uniform_medium_or_a_family_is_refused(where, key):
+    """A bool in any entry of the uniform medium and of each precursor
+    family, alone or inside a list, a tuple, or an array, is refused with the
+    name of the entry. Its float is a valid value there, so nothing else
+    would refuse it; the numbers themselves are accepted."""
+    good, at = (BOOL_MEDIUM if where == 'medium' else BOOL_FAMILY)[key]
+    flag = bool(np.asarray(good)[at])
+    assert float(np.asarray(good)[at]) in (0.0, 1.0)
+    want = _two_groups(where, key, good)
+    assert np.array_equal(_two_groups(where, key, np.array(good)), want)
+    what = 'medium' if where == 'medium' else f'precursor family {where}'
+    forms = (_f4_forms(good, at, flag) if np.ndim(good) else
+             {'bool': flag, 'np.bool_': np.bool_(flag), 'array': np.array(flag), 'list': [flag],
+              'object array': np.array(flag, dtype=object)})
+    for form, v in forms.items():
+        try:
+            _two_groups(where, key, v)
+        except ValueError as err:
+            assert f'{what} {key} must hold real numbers, not bool' in str(err), form
+            continue
+        pytest.fail(f'{form} accepted')
+
+
+@pytest.mark.parametrize('family', [0, 1])
+@pytest.mark.parametrize('key, number', [('beta', 0.0), ('lambda', 1.0), ('chi', 1.0)])
+def test_bool_in_a_family_beside_per_cell_media_is_refused(family, key, number):
+    """The precursor families are read alike when the media are given per
+    cell: the number 0.0 or 1.0 is accepted, its bool is refused by name."""
+    _, pre = material('msr_1g_flowing')
+
+    def build_(value):
+        two = [dict(pre[0]), dict(pre[0], **{'lambda': 0.8})]
+        two[family][key] = value
+        return fv2d.system_2d(_f4_rz_grid(), 20.0, 'open', None, two, nu_scale=1.0,
+                              cells=fv2d.ring_cells(_f4_rz_grid(), (0.0, 20.0, 40.0),
+                                                    [_f4_ring_medium()]*2),
+                              verified_band_rad_s=BAND)
+    assert build_(number).per_cell
+    flag = bool(number)
+    for v in (flag, np.bool_(flag), [flag], np.array([flag]), np.array([flag], dtype=object)):
+        with pytest.raises(ValueError, match=rf'precursor family {family} {key} must hold real '
+                                             'numbers, not bool'):
+            build_(v)
+
+
+@pytest.mark.parametrize('key', ['D', 'v', 'sigma_a', 'nu_sigma_f', 'u', 'chi_prompt', 'beta',
+                                 'lambda'])
+def test_bool_scalar_of_one_group_is_refused(key):
+    """The scalars of a one-group medium and family: 1.0 or 0.0 is accepted
+    where the bool is refused, in both geometries."""
+    med, pre = material('msr_1g_flowing')
+    med, pre = dict(med), [dict(p) for p in pre]
+    entry, flag = (pre[-1] if key in ('beta', 'lambda') else med), key != 'beta'
+    for grid in (_f4_rz_grid(), fv2d.grid_xz(40.0, 30.0, 4, 3)):
+        def build_():
+            return fv2d.system_2d(grid, 20.0, 'open', med, pre, nu_scale=1.0,
+                                  verified_band_rad_s=BAND)
+        entry[key] = float(flag)
+        build_()
+        for v in (flag, np.bool_(flag), np.array(flag), [flag], np.array(flag, dtype=object)):
+            entry[key] = v
+            with pytest.raises(ValueError, match=rf'{key} must hold real numbers, not bool'):
+                build_()
+
+
+def test_block_refuses_a_bool_omega():
+    """System2D.block took True as 1 rad/s and False as the steady block."""
+    for s in (_f4_sys('rz'), _f4_sys('xz')):
+        one = dense(s.block(1.0))
+        assert np.array_equal(dense(s.block(1)), one)
+        assert np.array_equal(dense(s.block(np.float64(1.0))), one)
+        assert not np.array_equal(dense(s.block()), one)
+        for flag in (True, False):
+            for v in (flag, np.bool_(flag), np.array(flag), np.array([flag]),
+                      np.array(flag, dtype=object)):
+                with pytest.raises(ValueError, match='omega must be a real number'):
+                    s.block(v)
+                with pytest.raises(ValueError, match='omega must be a real number'):
+                    s.block(omega=v, order=0)
+
+
+@pytest.mark.parametrize('geom', ['rz', 'xz'])
+def test_steady_block_refuses_a_bool_scale(geom):
+    """System2D.steady_block took True as the factor 1 of the fission block
+    and False as 0. A number in any form gives A0 - f F, None the system's
+    own factor."""
+    s = _f4_sys(geom)
+    a0, fis = dense(s.removal_block()), dense(s.fission_block())
+    assert np.abs(fis).max() > 0
+    for f, forms in ((1.0, (1, 1.0, np.float64(1.0), np.float32(1.0), np.int64(1), np.array(1),
+                            np.array(1.0))),
+                     (0.0, (0, 0.0, np.int32(0), np.array(0.0))),
+                     (0.25, (0.25, np.float64(0.25), np.array(0.25), np.array(0.25, dtype=object)))):
+        for v in forms:
+            assert np.array_equal(dense(s.steady_block(v)), a0-f*fis), (f, repr(v))
+    own = dense(s.steady_block())
+    assert np.array_equal(own, a0-s.nu_scale*fis)
+    assert np.array_equal(own, dense(s.steady_block(None)))
+    for flag in (True, False):
+        for v in (flag, np.bool_(flag), np.array(flag), np.array(flag, dtype=object), [flag],
+                  np.array([flag])):
+            with pytest.raises(ValueError, match='scale must be a real number, not a bool'):
+                s.steady_block(v)
+            with pytest.raises(ValueError, match='scale must be a real number, not a bool'):
+                s.steady_block(scale=v)

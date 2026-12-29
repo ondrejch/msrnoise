@@ -6,7 +6,7 @@ msrnoise is a Python package of frequency-domain neutron-noise solvers for
 reactors with flowing fuel, with temperature feedback, a time-domain solver,
 and transient fission matrices from OpenMC. Its finite-volume solvers are
 checked against analytical or matrix-exponential references, or against
-manufactured solutions. This is release 0.5.1.
+manufactured solutions. This is release 0.6.0.
 
 The equations, solvers, limits, and file formats are in the methods manual,
 [`docs/METHODS.md`](docs/METHODS.md).
@@ -27,8 +27,9 @@ need it.
 On a machine with many cores, limit the linear-algebra threads before you run
 the examples and commands below, for example with
 `export OPENBLAS_NUM_THREADS=4`; without a limit some of them run several times
-slower. `scripts/msre_void_model.py` sets its own limit of one thread per
-process: unset the variable, or set it to 1, before you use its `--jobs`.
+slower. `scripts/msre_void_model.py` and `scripts/salt_speed_model.py` run one
+thread per process unless the variable is already set: unset it, or set it to
+1, before you use their `--jobs`.
 
 ## First example
 
@@ -40,6 +41,12 @@ A noise spectrum of a flowing-fuel slab, in less than a minute:
 
 `out/noise/` then holds `spectra.npz`, `resolved_config.json`, and
 `manifest.json` with the checks.
+
+For a flowing case at low frequency or low power, the optional case key
+`critical_state: own` (off by default) computes the noise about the mesh's own
+critical state; `configs/noise/flowing_slab_1g_own_critical.yaml` is an example,
+and [METHODS 3.4](docs/METHODS.md#34-low-frequencies-and-the-critical-offset)
+gives its limits.
 
 ## Commands
 
@@ -61,6 +68,7 @@ No command overwrites an output. `--help` lists the options.
 | `scripts/tfm_paper_numbers.py` | compares a rerun with the printed numbers | 0, 1, 2 |
 | `scripts/msre_void_model.py` | model, synthetic records, void coefficient (MSRE) | 0, 1, 2 |
 | `scripts/msre_void_numbers.py` | recomputes numbers of the void-fraction paper | 0, 1, 2 |
+| `scripts/salt_speed_model.py`, `salt_speed_numbers.py` | reruns the salt-speed intervals ([METHODS 9.6](docs/METHODS.md#96-rerunning-the-salt-speed-intervals)) | 0, 1, 2 |
 
 Exit code 0 means success, 1 a failed check or comparison (outputs written),
 2 invalid input, a refusal, or another error, and 3 (`tfm_rerun.py` only) that
@@ -137,6 +145,20 @@ The values read from figures come from a checkout of the tag v0.4.1, or from
 your own readings. Commands, times, and limits:
 [METHODS, "Rerunning the void-fraction calculations"](docs/METHODS.md#95-rerunning-the-void-fraction-calculations).
 
+## Rerunning the salt-speed intervals
+
+Two scripts repeat the calculations of O. Chvala, S. Gudala, and K. Clarno,
+"Coverage of salt-speed intervals inferred from bubble-induced neutron noise
+in a molten salt reactor model" (in preparation). The paper is not yet
+published. `scripts/salt_speed_model.py` simulates and fits the records, and
+`scripts/salt_speed_numbers.py` writes each number of the paper beside yours,
+or says why it is not rerun. The scripts use random numbers other than the
+paper's. They need no nuclear data and no OpenMC. The quick mode takes about
+20 minutes of processor time and its numbers are not judged; the full set
+takes about 27 hours of processor time and up to 14 GB of memory with 16
+processes. Commands, limits, and the comparison rule:
+[METHODS, "Rerunning the salt-speed intervals"](docs/METHODS.md#96-rerunning-the-salt-speed-intervals).
+
 ## Tests
 
 A short selection, in less than a minute:
@@ -174,7 +196,7 @@ made with the 0.4.1 tools with 0.4.1.
 
 Cite the software with [`CITATION.cff`](CITATION.cff), which also lists the
 references for third-party data and models:
-<https://github.com/ondrejch/msrnoise/releases/tag/v0.5.1>.
+<https://github.com/ondrejch/msrnoise/releases/tag/v0.6.0>.
 
 ## License
 

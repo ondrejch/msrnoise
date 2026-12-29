@@ -156,7 +156,8 @@ the patch arc edges, Gauss-Legendre per panel), and the map CSD S_y =
 sum_z s_z A_z + S_e (disk_map_csd). The default zone rule (8 nodes
 per panel, radial panels capped at 7.5 cm) trades cost for quadrature
 accuracy: more nodes and narrower panels resolve the zone integrals
-better and take more time.
+better and take more time. It was set after the results; the comments at
+DISK_ZONE_NODES give the earlier rule and its errors.
 
 The standoff point detector (DiskStandoffDetector, standoff_array):
 the scalar flux at a point P a
@@ -1065,6 +1066,12 @@ def _checkpoints(checkpoints, M: int) -> list:
     return sorted(out)
 
 
+def _worst(a: float, b: float) -> float:
+    """The larger of two backward errors, NaN when either is NaN (max(a, b)
+    would drop a NaN b)."""
+    return float(np.maximum(a, b))
+
+
 def _mode_solve(msys: ModalSystem, p: int, rows: np.ndarray, B: np.ndarray, w: float,
                 method: str) -> tuple[np.ndarray, float]:
     """(Q (D, T) = r_d^T A_p^{-1} b_t, the largest backward error) for the
@@ -1082,7 +1089,7 @@ def _mode_solve(msys: ModalSystem, p: int, rows: np.ndarray, B: np.ndarray, w: f
     be = 0.0
     for t in range(B.shape[1]):
         x = lu.solve(B[:, t])
-        be = max(be, noise_sim._backward_error(a, x, B[:, t]))
+        be = _worst(be, noise_sim._backward_error(a, x, B[:, t]))
         X[:, t] = x[:Gn]
     return rows@X, be
 
@@ -1557,7 +1564,7 @@ def _element_kernel(msys, detectors, terms, transverse, w, P, kummer):
     be = 0.0
     for j, p in enumerate(P):
         Y, bej, _ = noise_field._adjoint(msys.axial_system(int(p)), rows, w)
-        be = max(be, float(np.max(bej)))
+        be = _worst(be, float(np.max(bej)))
         Kp = np.zeros((D, n), dtype=complex)
         for t_i, b in enumerate(B):
             e = (Y*b[:, None]).T.reshape(D, G+C, n).sum(axis=1)
@@ -2925,7 +2932,7 @@ def _disk_mode_solve(sys_p, urows: np.ndarray, inv: np.ndarray, rows: np.ndarray
     be = 0.0
     for t in range(B.shape[1]):
         x = lu.solve(B[:, t])
-        be = max(be, noise_sim._backward_error(a, x, B[:, t]))
+        be = _worst(be, noise_sim._backward_error(a, x, B[:, t]))
         X[:, t] = x[:Gn]
     return rows@X, be
 
@@ -3213,7 +3220,7 @@ def _disk_element_kernels_std(dsys: DiskSystem, detectors, terms, shapes, w: flo
     be = 0.0
     for p in range(M):
         Y, bej, _ = noise_field._adjoint(systems[p], urows, w)
-        be = max(be, float(np.max(bej)))
+        be = _worst(be, float(np.max(bej)))
         Y = Y[:, inv]
         es = [(Y*b[:, None]).T.reshape(D, G+C, n).sum(axis=1) for b in Bt]
         for s_i in range(len(shapes)):
@@ -3383,6 +3390,12 @@ def disk_field_csd(dsys: DiskSystem, detectors, terms, shape: DiskShape, covaria
 
 DISK_SHAPE_CHUNK = 512            # pairs per contraction block (memory only)
 DISK_NODE_BLOCK = 2048            # transverse nodes per zone-kernel block (memory only)
+# The default zone rule was set after the results. The earlier rule had 4 nodes, no cap on
+# the radial panels, and no cuts at a detector's foot point. Its error, Q against 2Q nodes with
+# the bound 1e-3, was 9.14e-3 (one group) and 9.38e-4 (two groups) for a ring array on the
+# wall; 8 nodes and the 7.5 cm cap, chosen from four variants, give 4.06e-4 and 4.19e-6. With
+# those two and no foot-point cuts, detectors 5 cm off the wall had 2.63e-2 and 4.95e-3; with
+# DISK_ZONE_FOOT_GRADING = 1.0 they have 3.65e-5 and 5.41e-6.
 DISK_ZONE_NODES = 8               # default Gauss-Legendre nodes per panel and direction
 DISK_ZONE_GRADE_MIN_CM = 1.0      # wall grading: halve the distance to r = R down to this
 DISK_ZONE_FOOT_GRADING = 1.0      # standoff foot-point grading of wall zones (None: off; g_f:
@@ -4544,7 +4557,7 @@ def _axial_responses(dsys: DiskSystem, detectors, terms, w: float, pr: dict,
     for p in range(M):
         rows_p = _so_rows(dsys, W, mom, int(pr['m'][p]))
         Y, bej, _ = noise_field._adjoint(systems[p], rows_p, w)
-        be[p] = max(be[p], float(np.max(bej)))
+        be[p] = _worst(be[p], float(np.max(bej)))
         for t_i, b in enumerate(Bt):
             e[p, t_i] = (Y*b[:, None]).T.reshape(V, G+C, n).sum(axis=1)
     if not (np.all(np.isfinite(e)) and np.all(np.isfinite(be))):
@@ -4671,7 +4684,7 @@ def _disk_element_kernels(dsys: DiskSystem, detectors, terms, shapes, w: float,
         Ks[s_i][so] = out[M][s_i]
         for c in cps:
             Kc[c][s_i][so] = out[c][s_i]
-    be = max(be, float(np.max(resp['backward_error'])))
+    be = _worst(be, float(np.max(resp['backward_error'])))
     return Ks, Kc, be
 
 
@@ -5058,16 +5071,26 @@ def disk_radial_green(m_max: int, r_cm, r0_cm: float, kappa, *,
                       radius_cm: float) -> np.ndarray:
     """(m_max + 1, npts) the radial Green's function of azimuthal order m of
     -Laplacian + kappa^2 on the disk, I_m(kappa r_<)[K_m(kappa r_>) -
-    K_m(kappa R) I_m(kappa r_>)/I_m(kappa R)] (r, r0 > 0; log-domain Bessel
-    recurrences, _log_ik)."""
+    K_m(kappa R) I_m(kappa r_>)/I_m(kappa R)] (0 <= r <= R, 0 < r0 < R;
+    log-domain Bessel recurrences, _log_ik). On the axis r = 0 the limit:
+    order 0 gives K_0(kappa r0) - K_0(kappa R) I_0(kappa r0)/I_0(kappa R),
+    every higher order exactly 0."""
     R = _positive(radius_cm, 'radius_cm')
     m_max = _count(m_max, 'm_max', 0)
     r = np.atleast_1d(np.asarray(r_cm, dtype=float)).ravel()
     r0 = float(r0_cm)
-    if np.any(~(r > 0)) or np.any(r > R) or not 0 < r0 < R:
-        raise ValueError(f'disk_radial_green needs 0 < r <= R and 0 < r0 < R = {R:g} cm')
+    axis = r == 0                       # I_0(0) = 1, I_m(0) = 0 for m >= 1
+    if np.any(~(r >= 0)) or np.any(r > R) or not 0 < r0 < R:
+        raise ValueError(f'disk_radial_green needs 0 <= r <= R and 0 < r0 < R = {R:g} cm')
     k = complex(kappa)
     k = complex(np.sqrt(k*k))
+    if np.any(axis):
+        out = np.zeros((m_max+1, r.size), dtype=complex)
+        lI, lK = _log_ik(0, k*np.array([r0, R]))
+        out[0, axis] = np.exp(lK[0, 0])-np.exp(lK[0, 1]+lI[0, 0]-lI[0, 1])
+        if not np.all(axis):
+            out[:, ~axis] = disk_radial_green(m_max, r[~axis], r0, kappa, radius_cm=R)
+        return out
     rl, rg = np.minimum(r, r0), np.maximum(r, r0)
     vals, inv = np.unique(np.concatenate([rl, rg, [R]]), return_inverse=True)
     lI, lK = _log_ik(m_max, k*vals)

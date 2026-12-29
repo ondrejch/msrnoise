@@ -166,6 +166,7 @@ mode amplitude for the power; K is the noise_sim kernel's unit.
 """
 from __future__ import annotations
 
+import math
 import os
 import platform
 from dataclasses import dataclass, field
@@ -173,6 +174,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import scipy
 import scipy.sparse as sp
+from scipy.sparse.csgraph import breadth_first_order
 from scipy.sparse.linalg import splu
 
 from . import __version__ as _MSRNOISE_VERSION
@@ -189,6 +191,14 @@ INLET_UNIT = 'K'
 THREAD_VARS = ('OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS', 'MKL_NUM_THREADS',
                'NUMEXPR_NUM_THREADS', 'VECLIB_MAXIMUM_THREADS', 'BLIS_NUM_THREADS',
                'OPENBLAS_CORETYPE')
+ANSWER_RTOL = 1e-10          # limit of the estimated relative error of an answer
+ANSWER_WARN_RTOL = 1e-6      # estimated relative error above which a warning is recorded
+LONG_ROW = 16                # rows with more entries are summed exactly (_EstimateResidual)
+BLOCK = 16384                # doubles multiplied at a time there (even); no effect on the result
+ANSWER_CONTRACTION = 0.1     # largest |d2|/|d| for which the estimate is trusted
+ANSWER_RATE = 2.0**-26       # sqrt(eps): |d2|/|d| above which a third correction is formed
+ANSWER_TINY = 2.2250738585072014e-308  # smallest normal double; answers below it: absolute error
+ANSWER_QUANTUM = 4.9406564584124654e-324  # smallest double above 0, the spacing below ANSWER_TINY
 SCALING = ('rate form: each salt row of node j divided by the node salt heat capacity '
            'w_j M_f (J/K), each graphite row by w_j M_g; temperatures in K, rows in K/s; '
            'the coupling rows carry -gamma P0/(w_j M_f) and -(1 - gamma) P0/(w_j M_g) '
@@ -1523,11 +1533,505 @@ def _solve_text(ds) -> str:
 
 def _backward_errors(Z, z: np.ndarray, r: np.ndarray, n_state: int) -> tuple[float, float]:
     """Componentwise (Oettli-Prager) backward error over all rows and over
-    the thermal rows (index >= n_state)."""
+    the thermal rows (index >= n_state); a row whose residual and
+    denominator are 0 reads 0, and NaN stays NaN."""
     den = abs(Z)@abs(z)+abs(r)
     res = abs(Z@z-r)
-    q = np.divide(res, den, out=np.zeros_like(res), where=den > 0)
+    q = np.divide(res, den, out=np.zeros_like(res), where=den != 0)
     return float(np.max(q)), float(np.max(q[n_state:]))
+
+
+ANSWER_ERROR_RULE = (
+    'estimated error of the answers themselves, beside the backward error: d = Z^-1 (r - Z z) '
+    'on a factorization of the solved block, the residual in double-double and carried unrounded '
+    'into the one refinement (d = d1 + d2); the error of an answer c^T z is |c^T d| within '
+    'S = 2 |c|^T |d2| + rounding, and E = |c^T d| + S is reported. As long as the corrections '
+    'after d2 go on shrinking, every finite estimate is at least the error and at most the '
+    'error + 2 S. Not covered by this is the rounding of the '
+    'sum that gave the answer: S holds 8 eps |c|^T |z| for it, a usual size; its largest size, '
+    'm (eps/2) |c|^T |z| for m values added (sqrt(2) times that for the deposited power, whose c '
+    'is complex; |c|^T |z| with the part a mode deposits directly), can come on top on either '
+    'side. E is '
+    'taken relative to the answer (power, every K, the outlet temperature, with decay heat the '
+    'deposited power) and, for the salt and the graphite temperatures, max|d_T| relative to '
+    'max|T|. An answer that the driver cannot reach is exactly 0: its error is its computed '
+    'size over its steady value per unit amplitude. An answer below t = 2.2250738585072014e-308, '
+    'the smallest normal double, has fewer digits than a double holds or is stored as 0. Where '
+    '|c^T d|, |c|^T |d2|, and the rounding (N + 4) eps |c|^T |d| and 8 eps |c|^T |z| (for a power '
+    'with the size of its direct part added to |c|^T |z|) are below t too, the right value is as '
+    'small: the answer is judged by its absolute error over its steady value per unit '
+    'amplitude, S gains t, and the tests of the shrinking are left out. '
+    'Without a steady value, as for a temperature at zero power, the unit is 1 per unit '
+    'amplitude (1 K, or one unit of the detector; the powers are fractions of the steady one). '
+    'An answer that is below t while one of the others is not may be wrongly 0 and keeps the '
+    'relative rule. For an answer of t or more, S and the limit of its d3 gain '
+    '(N + 4) 4.94e-324, N the size of the block: the rounding of a sum of N terms below t, '
+    'which is absolute. '
+    'inf where |d2| > 0.1 |d| (not converged), '
+    'and where |d2| > sqrt(eps) |d| and a third correction d3 is not smaller than 0.1 |d2|, '
+    'taken for each answer and for every part of the state (then no answer has an estimate). '
+    'This tests the shrinking, but a share that stalls below 0.1 |d2| of its part, or while '
+    '|d2| <= sqrt(eps) |d|, stays unseen. '
+    'd is never added to the result')
+
+
+def _reachable(Z, r: np.ndarray) -> np.ndarray:
+    """(size,) bool: the unknowns of Z z = r that the right side can change.
+    Row i makes z_i depend on every z_j with Z[i, j] != 0, so the reach is a
+    search from the nonzero entries of r; the others are exactly 0. A Z
+    with a zero on its diagonal gives no such statement (all True)."""
+    Zc = sp.csc_matrix(Z, copy=True)
+    Zc.eliminate_zeros()
+    size = r.size
+    if np.any(Zc.diagonal() == 0):
+        return np.ones(size, dtype=bool)
+    start = np.flatnonzero(r)
+    # column j of Z lists the rows that read z_j: the edges j -> i; one more node -> start
+    graph = sp.csr_matrix((np.ones(Zc.nnz+start.size), np.concatenate([Zc.indices, start]),
+                           np.concatenate([Zc.indptr, [Zc.nnz+start.size]])),
+                          shape=(size+1, size+1))
+    order = breadth_first_order(graph, size, directed=True, return_predecessors=False)
+    out = np.zeros(size+1, dtype=bool)
+    out[order] = True
+    return out[:size]
+
+
+def _condensed(x: np.ndarray) -> list:
+    """A few numbers with exactly the sum of x, for math.fsum. A power of two
+    above len(x) max|x| splits every term into its leading part, a multiple
+    of one unit, so that these parts add up without rounding, and an exact
+    rest, which is split again. Terms that are not finite, or too large for
+    this, are returned as they are."""
+    out, bits = [], int(x.size).bit_length()
+    while x.size > 64:
+        top = float(np.abs(x).max())
+        if not top < 2.0**(1022-bits):
+            break
+        if top == 0:
+            return out
+        sigma = math.ldexp(1.0, bits+math.frexp(top)[1])
+        lead = (sigma+x)-sigma
+        out.append(float(lead.sum()))
+        x = x-lead
+        x = x[x != 0]
+    return out+x.tolist()
+
+
+def _products(a, a_hl, v, w) -> tuple:
+    """a v and its rounding error, as decay_heat._two_prod_s, in the buffers w."""
+    ah, al = a_hl
+    h, vh, vl, lo, t = w
+    np.multiply(_dh._VELTKAMP, v, out=t)
+    np.subtract(t, v, out=vh)
+    np.subtract(t, vh, out=vh)
+    np.subtract(v, vh, out=vl)
+    np.multiply(a, v, out=h)
+    np.multiply(ah, vh, out=lo)
+    np.subtract(lo, h, out=lo)
+    for x, y in ((ah, vl), (al, vh), (al, vl)):
+        np.add(lo, np.multiply(x, y, out=t), out=lo)
+    return h, lo
+
+
+def _subtract_dd(sh, sl, h, lo, w) -> None:
+    """(sh, sl) - (h, lo) in place, as decay_heat._dd_add with (-h, -lo), in
+    the buffers w."""
+    s, b, e, t, f = w
+    for u, v, total, err in ((sh, h, s, e), (sl, lo, t, f)):        # two-sum of u and -v
+        np.subtract(u, v, out=total)
+        np.subtract(total, u, out=b)
+        np.subtract(total, b, out=err)
+        np.subtract(u, err, out=err)
+        np.subtract(err, np.add(v, b, out=b), out=err)
+    np.add(e, t, out=e)
+    np.add(s, e, out=t)                                             # fast two-sum of s and e
+    np.subtract(e, np.subtract(t, s, out=b), out=e)
+    np.add(e, f, out=e)
+    np.add(t, e, out=sh)                                            # and of t and e
+    np.subtract(e, np.subtract(sh, t, out=b), out=sl)
+
+
+class _EstimateResidual:
+    """b - Z z for the error estimate only, each row rounded once at the end.
+    Rows of at most LONG_ROW entries take the arithmetic of
+    decay_heat.DDResidual, entry by entry, bit for bit the same result (but
+    for the sign of a zero). A longer row (a thermal node of many cells) is
+    summed exactly: the two-products of all its terms at once, then math.fsum
+    over the products and their errors, so the row is correctly rounded.
+    A row with a term that is not finite is NaN.
+
+    Called with parts=True it returns the row as an unevaluated sum of two
+    vectors (hi, lo), hi the rounded row; low is added to rhs without being
+    rounded into it. So a residual can be the next right side without its
+    rounding, which Z^-1 may amplify as much as anything else in the row.
+
+    A complex vector is read as the real one of its parts, (re, im) in turn:
+    an entry a + i b gives a x - b y in the row's first place and a y + b x in
+    its second. last: the residual of an earlier block, whose index arrays
+    and buffers are taken over where the pattern of Z is the same."""
+
+    def __init__(self, Z, last=None):
+        Zr = sp.csr_matrix(Z, dtype=complex)
+        self.pattern = (Zr.indptr, Zr.indices, Zr.data.imag != 0)
+        if last is not None and all(map(np.array_equal, self.pattern, last.pattern)):
+            self.layout = last.layout
+        else:
+            self.layout = self._arrange(*self.pattern)
+        entries, imaginary = self.layout[:2]
+        self.a = np.repeat(Zr.data.real[entries], 2)
+        self.a_hl = _dh._split(self.a)
+        self.b = np.repeat(Zr.data.imag[imaginary], 2)
+        self.b[::2] *= -1
+        self.b_hl = _dh._split(self.b)
+
+    @staticmethod
+    def _arrange(indptr, indices, is_complex) -> tuple:
+        """The entries in the order they are summed (the short rows' first
+        ones, second ones, ..., then the long rows one by one) with the
+        places they read and write."""
+        lens = np.diff(indptr)
+        short = np.flatnonzero(lens <= LONG_ROW)
+        short = short[np.argsort(-lens[short], kind='stable')]
+        long = np.flatnonzero(lens > LONG_ROW)
+        counts = [int(np.count_nonzero(lens[short] > k))
+                  for k in range(int(lens[short].max(initial=0)))]
+        entries = np.concatenate([indptr[short[:c]]+k for k, c in enumerate(counts)]
+                                 + [np.arange(indptr[i], indptr[i+1]) for i in long]
+                                 + [np.zeros(0, dtype=np.int64)]).astype(np.intp)
+
+        im = np.flatnonzero(is_complex[entries])
+        cols = indices[entries].astype(np.intp)
+        ends = np.cumsum([0]+[2*c for c in counts])
+        steps = [(2*c, slice(int(lo), int(lo)+2*c)) for c, lo in zip(counts, ends)]
+        at = int(ends[-1])+2*np.concatenate([[0], np.cumsum(lens[long])]).astype(np.intp)
+        at_im = 2*np.searchsorted(im, at//2)
+        rows = [(2*int(i), slice(*at[j:j+2]), slice(*at_im[j:j+2])) for j, i in enumerate(long)]
+        buffers = [[np.empty(m) for _ in range(5)] for m in
+                   (2*entries.size, 2*im.size, 2*max(counts, default=0))]
+        return entries, entries[im], cols, cols[im], im, short, steps, rows, buffers
+
+    @staticmethod
+    def _terms(a, a_hl, z, cols, w) -> tuple:
+        """The products a z[cols] and their errors, in blocks that stay in the
+        cache; z, complex, is read by its float pairs."""
+        h, vh, vl, lo, t = w
+        for i in range(0, a.size, BLOCK):
+            s = slice(i, i+BLOCK)
+            v = z.take(cols[i//2:(i+BLOCK)//2]).view(float)
+            m = v.size
+            _products(a[s], (a_hl[0][s], a_hl[1][s]), v, [h[s], vh[:m], vl[:m], lo[s], t[:m]])
+        return h, lo
+
+    def __call__(self, z, rhs, low=None, parts=False):
+        z = np.array(z, dtype=complex)
+        b = np.array(rhs, dtype=complex).view(float)
+        b_lo = None if low is None else np.array(low, dtype=complex).view(float)
+        _, _, cols, cols_im, im, short, steps, rows, buffers = self.layout
+        h, lo = self._terms(self.a, self.a_hl, z, cols, buffers[0])
+        turned = np.empty(z.size, dtype=complex)                    # (im, re) in turn
+        turned.real, turned.imag = z.imag, z.real
+        p, e = self._terms(self.b, self.b_hl, turned, cols_im, buffers[1])
+        res, res_lo = np.empty(b.size), np.empty(b.size) if parts else None
+        for i, s, t in rows:
+            for part in (0, 1):
+                terms = _condensed(np.concatenate([v[part::2] for v in (h[s], lo[s], p[t], e[t])]))
+                terms += [-b[i+part]] if b_lo is None else [-b[i+part], -b_lo[i+part]]
+                try:
+                    res[i+part] = -math.fsum(terms)
+                    if parts:
+                        terms.append(res[i+part])
+                        res_lo[i+part] = -math.fsum(terms)
+                except (OverflowError, ValueError):      # inf - inf, or beyond the range
+                    res[i+part] = np.nan
+                    if parts:
+                        res_lo[i+part] = np.nan
+        hc, lc = h.view(complex), lo.view(complex)
+        total, w = _dh._two_sum(hc.take(im).view(float), p)
+        lc[im] = (w+(lc.take(im).view(float)+e)).view(complex)
+        hc[im] = total.view(complex)
+        sh = b.view(complex).take(short).view(float)
+        sl = np.zeros(sh.size) if b_lo is None else b_lo.view(complex).take(short).view(float)
+        for c, s in steps:
+            _subtract_dd(sh[:c], sl[:c], h[s], lo[s], [v[:c] for v in buffers[2]])
+        hi = sh+sl
+        res = res.view(complex)
+        res[short] = hi.view(complex)
+        if not parts:
+            return res
+        res_lo = res_lo.view(complex)
+        res_lo[short] = (sl-(hi-sh)).view(complex)
+        return res, res_lo
+
+
+class _AnswerErrors:
+    """The estimated error of every answer of a kernel call
+    (ANSWER_ERROR_RULE); it reads the solved states and changes nothing.
+
+    st: a _setup dict (or at_power's); detectors with their steady values
+    y0; F frequencies, M modes. errors: name -> array, the relative estimate
+    E. slack and own_sum, of the same form and relative to the same size,
+    hold S and the largest rounding of the answer's own sum, so that
+    error <= E + own_sum and E <= error + 2 slack + own_sum; they are no
+    output of the kernel."""
+
+    def __init__(self, st: dict, detectors, y0, F: int, M: int, decay: bool):
+        self.st, self.detectors, self.y0 = st, detectors, np.asarray(y0, dtype=float)
+        self.dd = None
+        mesh = st['system'].mesh
+        # per detector its spatial functional, with the window's overlap or the point's cell
+        # formed once, and its nonzero group weights
+        self.functional = [self._window(d, mesh) if d.kind == 'window' else
+                           (lambda x, i=d.cell(mesh): x[..., i]) if d.kind == 'point' else
+                           (lambda x, d=d: d._functional(x, mesh)) for d in detectors]
+        self.weights = [[(int(g), w[g]) for g in np.flatnonzero(w)]
+                        for w in (d.group_weights(st['G']) for d in detectors)]
+        N, nT = st['N'], st['n_nodes']
+        self.salt, self.graphite = slice(N, N+nT), slice(N+nT, N+2*nT)
+        self.power_row = np.concatenate([np.asarray(st['Pmat'].sum(axis=0)).ravel(),
+                                         st['e'][0], st['e'][1]])
+        self.power_size, self.power_added = np.abs(self.power_row), np.count_nonzero(self.power_row)
+        P0 = st['feedback'].thermal.power_W
+        self.rise = P0/(st['Wc'] if st['flowing'] else
+                        st['feedback'].thermal.sink_conductance_W_per_K)
+        self.errors = {name: np.empty((F, M)) for name in
+                       (('power', 'dT_outlet', 'dT_salt', 'dT_graphite')
+                        + (('deposited_power',) if decay else ()))}
+        self.errors['K'] = np.empty((F, len(detectors), M))
+        self.slack, self.own_sum = ({k: np.empty_like(v) for k, v in self.errors.items()}
+                                    for _ in range(2))
+        self.added = [len(w)*(
+            1 if d.kind == 'point' else mesh.n_cells if d.kind == 'uniform' else
+            np.count_nonzero(noise_sim._overlap(mesh, d.x_lo_cm, d.x_hi_cm)))
+            for d, w in zip(detectors, self.weights)]   # the values each detector adds up
+
+    def block(self, Z, w: float, lu=None, deposit=None, lu_T=None) -> None:
+        """The solved block of one omega: Z with its factors lu (factorized
+        here where the route has none), and the row of the deposited power.
+
+        lu_T: the factors of T where Z = [[A, 0], [C, T]], with the N flux and
+        precursor rows first. Only A is factorized then, and the two parts
+        are solved one after the other: a right side that is 0 in the rows of
+        A leaves the flux exactly 0. The factors of the whole block mix its
+        rows, and the rounding they leave in such a flux can be far above a
+        temperature that has died out on the way to the outlet."""
+        self.Z, self.w, self.deposit = Z, w, deposit
+        self.dd = _EstimateResidual(Z, self.dd)
+        N, nT, n = self.st['N'], self.st['n_nodes'], self.st['n']
+        self.parts = [*range(0, N, n), N, N+nT, *range(N+2*nT, Z.shape[0], n)]
+        try:
+            self.solve = (self._in_turn(sp.csc_matrix(Z), N, lu_T) if lu_T is not None else
+                          (splu(sp.csc_matrix(Z)) if lu is None else lu).solve)
+        except RuntimeError:                # singular: no estimate
+            self.solve = lambda b: np.full(b.shape, np.nan+0j)
+        self.factor = [abs(complex(d.electronics_factor(w)))/(
+            v if d.normalization == 'own' else 1.0) for d, v in zip(self.detectors, self.y0)]
+
+    @staticmethod
+    def _in_turn(Z, N: int, lu_T):
+        """b -> Z^-1 b for Z = [[A, 0], [C, T]], A of size N, T by its factors."""
+        lu_A, C = splu(Z[:N, :N]), Z[N:, :N]
+
+        def solve(b):
+            y = lu_A.solve(b[:N])
+            return np.concatenate([y, lu_T.solve(b[N:]-C@y)])
+        return solve
+
+    @staticmethod
+    def _window(d, mesh):
+        ov = noise_sim._overlap(mesh, d.x_lo_cm, d.x_hi_cm)
+        total = ov.sum()
+        return lambda x: np.sum(x*ov, axis=-1)/total
+
+    def _signed(self, j: int, phi: np.ndarray) -> complex:
+        """c^T phi of detector j, in the order of Detector.apply."""
+        d = self.detectors[j]
+        y = sum(w*self.functional[j](phi[g]) for g, w in self.weights[j])
+        if d.normalization == 'own':
+            y = y/self.y0[j]
+        return y if d.electronics is None else y*d.electronics_factor(self.w)
+
+    def _detector_size(self, j: int, x: np.ndarray):
+        """|c|^T x of detector j, x >= 0 over the state (last axis)."""
+        st = self.st
+        phi = x[..., :st['G']*st['n']].reshape(*x.shape[:-1], st['G'], st['n'])
+        return sum(abs(w)*self.functional[j](phi[..., g, :])
+                   for g, w in self.weights[j])*self.factor[j]
+
+    def add(self, k: int, jm: int, z: np.ndarray, r: np.ndarray, K, power: complex,
+            offset: bool, deposited: complex | None = None, direct: float = 0.0) -> None:
+        """Mode jm at frequency k: z and r of the block, the reported K
+        (D,), power and deposited power; offset: the mode deposits power
+        directly, so neither power is 0 for lack of a path; direct: the size
+        (sum of absolute values) of that part.
+
+        The error of an answer is |c^T d| within S (size |c|^T |x|): twice
+        the size of d2 for the corrections after it, which assumes that they
+        go on shrinking (_shrinks), (N + 4) eps that of d for c^T d itself,
+        and for the sum that gave the reported answer 8 eps that of z and
+        eps |q|, a usual value. The estimate is |c^T d| + S, so it lies
+        between the error and the error + 2 S, but for that sum: m values
+        added in any order may be off by m eps/2 times the sum of their sizes
+        (own_sum), which S covers up to m = 16."""
+        st, eps = self.st, np.finfo(float).eps
+        N, nT = st['N'], st['n_nodes']
+        rho, low = self.dd(z, r, parts=True)
+        d1 = self.solve(rho)
+        rho = self.dd(d1, rho, low)
+        d2 = self.solve(rho)
+        d = d1+d2
+        if not (np.all(np.isfinite(d)) and np.all(np.isfinite(d2))):    # no estimate
+            for v in (*self.errors.values(), *self.slack.values(), *self.own_sum.values()):
+                v[k, ..., jm] = np.inf
+            return
+        az, ad, ad2 = np.abs(z), np.abs(d), np.abs(d2)
+        shrinks = self._shrinks(ad, ad2, d2, rho)
+        reach = None
+
+        def judge(name, at, q, signed, size, steady, *, offset=False, sizes=None, added=0.0):
+            """Enters E, S, and the own sum's rounding of one answer; added: m,
+            the values it adds up (0: it is read from z)."""
+            nonlocal reach
+            terms, dq, dq2 = [size(x) for x in (az, ad, ad2)] if sizes is None else sizes
+            q, total = abs(complex(q)), terms+(direct if offset else 0.0)
+            # the stored value and, by the correction and its rounding, the right one are below
+            # the normal doubles: absolute error (NaN: not so)
+            tiny = all(x < ANSWER_TINY for x in (
+                q, abs(complex(signed)), dq2, (z.size+4)*eps*dq, 8.0*eps*total))
+            floor = (ANSWER_TINY if tiny else 0.0 if q < ANSWER_TINY else
+                     (z.size+4)*ANSWER_QUANTUM)                 # the rounding below them
+            slack = 2.0*dq2+(z.size+4)*eps*dq+8.0*eps*terms+eps*q+floor
+            err = abs(complex(signed))+slack
+            own = 0.5*eps*added*total
+            if not (tiny or np.isfinite(err) and dq2 <= ANSWER_CONTRACTION*dq
+                    and shrinks(size, dq, dq2, floor)):
+                err = np.inf
+            unit = (steady or 1.0) if tiny else q
+            if not (offset or 0 < q and err <= ANSWER_RTOL*q):
+                if reach is None:
+                    reach = _reachable(self.Z, r).astype(float)
+                if size(reach) == 0:        # exactly 0: the computed value is its own error
+                    err, slack, own, unit = q, 0.0, 0.0, steady
+            for arrays, x in ((self.errors, err), (self.slack, slack), (self.own_sum, own)):
+                arrays[name][at] = 0.0 if x == 0 else (x/unit if unit > 0 else np.inf)
+
+        def row(c, a):
+            return (c@d[:c.size]), (lambda x: float(a@x[:a.size]))
+
+        judge('power', (k, jm), power, *row(self.power_row, self.power_size), 1.0, offset=offset,
+              added=self.power_added+nT*offset)
+        if self.deposit is not None:
+            judge('deposited_power', (k, jm), deposited, *row(self.deposit, np.abs(self.deposit)),
+                  1.0, offset=offset,
+                  added=2**0.5*(np.count_nonzero(self.deposit)+st['n']*offset))
+        dphi = d[:st['G']*st['n']].reshape(st['G'], st['n'])
+        flux = np.stack([x[:dphi.size] for x in (az, ad, ad2)])
+        for j, det in enumerate(self.detectors):
+            judge('K', (k, j, jm), K[j], self._signed(j, dphi),
+                  lambda x, j=j: float(self._detector_size(j, x)), abs(self.y0[j])*self.factor[j],
+                  sizes=self._detector_size(j, flux).tolist(), added=self.added[j])
+        judge('dT_outlet', (k, jm), z[N+nT-1], d[N+nT-1], lambda x: float(x[N+nT-1]), self.rise)
+        for name, part in (('dT_salt', self.salt), ('dT_graphite', self.graphite)):
+            judge(name, (k, jm), az[part].max(), ad[part].max(),
+                  lambda x, part=part: float(x[part].max()), self.rise)
+
+    def _shrinks(self, ad, ad2, d2, rho):
+        """Whether the corrections after d2 (|d2| = ad2, its right side rho)
+        go on shrinking, as a function of an answer's size function and its
+        values for d and d2.
+
+        At the rate |d2|/|d| the next one is |d2|^2/|d|. Up to
+        ANSWER_RATE = sqrt(eps) that is at most eps |d|, which the estimate
+        already holds as rounding. Above it the third correction d3 is formed
+        and must be within 0.1 |d2| (or within eps |d|).
+
+        A part of the solution that hardly shrinks, as near a pole of the
+        block, can be small beside the rest of d in one answer and still pass
+        on to every other answer with the next corrections. So the state is
+        tested first, part by part (a flux group, a precursor family, a
+        temperature, a decay-heat family: one unit each, largest value), and
+        a part that fails leaves no answer an estimate. An answer is tested
+        by its own size too: its cells need not be those of a part's largest
+        value. floor is added to the limit of an answer's d3: a |d2| of few
+        smallest doubles has no tenth, and the rounding of d3 is as large."""
+        eps = np.finfo(float).eps
+        third = []
+
+        def within(size, dq, dq2, floor=0.0):
+            if not third:
+                third.append(np.abs(self.solve(self.dd(d2, rho))))
+            if not np.all(np.isfinite(third[0])):
+                return False
+            return size(third[0]) <= np.maximum(ANSWER_CONTRACTION*dq2, eps*dq)+floor
+
+        def largest(x):
+            return np.maximum.reduceat(x, self.parts)
+        dq, dq2 = largest(ad), largest(ad2)
+        state = bool(np.any(dq2 > ANSWER_RATE*dq))
+        if state and not np.all(within(largest, dq, dq2)):
+            return lambda size, dq, dq2, floor: False
+        return lambda size, dq, dq2, floor: bool(not (state or dq2 > ANSWER_RATE*dq)
+                                                 or within(size, dq, dq2, floor))
+
+    def worst(self) -> np.ndarray:
+        """(F, M): the largest estimated relative error over the answers."""
+        return np.max([v if v.ndim == 2 else v.max(axis=1) for v in self.errors.values()],
+                      axis=0)
+
+
+def answers_accepted(answer_error, backward, limit: float):
+    """(accepted, warned), bool arrays: an entry is accepted when its
+    backward errors (a sequence of arrays) are all within limit, or, all of
+    them being finite, when its estimated answer error is within
+    min(limit, ANSWER_RTOL); it is warned when the backward errors pass and
+    the estimate is above ANSWER_WARN_RTOL or absent (inf, NaN). A warning
+    refuses nothing."""
+    backward = [np.asarray(b, dtype=float) for b in backward]
+    finite = np.all([np.isfinite(b) for b in backward], axis=0)
+    rows = finite & np.all([np.where(np.isfinite(b), b, np.inf) <= limit for b in backward],
+                           axis=0)
+    error = np.asarray(answer_error, dtype=float)
+    return (rows | (finite & (error <= min(limit, ANSWER_RTOL))),
+            rows & ~(error <= ANSWER_WARN_RTOL))
+
+
+def _answer_record(omega: np.ndarray, modes, errors: _AnswerErrors, backward,
+                   backward_limit: float = ANSWER_RTOL) -> dict:
+    """record['answer_error']: the rule, the largest estimate of each answer,
+    and the entries of answers_accepted at backward_limit: where the estimate
+    exceeds ANSWER_WARN_RTOL although the backward errors are within the limit
+    (warnings), and where it is within limit = min(backward_limit,
+    ANSWER_RTOL) although they are not (accepted_by_estimate)."""
+    backward_limit = float(backward_limit)
+    if not (np.isfinite(backward_limit) and backward_limit > 0):
+        raise ValueError(f'backward_limit = {backward_limit!r} is not a positive finite number')
+    worst = errors.worst()
+    ok, warned = answers_accepted(worst, backward, backward_limit)
+
+    def where(mask):
+        return [dict(omega_rad_s=float(omega[k]), mode=modes[jm].name,
+                     answer_error=float(worst[k, jm])) for k, jm in np.argwhere(mask)]
+    return dict(rule=ANSWER_ERROR_RULE, limit=min(backward_limit, ANSWER_RTOL),
+                warning_limit=ANSWER_WARN_RTOL,
+                largest={k: float(v.max()) for k, v in errors.errors.items()},
+                warnings=where(warned), accepted_by_estimate=where(ok & np.any(
+                    [~(np.asarray(b) <= backward_limit) for b in backward], axis=0)))
+
+
+def _solve_decay_augmented(om, rhss) -> tuple:
+    """(lu, states): Omega.solve_augmented step by step, keeping the factors
+    of om.Z, which the error estimate uses again."""
+    lu = splu(om.Z)
+    residual = _dh.DDResidual(om.Z)
+    return lu, [_dh.refined_solve(lu, om.Z, r, residual) for r in rhss]
+
+
+def _deposit_row(om) -> np.ndarray:
+    """c of the deposited power dP_dep/P0 = c^T z + its direct part
+    (decay_heat.Omega.deposited)."""
+    ds = om.ds
+    g = np.asarray((om.a*ds['Nsum']+sum(om.Y_P)).sum(axis=0)).ravel()
+    return np.concatenate([ds['Pc'].T@g, ds['Ec'].T@g]
+                          + [np.asarray(ye.sum(axis=0)).ravel() for ye in om.Y_e])
 
 
 def _system_power(st: dict, dx_state: np.ndarray, theta: np.ndarray, dm: np.ndarray) -> complex:
@@ -1970,7 +2474,8 @@ def _pressure_open(system, pmodes, detectors, omega: np.ndarray, y0: np.ndarray)
 
 
 def kernel(system, feedback, modes, detectors, omega_rad_s, *, route: str = 'augmented',
-           return_states: bool = False, _force_augmented: bool = False) -> dict:
+           return_states: bool = False, backward_limit: float = ANSWER_RTOL,
+           _force_augmented: bool = False) -> dict:
     """Closed-loop K[omega, detector, mode] per unit mode amplitude (D6).
 
     modes: noise_sim.Mode and InletTemperatureMode (flowing only), unique
@@ -1994,6 +2499,8 @@ def kernel(system, feedback, modes, detectors, omega_rad_s, *, route: str = 'aug
     inlet mode gives K = 0), and the temperatures solve T(omega) theta =
     b_T,m + P X_m; _force_augmented=True (a test hook) runs the chosen
     route anyway.
+    backward_limit: the largest backward error the caller accepts; it only
+    selects the entries listed in record['answer_error'].
 
     Returns the noise_sim.kernel keys (K the closed-loop kernel; y0, the
     band flags and advected flags as noise_sim; backward_error (F, M): the
@@ -2003,7 +2510,14 @@ def kernel(system, feedback, modes, detectors, omega_rad_s, *, route: str = 'aug
     inlet mode), dT_salt and dT_graphite (F, M, n_T) (K), dT_outlet (F, M)
     (the last node's salt temperature, K), power (F, M) (dP/P0 of the whole
     core), thermal_backward_error (F, M) (the same measure over the thermal
-    rows), thermal_above_omega_res ((F,) bool, or None: D7) with
+    rows), answer_errors (name -> array: the estimated error of the power,
+    every K, dT_outlet, and the deposited power with decay heat, each
+    relative to the answer, and the largest one of dT_salt and of
+    dT_graphite relative to their largest value; below the smallest normal
+    double relative to the steady value; ANSWER_ERROR_RULE) and answer_error
+    (F, M), the largest of them (it says nothing on K_open, the flux shape
+    or a temperature far below the largest one), thermal_above_omega_res
+    ((F,) bool, or None: D7) with
     thermal_omega_res, feedback (the description), response, and record
     (inputs, D3 scaling, route, flags, environment). return_states=True
     adds states (F, M, N + 2 n_T): each mode's z = (dx, theta) as the route
@@ -2059,6 +2573,7 @@ def kernel(system, feedback, modes, detectors, omega_rad_s, *, route: str = 'aug
     deposited = None if ds is None else np.empty((F, M), dtype=complex)
     be_th = np.empty((F, M))
     states = np.empty((F, M, N+2*nT+nE), dtype=complex) if return_states else None
+    answers = _AnswerErrors(st, detectors, y0, F, M, ds is not None)
     if zero:
         K = K_open.copy()                      # bitwise K_open, not the same array
         be = (ko['backward_error'] if not placed else
@@ -2074,11 +2589,18 @@ def kernel(system, feedback, modes, detectors, omega_rad_s, *, route: str = 'aug
             lu_T = splu(T)
             mr = (noise_sim.mode_responses(system, noise_modes, w)
                   if noise_modes else None)
+            # the block of both solves, for the error estimate only
+            couple = (st['coupling'] if ds is None else
+                      sp.vstack([om.coupling]+[-(Fk@ds['Pc']) for Fk in om.F]))
+            answers.block(sp.csc_matrix(sp.bmat([[_open_block(system, w), None], [couple, T]],
+                                                format='csc'), dtype=complex), w,
+                          deposit=None if ds is None else _deposit_row(om),
+                          lu_T=lu_T if ds is None else None)
             for jm, m in enumerate(modes):
                 if ds is None:
-                    _, bT = _rhs(st, m, w)
+                    b, bT = _rhs(st, m, w)
                 else:
-                    _, bT, dm_c = _rhs_parts(st, m, w)
+                    b, bT, dm_c = _rhs_parts(st, m, w)
                 x = np.zeros(N, dtype=complex)
                 if is_press[jm]:               # the open-block pressure response
                     i_p = int(np.flatnonzero(cols_press == jm)[0])
@@ -2098,9 +2620,16 @@ def kernel(system, feedback, modes, detectors, omega_rad_s, *, route: str = 'aug
                 _, be_th[k, jm] = _backward_errors(T, y, rhs, 0)
                 th = y[:2*nT]
                 dT_s[k, jm], dT_g[k, jm] = th[:nT], th[nT:]
-                power[k, jm] = _system_power(st, x, th, _direct_power(st, m, w))
+                dm = _direct_power(st, m, w)
+                power[k, jm] = _system_power(st, x, th, dm)
                 if ds is not None:
                     deposited[k, jm] = om.deposited(np.concatenate([x, y]), dm_c)
+                answers.add(k, jm, np.concatenate([x, y]),
+                            np.concatenate([b, bT if ds is None else
+                                            om.thermal_rhs(np.zeros(N), bT, dm_c)]),
+                            K[k, :, jm], power[k, jm], bool(np.any(dm)),
+                            None if ds is None else deposited[k, jm],
+                            float(np.abs(dm if ds is None else dm_c).sum()))
                 if states is not None:
                     states[k, jm] = np.concatenate([x, y])
         used = ('zero short-circuit (noise_sim.kernel; thermal rows alone)' if ds is None else
@@ -2110,13 +2639,14 @@ def kernel(system, feedback, modes, detectors, omega_rad_s, *, route: str = 'aug
         K = np.empty((F, D, M), dtype=complex)
         be = np.empty((F, M))
         for k, w in enumerate(omega):
+            lu_Z = None
             if ds is not None:
                 om = _dh.Omega(ds, w, _open_block(system, w), st['B_T'], _bare_thermal(st, w))
                 Z = om.Z
                 parts = [_rhs_parts(st, m, w) for m in modes]
                 rfull = [om.rhs(*pt) for pt in parts]
                 if route == 'augmented':
-                    zs = om.solve_augmented(rfull)
+                    lu_Z, zs = _solve_decay_augmented(om, rfull)
                 else:
                     zs = om.solve_loop(splu(om.A), parts)
             else:
@@ -2124,7 +2654,7 @@ def kernel(system, feedback, modes, detectors, omega_rad_s, *, route: str = 'aug
                 rhs = [_rhs(st, m, w) for m in modes]
                 rfull = [np.concatenate(x) for x in rhs]
                 if route == 'augmented':
-                    lu = splu(Z)
+                    lu = lu_Z = splu(Z)
                     zs = []
                     for b, bT in rhs:
                         r = np.concatenate([b, bT])
@@ -2140,14 +2670,15 @@ def kernel(system, feedback, modes, detectors, omega_rad_s, *, route: str = 'aug
                         X_m = lu.solve(b)
                         th = np.linalg.solve(S, bT+Pth@X_m)
                         zs.append(np.concatenate([X_m-X_T@th, th]))
-            phis = []
+            phis, dms = [], []
             for jm, (m, z) in enumerate(zip(modes, zs)):
                 if not np.all(np.isfinite(z)):
                     raise FloatingPointError(f'non-finite closed-loop solve at omega = {w}')
                 be[k, jm], be_th[k, jm] = _backward_errors(Z, z, rfull[jm], N)
                 th = z[N:N+2*nT]
                 dT_s[k, jm], dT_g[k, jm] = th[:nT], th[nT:]
-                power[k, jm] = _system_power(st, z[:N], th, _direct_power(st, m, w))
+                dms.append(_direct_power(st, m, w))
+                power[k, jm] = _system_power(st, z[:N], th, dms[-1])
                 if ds is not None:
                     deposited[k, jm] = om.deposited(z, parts[jm][2])
                 phis.append(z[:G*n].reshape(G, n))
@@ -2156,6 +2687,11 @@ def kernel(system, feedback, modes, detectors, omega_rad_s, *, route: str = 'aug
             delta_phi = np.array(phis)
             for j, d in enumerate(detectors):
                 K[k, j] = d.apply(system, delta_phi, w, y0[j])
+            answers.block(Z, w, lu=lu_Z, deposit=None if ds is None else _deposit_row(om))
+            for jm, z in enumerate(zs):
+                answers.add(k, jm, z, rfull[jm], K[k, :, jm], power[k, jm],
+                            bool(np.any(dms[jm])), None if ds is None else deposited[k, jm],
+                            float(np.abs(dms[jm] if ds is None else parts[jm][2]).sum()))
         used = route
     adv = (ko['advected_above_omega_res'] if not placed else
            _place(cols_noise, cols_inlet, ko['advected_above_omega_res'], False, M, 1,
@@ -2180,6 +2716,7 @@ def kernel(system, feedback, modes, detectors, omega_rad_s, *, route: str = 'aug
                modes=mode_desc, K_open=K_open, dT_salt=dT_s, dT_graphite=dT_g,
                dT_outlet=dT_s[:, :, -1].copy(), power=power, thermal_backward_error=be_th,
                thermal_above_omega_res=t_above, thermal_omega_res=tres,
+               answer_error=answers.worst(), answer_errors=answers.errors,
                feedback=feedback.describe(),
                **({} if states is None else dict(states=states)),
                **({} if deposited is None else dict(deposited_power=deposited)),
@@ -2205,6 +2742,8 @@ def kernel(system, feedback, modes, detectors, omega_rad_s, *, route: str = 'aug
                                ('the thermal solve T(omega) theta = b_T,m + P X_m' if ds is None
                                 else 'the coupled thermal and decay-heat family solve on (theta, '
                                      'e_1..e_K), refined on the same factors')),
+                           answer_error=_answer_record(omega, modes, answers, (be, be_th),
+                                                       backward_limit),
                            open_loop_block=_open_block_name(system),
                            **({} if feedback.decay_heat is None else
                               dict(decay_heat=_decay_record(feedback, ds))),
